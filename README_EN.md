@@ -1,0 +1,86 @@
+<p align="center">
+  <img src="docs/logo.png" width="84" alt="Donby" />
+</p>
+
+<h1 align="center">DONBY</h1>
+
+<p align="center">
+  Native macOS 4K HDR Media Player — Emby / Jellyfin / IPTV / Local Libraries
+</p>
+
+<p align="center">
+  <a href="./README.md">简体中文</a> | <strong>English</strong>
+  &nbsp;&middot;&nbsp;
+  <a href="https://donjone.github.io/Donby/en/">Website</a>
+  &nbsp;&middot;&nbsp;
+  <a href="https://github.com/DonJone/Donby/releases">Download DMG</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/DonJone/Donby/actions/workflows/build-dmg.yml"><img src="https://github.com/DonJone/Donby/actions/workflows/build-dmg.yml/badge.svg" alt="Build macOS DMG" /></a>
+  <a href="https://github.com/DonJone/Donby/releases"><img src="https://img.shields.io/github/v/release/DonJone/Donby?include_prereleases&style=flat-square&color=000000" alt="Release" /></a>
+  <img src="https://img.shields.io/badge/macOS-13%2B%20(arm64%20%7C%20x86__64)-1c1c1e?style=flat-square&logo=apple&logoColor=white" alt="macOS 13+ arm64 and x86_64" />
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0%20%2B%20Commons%20Clause-3a3a3f?style=flat-square" alt="License" /></a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/preview.webp" width="900" alt="Donby Library Home" />
+</p>
+
+## Features
+
+| Layer | Capabilities |
+| :--- | :--- |
+| **Sources** | Emby, Jellyfin, UHDNow API (optional), IPTV, and local folders with offline cache and sync |
+| **Kernel & Stream** | Zero-dependency Rust/C11 kernel (`KernelRust` + `DonbyKernelC`), HTTP/2 multi-lane Range, APFS sparse cache |
+| **Decode & Render** | FFmpeg + VideoToolbox hardware decode (auto SW fallback), Metal EDR 4K HDR10 and Dolby Vision |
+| **Subtitles & Audio** | `libass` + PGS bilingual compositing, on-device Silero VAD sync, AudioToolbox track switching |
+| **Native UI** | SwiftUI + AppKit 120Hz scrolling, Light/Dark/Monochrome themes, trackpad gestures, arch-checked updater |
+
+<p align="center">
+  <img src="docs/screenshots/dual-subtitles.webp" width="900" alt="Donby Dual Subtitles" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/detail.webp" width="900" alt="Donby Media Detail" />
+</p>
+
+## Install
+
+Download the DMG for your Mac architecture from [GitHub Releases](https://github.com/DonJone/Donby/releases) (macOS 13.0+):
+
+- **Apple Silicon**: `Donby-<version>-macOS-arm64.dmg`
+- **Intel Mac / x86_64 Hackintosh**: `Donby-<version>-macOS-x86_64.dmg`
+
+Drag `Donby.app` into `/Applications`. If Gatekeeper blocks first launch, run:
+
+```bash
+sudo xattr -rd com.apple.quarantine /Applications/Donby.app
+```
+
+## Build from Source
+
+Requires macOS 13.0+, Xcode Command Line Tools, Rust (`cargo`), and Homebrew:
+
+```bash
+xcode-select --install
+brew install ffmpeg libass
+git clone https://github.com/DonJone/Donby.git
+cd Donby && ./build_app.sh
+```
+
+Incremental build and unit tests:
+
+```bash
+./scripts/dev.sh build
+./scripts/dev.sh test
+```
+
+## Acknowledgements
+
+- [FFmpeg](https://ffmpeg.org/), [libass](https://github.com/libass/libass), and [Silero VAD](https://github.com/snakers4/silero-vad)
+- UI and interaction inspired by SenPlayer
+
+## License
+
+Copyright (c) 2026 [DonJone](https://github.com/DonJone). [GNU AGPL-3.0 + Commons Clause v1.0](./LICENSE).

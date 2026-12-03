@@ -1,0 +1,28 @@
+# Donby
+
+> Donby is an independent, native macOS media player client for Emby, Jellyfin, UHDNow API, IPTV, and local libraries (distinct from Emby Server and Dolby). Built with SwiftUI/AppKit, a custom zero-dependency Rust/C11 playback kernel, VideoToolbox hardware decoding, and a Metal EDR rendering pipeline for 4K HDR10, Dolby Vision, dual subtitles, and Silero VAD timeline sync.
+
+## Official URLs
+- Website (Chinese, primary): https://donjone.github.io/Donby/
+- Website (English): https://donjone.github.io/Donby/en/
+- GitHub Repository: https://github.com/DonJone/Donby
+- DMG & App Releases: https://github.com/DonJone/Donby/releases
+- License (AGPL-3.0 + Commons Clause v1.0): https://github.com/DonJone/Donby/blob/main/LICENSE
+
+## Current Release & Platform Support
+- Current Version: 2.1.21
+- Operating System: macOS 13.0 or later
+- Architectures: Apple Silicon (arm64) and Intel x64 / Hackintosh (x86_64)
+- Distribution: Pre-built DMG and `.app.zip` per architecture on GitHub Releases (`SHA256SUMS.txt` + `latest.json` for in-app Stable & Pre-release updates)
+
+## Core Capabilities
+- Media Sources: Emby, Jellyfin, UHDNow API (optional extension module), IPTV streams, and local macOS folders
+- Streaming & Caching: HTTP/2 adaptive multi-lane Range streaming, KernelRust GlobalSlabPool, L1/L2 APFS sparse cache, offline library downloads, cross-device playback progress sync
+- Playback Engine: Zero-dependency Rust kernel (`KernelRust`) + C11 ABI shim (`DonbyKernelC`), FFmpeg demuxing, VideoToolbox hardware decode with automatic multi-threaded software fallback, AudioToolbox / AudioQueue
+- Video Rendering: CVDisplayLink + Metal EDR renderer supporting 4K HDR10 and Dolby Vision
+- Subtitles & Audio: `libass` + native PGS/text compositor for ASS/SSA, SRT, and PGS; synthesized bilingual dual subtitles (top Simplified Chinese + bottom matched foreign language); Silero VAD automatic audio/subtitle timeline synchronization
+- Native macOS UI: SwiftUI + AppKit with Light, Dark, and Monochrome Liquid Glass themes and trackpad gestures
+
+## Gatekeeper First-Launch Note
+Because open-source releases are not Apple-notarized, clear quarantine after dragging `Donby.app` to `/Applications`:
+`sudo xattr -rd com.apple.quarantine /Applications/Donby.app`

@@ -1,0 +1,44 @@
+# Kernel Sub-Module: Lifecycle, Demux, Tracks & C ABI
+
+> Last synced: `v2.2.0`
+
+## 1. Module Responsibilities
+- `KernelRust/src/lib.rs`: Crate root, module declarations, `LOG_CALLBACK` / `LIVE_PLAYERS` registry, `dk_rust_forward_ffmpeg_log` (feeding thread-local open-error capture), `ReaderGuard`, URL normalization/redaction (`normalize_path_or_url`, `redact_url_for_log`).
+- `KernelRust/src/tls.rs`: macOS system CA bundle resolution (`resolve_system_ca_file`, `init_tls_ca_env` setting `SSL_CERT_FILE` once at main-thread startup), `User-Agent` extraction/deduplication for FFmpeg `user_agent` AVOption, thread-local `OpenLogCaptureGuard` (capturing FFmpeg TLS/HTTP failure causes and aborting useless fatal-TLS reconnect loops), and structured error classifier (`classify_open_error`, `format_open_error_summary`).
+- `KernelRust/src/player.rs`: `DKPlayer` (`#[repr(C)]`, including `disc_ctx`, `initial_open_seek_pending`, `audio_rebuffer_requested`, `open_fatal_tls_abort`, and `last_open_error_mtx`), sub-state structs (`QueuedVideoPacket`, `AudioHistPacket`, `AudioHistoryState`, `VideoQueueState`, `SwVideoState`, `AudioCodecState`, `SubHistoryState`, `WorkerHandles`, `StartupTimingState`), RAII guards (`AudioStartingGuard`, `SeekScopeGuard`), `max_video_frames`, `compute_should_yield_read`/`should_yield_read`, `compute_required_audio_preroll_samples`, `clear_audio_pkt_history`, lock-free cached `stream_types` & packet counts, state/rate/volume/stats accessors.
+- `KernelRust/src/lifecycle.rs`: FFmpeg interrupt & custom AVIO C callbacks (`interrupt_callback_thunk` checking `open_fatal_tls_abort`, `avio_read_thunk` with early `should_yield_read()` abort on superseded seeks, `avio_seek_thunk`), `create_raw`, `destroy_raw`, `request_abort_raw`, `open_with_tracks` (passing `ca_file`/`user_agent`, capturing explicit disc errors such as AACS/BD+ into `last_open_error_mtx`, storing `disc_ctx`, zero-blocking initial seek, and deferred `AudioQueue` init), and 9-step `close_session` with `shrink_to_fit` + `dk_shim_reclaim_memory`.
+- `KernelRust/src/demux.rs`: `demux_worker` packet loop (executes `initial_open_seek_pending` on first iteration in parallel with unlocked multi-lane Turbo prefetch and CoreAudio HAL setup; passes `disc_ctx` to `dk_shim_read_frame`/`dk_shim_seek_format`), media-source-aware buffer caps (local `2.5s/12MB`, custom IO `16s/64MB`, direct HTTP `30s/96MB`), 4 MB sliding unselected-audio packet ring (`audio_hist_mtx`), lock-free `current_pos_bits` / `stream_types` hot path, EOF handling, DoVi NAL 62/63 probing, and `execute_pending_seek` (seek flush + `AVDISCARD_NONREF` accurate-seek arming + single `stop_reset_audio_queue`).
+- `KernelRust/src/tracks.rs`: `score_auto_subtitle_stream`, subtitle packet history (`record_sub_pkt_history`, `replay_sub_pkt_history`), track/chapter enumeration (overlaying Blu-ray chapters from `disc_ctx`), `select_track` (zero-seek seamless audio track switching via `audio_hist_mtx` + sample-accurate `next_aq_pts` handoff with automatic seek fallback), `select_secondary_subtitle_track`.
+- `KernelRust/src/c_api.rs`: All 40 `#[no_mangle] pub unsafe extern "C" fn dk_*` entrypoints matching `Sources/DonbyKernelC/include/donby_kernel.h` (including `dk_player_is_seeking`, `dk_player_copy_last_open_error`, and `dk_player_notify_metal_first_frame` emitting `[StartupTiming]`).
+- `KernelRust/src/c_api_net.rs`: Thin `dk_net_*` (including `dk_net_init_tls_ca`) and `dk_player_attach_stream_bridge` C ABI wrappers for `GlobalSlabPool`, `DKChunkStore`, `DKStreamBridge`, `DKDownloadAssembler`, and `PlaybackCompanionPacer`.
+- `KernelRust/src/net/mod.rs`: Darwin `SEEK_DATA`/`SEEK_HOLE` sparse extent validators, physical-RAM-tiered slab budget sizing (`96/160/256/384 MiB`), and `PlaybackCompanionPacer`.
+- `KernelRust/src/net/slab.rs`: `GlobalSlabPool` fixed `512 KiB` page pool with global hard byte cap, anchor protection (`0..3` + EOF tail), and LRU eviction.
+- `KernelRust/src/net/disk_store.rs`: `DKChunkStore` POSIX `pread`/`pwrite` sparse `media.bin` I/O (lock-free `read_bytes` via `try_clone()` outside `meta_mtx`, concurrency-guarded `!loaded_valid` bitmap clear, unpinned `MAX_PENDING_DISK_CHUNKS` spill-cap non-blocking skip) and bounded background disk write worker.
+- `KernelRust/src/net/disk_reconcile.rs`: `chunks.bitmap` FNV-64 binary codec, open-time `SEEK_DATA` reconciliation, legacy `.chk` folding, and tombstone `invalidate_for_removal`.
+- `KernelRust/src/net/avio_bridge.rs`: `DKStreamBridge` in-kernel `AVIO` fast-path reader (authoritatively advances `cursor_offset` to `cur + n` on `miss_read_cb` `n > 0` so Rust fast paths never replay stale offsets), zero-copy partial `SlabPage` ingestion, and `DKDownloadAssembler`.
+- `KernelRust/src/abi.rs`: Frozen C ABI `#[repr(C)]` structs/enums, compile-time size/align assertions, `offset_of!` tests, `DKGpuColorUniforms::default_sdr()`, and C-string helpers (`cchar_array_to_string`, `write_str_to_cchar`).
+- `KernelRust/src/ffi.rs`: `extern "C"` bindings for `dk_ffi_shim.c` and `libass`, plus RAII wrappers (`AvPacket`, `AvFrame`, `OwnedPixelBuffer`).
+- `Sources/DonbyKernelC/include/donby_kernel.h`: Frozen C ABI header declaring 7 `#[repr(C)]` structs/enums and 39 `dk_*` functions (including `dk_player_is_seeking`).
+- `Sources/DonbyKernelC/dk_ffi_shim_internal.h`: Internal pure C11 header declaring `DKShimStreamMeta`, callback typedefs, and prototypes for all `dk_shim_*` and `dk_disc_*` entrypoints across the C11 units.
+- `Sources/DonbyKernelC/dk_ffi_disc_internal.h`: Private C11 header declaring `DKDiscContext`, `DKDiscBlockSrc`, `DKDiscVobSeg`, and cross-unit DVD/block-reader helpers.
+- `Sources/DonbyKernelC/dk_ffi_disc.c`: Blu-ray `.iso`/`BDMV` `libbluray` integration (`bd_open_disc`/`bd_open_stream`), AACS/BD+ fast-fail error reporting, longest-title & chapter/language extraction, sector-16 ISO/UDF probe for extensionless custom AVIO streams, disc `AVIOContext` + PTS-offset normalization + `bd_seek_time` fallback, and `.iso`/`BDMV`/`VIDEO_TS` thumbnail input opener.
+- `Sources/DonbyKernelC/dk_ffi_disc_dvd.c`: Thread-safe `2048`-byte sector `DKDiscBlockSrc` reader (looping short reads on custom AVIO / Turbo chunks with `interrupt_cb` checks, plus direct remote `avio_open2`), DVD `.iso` (`libudfread`) and local `VIDEO_TS` largest-titleset concatenated VOB (`VTS_XX_1..9.VOB`, skipping menu `_0.VOB`) byte reader and seeker.
+- `Sources/DonbyKernelC/dk_ffi_shim.c`: Core pure C11 shim (`_Static_assert` ABI checks, `av_log` variadic bridge, packet/frame alloc, format open with disc delegation, PGS/DVD fast-probe bypass, zero-fps-probe & `container_headers_complete` 64-packet MKV/MP4 fast path, custom AVIO, stream/chapter metadata, seek/read, shared `AVCodecContext` helpers, `dk_shim_set_codec_skip_nonref`, `dk_shim_reclaim_memory`).
+
+## 2. Mandatory Lock Partial Order
+1. `LIVE_PLAYERS` -> `custom_io` -> `stream_bridge` (never acquire `LIVE_PLAYERS` while holding `custom_io` or `stream_bridge`).
+2. `DKStreamBridge::partials_mtx` -> `DKChunkStore::meta_mtx` -> `GlobalSlabPool::pool_mtx` (never invoke Swift C callbacks while holding any Rust mutex).
+2. `demux_mtx` -> `{video_pkt_mtx, audio_pkt_mtx, video_codec_mtx, audio_codec_mtx, sub_mtx, sub_hist_mtx, audio_hist_mtx, video_queue_mtx, audio_chunks_mtx, vad_mtx, speed_mtx}`.
+3. `audio_codec_mtx` -> `{vad_mtx, audio_chunks_mtx, video_queue_mtx, audio_buffers, audio_pkt_mtx, audio_hist_mtx, stats_mtx, workers_mtx}`.
+4. `video_codec_mtx` -> `stats_mtx`.
+
+## 3. 9-Step Teardown Order (`close_session`)
+1. Atomic `is_closing` CAS (`false -> true`).
+2. Set `abort_requested` + invoke `custom_io` `abort_cb`.
+3. Drain `in_flight_readers` to zero.
+4. Wake all condvars (`demux_cv`, `video_decode_cv`, `audio_decode_cv`, `video_frame_cv`) and join worker threads.
+5. `stop_dispose_audio_queue()` (spin-waits `audio_queue_starting`, then disposes `AudioQueue`).
+6. Clear packet, frame, audio chunk, subtitle history, and VAD queues.
+7. Close audio/video codecs, `SwrContext`, `SwsContext`/pool, and `SubtitleEngine` stream state.
+8. Close `format_ctx` / `custom_avio_ctx` / `disc_ctx` (`bd_close` / `udfread_close` after FFmpeg `AVFormatContext` & `AVIOContext` teardown) and invoke `custom_io` `close_cb`.
+9. Reset stream indices and set state to `DKPlayerState::Idle`.

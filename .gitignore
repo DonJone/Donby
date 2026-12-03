@@ -1,0 +1,14 @@
+.build/
+.swiftpm/
+Donby.app/
+build_kernel/
+dist/
+*.dmg
+KernelRust/target/
+Resources/AppIcon.iconset/
+tmp/
+uhdnowdoc.md
+docs/agent/local/
+.DS_Store
+**/.DS_Store
+*.xcuserdata

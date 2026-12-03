@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Donby — macOS 原生 Emby / Jellyfin 4K HDR 媒体播放器</title>
+  <meta name="description" content="Donby 是专为 macOS 13+（Apple Silicon 与 Intel x64）打造的原生媒体播放器，支持 Emby、Jellyfin、UHDNow API、IPTV 与本地影库，自研 Rust/C11 内核与 Metal EDR 渲染，流畅支持 4K HDR10、杜比视界与双语字幕对齐。" />
+  <link rel="canonical" href="https://donjone.github.io/Donby/" />
+  <link rel="alternate" hreflang="zh-CN" href="https://donjone.github.io/Donby/" />
+  <link rel="alternate" hreflang="en" href="https://donjone.github.io/Donby/en/" />
+  <link rel="alternate" hreflang="x-default" href="https://donjone.github.io/Donby/" />
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Donby" />
+  <meta property="og:title" content="Donby — macOS 原生 Emby / Jellyfin 4K HDR 媒体播放器" />
+  <meta property="og:description" content="Donby 是专为 macOS 13+（Apple Silicon 与 Intel x64）打造的原生媒体播放器，支持 Emby、Jellyfin、UHDNow API、IPTV 与本地影库，自研 Rust/C11 内核与 Metal EDR 渲染，流畅支持 4K HDR10、杜比视界与双语字幕对齐。" />
+  <meta property="og:url" content="https://donjone.github.io/Donby/" />
+  <meta property="og:image" content="https://donjone.github.io/Donby/assets/og-cover.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:locale:alternate" content="en_US" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Donby — macOS 原生 Emby / Jellyfin 4K HDR 媒体播放器" />
+  <meta name="twitter:description" content="Donby 是专为 macOS 13+（Apple Silicon 与 Intel x64）打造的原生媒体播放器，支持 Emby、Jellyfin、UHDNow API、IPTV 与本地影库，自研 Rust/C11 内核与 Metal EDR 渲染，流畅支持 4K HDR10、杜比视界与双语字幕对齐。" />
+  <meta name="twitter:image" content="https://donjone.github.io/Donby/assets/og-cover.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Inter:wght@400;700&display=swap" />
+  <link rel="stylesheet" href="styles.css" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://donjone.github.io/Donby/#website",
+        "name": "Donby",
+        "url": "https://donjone.github.io/Donby/",
+        "inLanguage": ["zh-CN", "en"]
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://donjone.github.io/Donby/#software",
+        "name": "Donby",
+        "alternateName": ["Donby Player", "Donby macOS", "Donby 播放器"],
+        "description": "Donby 是一款面向 macOS 13+ 的原生媒体播放器客户端，支持 Emby、Jellyfin、UHDNow API、IPTV 与本地影库，内置自研 Rust/C11 播放内核、Metal EDR 4K HDR10/杜比视界渲染与双语字幕对齐。",
+        "operatingSystem": "macOS 13.0 or later (Apple Silicon & Intel x64)",
+        "applicationCategory": "MultimediaApplication",
+        "applicationSubCategory": "Video Player",
+        "softwareVersion": "2.1.21",
+        "license": "https://github.com/DonJone/Donby/blob/main/LICENSE",
+        "url": "https://donjone.github.io/Donby/",
+        "downloadUrl": "https://github.com/DonJone/Donby/releases",
+        "releaseNotes": "https://github.com/DonJone/Donby/releases",
+        "codeRepository": "https://github.com/DonJone/Donby",
+        "image": "https://donjone.github.io/Donby/assets/og-cover.png",
+        "screenshot": [
+          "https://donjone.github.io/Donby/assets/preview.webp",
+          "https://donjone.github.io/Donby/assets/detail.webp",
+          "https://donjone.github.io/Donby/assets/dual-subtitles.webp"
+        ],
+        "author": {
+          "@type": "Person",
+          "@id": "https://donjone.github.io/Donby/#author",
+          "name": "DonJone",
+          "url": "https://github.com/DonJone"
+        },
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD",
+          "availability": "https://schema.org/InStock"
+        },
+        "sameAs": [
+          "https://github.com/DonJone/Donby",
+          "https://donjone.github.io/Donby/",
+          "https://donjone.github.io/Donby/en/"
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://donjone.github.io/Donby/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Donby 支持哪些媒体源？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "原生支持 Emby、Jellyfin、UHDNow API（可选模块）、IPTV 与 macOS 本地文件夹，支持多服务器管理、离线缓存与跨端进度同步。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "支持哪些 macOS 版本与芯片架构？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "需要 macOS 13.0 及以上，提供 Apple Silicon（arm64）与 Intel x64 / 黑苹果（x86_64）双架构原生 DMG，应用内更新按架构严格校验。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "支持哪些 HDR 与字幕能力？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "通过 Metal EDR 与 VideoToolbox 硬解（自动回退多线程软解）直出 4K HDR10 与杜比视界；基于 libass/PGS 渲染 ASS、SRT 与 PGS 双语字幕，并支持本地 Silero VAD 自动对齐时间轴。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "首次打开提示“已损坏”怎么办？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "开源版本未经 Apple 商业公证，将 Donby.app 拖入应用程序目录后在终端执行：sudo xattr -rd com.apple.quarantine /Applications/Donby.app"
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="nav-inner">
+      <a class="brand" href="./">
+        <img src="assets/logo.png" alt="Donby 图标" width="24" height="24" />
+        <span class="brand-wordmark">DONBY</span>
+      </a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="#overview">影库</a>
+        <a href="#subtitles">渲染</a>
+        <a href="#specs">规格</a>
+        <a href="#download">下载</a>
+        <a href="https://github.com/DonJone/Donby" rel="noopener">GITHUB</a>
+        <a class="lang-switch" href="en/" hreflang="en" lang="en">EN</a>
+      </nav>
+      <button class="menu-toggle" type="button" aria-label="打开导航菜单" aria-expanded="false" aria-controls="mobile-drawer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <line x1="3" y1="8" x2="21" y2="8" />
+          <line x1="3" y1="16" x2="21" y2="16" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="mobile-drawer" class="mobile-drawer" aria-hidden="true">
+    <nav aria-label="移动端导航">
+      <a href="#overview">影库</a>
+      <a href="#subtitles">渲染与字幕</a>
+      <a href="#kernel">内核</a>
+      <a href="#specs">规格</a>
+      <a href="#download">下载</a>
+      <a href="https://github.com/DonJone/Donby" rel="noopener">GITHUB</a>
+      <a href="en/" hreflang="en" lang="en">ENGLISH</a>
+    </nav>
+  </div>
+
+  <main>
+    <section class="hero-band" aria-label="Donby 概览">
+      <div class="hero-media" aria-hidden="true">
+        <picture>
+          <source media="(max-width: 767px)" srcset="assets/hero-cinema-mobile.webp" />
+          <img src="assets/hero-cinema.webp" alt="" width="2400" height="1350" fetchpriority="high" />
+        </picture>
+      </div>
+      <div class="container hero-content">
+        <div class="hero-stack">
+          <p class="micro-cap hero-eyebrow">DONBY V2.1.21 &middot; MACOS 13+</p>
+          <h1 class="display-xxl hero-title">MACOS 原生 4K HDR 播放器</h1>
+          <p class="body-lg hero-lead">
+            支持 Emby、Jellyfin、IPTV 与本地影库。自研 Rust 内核，Metal EDR 直出 4K HDR10 与杜比视界。
+          </p>
+          <div class="hero-action">
+            <a class="btn-ghost" href="https://github.com/DonJone/Donby/releases" rel="noopener">
+              <span>下载 MACOS DMG</span>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <path d="M3 8h10M9 4l4 4-4 4" />
+              </svg>
+            </a>
+            <p class="hero-subline">
+              <span>Apple Silicon &amp; Intel x64</span>
+              <a class="link-on-dark" href="https://github.com/DonJone/Donby" rel="noopener">GitHub</a>
+              <span>AGPL-3.0</span>
+            </p>
+          </div>
+        </div>
+      </div>
+      <a class="scroll-indicator" href="#overview" aria-label="向下浏览">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </a>
+    </section>
+
+    <section id="overview" class="band band-night">
+      <div class="container">
+        <div class="band-head" data-reveal>
+          <div>
+            <p class="micro-cap band-eyebrow">01 / LIBRARY</p>
+            <h2 class="display-xl">原生 120HZ 影库</h2>
+          </div>
+          <p class="body-lg band-head-copy">
+            SwiftUI 与 AppKit 原生构建，HTTP/2 多路 Range 预取配合 APFS 稀疏缓存。
+          </p>
+        </div>
+
+        <div class="telemetry-strip" data-reveal>
+          <div class="telemetry-cell">
+            <p class="telemetry-value">120HZ</p>
+            <p class="telemetry-label">NATIVE UI</p>
+          </div>
+          <div class="telemetry-cell">
+            <p class="telemetry-value">HTTP/2</p>
+            <p class="telemetry-label">MULTI-LANE RANGE</p>
+          </div>
+          <div class="telemetry-cell">
+            <p class="telemetry-value">RUST / C11</p>
+            <p class="telemetry-label">CUSTOM KERNEL</p>
+          </div>
+          <div class="telemetry-cell">
+            <p class="telemetry-value">ARM64 &middot; X64</p>
+            <p class="telemetry-label">MACOS 13+</p>
+          </div>
+        </div>
+      </div>
+
+      <figure class="stage-figure" data-reveal>
+        <img src="assets/preview.webp" alt="Donby macOS 媒体库首页海报墙界面" width="2322" height="1666" />
+        <figcaption class="stage-caption">
+          <span class="micro-cap">LIBRARY HOME // EMBY &middot; JELLYFIN &middot; UHDNOW &middot; IPTV &middot; LOCAL</span>
+          <span class="caption">浅色 / 深色 / 极简黑白主题</span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="subtitles" class="band band-soft">
+      <div class="container">
+        <div class="band-head" data-reveal>
+          <div>
+            <p class="micro-cap band-eyebrow">02 / PLAYBACK</p>
+            <h2 class="display-xl">METAL EDR 与双语字幕</h2>
+          </div>
+          <p class="body-lg band-head-copy">
+            4K HDR10 / 杜比视界直出，libass + PGS 双语合成，内置 Silero VAD 自动对齐。
+          </p>
+        </div>
+      </div>
+
+      <figure class="stage-figure" data-reveal>
+        <img src="assets/dual-subtitles.webp" alt="Donby 播放器双语字幕合成渲染预览" width="2322" height="1666" loading="lazy" />
+        <figcaption class="stage-caption">
+          <span class="micro-cap">DUAL SUBTITLES // ASS &middot; SRT &middot; PGS + SILERO VAD</span>
+          <span class="caption">上简中 + 下外语原文实时合成</span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="kernel" class="band band-night">
+      <div class="container">
+        <div class="band-head" data-reveal>
+          <div>
+            <p class="micro-cap band-eyebrow">03 / KERNEL</p>
+            <h2 class="display-xl">零依赖 RUST / C11 内核</h2>
+          </div>
+          <p class="body-lg band-head-copy">
+            FFmpeg 解封装结合 VideoToolbox 硬解（自动软解回退），面向高码率 4K Remux 打造。
+          </p>
+        </div>
+      </div>
+
+      <figure class="stage-figure" data-reveal>
+        <img src="assets/detail.webp" alt="Donby 影视详情页界面" width="2322" height="1666" loading="lazy" />
+        <figcaption class="stage-caption">
+          <span class="micro-cap">MEDIA DETAIL // 4K DOLBY VISION &amp; STREAM SPECS</span>
+          <span class="caption">多源选集、音视频流规格与离线缓存</span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="specs" class="band band-soft">
+      <div class="container">
+        <div class="band-head" data-reveal>
+          <div>
+            <p class="micro-cap band-eyebrow">04 / SPECIFICATIONS</p>
+            <h2 class="display-lg">技术规格</h2>
+          </div>
+        </div>
+
+        <div class="spec-table-wrap" data-reveal>
+          <table class="spec-table">
+            <tbody>
+              <tr>
+                <td>平台</td>
+                <td>macOS 13.0+ &middot; Apple Silicon (arm64) / Intel x64 (x86_64)</td>
+              </tr>
+              <tr>
+                <td>媒体源</td>
+                <td>Emby &middot; Jellyfin &middot; UHDNow API（可选）&middot; IPTV &middot; 本地文件夹</td>
+              </tr>
+              <tr>
+                <td>内核</td>
+                <td>KernelRust + DonbyKernelC (C11) &middot; FFmpeg &middot; VideoToolbox</td>
+              </tr>
+              <tr>
+                <td>渲染</td>
+                <td>CVDisplayLink &middot; Metal EDR (4K HDR10 / Dolby Vision)</td>
+              </tr>
+              <tr>
+                <td>字幕音频</td>
+                <td>libass &middot; ASS / SRT / PGS 双语合成 &middot; Silero VAD &middot; AudioToolbox</td>
+              </tr>
+              <tr>
+                <td>协议</td>
+                <td>GNU AGPL-3.0 + Commons Clause v1.0</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="download" class="band band-night">
+      <div class="container">
+        <div class="band-head" data-reveal>
+          <div>
+            <p class="micro-cap band-eyebrow">05 / DOWNLOAD</p>
+            <h2 class="display-lg">下载与构建</h2>
+          </div>
+        </div>
+
+        <div class="deploy-cta-row" data-reveal>
+          <a class="btn-ghost" href="https://github.com/DonJone/Donby/releases" rel="noopener">
+            <span>GITHUB RELEASES (V2.1.21)</span>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M3 8h10M9 4l4 4-4 4" />
+            </svg>
+          </a>
+          <a class="link-on-dark caption" href="https://github.com/DonJone/Donby" rel="noopener">查看 GitHub 源码</a>
+        </div>
+
+        <div class="deploy-grid" data-reveal>
+          <div class="deploy-panel">
+            <h3>DMG 安装与解除隔离</h3>
+            <p>按芯片下载 <code>arm64</code> 或 <code>x86_64</code> DMG，拖入 Applications。若首次启动受限：</p>
+            <div class="cmd-block">
+              <div class="cmd-header">
+                <span class="cmd-label">GATEKEEPER</span>
+                <button class="copy-btn" type="button" data-copy-target="cmd-quarantine" data-label="复制" data-copied-label="已复制">复制</button>
+              </div>
+              <pre><code id="cmd-quarantine">sudo xattr -rd com.apple.quarantine /Applications/Donby.app</code></pre>
+            </div>
+          </div>
+
+          <div class="deploy-panel">
+            <h3>源码构建</h3>
+            <p>需要 Xcode CLT、Rust 与 Homebrew：</p>
+            <div class="cmd-block">
+              <div class="cmd-header">
+                <span class="cmd-label">ZSH</span>
+                <button class="copy-btn" type="button" data-copy-target="cmd-build" data-label="复制" data-copied-label="已复制">复制</button>
+              </div>
+              <pre><code id="cmd-build">brew install ffmpeg libass
+git clone https://github.com/DonJone/Donby.git
+cd Donby &amp;&amp; ./build_app.sh</code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="band band-soft">
+      <div class="container">
+        <div class="band-head" data-reveal>
+          <div>
+            <p class="micro-cap band-eyebrow">06 / FAQ</p>
+            <h2 class="display-lg">常见问题</h2>
+          </div>
+        </div>
+
+        <div class="faq-list" data-reveal>
+          <details class="faq-item">
+            <summary>
+              <span class="faq-num">01</span>
+              <span>Donby 支持哪些媒体源？</span>
+              <span class="faq-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="faq-answer">
+              <p>原生支持 Emby、Jellyfin、UHDNow API（可选模块）、IPTV 与 macOS 本地文件夹，支持多服务器管理、离线缓存与跨端进度同步。</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span class="faq-num">02</span>
+              <span>支持哪些 macOS 版本与芯片架构？</span>
+              <span class="faq-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="faq-answer">
+              <p>需要 macOS 13.0 及以上，提供 Apple Silicon（arm64）与 Intel x64 / 黑苹果（x86_64）双架构原生 DMG，应用内更新按架构严格校验。</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span class="faq-num">03</span>
+              <span>支持哪些 HDR 与字幕能力？</span>
+              <span class="faq-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="faq-answer">
+              <p>通过 Metal EDR 与 VideoToolbox 硬解（自动回退多线程软解）直出 4K HDR10 与杜比视界；基于 libass/PGS 渲染 ASS、SRT 与 PGS 双语字幕，并支持本地 Silero VAD 自动对齐时间轴。</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span class="faq-num">04</span>
+              <span>首次打开提示“已损坏”怎么办？</span>
+              <span class="faq-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="faq-answer">
+              <p>开源版本未经 Apple 商业公证，将 Donby.app 拖入应用程序目录后在终端执行：<code>sudo xattr -rd com.apple.quarantine /Applications/Donby.app</code></p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <nav class="footer-nav" aria-label="页脚链接">
+        <a href="https://github.com/DonJone/Donby" rel="noopener">GITHUB</a>
+        <a href="https://github.com/DonJone/Donby/releases" rel="noopener">RELEASES</a>
+        <a href="llms.txt">LLMS.TXT</a>
+        <a href="sitemap.xml">SITEMAP</a>
+        <a href="en/" hreflang="en" lang="en">ENGLISH</a>
+      </nav>
+      <p class="footer-meta">
+        DONBY &copy; 2026 <a class="link-on-dark" href="https://github.com/DonJone" rel="noopener">DonJone</a> &middot; <a class="link-on-dark" href="https://github.com/DonJone/Donby/blob/main/LICENSE" rel="noopener">AGPL-3.0 + Commons Clause</a>
+      </p>
+    </div>
+  </footer>
+
+  <script src="site.js" defer></script>
+</body>
+</html>

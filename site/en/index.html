@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Donby — Native macOS Media Player for Emby, Jellyfin &amp; 4K HDR</title>
+  <meta name="description" content="Donby is a native macOS 13+ media player for Emby, Jellyfin, IPTV &amp; local libraries. Custom Rust/C11 kernel, Metal EDR 4K HDR10/Dolby Vision &amp; dual subtitles." />
+  <link rel="canonical" href="https://donjone.github.io/Donby/en/" />
+  <link rel="alternate" hreflang="zh-CN" href="https://donjone.github.io/Donby/" />
+  <link rel="alternate" hreflang="en" href="https://donjone.github.io/Donby/en/" />
+  <link rel="alternate" hreflang="x-default" href="https://donjone.github.io/Donby/" />
+  <link rel="icon" type="image/png" href="../assets/favicon.png" />
+  <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Donby" />
+  <meta property="og:title" content="Donby — Native macOS Media Player for Emby, Jellyfin &amp; 4K HDR" />
+  <meta property="og:description" content="Donby is a native macOS 13+ media player for Emby, Jellyfin, IPTV &amp; local libraries. Custom Rust/C11 kernel, Metal EDR 4K HDR10/Dolby Vision &amp; dual subtitles." />
+  <meta property="og:url" content="https://donjone.github.io/Donby/en/" />
+  <meta property="og:image" content="https://donjone.github.io/Donby/assets/og-cover.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:locale:alternate" content="zh_CN" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Donby — Native macOS Media Player for Emby, Jellyfin &amp; 4K HDR" />
+  <meta name="twitter:description" content="Donby is a native macOS 13+ media player for Emby, Jellyfin, IPTV &amp; local libraries. Custom Rust/C11 kernel, Metal EDR 4K HDR10/Dolby Vision &amp; dual subtitles." />
+  <meta name="twitter:image" content="https://donjone.github.io/Donby/assets/og-cover.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Inter:wght@400;700&display=swap" />
+  <link rel="stylesheet" href="../styles.css" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://donjone.github.io/Donby/#website",
+        "name": "Donby",
+        "url": "https://donjone.github.io/Donby/",
+        "inLanguage": ["zh-CN", "en"]
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://donjone.github.io/Donby/#software",
+        "name": "Donby",
+        "alternateName": ["Donby Player", "Donby macOS", "Donby 播放器"],
+        "description": "Donby is a native macOS 13+ media player client for Emby, Jellyfin, UHDNow API, IPTV, and local libraries, with a custom Rust/C11 kernel, Metal EDR 4K HDR10/Dolby Vision output, and dual-subtitle sync.",
+        "operatingSystem": "macOS 13.0 or later (Apple Silicon & Intel x64)",
+        "applicationCategory": "MultimediaApplication",
+        "applicationSubCategory": "Video Player",
+        "softwareVersion": "2.1.21",
+        "license": "https://github.com/DonJone/Donby/blob/main/LICENSE",
+        "url": "https://donjone.github.io/Donby/en/",
+        "downloadUrl": "https://github.com/DonJone/Donby/releases",
+        "releaseNotes": "https://github.com/DonJone/Donby/releases",
+        "codeRepository": "https://github.com/DonJone/Donby",
+        "image": "https://donjone.github.io/Donby/assets/og-cover.png",
+        "screenshot": [
+          "https://donjone.github.io/Donby/assets/preview.webp",
+          "https://donjone.github.io/Donby/assets/detail.webp",
+          "https://donjone.github.io/Donby/assets/dual-subtitles.webp"
+        ],
+        "author": {
+          "@type": "Person",
+          "@id": "https://donjone.github.io/Donby/#author",
+          "name": "DonJone",
+          "url": "https://github.com/DonJone"
+        },
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD",
+          "availability": "https://schema.org/InStock"
+        },
+        "sameAs": [
+          "https://github.com/DonJone/Donby",
+          "https://donjone.github.io/Donby/",
+          "https://donjone.github.io/Donby/en/"
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://donjone.github.io/Donby/en/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Which media sources are supported?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Emby, Jellyfin, UHDNow API (optional module), IPTV streams, and local macOS folders, with multi-server switching, offline cache, and progress sync."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which macOS versions and chips are supported?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "macOS 13.0 or later. Native DMG builds ship for Apple Silicon (arm64) and Intel x64 / Hackintosh (x86_64) with architecture-checked in-app updates."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What HDR and subtitle features are built in?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Metal EDR and VideoToolbox (with automatic software fallback) output 4K HDR10 and Dolby Vision. libass and PGS render bilingual subtitles with on-device Silero VAD timeline sync."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I fix the Gatekeeper warning?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Community builds are not Apple-notarized. After moving Donby.app to Applications, run: sudo xattr -rd com.apple.quarantine /Applications/Donby.app"
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="nav-inner">
+      <a class="brand" href="./">
+        <img src="../assets/logo.png" alt="Donby logo" width="24" height="24" />
+        <span class="brand-wordmark">DONBY</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#overview">LIBRARY</a>
+        <a href="#subtitles">HDR</a>
+        <a href="#specs">SPECS</a>
+        <a href="#download">DOWNLOAD</a>
+        <a href="https://github.com/DonJone/Donby" rel="noopener">GITHUB</a>
+        <a class="lang-switch" href="../" hreflang="zh-CN" lang="zh-CN">中文</a>
+      </nav>
+      <button class="menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobile-drawer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <line x1="3" y1="8" x2="21" y2="8" />
+          <line x1="3" y1="16" x2="21" y2="16" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="mobile-drawer" class="mobile-drawer" aria-hidden="true">
+    <nav aria-label="Mobile navigation">
+      <a href="#overview">LIBRARY</a>
+      <a href="#subtitles">HDR &amp; SUBTITLES</a>
+      <a href="#kernel">KERNEL</a>
+      <a href="#specs">SPECIFICATIONS</a>
+      <a href="#download">DOWNLOAD</a>
+      <a href="https://github.com/DonJone/Donby" rel="noopener">GITHUB</a>
+      <a href="../" hreflang="zh-CN" lang="zh-CN">中文</a>
+    </nav>
+  </div>
+
+  <main>
+    <section class="hero-band" aria-label="Donby overview">
+      <div class="hero-media" aria-hidden="true">
+        <picture>
+          <source media="(max-width: 767px)" srcset="../assets/hero-cinema-mobile.webp" />
+          <img src="../assets/hero-cinema.webp" alt="" width="2400" height="1350" fetchpriority="high" />
+        </picture>
+      </div>
+      <div class="container hero-content">
+        <div class="hero-stack">
+          <p class="micro-cap hero-eyebrow">DONBY V2.1.21 &middot; MACOS 13+</p>
+          <h1 class="display-xxl hero-title">NATIVE MACOS 4K HDR PLAYER</h1>
+          <p class="body-lg hero-lead">
+            For Emby, Jellyfin, IPTV, and local libraries. Custom Rust kernel with Metal EDR 4K HDR10 and Dolby Vision.
+          </p>
+          <div class="hero-action">
+            <a class="btn-ghost" href="https://github.com/DonJone/Donby/releases" rel="noopener">
+              <span>DOWNLOAD MACOS DMG</span>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <path d="M3 8h10M9 4l4 4-4 4" />
+              </svg>
+            </a>
+            <p class="hero-subline">
+              <span>Apple Silicon &amp; Intel x64</span>
+              <a class="link-on-dark" href="https://github.com/DonJone/Donby" rel="noopener">GitHub</a>
+              <span>AGPL-3.0</span>
+            </p>
+          </div>
+        </div>
+      </div>
+      <a class="scroll-indicator" href="#overview" aria-label="Scroll to overview">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </a>
+    </section>
+
+    <section id="overview" class="band band-night">
+      <div class="container">
+        <div class="band-head" data-reveal>
+          <div>
+            <p class="micro-cap band-eyebrow">01 / LIBRARY</p>
+            <h2 class="display-xl">NATIVE 120HZ LIBRARY</h2>
+          </div>
+          <p class="body-lg band-head-copy">
+            SwiftUI and AppKit interface with HTTP/2 multi-lane prefetch and APFS sparse caching.
+          </p>
+        </div>
+
+        <div class="telemetry-strip" data-reveal>
+          <div class="telemetry-cell">
+            <p class="telemetry-value">120HZ</p>
+            <p class="telemetry-label">NATIVE UI</p>
+          </div>
+          <div class="telemetry-cell">
+            <p class="telemetry-value">HTTP/2</p>
+            <p class="telemetry-label">MULTI-LANE RANGE</p>
+          </div>
+          <div class="telemetry-cell">
+            <p class="telemetry-value">RUST / C11</p>
+            <p class="telemetry-label">CUSTOM KERNEL</p>
+          </div>
+          <div class="telemetry-cell">
+            <p class="telemetry-value">ARM64 &middot; X64</p>
+            <p class="telemetry-label">MACOS 13+</p>
+          </div>
+        </div>
+      </div>
+
+      <figure class="stage-figure" data-reveal>
+        <img src="../assets/preview.webp" alt="Donby native macOS library home screen" width="2322" height="1666" />
+        <figcaption class="stage-caption">
+          <span class="micro-cap">LIBRARY HOME // EMBY &middot; JELLYFIN &middot; UHDNOW &middot; IPTV &middot; LOCAL</span>
+          <span class="caption">Light, Dark, and Monochrome themes</span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="subtitles" class="band band-soft">
+      <div class="container">
+        <div class="band-head" data-reveal>
+          <div>
+            <p class="micro-cap band-eyebrow">02 / PLAYBACK</p>
+            <h2 class="display-xl">METAL EDR &amp; DUAL SUBTITLES</h2>
+          </div>
+          <p class="body-lg band-head-copy">
+            4K HDR10 and Dolby Vision output, libass/PGS bilingual compositing, and Silero VAD sync.
+          </p>
+        </div>
+      </div>
+
+      <figure class="stage-figure" data-reveal>
+        <img src="../assets/dual-subtitles.webp" alt="Donby player dual-subtitle rendering preview" width="2322" height="1666" loading="lazy" />
+        <figcaption class="stage-caption">
+          <span class="micro-cap">DUAL SUBTITLES // ASS &middot; SRT &middot; PGS + SILERO VAD</span>
+          <span class="caption">Live bilingual subtitle compositing</span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="kernel" class="band band-night">
+      <div class="container">
+        <div class="band-head" data-reveal>
+          <div>
+            <p class="micro-cap band-eyebrow">03 / KERNEL</p>
+            <h2 class="display-xl">ZERO-DEPENDENCY KERNEL</h2>
+          </div>
+          <p class="body-lg band-head-copy">
+            FFmpeg demuxing and VideoToolbox decoding with automatic software fallback for 4K Remux.
+          </p>
+        </div>
+      </div>
+
+      <figure class="stage-figure" data-reveal>
+        <img src="../assets/detail.webp" alt="Donby media detail view" width="2322" height="1666" loading="lazy" />
+        <figcaption class="stage-caption">
+          <span class="micro-cap">MEDIA DETAIL // 4K DOLBY VISION &amp; STREAM SPECS</span>
+          <span class="caption">Episodes, stream specs, and offline downloads</span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="specs" class="band band-soft">
+      <div class="container">
+        <div class="band-head" data-reveal>
+          <div>
+            <p class="micro-cap band-eyebrow">04 / SPECIFICATIONS</p>
+            <h2 class="display-lg">SPECIFICATIONS</h2>
+          </div>
+        </div>
+
+        <div class="spec-table-wrap" data-reveal>
+          <table class="spec-table">
+            <tbody>
+              <tr>
+                <td>Platforms</td>
+                <td>macOS 13.0+ &middot; Apple Silicon (arm64) / Intel x64 (x86_64)</td>
+              </tr>
+              <tr>
+                <td>Sources</td>
+                <td>Emby &middot; Jellyfin &middot; UHDNow API (optional) &middot; IPTV &middot; Local folders</td>
+              </tr>
+              <tr>
+                <td>Kernel</td>
+                <td>KernelRust + DonbyKernelC (C11) &middot; FFmpeg &middot; VideoToolbox</td>
+              </tr>
+              <tr>
+                <td>Rendering</td>
+                <td>CVDisplayLink &middot; Metal EDR (4K HDR10 / Dolby Vision)</td>
+              </tr>
+              <tr>
+                <td>Subtitles</td>
+                <td>libass &middot; ASS / SRT / PGS dual compositing &middot; Silero VAD &middot; AudioToolbox</td>
+              </tr>
+              <tr>
+                <td>License</td>
+                <td>GNU AGPL-3.0 + Commons Clause v1.0</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="download" class="band band-night">
+      <div class="container">
+        <div class="band-head" data-reveal>
+          <div>
+            <p class="micro-cap band-eyebrow">05 / DOWNLOAD</p>
+            <h2 class="display-lg">DOWNLOAD &amp; BUILD</h2>
+          </div>
+        </div>
+
+        <div class="deploy-cta-row" data-reveal>
+          <a class="btn-ghost" href="https://github.com/DonJone/Donby/releases" rel="noopener">
+            <span>GITHUB RELEASES (V2.1.21)</span>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M3 8h10M9 4l4 4-4 4" />
+            </svg>
+          </a>
+          <a class="link-on-dark caption" href="https://github.com/DonJone/Donby" rel="noopener">View Source on GitHub</a>
+        </div>
+
+        <div class="deploy-grid" data-reveal>
+          <div class="deploy-panel">
+            <h3>PRE-BUILT DMG</h3>
+            <p>Install the <code>arm64</code> or <code>x86_64</code> DMG into Applications. Clear Gatekeeper if prompted:</p>
+            <div class="cmd-block">
+              <div class="cmd-header">
+                <span class="cmd-label">GATEKEEPER</span>
+                <button class="copy-btn" type="button" data-copy-target="cmd-quarantine-en" data-label="COPY" data-copied-label="COPIED">COPY</button>
+              </div>
+              <pre><code id="cmd-quarantine-en">sudo xattr -rd com.apple.quarantine /Applications/Donby.app</code></pre>
+            </div>
+          </div>
+
+          <div class="deploy-panel">
+            <h3>BUILD FROM SOURCE</h3>
+            <p>Requires Xcode CLT, Rust, and Homebrew:</p>
+            <div class="cmd-block">
+              <div class="cmd-header">
+                <span class="cmd-label">ZSH</span>
+                <button class="copy-btn" type="button" data-copy-target="cmd-build-en" data-label="COPY" data-copied-label="COPIED">COPY</button>
+              </div>
+              <pre><code id="cmd-build-en">brew install ffmpeg libass
+git clone https://github.com/DonJone/Donby.git
+cd Donby &amp;&amp; ./build_app.sh</code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="band band-soft">
+      <div class="container">
+        <div class="band-head" data-reveal>
+          <div>
+            <p class="micro-cap band-eyebrow">06 / FAQ</p>
+            <h2 class="display-lg">FAQ</h2>
+          </div>
+        </div>
+
+        <div class="faq-list" data-reveal>
+          <details class="faq-item">
+            <summary>
+              <span class="faq-num">01</span>
+              <span>Which media sources are supported?</span>
+              <span class="faq-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="faq-answer">
+              <p>Emby, Jellyfin, UHDNow API (optional module), IPTV streams, and local macOS folders, with multi-server switching, offline cache, and progress sync.</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span class="faq-num">02</span>
+              <span>Which macOS versions and chips are supported?</span>
+              <span class="faq-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="faq-answer">
+              <p>macOS 13.0 or later. Native DMG builds ship for Apple Silicon (arm64) and Intel x64 / Hackintosh (x86_64) with architecture-checked in-app updates.</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span class="faq-num">03</span>
+              <span>What HDR and subtitle features are built in?</span>
+              <span class="faq-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="faq-answer">
+              <p>Metal EDR and VideoToolbox (with automatic software fallback) output 4K HDR10 and Dolby Vision. libass and PGS render bilingual subtitles with on-device Silero VAD timeline sync.</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span class="faq-num">04</span>
+              <span>How do I fix the Gatekeeper warning?</span>
+              <span class="faq-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="faq-answer">
+              <p>Community builds are not Apple-notarized. After moving Donby.app to Applications, run: <code>sudo xattr -rd com.apple.quarantine /Applications/Donby.app</code></p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <nav class="footer-nav" aria-label="Footer links">
+        <a href="https://github.com/DonJone/Donby" rel="noopener">GITHUB</a>
+        <a href="https://github.com/DonJone/Donby/releases" rel="noopener">RELEASES</a>
+        <a href="../llms.txt">LLMS.TXT</a>
+        <a href="../sitemap.xml">SITEMAP</a>
+        <a href="../" hreflang="zh-CN" lang="zh-CN">中文</a>
+      </nav>
+      <p class="footer-meta">
+        DONBY &copy; 2026 <a class="link-on-dark" href="https://github.com/DonJone" rel="noopener">DonJone</a> &middot; <a class="link-on-dark" href="https://github.com/DonJone/Donby/blob/main/LICENSE" rel="noopener">AGPL-3.0 + Commons Clause</a>
+      </p>
+    </div>
+  </footer>
+
+  <script src="../site.js" defer></script>
+</body>
+</html>
