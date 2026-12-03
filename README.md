@@ -1,0 +1,86 @@
+<p align="center">
+  <img src="docs/logo.png" width="84" alt="Donby" />
+</p>
+
+<h1 align="center">DONBY</h1>
+
+<p align="center">
+  macOS 原生 4K HDR 媒体播放器 — Emby / Jellyfin / IPTV / 本地影库
+</p>
+
+<p align="center">
+  <strong>简体中文</strong> | <a href="./README_EN.md">English</a>
+  &nbsp;&middot;&nbsp;
+  <a href="https://donjone.github.io/Donby/">官方网站</a>
+  &nbsp;&middot;&nbsp;
+  <a href="https://github.com/DonJone/Donby/releases">下载 DMG</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/DonJone/Donby/actions/workflows/build-dmg.yml"><img src="https://github.com/DonJone/Donby/actions/workflows/build-dmg.yml/badge.svg" alt="Build macOS DMG" /></a>
+  <a href="https://github.com/DonJone/Donby/releases"><img src="https://img.shields.io/github/v/release/DonJone/Donby?include_prereleases&style=flat-square&color=000000" alt="Release" /></a>
+  <img src="https://img.shields.io/badge/macOS-13%2B%20(arm64%20%7C%20x86__64)-1c1c1e?style=flat-square&logo=apple&logoColor=white" alt="macOS 13+ arm64 and x86_64" />
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0%20%2B%20Commons%20Clause-3a3a3f?style=flat-square" alt="License" /></a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/preview.webp" width="900" alt="Donby 媒体库首页" />
+</p>
+
+## 特性
+
+| 维度 | 说明 |
+| :--- | :--- |
+| **媒体源** | Emby、Jellyfin、UHDNow API（可选）、IPTV、本地文件夹，支持离线缓存与进度同步 |
+| **内核与流媒体** | 零依赖 Rust/C11 内核（`KernelRust` + `DonbyKernelC`）、HTTP/2 多路 Range 调度、APFS 稀疏缓存 |
+| **解码与渲染** | FFmpeg + VideoToolbox 硬解（自动软解回退），Metal EDR 直出 4K HDR10 与杜比视界 |
+| **字幕与音频** | `libass` + PGS 双语合成、本地 Silero VAD 时间轴自动对齐、AudioToolbox 多音轨切换 |
+| **原生体验** | SwiftUI + AppKit 120Hz 滚动、浅色/深色/极简黑白主题、触控板手势、架构校验自动更新 |
+
+<p align="center">
+  <img src="docs/screenshots/dual-subtitles.webp" width="900" alt="Donby 双语字幕渲染预览" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/detail.webp" width="900" alt="Donby 影视详情页" />
+</p>
+
+## 安装
+
+从 [GitHub Releases](https://github.com/DonJone/Donby/releases) 下载对应架构的 DMG（需 macOS 13.0+）：
+
+- **Apple Silicon**：`Donby-<version>-macOS-arm64.dmg`
+- **Intel Mac / x86_64 黑苹果**：`Donby-<version>-macOS-x86_64.dmg`
+
+将 `Donby.app` 拖入 `/Applications`。首次打开若遇 Gatekeeper 未公证提示，在终端执行：
+
+```bash
+sudo xattr -rd com.apple.quarantine /Applications/Donby.app
+```
+
+## 源码构建
+
+需要 macOS 13.0+、Xcode Command Line Tools、Rust（`cargo`）与 Homebrew：
+
+```bash
+xcode-select --install
+brew install ffmpeg libass
+git clone https://github.com/DonJone/Donby.git
+cd Donby && ./build_app.sh
+```
+
+开发调试与单元测试：
+
+```bash
+./scripts/dev.sh build
+./scripts/dev.sh test
+```
+
+## 致谢
+
+- [FFmpeg](https://ffmpeg.org/)、[libass](https://github.com/libass/libass)、[Silero VAD](https://github.com/snakers4/silero-vad)
+- 视觉与交互参考了 SenPlayer
+
+## License
+
+Copyright (c) 2026 [DonJone](https://github.com/DonJone). [GNU AGPL-3.0 + Commons Clause v1.0](./LICENSE).

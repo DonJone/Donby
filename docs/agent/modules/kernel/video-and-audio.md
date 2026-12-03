@@ -1,0 +1,27 @@
+# Kernel Sub-Module: Video, Audio, Clock, DoVi & VAD
+
+> Last synced: `v2.2.0`
+
+## 1. Module Responsibilities
+- `KernelRust/src/video.rs`: VideoToolbox failure callbacks (`is_vt_failed_thunk`, `on_sw_format_selected_thunk`), `fallback_video_to_software`, `video_decode_worker` (resolution-aware `max_video_frames` 3 for >=1440p / 5 for <=1080p, `AVDISCARD_NONREF` fast-forward accurate seek until `target - 0.18s`, batched codec lock, lock-free `last_decoded_pts_bits`), `acquire_frame` (`CVDisplayLink` presentation path: presents `force_present_next_frame` immediately after seek while holding the fresh frame until `audio_queue_started`, and signals `audio_rebuffer_requested` on `>= 14_400` underrun samples without calling `AudioQueueStop`/`Reset`), `extract_video_thumbnail`.
+- `KernelRust/src/audio.rs`: `AudioQueue` C trampolines (`aq_fill_only_trampoline`, `aq_callback_trampoline` guarded against seek/reset re-enqueue), serialized teardown helpers (`stop_reset_audio_queue` guarded by `audio_queue_started.swap(false)` + `audio_control::barrier` to reuse `AudioQueue` across seeks without `AQConverterThread` churn, `stop_dispose_audio_queue`), `get_audio_clock` (paused fast-path via `fallback_audio_clock_bits`), `get_master_clock`, `fill_audio_buffer`, `init_audio_queue` (invoked asynchronously at `audio_decode_worker` entry in parallel with demux/VT), `try_start_audio_queue_if_ready` (`rebuf == 0` remote preroll `12_000` warm / `24_000` cold via `compute_required_audio_preroll_samples`, `rebuf >= 1` gated on demux runway `demux_ahead >= 1.2 || a_pkts >= 24 || buffered >= solo_samples`, and `min_frames = 1` when `vq.last_frame.is_some()`), `start_audio_queue_with_buffered_data`, `handle_pending_audio_rebuffer` (offloaded AQ reset on `audio_decode_worker`), `audio_decode_worker` (reusable scratch buffers + 1024-sample PCM coalescer for TrueHD 7.1), and non-blocking playback controls (`play`, `pause`, `set_rate`, `set_volume`).
+- `KernelRust/src/audio_control.rs`: Per-player `"donby-aq-ctrl"` worker thread for asynchronous `AudioQueuePause`/`AudioQueueStart` dispatch off MainActor, seek `barrier()`, and teardown `shutdown()` synchronization.
+- `KernelRust/src/clock.rs`: Monotonic nanosecond helpers (`steady_now_ns`, `elapsed_since_ns`), `pub(crate)` `ClockState` atomics, and smoothed `SpeedTracker`.
+- `KernelRust/src/dovi.rs`: `check_dovi_rpu_or_el` (HEVC NAL 62/63 scanner used by `demux.rs`); `check_dovi_fel` and `pq_norm_to_nits` are `#[cfg(test)]` only (runtime DoVi RPU parsing and PQ EOTF run inside `Sources/DonbyKernelC/dk_ffi_video.c`).
+- `KernelRust/src/vad.rs`: `VadAudioRing` (60s @ 16kHz mono 3:1 center-weighted decimator fed by `audio_decode_worker`).
+- `Sources/DonbyKernelC/dk_ffi_video.c`: VideoToolbox hwaccel callbacks, `IOSurface`-backed `CVPixelBufferPool` + `SwsContext` software fallback, HDR10/HLG & Dolby Vision P5/P8 RPU `DKGpuColorUniforms` builder, and thumbnail extraction.
+- `Sources/DonbyKernelC/dk_ffi_audio.c`: FFmpeg audio decoder, `SwrContext` 48kHz stereo float resampler + 5.1 downmix + center-weighted VAD mono tap, and `AudioQueue` C trampoline & playback/clock wrappers (lazy `EnableTimePitch` enabled only when `rate != 1.0`, skipping redundant `AudioQueuePrime` on uncompressed Linear PCM at 1.0x, `dk_shim_aq_stop_reset` using `AudioQueuePause` + `AudioQueueReset` to reuse `AudioQueue`/`AQConverterThread` across seeks).
+
+## 2. Critical Threading & Sync Invariants
+1. **CVDisplayLink Thread Purity (`acquire_frame`)**:
+   - Only acquire leaf `video_queue_mtx`, check `audio_queue_starting` non-blockingly, and nudge `audio_decode_cv.notify_one()`.
+   - NEVER call `try_start_audio_queue_if_ready`, `AudioQueuePrime`, or `AudioQueueStart` inside `acquire_frame`.
+2. **`audio_queue_starting` Serialization**:
+   - `start_audio_queue_with_buffered_data` guards `AudioQueuePrime` + `AudioQueueStart` with `AudioStartingGuard` (`audio_queue_starting`) and rechecks `state == Playing && !is_seeking()` after prime.
+   - `stop_reset_audio_queue` and `stop_dispose_audio_queue` spin-wait `audio_queue_starting` before calling `dk_shim_aq_stop_reset` / `dk_shim_aq_stop_dispose`.
+3. **Audio EOF Mutex Release**:
+   - `audio_decode_worker` explicitly calls `drop(ac)` (releasing `audio_codec_mtx`) on audio EOF before invoking `start_audio_queue_with_buffered_data()`.
+4. **Master Clock Handoff**:
+   - Driven by `AudioQueue` hardware sample time once calibrated; falls back seamlessly to monotonic system clock when silent, HAL-disabled, or at audio EOF.
+5. **Underrun & Rebuffer**:
+   - Continuous silence underrun detection (`>= 14_400` samples / 300ms) runs above `video_queue.is_empty()` in `acquire_frame` and sets `audio_rebuffer_requested` + wakes `audio_decode_cv` (`handle_pending_audio_rebuffer` runs `stop_reset_audio_queue` on `audio_decode_worker`, never on `CVDisplayLink`).
