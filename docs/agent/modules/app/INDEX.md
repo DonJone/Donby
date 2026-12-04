@@ -1,10 +1,10 @@
 # Module Map: Main App State, Views & Native UI (`Sources/DonbyApp/`)
 
-> Last synced: `v2.2.4`. Load this index for non-player `DonbyApp` tasks, then load ONLY the relevant sub-doc below.
+> Last synced: `v2.2.5`. Load this index for non-player `DonbyApp` tasks, then load ONLY the relevant sub-doc below.
 > For player surface/HUD/engine/subtitles (`Sources/DonbyApp/Player/*`), load [modules/player/INDEX.md](../player/INDEX.md).
 > For optional UHDNow UI (`Sources/DonbyApp/Modules/UHD/*`), load [modules/uhd-module.md](../uhd-module.md).
 
-## 1. Sub-Doc Routing (50 files across 5 domains)
+## 1. Sub-Doc Routing (51 files across 5 domains)
 
 | If your task involves... | Read Next | Source Files |
 | :--- | :--- | :--- |
@@ -12,7 +12,7 @@
 | Emby home shelves, carousel swipe, category library grid, `DetailView` `#03` hero strip, series collections & seasons/episodes | [home-and-detail.md](home-and-detail.md) | `EmbyMainView.swift`, `MainCarouselView.swift`, `Views/MLibListView.swift`, `DetailView*.swift` (5) |
 | 120Hz AppKit `NSCollectionView`/`CALayer` cards, offscreen text/badge caches, artwork & metadata cache, prewarmer & loaders | [native-collection-and-artwork.md](native-collection-and-artwork.md) | `Components/Native*.swift` (6), `ArtworkCacheEngine.swift`, `ArtworkDownloadManager.swift`, `HomeArtworkPrewarmer.swift`, `ImageMetadataCacheCoordinator.swift`, `MediaArtworkViews.swift`, `HeroTopEdgeBackdrop.swift`, `MediaCards.swift` |
 | Liquid Glass surfaces, detached-hover menus, non-blue theme form controls, brand marks, rating badges & toolbar icons | [design-system.md](design-system.md) | `Components/LiquidGlassSystem.swift`, `DonbyThemeControls.swift`, `BrandMarks.swift`, `RatingBadgesStripView.swift`, `ToolbarIconsAndControls.swift` |
-| Server list/config/line picker, Files browser, Settings & updater, Downloads, Search, Series Collections, IPTV, Watch Records | [feature-views.md](feature-views.md) | `ServerViews.swift`, `ServerConfigSheet.swift`, `Views/{FilesModuleView*,SettingsView*,DownloadsView*,DownloadRowCards,GlobalSearchView*,PersonDetailSheet,SeriesCollectionDetailView,IPTVModuleView,RecordsView}.swift` |
+| Server list/config/line picker, Files browser, Settings & updater, Downloads, Search, Series Collections, IPTV, Watch Records | [feature-views.md](feature-views.md) | `ServerViews.swift`, `ServerConfigSheet.swift`, `Views/{FilesModuleView*,SettingsView*,DownloadsView*,DownloadRowCards,GlobalSearchView*,PersonDetailSheet,SeriesCollectionDetailView*,IPTVModuleView,RecordsView}.swift` |
 
 ## 2. Cross-Cutting App Invariants
 1. **Extension Isolation Firewall**: Core `DonbyApp` files contain **zero** direct `DonbyUHDModule` imports; `DonbyAppExtensionCenter.installCompiledExtensionsIfNeeded()` in `Extensions/DonbyAppExtension.swift` is the single compile-time bootstrap seam (`#if canImport(DonbyUHDModule) && !DONBY_PURE_BUILD`).
