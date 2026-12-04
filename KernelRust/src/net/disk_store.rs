@@ -381,6 +381,19 @@ impl DKChunkStore {
         self.commit_slab_page_inner(index, page, len, cache_in_l1, store_cap);
     }
 
+    #[inline]
+    fn should_cap_unpinned_disk_locked(st: &StoreMetaState, index: i32) -> bool {
+        if st.pinned || index <= 3 || st.get_bit(index) {
+            return false;
+        }
+        let total_chunks = Self::calc_total_chunks(st.total_size, st.chunk_size);
+        if total_chunks > 0 && index >= total_chunks.saturating_sub(2) {
+            return false;
+        }
+        let budget = crate::net::unpinned_disk_budget_bytes();
+        budget > 0 && ((st.completed_count as i64).saturating_add(1)).saturating_mul(st.chunk_size as i64) > budget
+    }
+
     fn commit_slab_page_inner(
         self: &Arc<Self>,
         index: i32,
@@ -389,33 +402,30 @@ impl DKChunkStore {
         cache_in_l1: bool,
         store_cap: usize,
     ) {
-        let need_disk = {
+        let (raw_persist, cap_disk) = {
             let Ok(st) = self.meta_mtx.lock() else {
-                if let Ok(mut pool) = global_slab_pool().lock() {
-                    pool.recycle_page(page);
-                }
+                if let Ok(mut pool) = global_slab_pool().lock() { pool.recycle_page(page); }
                 return;
             };
             if st.removed_tombstone {
-                if let Ok(mut pool) = global_slab_pool().lock() {
-                    pool.recycle_page(page);
-                }
+                if let Ok(mut pool) = global_slab_pool().lock() { pool.recycle_page(page); }
                 return;
             }
-            (st.persist_disk || st.pinned) && !st.closed_for_disk
+            let raw = (st.persist_disk || st.pinned) && !st.closed_for_disk;
+            (raw, raw && Self::should_cap_unpinned_disk_locked(&st, index))
         };
-        if cache_in_l1 && !need_disk {
-            if let Ok(mut pool) = global_slab_pool().lock() {
-                pool.insert_slab(self.store_id, index, page, len, store_cap);
-            }
-            self.mark_completed_only(index, len);
+        if cache_in_l1 && (!raw_persist || cap_disk) {
+            if let Ok(mut pool) = global_slab_pool().lock() { pool.insert_slab(self.store_id, index, page, len, store_cap); }
+            if !raw_persist { self.mark_completed_only(index, len); }
+            return;
+        }
+        if !cache_in_l1 && cap_disk {
+            if let Ok(mut pool) = global_slab_pool().lock() { pool.recycle_page(page); }
             return;
         }
         if cache_in_l1 {
             let bytes = &page.as_slice()[..len.min(SLAB_PAGE_CAPACITY)];
-            if let Ok(mut pool) = global_slab_pool().lock() {
-                pool.insert_bytes(self.store_id, index, bytes, store_cap);
-            }
+            if let Ok(mut pool) = global_slab_pool().lock() { pool.insert_bytes(self.store_id, index, bytes, store_cap); }
         }
         self.write_pending_data(index, Arc::new(PendingWriteData::Slab(page, len)), false);
     }
@@ -451,9 +461,10 @@ impl DKChunkStore {
                 }
             }
             let raw_persist = (st.persist_disk || st.pinned) && !st.closed_for_disk;
+            let cap_unpinned_disk = raw_persist && Self::should_cap_unpinned_disk_locked(&st, index);
             let skip_unpinned_spill =
                 raw_persist && !st.pinned && st.pending_disk.len() >= MAX_PENDING_DISK_CHUNKS;
-            let persist = raw_persist && !skip_unpinned_spill;
+            let persist = raw_persist && !skip_unpinned_spill && !cap_unpinned_disk;
             if persist {
                 st.set_bit(index);
                 st.pending_disk.insert(index, Arc::clone(&pending));

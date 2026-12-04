@@ -562,6 +562,14 @@ public struct SettingsView: View {
                         default: return "\(mb) MB"
                         }
                     }
+                    .onChange(of: appState.turboDiskCacheMB) { newLimitMB in
+                        let bytes = Int64(max(128, newLimitMB)) * 1024 * 1024
+                        DonbyTurboCacheEngine.shared.setDiskBudget(maxDiskBytes: bytes, sweepNow: true)
+                        Task {
+                            try? await Task.sleep(nanoseconds: 400_000_000)
+                            cacheRefreshToken &+= 1
+                        }
+                    }
                 }
 
                 Toggle("进入详情页自动预加载", isOn: $appState.detailPreloadEnabled)

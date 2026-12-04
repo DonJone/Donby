@@ -1,5 +1,6 @@
 import Foundation
 import DonbyCore
+import DonbyKernelC
 
 // MARK: - Task C & D: Global Turbo Cache Engine & Disk LRU Manager
 
@@ -71,6 +72,46 @@ public final class DonbyTurboCacheEngine: @unchecked Sendable {
     var activeMicroStageKey: String?
     private var activeForegroundArtworkCount: Int = 0
     private var lastForegroundArtworkEndedUptime: TimeInterval = 0
+    private var configuredDiskBudgetBytes: Int64 = 2 * 1024 * 1024 * 1024
+    private var lastBudgetSweepUptime: TimeInterval = 0
+    private var isBudgetSweepInFlight: Bool = false
+
+    /// Updates the global unpinned disk cache budget (both Rust per-store write cap and Swift LRU sweep).
+    public func setDiskBudget(maxDiskBytes: Int64, sweepNow: Bool = true) {
+        let clamped = max(128 * 1024 * 1024, maxDiskBytes)
+        lock.lock()
+        configuredDiskBudgetBytes = clamped
+        lock.unlock()
+        dk_net_set_unpinned_disk_budget_bytes(clamped)
+        if sweepNow {
+            scheduleDiskBudgetSweep(minIntervalSeconds: 0)
+        }
+    }
+
+    private func finishBudgetSweep() {
+        lock.lock()
+        isBudgetSweepInFlight = false
+        lock.unlock()
+    }
+
+    /// Triggers an asynchronous throttled LRU disk budget sweep on a `.utility` background task.
+    public func scheduleDiskBudgetSweep(minIntervalSeconds: TimeInterval = 15.0) {
+        let now = ProcessInfo.processInfo.systemUptime
+        lock.lock()
+        if isBudgetSweepInFlight || (minIntervalSeconds > 0 && (now - lastBudgetSweepUptime) < minIntervalSeconds) {
+            lock.unlock()
+            return
+        }
+        isBudgetSweepInFlight = true
+        lastBudgetSweepUptime = now
+        let budget = configuredDiskBudgetBytes
+        lock.unlock()
+
+        Task.detached(priority: .utility) { [self] in
+            defer { self.finishBudgetSweep() }
+            self.enforceDiskBudget(maxDiskBytes: budget)
+        }
+    }
 
     /// Marks the start of a visible foreground poster/avatar/backdrop download so background media preloading yields.
     public func beginForegroundArtworkActivity() {
@@ -168,6 +209,11 @@ public final class DonbyTurboCacheEngine: @unchecked Sendable {
             persistDisk: persistDisk
         )
         activeStores[assetKey] = created
+        if persistDisk {
+            DispatchQueue.global(qos: .utility).async { [self] in
+                self.scheduleDiskBudgetSweep(minIntervalSeconds: 20.0)
+            }
+        }
         return created
     }
 
@@ -239,20 +285,42 @@ public final class DonbyTurboCacheEngine: @unchecked Sendable {
         return try? decoder.decode(ChunkStoreMeta.self, from: d)
     }
 
-    private static func physicalOrCachedBytes(for dataURL: URL, meta: ChunkStoreMeta?) -> Int64 {
+    /// Returns actual physical disk bytes allocated for all regular files inside a cache asset directory.
+    /// Uses APFS allocated block size (`totalFileAllocatedSize` / `fileAllocatedSize`) so sparse `media.bin`
+    /// files and Rust `chunks.bitmap` writes are always accounted accurately (matching `du`).
+    internal static func directoryPhysicalBytes(at dir: URL) -> Int64 {
         let fm = FileManager.default
-        let hasMediaBin = fm.fileExists(atPath: dataURL.path)
-        let chunksDir = dataURL.deletingLastPathComponent().appendingPathComponent("chunks", isDirectory: true)
-        let hasSpillChunks = fm.fileExists(atPath: chunksDir.path)
-        guard hasMediaBin || hasSpillChunks else {
+        guard let enumerator = fm.enumerator(
+            at: dir,
+            includingPropertiesForKeys: [.isRegularFileKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .fileSizeKey],
+            options: []
+        ) else {
             return 0
+        }
+        var total: Int64 = 0
+        for case let fileURL as URL in enumerator {
+            guard let vals = try? fileURL.resourceValues(
+                forKeys: [.isRegularFileKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .fileSizeKey]
+            ), vals.isRegularFile == true else {
+                continue
+            }
+            if let alloc = vals.totalFileAllocatedSize ?? vals.fileAllocatedSize {
+                total += Int64(max(0, alloc))
+            } else if let logical = vals.fileSize {
+                total += Int64(max(0, logical))
+            }
+        }
+        return total
+    }
+
+    private static func physicalOrCachedBytes(for dataURL: URL, meta: ChunkStoreMeta?) -> Int64 {
+        let dir = dataURL.deletingLastPathComponent()
+        let physical = directoryPhysicalBytes(at: dir)
+        if physical > 0 {
+            return physical
         }
         if let meta, !meta.completedChunks.isEmpty {
             return meta.cachedBytes
-        }
-        if let vals = try? dataURL.resourceValues(forKeys: [.totalFileAllocatedSizeKey, .fileAllocatedSizeKey]),
-           let alloc = vals.totalFileAllocatedSize ?? vals.fileAllocatedSize, alloc > 0 {
-            return Int64(alloc)
         }
         return 0
     }
@@ -312,24 +380,78 @@ public final class DonbyTurboCacheEngine: @unchecked Sendable {
         }.value
     }
 
-    /// LRU sweeps unpinned cache directories to keep unpinned disk usage within `maxDiskBytes`.
+    /// Reconciles `pinned=true` cache directories against the set of asset keys still legitimately owned by
+    /// `DonbyDownloadManager`. Any orphan `pinned=true` directory (e.g. left behind after crash, queue reset,
+    /// or post-materialization copy) is unpinned if actively read or deleted immediately to reclaim disk space.
+    @discardableResult
+    public func reconcileOrphanPinnedAssets(validPinnedAssetKeys: Set<String>) -> (removedCount: Int, freedBytes: Int64) {
+        let decoder = JSONDecoder()
+        var removedCount = 0
+        var freedBytes: Int64 = 0
+
+        for dir in cacheAssetDirectories() {
+            let key = dir.lastPathComponent
+            if validPinnedAssetKeys.contains(key) { continue }
+
+            lock.lock()
+            let activeStore = activeStores[key]
+            lock.unlock()
+
+            let isPinned = activeStore?.currentMeta().pinned ?? (loadMeta(in: dir, using: decoder)?.pinned == true)
+            guard isPinned else { continue }
+
+            if let activeStore, activeStore.activeReaderCount > 0 {
+                activeStore.setPinned(false)
+                continue
+            }
+
+            let bytes = Self.directoryPhysicalBytes(at: dir)
+            removeAsset(assetKey: key, forceIncludePinned: true)
+            removedCount += 1
+            freedBytes += bytes
+        }
+
+        return (removedCount, freedBytes)
+    }
+
+    /// LRU sweeps unpinned (and corrupt/metadata-less) cache directories to keep unpinned physical disk usage
+    /// within `maxDiskBytes`. Active playback stores with live readers are never deleted mid-playback.
     public func enforceDiskBudget(maxDiskBytes: Int64) {
         let clampedBudget = max(128 * 1024 * 1024, maxDiskBytes)
+        lock.lock()
+        configuredDiskBudgetBytes = clampedBudget
+        lock.unlock()
+        dk_net_set_unpinned_disk_budget_bytes(clampedBudget)
+
         let decoder = JSONDecoder()
-        var unpinnedEntries: [(key: String, lastAccess: Date, size: Int64)] = []
+        var unpinnedEntries: [(key: String, lastAccess: Date, size: Int64, hasActiveReaders: Bool)] = []
         var totalUnpinned: Int64 = 0
 
         for dir in cacheAssetDirectories() {
-            guard let m = loadMeta(in: dir, using: decoder), !m.pinned else { continue }
-            let sz = Self.physicalOrCachedBytes(for: dir.appendingPathComponent("media.bin"), meta: m)
+            let key = dir.lastPathComponent
+            let meta = loadMeta(in: dir, using: decoder)
+            if meta?.pinned == true { continue }
+
+            lock.lock()
+            let activeStore = activeStores[key]
+            lock.unlock()
+            if activeStore?.currentMeta().pinned == true { continue }
+
+            let sz = Self.directoryPhysicalBytes(at: dir)
+            let fallbackDate = (try? dir.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+                ?? Date.distantPast
+            let lastAccess = meta?.lastAccess ?? fallbackDate
+            let hasReaders = (activeStore?.activeReaderCount ?? 0) > 0
+
             totalUnpinned += sz
-            unpinnedEntries.append((key: m.assetKey, lastAccess: m.lastAccess, size: sz))
+            unpinnedEntries.append((key: meta?.assetKey ?? key, lastAccess: lastAccess, size: sz, hasActiveReaders: hasReaders))
         }
 
         guard totalUnpinned > clampedBudget else { return }
         unpinnedEntries.sort { $0.lastAccess < $1.lastAccess }
         for entry in unpinnedEntries {
             if totalUnpinned <= clampedBudget { break }
+            if entry.hasActiveReaders { continue }
             removeAsset(assetKey: entry.key, forceIncludePinned: false)
             totalUnpinned -= entry.size
         }

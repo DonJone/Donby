@@ -5,7 +5,9 @@ use crate::abi::{
 use crate::net::avio_bridge::{DKDownloadAssembler, DKStreamBridge};
 use crate::net::disk_store::DKChunkStore;
 use crate::net::slab::global_slab_pool;
-use crate::net::{current_companion_rate_limit_bps, update_playback_companion_state};
+use crate::net::{
+    current_companion_rate_limit_bps, set_unpinned_disk_budget_bytes, update_playback_companion_state,
+};
 use crate::{live_players, DKPlayer};
 use std::ffi::{c_char, c_void, CStr};
 use std::path::Path;
@@ -24,6 +26,11 @@ pub unsafe extern "C" fn dk_net_set_memory_budget_bytes(max_bytes: i64) {
     if let Ok(mut pool) = global_slab_pool().lock() {
         pool.set_budget_bytes(max_bytes as usize);
     }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dk_net_set_unpinned_disk_budget_bytes(max_bytes: i64) {
+    set_unpinned_disk_budget_bytes(max_bytes);
 }
 
 #[no_mangle]

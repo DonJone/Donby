@@ -506,8 +506,19 @@ public final class AppState: ObservableObject {
 
         let maxCacheBytes = Int64(max(128, turboDiskCacheMB)) * 1024 * 1024
         let imageMetaLimitMB = self.imageMetadataCacheLimitMB
+        let validPinnedAssetKeys = DonbyDownloadManager.shared.activePinnedCacheAssetKeys()
+        DonbyTurboCacheEngine.shared.setDiskBudget(maxDiskBytes: maxCacheBytes, sweepNow: false)
         Task.detached(priority: .utility) {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
+            let reconciled = DonbyTurboCacheEngine.shared.reconcileOrphanPinnedAssets(validPinnedAssetKeys: validPinnedAssetKeys)
+            if reconciled.removedCount > 0 {
+                let freedMB = Double(reconciled.freedBytes) / 1_048_576.0
+                DonbyLogger.shared.log(
+                    String(format: "启动对账清理 %d 个孤儿离线缓存目录，释放 %.1f MB", reconciled.removedCount, freedMB),
+                    level: .info,
+                    subsystem: "Cache"
+                )
+            }
             DonbyTurboCacheEngine.shared.enforceDiskBudget(maxDiskBytes: maxCacheBytes)
             ImageMetadataCacheCoordinator.shared.updateDiskLimitMB(imageMetaLimitMB)
         }

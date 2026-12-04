@@ -210,6 +210,7 @@ typedef struct DKDownloadAssembler DKDownloadAssembler;
 // Call once on the main thread during early app startup before spawning worker threads.
 bool          dk_net_init_tls_ca(void);
 void          dk_net_set_memory_budget_bytes(int64_t max_bytes);
+void          dk_net_set_unpinned_disk_budget_bytes(int64_t max_bytes);
 void          dk_net_update_playback_companion_state(
     int32_t active_count_delta,
     int32_t lead_cached_chunks,
