@@ -297,11 +297,12 @@ extension DetailView {
         defer { isLoadingDetails = false }
 
         let initialSig = detailCompletedDownloadSignature
-        async let snapshotTask = fetchOfflineAndCacheSnapshots()
+        let snapshotTask = Task { await fetchOfflineAndCacheSnapshots() }
+        defer { snapshotTask.cancel() }
 
         let precheckServer = effectiveDetailServer
         if precheckServer == nil || precheckServer?.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true {
-            let (localGroup, assets) = await snapshotTask
+            let (localGroup, assets) = await snapshotTask.value
             guard !Task.isCancelled else { return }
             self.cachedOfflineGroup = localGroup
             self.cachedUnpinnedAssets = assets
@@ -319,8 +320,11 @@ extension DetailView {
         let targetSeriesId: String? = initialItem.isSeries ? initialItem.id : (initialItem.isEpisode ? initialItem.seriesId : nil)
 
         if let ext = DonbyAppExtensionCenter.shared.plugin, ext.isActive(for: server) {
-            async let extPayloadTask = ext.loadDetailPayload(server: server, initialItem: initialItem, targetSeriesId: targetSeriesId)
-            let (localGroup, assets) = await snapshotTask
+            let extPayloadTask = Task {
+                await ext.loadDetailPayload(server: server, initialItem: initialItem, targetSeriesId: targetSeriesId)
+            }
+            defer { extPayloadTask.cancel() }
+            let (localGroup, assets) = await snapshotTask.value
             guard !Task.isCancelled else { return }
             self.cachedOfflineGroup = localGroup
             self.cachedUnpinnedAssets = assets
@@ -329,7 +333,7 @@ extension DetailView {
                 applyOfflineGroupHydration(localGroup)
             }
 
-            let payload = await extPayloadTask
+            let payload = await extPayloadTask.value
             guard !Task.isCancelled else { return }
             if let enriched = payload.enrichedItem {
                 self.item = enriched
@@ -370,21 +374,25 @@ extension DetailView {
             initialItem.id
         }
 
-        async let detailResultTask: Result<EmbyItem, Error> = {
+        let detailResultTask = Task<Result<EmbyItem, Error>, Never> {
             do {
                 return .success(try await EmbyClient.shared.fetchItemDetail(server: server, itemId: detailFetchId))
             } catch {
                 return .failure(error)
             }
-        }()
-        async let seasonsResultTask: Result<[EmbyItem], Error>? = {
+        }
+        let seasonsResultTask = Task<Result<[EmbyItem], Error>?, Never> {
             guard let sid = targetSeriesId, !sid.isEmpty else { return nil }
             do {
                 return .success(try await EmbyClient.shared.fetchSeasons(server: server, seriesId: sid))
             } catch {
                 return .failure(error)
             }
-        }()
+        }
+        defer {
+            detailResultTask.cancel()
+            seasonsResultTask.cancel()
+        }
 
         // Launch similar items in an independent branch so it never blocks or causes 4-wave vertical jumps
         activeSimilarTask?.cancel()
@@ -396,7 +404,7 @@ extension DetailView {
             }
         }
 
-        let (localGroup, assets) = await snapshotTask
+        let (localGroup, assets) = await snapshotTask.value
         guard !Task.isCancelled else { return }
         self.cachedOfflineGroup = localGroup
         self.cachedUnpinnedAssets = assets
@@ -406,7 +414,7 @@ extension DetailView {
         }
 
         var detailError: Error? = nil
-        switch await detailResultTask {
+        switch await detailResultTask.value {
         case .success(let detailed):
             guard !Task.isCancelled else { return }
             if detailed.isEpisode, let sid = detailed.seriesId, !sid.isEmpty {
@@ -449,7 +457,7 @@ extension DetailView {
 
         var preloadedSeasons: [EmbyItem]? = nil
         var seasonsError: Error? = nil
-        if let sRes = await seasonsResultTask {
+        if let sRes = await seasonsResultTask.value {
             switch sRes {
             case .success(let s):
                 preloadedSeasons = s
