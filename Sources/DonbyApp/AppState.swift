@@ -23,6 +23,13 @@ public final class AppState: ObservableObject {
     public static weak var sharedInstance: AppState?
 
     @Published public var selectedTab: MainNavigationTab = .servers
+    @Published public var sidebarTabOrder: [MainNavigationTab] = MainNavigationTab.allCases
+    @Published public var pinnedSidebarTabs: Set<MainNavigationTab> = []
+    public var orderedSidebarTabs: [MainNavigationTab] { sidebarTabOrder }
+    public func isSidebarTabPinned(_ tab: MainNavigationTab) -> Bool { pinnedSidebarTabs.contains(tab) }
+    public var hasCustomSidebarTabLayout: Bool {
+        SidebarOrderingPolicy.hasCustomSidebarTabLayout(order: sidebarTabOrder, pinned: pinnedSidebarTabs)
+    }
     @Published public var openedServerId: UUID? = nil {
         didSet {
             if !isLoadingFromDisk && openedServerId != nil {
@@ -83,7 +90,9 @@ public final class AppState: ObservableObject {
     @Published public var servers: [EmbyServerConfig] = [] {
         didSet {
             if !isLoadingFromDisk {
-                scheduleSaveServersToDisk()
+                if !isSuppressingServerDiskSave {
+                    scheduleSaveServersToDisk()
+                }
                 refreshCachedHomeShelvesIfNeeded()
             }
         }
@@ -106,6 +115,7 @@ public final class AppState: ObservableObject {
     var homeShelvesComputeTask: Task<Void, Never>? = nil
     var isBatchUpdatingHomeShelves: Bool = false
     var isSuppressingHomeShelfRefresh: Bool = false
+    var isSuppressingServerDiskSave: Bool = false
     var playbackStartGeneration: UInt64 = 0
     var pendingPlaybackKey: String? = nil
     var pendingPlaybackTimestamp: TimeInterval = 0
@@ -466,6 +476,9 @@ public final class AppState: ObservableObject {
         isLoadingFromDisk = true
         loadServersFromDisk()
         loadLocalFoldersFromDisk()
+        let tabLayout = SidebarOrderingPolicy.loadSidebarTabLayout()
+        self.sidebarTabOrder = tabLayout.order
+        self.pinnedSidebarTabs = tabLayout.pinned
         if let subData = UserDefaults.standard.data(forKey: "donby.subtitleStyle.v1"),
            var decodedStyle = try? jsonDecoder.decode(SubtitleStyleConfiguration.self, from: subData) {
             decodedStyle.primaryDelaySeconds = 0
@@ -630,7 +643,7 @@ public final class AppState: ObservableObject {
                 }
             }
         }
-        self.servers = migrated
+        self.servers = SidebarOrderingPolicy.normalizedServers(migrated)
         if needsMigration || didMigratePlaceholder {
             flushServersToDiskSync()
             if needsMigration {
@@ -641,6 +654,17 @@ public final class AppState: ObservableObject {
 
     private func saveServersToDisk() {
         scheduleSaveServersToDisk()
+    }
+
+    func commitServerOrderToDisk() {
+        scheduleSaveServersToDisk()
+    }
+
+    func performWithoutServerDiskSave(_ body: () -> Void) {
+        let wasSuppressing = isSuppressingServerDiskSave
+        isSuppressingServerDiskSave = true
+        defer { isSuppressingServerDiskSave = wasSuppressing }
+        body()
     }
 
     private func scheduleSaveServersToDisk() {

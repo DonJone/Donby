@@ -1,6 +1,6 @@
 # App Sub-Map: Home, Carousel, Library Grid & DetailView
 
-> Last synced: `v2.2.4`
+> Last synced: `v2.2.6`
 > Parent: [app/INDEX.md](INDEX.md). Covers 8 files: `EmbyMainView.swift`, `MainCarouselView.swift`, `Views/MLibListView.swift`, and `DetailView.swift` + 4 extensions.
 
 ## 1. File Inventory & Responsibilities
@@ -11,7 +11,7 @@
 - `Sources/DonbyApp/DetailView+HeroAndActions.swift` — `heroHeaderSection` (unfiltered 3840px backdrop without `.saturation`/`.contrast`, reserved `ClearLogoHeaderView` and `HeroRatingBadgesRow` heights), play/resume/download/favorite/played/version/audio/subtitle action controls (forwarding `serverOverride: effectiveDetailServer`, showing `"自动选择"` when not explicitly disabled, syncing streams before `playHighestSpecification`, and only forwarding `selectedSubtitleIndex` when `didUserSelectSubtitle`), `effectivePlayButtonStartSeconds`.
 - `Sources/DonbyApp/DetailView+SeasonsAndEpisodes.swift` — Season selector strip (`triggerSeasonLoad`), episode loading skeleton / error state, pre-indexed `buildEpisodeStatusMap` + `episodeCardItem` (deferred `FileManager.fileExists` in `.contextMenu` action closure), cast/credits strip (clickable across all servers opening native `appState.openPerson`, passing `fallbackServers: appState.loggedInServers` to `PersonAvatarView`), similar/recommended shelves.
 - `Sources/DonbyApp/DetailView+DataLoading.swift` — Parallel offline/cache snapshot scan (`fetchOfflineAndCacheSnapshots`, deduplicated via `lastScannedDownloadSignature`) + remote `loadFullDetailData` (independent `activeSimilarTask` branch, explicit `detailLoadError`, recording loaded `people` into `PersonAvatarIndex`), generation-guarded `loadEpisodesForSeason`, `preferredFocusEpisodeId`, `fetchMergedEpisodesForSeason` (inheriting parent `item.originalTitle` via `withOriginalTitleFallback`), `stageHoveredOrFocusedEpisode`, and `hasHydratedDetail`-gated, foreground-artwork-drained `runDetailPrewarmAndPreload`.
-- `Sources/DonbyApp/DetailView+Collections.swift` — Non-blocking `loadSeriesCollectionIfNeeded()` calling `TMDBCollectionService.shared.resolveCollectionForItem(...)` and rendering the `"所属系列"` horizontal shelf (`seriesCollectionSection`) with current-item accent highlight, cross-server badges, uncollected TMDB dimmed cards, and `"查看全部"` navigation into `SeriesCollectionDetailView`.
+- `Sources/DonbyApp/DetailView+Collections.swift` — Non-blocking `loadSeriesCollectionIfNeeded()` calling `TMDBCollectionService.shared.resolveCollectionForItem(...)` and rendering the cleaned `collection.displayName` horizontal shelf (`seriesCollectionSection`) with current-item accent highlight, cross-server badges, uncollected TMDB dimmed cards (`"未收录"` pill at bottom-right), and `"查看全部"` navigation into `SeriesCollectionDetailView`.
 
 ## 2. Critical Invariants (DO NOT BREAK)
 1. **DetailView `#03` Static Top-Edge Strip, Zero Zoom/Blur & Scrollbar Hygiene (`v1.4.24–v1.4.31`)**:

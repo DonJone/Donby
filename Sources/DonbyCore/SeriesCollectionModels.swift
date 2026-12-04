@@ -98,6 +98,24 @@ public struct SeriesCollectionInfo: Codable, Identifiable, Hashable, Sendable {
     public var playedCount: Int { parts.filter(\.isPlayed).count }
     public var progressFraction: Double { totalCount > 0 ? Double(playedCount) / Double(totalCount) : 0 }
 
+    public var displayName: String {
+        Self.cleanedCollectionName(name)
+    }
+
+    public static func cleanedCollectionName(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "" }
+        let pattern = #"\s*[（(]\s*系列\s*[）)]"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: []) else {
+            return trimmed
+        }
+        let range = NSRange(trimmed.startIndex..., in: trimmed)
+        let stripped = regex
+            .stringByReplacingMatches(in: trimmed, options: [], range: range, withTemplate: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return stripped.isEmpty ? trimmed : stripped
+    }
+
     public var nextPlayablePart: SeriesCollectionPart? {
         parts.first(where: { $0.isAvailable && !$0.isPlayed }) ?? parts.first(where: \.isAvailable)
     }

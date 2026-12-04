@@ -322,6 +322,16 @@ struct SeriesCollectionTests {
         #expect(synthetic.serverId == srvId.uuidString)
         #expect(synthetic.uhdPosterURL == "https://image.tmdb.org/t/p/w500/poster.jpg")
         #expect(synthetic.uhdBackdropURL == "https://image.tmdb.org/t/p/w1280/bg.jpg")
+
+        #expect(SeriesCollectionInfo.cleanedCollectionName("指环王（系列）") == "指环王")
+        #expect(SeriesCollectionInfo.cleanedCollectionName("指环王 (系列)") == "指环王")
+        #expect(SeriesCollectionInfo.cleanedCollectionName("指环王(系列)") == "指环王")
+        #expect(SeriesCollectionInfo.cleanedCollectionName("指环王 （系列） ") == "指环王")
+        #expect(SeriesCollectionInfo.cleanedCollectionName("The Lord of the Rings Collection") == "The Lord of the Rings Collection")
+        #expect(SeriesCollectionInfo.cleanedCollectionName("（系列）") == "（系列）")
+        #expect(SeriesCollectionInfo.cleanedCollectionName("   ") == "")
+        let cnCollection = SeriesCollectionInfo(id: "tmdb:119", source: .tmdbCollection, name: "指环王（系列）", parts: [])
+        #expect(cnCollection.displayName == "指环王")
     }
 
     // MARK: 4. TMDBPublicConfig

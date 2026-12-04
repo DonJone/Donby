@@ -296,9 +296,19 @@ public struct ServerCardView: View {
 
                         Spacer()
 
-                        if appState.displayServerIcon {
-                            ServerIconView(server: server, size: 30)
-                                .offset(y: 1)
+                        HStack(alignment: .top, spacing: 6) {
+                            if server.isPinned {
+                                Image(systemName: "pin.fill")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode).opacity(0.75))
+                                    .padding(.top, 2)
+                                    .help("已置顶")
+                            }
+
+                            if appState.displayServerIcon {
+                                ServerIconView(server: server, size: 30)
+                                    .offset(y: 1)
+                            }
                         }
                     }
 
@@ -391,6 +401,9 @@ public struct ServerContextMenuItems: View {
         }
         Button { Task { await appState.syncExtDomains(for: server.id, showFeedback: true) } } label: { Label("同步云端线路", systemImage: "arrow.clockwise.icloud") }
         Button { appState.setDefaultHomeServer(server) } label: { Label(server.isDefaultHome ? "取消默认首页" : "设为默认首页", systemImage: "house") }
+        Button { appState.toggleServerPin(server) } label: {
+            Label(server.isPinned ? "取消置顶" : "置顶", systemImage: server.isPinned ? "pin.slash" : "pin")
+        }
         Divider()
         Button {
             appState.presentServerEditor(for: server)

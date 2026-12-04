@@ -8,7 +8,11 @@ extension AppState {
     public func updateServerInList(_ updated: EmbyServerConfig) {
         if let idx = servers.firstIndex(where: { $0.id == updated.id }) {
             let old = servers[idx]
-            servers[idx] = updated
+            var nextServers = servers
+            nextServers[idx] = updated
+            servers = (old.isPinned != updated.isPinned)
+                ? SidebarOrderingPolicy.normalizedServers(nextServers)
+                : nextServers
             if old.strmUsePath != updated.strmUsePath
                 || old.cache302Request != updated.cache302Request
                 || old.mainLineURL != updated.mainLineURL {
@@ -16,7 +20,35 @@ extension AppState {
                 Task { await EmbyClient.shared.invalidatePlaybackCaches(serverId: serverId) }
             }
         } else {
-            servers.append(updated)
+            servers = SidebarOrderingPolicy.normalizedServers(servers + [updated])
+        }
+    }
+
+    public func toggleServerPin(_ server: EmbyServerConfig) {
+        guard let existing = servers.first(where: { $0.id == server.id }) else { return }
+        let willPin = !existing.isPinned
+        let updated = SidebarOrderingPolicy.togglingServerPin(id: server.id, in: servers)
+        performWithoutHomeShelfRefresh {
+            servers = updated
+        }
+        showToast(willPin ? "已置顶" : "已取消置顶", icon: willPin ? "pin.fill" : "pin.slash")
+    }
+
+    public func moveServer(draggedId: UUID, toTargetId: UUID, persist: Bool = true) {
+        let updated = SidebarOrderingPolicy.movingServer(
+            draggedId: draggedId,
+            toTargetId: toTargetId,
+            in: servers
+        )
+        guard updated != servers else { return }
+        performWithoutHomeShelfRefresh {
+            if persist {
+                servers = updated
+            } else {
+                performWithoutServerDiskSave {
+                    servers = updated
+                }
+            }
         }
     }
 
@@ -210,7 +242,7 @@ extension AppState {
             updatedServers.append(server)
         }
         performBatchedHomeShelfUpdate {
-            servers = updatedServers
+            servers = SidebarOrderingPolicy.normalizedServers(updatedServers)
             activeServerId = server.id
             openedServerId = server.id
         }

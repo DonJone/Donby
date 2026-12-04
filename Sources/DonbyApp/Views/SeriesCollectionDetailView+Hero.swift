@@ -19,8 +19,9 @@ extension SeriesCollectionDetailView {
     }
 
     var displayTitle: String {
-        let name = collection?.name.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return name.isEmpty ? initialItem.name : name
+        let name = collection?.displayName ?? ""
+        if !name.isEmpty { return name }
+        return SeriesCollectionInfo.cleanedCollectionName(initialItem.name)
     }
 
     var heroOriginalSubtitle: String {
