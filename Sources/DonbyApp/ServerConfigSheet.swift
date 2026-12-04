@@ -108,27 +108,29 @@ public struct ServerConfigSheet: View {
                     Text(isEditingExisting ? "编辑服务" : "添加服务")
                         .font(.system(size: 16.5, weight: .bold))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                    Text(isUHDFormMode ? "配置服务器地址并登录" : "配置服务器地址与账号")
+                    Text(isUHDFormMode ? "通过浏览器授权或账号登录" : "配置服务器地址与账号")
                         .font(.system(size: 11.5))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 }
 
                 Spacer()
 
-                Button { pasteFromClipboard() } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "doc.on.clipboard")
-                            .font(.system(size: 11, weight: .medium))
-                        Text("剪贴板识别")
-                            .font(.system(size: 11.5, weight: .semibold))
+                if !isUHDFormMode {
+                    Button { pasteFromClipboard() } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "doc.on.clipboard")
+                                .font(.system(size: 11, weight: .medium))
+                            Text("剪贴板识别")
+                                .font(.system(size: 11.5, weight: .semibold))
+                        }
+                        .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 6)
+                        .donbyLiquidGlassCapsule()
+                        .contentShape(Capsule())
                     }
-                    .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 6)
-                    .donbyLiquidGlassCapsule()
-                    .contentShape(Capsule())
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
 
                 ToolbarVectorButton(tooltip: "关闭", action: { dismiss() }) { hovered in
                     let col = appState.isLightMode ? (hovered ? Color.black : Color(white: 0.35)) : (hovered ? .white : Color(white: 0.72))
@@ -261,9 +263,15 @@ public struct ServerConfigSheet: View {
                                 .donbyFlatTextField(isLight: appState.isLightMode, cornerRadius: 8, horizontalPadding: 10, verticalPadding: 6.5)
                         }
                         VStack(alignment: .leading, spacing: 4) {
-                            TextField("网页授权地址（可选，留空同服务器地址）", text: $uhdWebBaseOverride).font(.system(size: 12, design: .monospaced))
+                            TextField("自定义 API 入口（可选，留空自动选择）", text: $uhdCustomEndpoint).font(.system(size: 12, design: .monospaced))
                                 .donbyFlatTextField(isLight: appState.isLightMode, cornerRadius: 8, horizontalPadding: 10, verticalPadding: 6.5)
-                            Text("仅当网页授权域名与 API 服务器地址不同时填写")
+                            Text("默认自动使用内置加密入口并在登录后同步线路，仅特殊网络环境需要自定义")
+                                .font(.system(size: 10.5)).foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            TextField("网页授权地址（可选，留空自动选择）", text: $uhdWebBaseOverride).font(.system(size: 12, design: .monospaced))
+                                .donbyFlatTextField(isLight: appState.isLightMode, cornerRadius: 8, horizontalPadding: 10, verticalPadding: 6.5)
+                            Text("仅当网页授权入口需要自定义时填写")
                                 .font(.system(size: 10.5)).foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                         }
                     } else {
@@ -402,18 +410,6 @@ public struct ServerConfigSheet: View {
 
     @ViewBuilder
     private var uhdFormContent: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            sheetField(
-                TextField("服务器地址（例如 https://api.example.com）", text: $uhdCustomEndpoint)
-                    .font(.system(size: 12.5, design: .monospaced)),
-                horizontalPadding: 11,
-                verticalPadding: 8
-            )
-            Text("填写网页后台提供的初始 API 地址，登录后自动同步线路域名")
-                .font(.system(size: 10.5))
-                .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
-        }
-
         HStack {
             Text("登录方式")
                 .font(.system(size: 12.5, weight: .medium))
@@ -436,7 +432,6 @@ public struct ServerConfigSheet: View {
 
         switch uhdAuthMode {
         case .browser:
-            let hasEndpoint = !uhdCustomEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
                     Button { startBrowserAuth() } label: {
@@ -445,14 +440,14 @@ public struct ServerConfigSheet: View {
                             Text(browserAuthWaiting ? "等待浏览器授权…" : "浏览器授权登录")
                                 .font(.system(size: 12.5, weight: .semibold))
                         }
-                        .foregroundStyle(hasEndpoint ? appState.accentTextColor : DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+                        .foregroundStyle(appState.accentTextColor)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
-                        .background(Capsule(style: .continuous).fill(hasEndpoint ? appState.accentColor : (appState.isLightMode ? Color.black.opacity(0.06) : Color.white.opacity(0.10))))
+                        .background(Capsule(style: .continuous).fill(appState.accentColor))
                         .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
-                    .disabled(isConnecting || !hasEndpoint)
+                    .disabled(isConnecting)
                     if browserAuthWaiting {
                         Button("取消") { extCenter.plugin?.cancelBrowserAuthorization() }
                             .buttonStyle(.plain)
@@ -460,6 +455,10 @@ public struct ServerConfigSheet: View {
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                     }
                 }
+
+                Text("点击后在系统浏览器完成授权，自动同步可用线路")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
 
                 Button {
                     withAnimation(.easeInOut(duration: 0.16)) { showLoginCodeFallback.toggle() }
@@ -627,7 +626,6 @@ public struct ServerConfigSheet: View {
 
     private var canSubmit: Bool {
         if draft.type == .uhdNative {
-            guard !uhdCustomEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
             switch uhdAuthMode {
             case .browser:
                 return extCenter.plugin?.isValidLoginCode(uhdLoginCode) ?? false
@@ -759,9 +757,6 @@ public struct ServerConfigSheet: View {
             let trimmedCustom = uhdCustomEndpoint.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmedCustom.isEmpty {
                 customEndpointArg = trimmedCustom
-            } else {
-                errorMessage = "请先输入服务器地址"
-                return
             }
             switch uhdAuthMode {
             case .browser:
