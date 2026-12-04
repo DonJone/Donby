@@ -1270,6 +1270,26 @@ code {
 }
 
 @media (max-width: 767px) {
+  .site-header {
+    position: absolute;
+    background: transparent;
+    border-bottom-color: transparent;
+  }
+
+  .site-header::before {
+    display: none;
+  }
+
+  .site-header.is-scrolled {
+    background: transparent;
+    border-bottom-color: transparent;
+  }
+
+  html.drawer-open .site-header {
+    position: fixed;
+    background: var(--color-canvas-night);
+  }
+
   .display-xxl {
     font-size: 48px;
     line-height: 1.05;
@@ -1346,11 +1366,6 @@ code {
 
   .site-header {
     padding: max(12px, env(safe-area-inset-top, 0px)) calc(var(--space-md) + env(safe-area-inset-right, 0px)) 12px calc(var(--space-md) + env(safe-area-inset-left, 0px));
-  }
-
-  .site-header.is-scrolled {
-    padding-top: 10px;
-    padding-bottom: 10px;
   }
 
   body:has(.ua-webview-bar) .site-header {
