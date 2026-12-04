@@ -370,6 +370,29 @@ extension AppState {
         }
     }
 
+    public func cachedSeriesCollection(forItemId id: String) -> SeriesCollectionInfo? {
+        seriesCollectionCacheById[id]
+    }
+
+    public func storeSeriesCollection(_ info: SeriesCollectionInfo, forItemId id: String? = nil) {
+        if seriesCollectionCacheById.count >= 48 {
+            seriesCollectionCacheById.removeAll(keepingCapacity: true)
+        }
+        seriesCollectionCacheById[info.id] = info
+        if let id, !id.isEmpty {
+            seriesCollectionCacheById[id] = info
+        }
+        if let boxId = info.boxSetItem?.id, !boxId.isEmpty {
+            seriesCollectionCacheById[boxId] = info
+        }
+    }
+
+    public func openSeriesCollection(_ info: SeriesCollectionInfo) {
+        storeSeriesCollection(info)
+        let entry = info.boxSetItem ?? info.makeSyntheticBoxSetItem()
+        openDetail(for: entry, serverId: info.primaryServerId)
+    }
+
     public func popToRootDetail() {
         cancelPendingPlaybackStart()
         detailStack.removeAll()

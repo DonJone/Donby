@@ -114,7 +114,12 @@ public struct EmbyMainView: View {
                         appState.embyInlineSearchLastServerId = server.id
                         appState.embyInlineSearchLastFetchedQuery = q
                     }
-                } else if let resp = try? await EmbyClient.shared.fetchItems(server: server, searchTerm: q, limit: 60),
+                } else if let resp = try? await EmbyClient.shared.fetchItems(
+                    server: server,
+                    includeItemTypes: "Movie,Series,Video,BoxSet",
+                    searchTerm: q,
+                    limit: 60
+                ),
                           !Task.isCancelled {
                     appState.embyInlineSearchResults = resp.items
                     appState.embyInlineSearchTruncated = false

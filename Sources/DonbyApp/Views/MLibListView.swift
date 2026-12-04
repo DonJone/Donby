@@ -21,6 +21,7 @@ public struct MLibListView: View {
     @State private var ascending: Bool = false
     @State private var filterUnwatchedOnly: Bool = false
     @State private var filterFavoritesOnly: Bool = false
+    @State private var collapseBoxSetItems: Bool = false
     @State private var selectedGenreFilter: String = ""
     @State private var availableGenreNames: [String] = []
     @State private var showSortPopover: Bool = false
@@ -115,6 +116,11 @@ public struct MLibListView: View {
                         Toggle("升序排列", isOn: $ascending)
                         Toggle("仅显示未观看", isOn: $filterUnwatchedOnly)
                         Toggle("仅显示收藏", isOn: $filterFavoritesOnly)
+                        if !library.isBoxSetLibrary,
+                           let srv = appState.activeServer,
+                           !(DonbyAppExtensionCenter.shared.plugin?.isActive(for: srv) == true) {
+                            Toggle("按合集折叠影片", isOn: $collapseBoxSetItems)
+                        }
                         if !availableGenreNames.isEmpty {
                             Divider()
                             Text("按类型筛选")
@@ -214,7 +220,7 @@ public struct MLibListView: View {
             }
         }
         .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
-        .task(id: "\(library.id)|\(sortField.rawValue)|\(ascending)|\(filterUnwatchedOnly)|\(filterFavoritesOnly)|\(selectedGenreFilter)|\(searchQuery)") {
+        .task(id: "\(library.id)|\(sortField.rawValue)|\(ascending)|\(filterUnwatchedOnly)|\(filterFavoritesOnly)|\(collapseBoxSetItems)|\(selectedGenreFilter)|\(searchQuery)") {
             if !searchQuery.isEmpty {
                 try? await Task.sleep(nanoseconds: 250_000_000)
                 guard !Task.isCancelled else { return }
@@ -286,16 +292,21 @@ public struct MLibListView: View {
                 return
             }
 
+            let includeTypes: String = library.isBoxSetLibrary
+                ? "BoxSet"
+                : (collapseBoxSetItems ? "Movie,Series,Video,BoxSet" : "Movie,Series,Video")
             let resp = try await EmbyClient.shared.fetchItems(
                 server: server,
                 parentId: library.id,
+                includeItemTypes: includeTypes,
                 sortBy: sortField.rawValue,
                 sortOrder: ascending ? "Ascending" : "Descending",
                 filters: filterUnwatchedOnly ? "IsUnplayed" : nil,
                 isFavorite: filterFavoritesOnly ? true : nil,
                 searchTerm: q.isEmpty ? nil : q,
                 startIndex: requestStart,
-                limit: Self.pageSize
+                limit: Self.pageSize,
+                collapseBoxSetItems: (!library.isBoxSetLibrary && collapseBoxSetItems) ? true : nil
             )
             guard !Task.isCancelled, currentGen == loadGeneration else { return }
             if reset {

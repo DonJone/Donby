@@ -101,6 +101,7 @@ public protocol DonbyMediaServiceProvider: Sendable {
         cursor: String?
     ) async throws -> DonbyPersonWorksPage
     func setPersonFavorite(server: EmbyServerConfig, personId: String, isFavorite: Bool) async throws -> Bool
+    func searchByTmdbId(server: EmbyServerConfig, tmdbId: Int, mediaType: String?) async -> [EmbyItem]
 }
 
 public extension DonbyMediaServiceProvider {
@@ -125,6 +126,10 @@ public extension DonbyMediaServiceProvider {
 
     func setPersonFavorite(server: EmbyServerConfig, personId: String, isFavorite: Bool) async throws -> Bool {
         false
+    }
+
+    func searchByTmdbId(server: EmbyServerConfig, tmdbId: Int, mediaType: String?) async -> [EmbyItem] {
+        []
     }
 }
 

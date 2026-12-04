@@ -218,7 +218,16 @@ public struct MediaArtworkView: View {
                     }
                     continue
                 }
-                guard let server, !server.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+                let isHTTP = (url.scheme?.lowercased() == "http" || url.scheme?.lowercased() == "https")
+                guard isHTTP else { continue }
+                let hasServerHost = (server?.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
+                let isDirectExternalURL = (
+                    url.absoluteString == item.uhdPosterURL ||
+                    url.absoluteString == item.uhdBackdropURL ||
+                    url.absoluteString == item.uhdThumbURL ||
+                    url.absoluteString == item.uhdLogoURL
+                )
+                guard hasServerHost || isDirectExternalURL else { continue }
                 if ArtworkDownloadManager.shared.isNegativelyCached(url) { continue }
                 do {
                     let req = EmbyClient.shared.makeImageRequest(url: url, server: server)
@@ -254,7 +263,13 @@ public struct MediaArtworkView: View {
     }
 
     private var currentLoadKey: String {
-        "\(server?.activeBaseURL ?? "")|\(item.id)|\(kind.rawValue)"
+        let directURL: String = switch kind {
+        case .primary: item.uhdPosterURL ?? item.uhdThumbURL ?? ""
+        case .backdrop: item.uhdBackdropURL ?? item.uhdThumbURL ?? item.uhdPosterURL ?? ""
+        case .thumb: item.uhdThumbURL ?? item.uhdBackdropURL ?? item.uhdPosterURL ?? ""
+        case .logo: item.uhdLogoURL ?? ""
+        }
+        return "\(server?.activeBaseURL ?? "")|\(item.id)|\(kind.rawValue)|\(directURL)"
     }
 
     public var body: some View {

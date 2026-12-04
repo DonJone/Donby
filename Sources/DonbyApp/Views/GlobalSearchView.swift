@@ -602,7 +602,12 @@ public struct GlobalSearchView: View {
                             } else {
                                 items = []
                             }
-                        } else if let resp = try? await EmbyClient.shared.fetchItems(server: server, searchTerm: trimmed, limit: 48) {
+                        } else if let resp = try? await EmbyClient.shared.fetchItems(
+                            server: server,
+                            includeItemTypes: "Movie,Series,Video,BoxSet",
+                            searchTerm: trimmed,
+                            limit: 48
+                        ) {
                             items = resp.items
                         } else {
                             items = []

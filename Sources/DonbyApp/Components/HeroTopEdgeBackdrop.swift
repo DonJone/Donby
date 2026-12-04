@@ -29,7 +29,8 @@ public struct HeroTopEdgeBackdropView: View {
     }
 
     private var stripCacheKey: String {
-        "hero_top_edge_v3|\(server?.activeBaseURL ?? "")|\(item.id)|\(quantizedAspectBucket)"
+        let direct = item.uhdBackdropURL ?? item.uhdPosterURL ?? ""
+        return "hero_top_edge_v3|\(server?.activeBaseURL ?? "")|\(item.id)|\(quantizedAspectBucket)|\(direct)"
     }
 
     public var body: some View {

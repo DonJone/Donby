@@ -1,6 +1,6 @@
 # App Sub-Map: Server, Files, Settings, Downloads & Utility Views
 
-> Last synced: `v2.2.3`. Parent: [app/INDEX.md](INDEX.md). Covers 14 files (`ServerViews.swift`, `ServerConfigSheet.swift`, and 12 files under `Sources/DonbyApp/Views/`).
+> Last synced: `v2.2.4`. Parent: [app/INDEX.md](INDEX.md). Covers 15 files (`ServerViews.swift`, `ServerConfigSheet.swift`, and 13 files under `Sources/DonbyApp/Views/`).
 
 ## 1. File Inventory & Responsibilities
 - **Servers & Line Switching**:
@@ -18,9 +18,10 @@
   - `Views/DownloadsView+SeriesDetail.swift` — `OfflineLibraryGroupCard`, `DownloadsSeriesBreadcrumbHeader` (with isolated episode search), `DownloadsSeriesDetailView` (season `DonbySegmentedControl` & sorted `SxxExx` `OfflineEpisodeRowCard` list), and `DownloadsQueueDisplayItem` series queue grouping.
   - `Views/DownloadRowCards.swift` — `DownloadRowByteFormatter`, `DownloadsEmptyStateView`, `DownloadsDetachedMenuButton` (`DonbyMenuHoverBox`), `Equatable` `DownloadEntryRowCard` (missing-file recovery, 2Hz leaf `ActiveDownloadEntryProgressMetrics`, `FractionalProgressBar`), `Equatable` `CachedAssetRowCard`, and `CompactActiveTransferStripView`.
 - **Search, IPTV & Watch Records**:
-  - `Views/GlobalSearchView.swift` — Multi-server global search (`所有服务器` or single-server scope), concurrent per-server remote search, server-grouped results with per-server artwork & explicit `serverId`/`serverOverride` detail/playback handoff (without mutating `activeServerId` out-of-sync with `openedServerId`), and search history UI.
+  - `Views/GlobalSearchView.swift` — Multi-server global search (`所有服务器` or single-server scope, including `BoxSet` on Emby/Jellyfin), concurrent per-server remote search, server-grouped results with per-server artwork & explicit `serverId`/`serverOverride` detail/playback handoff (without mutating `activeServerId` out-of-sync with `openedServerId`), and search history UI.
   - `Views/GlobalSearchView+Components.swift` — `SearchServerPickerButton`, `SearchServerSectionHeader`, and `SearchHistoryFlowGrid` / chip layout.
   - `Views/PersonDetailSheet.swift` — `PersonSheetTarget` and native cross-server `PersonDetailSheet` aggregating person metadata, biography, favorite toggle, media-type/server/sort filters, and per-server paginated `PosterCardView` filmography across all logged-in servers (Emby, Jellyfin, and registered extensions).
+  - `Views/SeriesCollectionDetailView.swift` — Native full-page Series & Collection detail view (routed from `MainWindowView` for Emby `BoxSet` items and synthetic TMDB Collections via `AppState.openSeriesCollection`) with `#03` `HeroTopEdgeBackdropView`, `DetailScrollViewTopInsetFix`, series watch progress, `"开始观看"` / `"继续观看"` action, `DonbySegmentedControl` (`全部` / `已收录` / `未观看`), chronological poster grid with cross-server server badges/context menus, and dimmed `"未收录"` TMDB cards.
   - `Views/IPTVModuleView.swift` — M3U / IPTV channel list (memoized `filteredChannels`, `channelListToken` hash observer, dynamic `group-title` group extraction, background `Task.detached` M3U parsing) & live playback launcher.
   - `Views/RecordsView.swift` — Watch history records grid (memoized `DisplayWatchRecord` with pre-parsed titles on snapshot/hydration, zero `MediaTitleParser.parse` or scroll-time `watchHistory` write-backs in `body`) with resume/replay actions.
 

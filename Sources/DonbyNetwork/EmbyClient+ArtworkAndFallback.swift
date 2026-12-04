@@ -328,10 +328,14 @@ extension EmbyClient {
         var req = URLRequest(url: url, timeoutInterval: 12)
         req.setValue(standardUserAgent, forHTTPHeaderField: "User-Agent")
         if let server, !isUHDNativeExtensionActive(for: server), !server.accessToken.isEmpty {
-            let authHeader = buildAuthorizationHeader(userId: server.userId, token: server.accessToken)
-            req.setValue(server.accessToken, forHTTPHeaderField: "X-Emby-Token")
-            req.setValue(authHeader, forHTTPHeaderField: "X-Emby-Authorization")
-            req.setValue(authHeader, forHTTPHeaderField: "Authorization")
+            let targetHost = url.host?.lowercased()
+            let serverHost = URL(string: server.activeBaseURL)?.host?.lowercased()
+            if let targetHost, let serverHost, targetHost == serverHost {
+                let authHeader = buildAuthorizationHeader(userId: server.userId, token: server.accessToken)
+                req.setValue(server.accessToken, forHTTPHeaderField: "X-Emby-Token")
+                req.setValue(authHeader, forHTTPHeaderField: "X-Emby-Authorization")
+                req.setValue(authHeader, forHTTPHeaderField: "Authorization")
+            }
         }
         return req
     }

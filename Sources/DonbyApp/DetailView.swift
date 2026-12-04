@@ -27,6 +27,8 @@ public struct DetailView: View {
     @State var seasonLoadGeneration: Int = 0
     @State var activeSeasonLoadTask: Task<Void, Never>? = nil
     @State var activeSimilarTask: Task<Void, Never>? = nil
+    @State var seriesCollection: SeriesCollectionInfo? = nil
+    @State var activeSeriesCollectionTask: Task<Void, Never>? = nil
     @State var lastScannedDownloadSignature: String = ""
     @State var focusedEpisodeId: String? = nil
     @State var selectedEpisodeForInfo: EmbyItem? = nil
@@ -144,6 +146,8 @@ public struct DetailView: View {
                                     .padding(.horizontal, 28)
                             }
 
+                            seriesCollectionSection
+
                             if !similarItems.isEmpty {
                                 similarSection
                             }
@@ -194,6 +198,9 @@ public struct DetailView: View {
         .task(id: detailRatingsTaskKey) {
             await loadDetailMultiPlatformRatings()
         }
+        .task(id: "\(item.id)|\(item.tmdbIdValue ?? "")|\(effectiveDetailServer?.id.uuidString ?? "")|\(detailRefreshToken)") {
+            await loadSeriesCollectionIfNeeded()
+        }
         .onAppear {
             let storeIndex = appState.downloadStatusStore.statusIndex
             if observedDownloadIndex != storeIndex {
@@ -230,6 +237,8 @@ public struct DetailView: View {
             activeSeasonLoadTask = nil
             activeSimilarTask?.cancel()
             activeSimilarTask = nil
+            activeSeriesCollectionTask?.cancel()
+            activeSeriesCollectionTask = nil
             DonbyTurboCacheEngine.shared.cancelDetailPreload()
         }
         .task(id: "\(item.id)|\(heroTargetEpisode?.id ?? "")|\(selectedSourceId)|\(Int(effectivePlayButtonStartSeconds))|\(hasHydratedDetail)|\(isLoadingDetails)|\(appState.detailPreloadEnabled)|\(appState.detailPreloadSeconds)") {
@@ -318,6 +327,7 @@ public struct DetailView: View {
                 Button {
                     activeSeasonLoadTask?.cancel()
                     activeSimilarTask?.cancel()
+                    activeSeriesCollectionTask?.cancel()
                     DonbyTurboCacheEngine.shared.cancelDetailPreload()
                     withAnimation(.easeOut(duration: 0.18)) { appState.popDetail() }
                 } label: {
@@ -336,6 +346,7 @@ public struct DetailView: View {
                 Button {
                     activeSeasonLoadTask?.cancel()
                     activeSimilarTask?.cancel()
+                    activeSeriesCollectionTask?.cancel()
                     DonbyTurboCacheEngine.shared.cancelDetailPreload()
                     withAnimation(.easeOut(duration: 0.18)) {
                         appState.popToRootDetail()
@@ -607,7 +618,7 @@ public struct EpisodeInfoSheet: View {
 
 /// Disables AppKit's automatic 28pt titlebar contentInset on DetailView's edge-to-edge ScrollView
 /// so releasing a two-finger pull-down always bounces cleanly back to y=0 instead of hanging at +28pt.
-private struct DetailScrollViewTopInsetFix: NSViewRepresentable {
+struct DetailScrollViewTopInsetFix: NSViewRepresentable {
     final class ProbeView: NSView {
         private var didApplyInitialWindowFix = false
 
