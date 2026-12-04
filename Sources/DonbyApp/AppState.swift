@@ -33,6 +33,7 @@ public final class AppState: ObservableObject {
     @Published public var selectedLibrary: EmbyItem? = nil
     @Published public var detailStack: [EmbyItem] = []
     @Published public var detailOfflineFocusIds: Set<String> = []
+    internal var seriesCollectionCacheById: [String: SeriesCollectionInfo] = [:]
     @Published public var activePlayback: ActivePlaybackSession? = nil {
         didSet {
             if activePlayback != nil {

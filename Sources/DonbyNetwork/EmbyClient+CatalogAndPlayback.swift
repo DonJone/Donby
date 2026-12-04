@@ -161,7 +161,8 @@ extension EmbyClient {
         searchTerm: String? = nil,
         startIndex: Int = 0,
         limit: Int = 60,
-        recursive: Bool = true
+        recursive: Bool = true,
+        collapseBoxSetItems: Bool? = nil
     ) async throws -> EmbyItemsResponse {
         var query = [
             URLQueryItem(name: "Recursive", value: recursive ? "true" : "false"),
@@ -176,6 +177,9 @@ extension EmbyClient {
         if let genres, !genres.isEmpty { query.append(URLQueryItem(name: "Genres", value: genres)) }
         if let isFavorite { query.append(URLQueryItem(name: "IsFavorite", value: isFavorite ? "true" : "false")) }
         if let searchTerm, !searchTerm.isEmpty { query.append(URLQueryItem(name: "SearchTerm", value: searchTerm)) }
+        if collapseBoxSetItems == true {
+            query.append(URLQueryItem(name: "CollapseBoxSetItems", value: "true"))
+        }
 
         let req = try makeRequest(
             baseURL: server.activeBaseURL,

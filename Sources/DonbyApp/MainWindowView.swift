@@ -80,11 +80,20 @@ public struct MainWindowView: View {
                     }
 
                     if let detailItem = appState.currentDetailItem {
-                        DetailView(
-                            item: detailItem,
-                            preferOfflineFocus: appState.detailOfflineFocusIds.contains(detailItem.id)
-                        )
-                        .id(detailItem.id)
+                        Group {
+                            if detailItem.isBoxSet {
+                                SeriesCollectionDetailView(initialItem: detailItem)
+                                    .id("series_\(detailItem.id)")
+                                    .transition(.opacity)
+                            } else {
+                                DetailView(
+                                    item: detailItem,
+                                    preferOfflineFocus: appState.detailOfflineFocusIds.contains(detailItem.id)
+                                )
+                                .id(detailItem.id)
+                                .transition(.opacity)
+                            }
+                        }
                         .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
                     }

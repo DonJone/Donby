@@ -291,6 +291,15 @@ public final class DonbyUHDServiceProvider: DonbyMediaServiceProvider, @unchecke
         return try await UHDStreamClient.shared.searchWithMeta(server: server, query: query, limit: limit, mode: mode)
     }
 
+    public func searchByTmdbId(server: EmbyServerConfig, tmdbId: Int, mediaType: String?) async -> [EmbyItem] {
+        (try? await UHDStreamClient.shared.searchWithMeta(
+            server: server,
+            query: "",
+            tmdbId: tmdbId,
+            mediaType: mediaType ?? "movie"
+        ).items) ?? []
+    }
+
     public func prewarmPlayback(server: EmbyServerConfig, item: EmbyItem?) async {
         async let domainWarmTask = UHDStreamClient.shared.prewarmPlaybackDomain(server: server)
         async let assetWarmTask: Void = {

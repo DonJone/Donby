@@ -136,6 +136,21 @@ public struct EmbyItem: Codable, Identifiable, Hashable, Sendable {
         return t == "series" || t == "show" || t == "season"
     }
     public var isEpisode: Bool { type?.lowercased() == "episode" }
+    public var isBoxSet: Bool { type?.lowercased() == "boxset" }
+    public var isBoxSetLibrary: Bool { collectionType?.lowercased() == "boxsets" }
+
+    public var tmdbIdValue: String? {
+        guard let providerIds else { return nil }
+        for (key, value) in providerIds where key.caseInsensitiveCompare("tmdb") == .orderedSame {
+            let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty { return trimmed }
+        }
+        return nil
+    }
+
+    public var tmdbIntId: Int? {
+        tmdbIdValue.flatMap { Int($0) }
+    }
 
     public func withSeriesName(_ newSeriesName: String) -> EmbyItem {
         let resolvedSeriesName = (seriesName != nil && !seriesName!.isEmpty) ? seriesName : newSeriesName
@@ -175,6 +190,18 @@ public struct EmbyItem: Codable, Identifiable, Hashable, Sendable {
         }
         return EmbyItem(
             id: id, name: name, originalTitle: candidate, serverId: serverId, type: type, collectionType: collectionType, overview: overview, taglines: taglines, genres: genres, communityRating: communityRating, criticRating: criticRating, officialRating: officialRating, productionYear: productionYear, premiereDate: premiereDate, endDate: endDate, status: status, runTimeTicks: runTimeTicks, container: container, path: path, isFolder: isFolder, parentId: parentId, seriesId: seriesId, seriesName: seriesName, seasonId: seasonId, seasonName: seasonName, indexNumber: indexNumber, parentIndexNumber: parentIndexNumber, childCount: childCount, recursiveItemCount: recursiveItemCount, imageTags: imageTags, backdropImageTags: backdropImageTags, parentBackdropItemId: parentBackdropItemId, parentBackdropImageTags: parentBackdropImageTags, seriesPrimaryImageTag: seriesPrimaryImageTag, primaryImageAspectRatio: primaryImageAspectRatio, userData: userData, mediaSources: mediaSources, mediaStreams: mediaStreams, people: people, studios: studios, providerIds: providerIds, chapters: chapters, dateCreated: dateCreated, uhdPosterURL: uhdPosterURL, uhdBackdropURL: uhdBackdropURL, uhdLogoURL: uhdLogoURL, uhdThumbURL: uhdThumbURL, uhdMediaType: uhdMediaType
+        )
+    }
+
+    public func withOverviewFallback(_ fallback: String?) -> EmbyItem {
+        if let existing = overview?.trimmingCharacters(in: .whitespacesAndNewlines), !existing.isEmpty {
+            return self
+        }
+        guard let candidate = fallback?.trimmingCharacters(in: .whitespacesAndNewlines), !candidate.isEmpty else {
+            return self
+        }
+        return EmbyItem(
+            id: id, name: name, originalTitle: originalTitle, serverId: serverId, type: type, collectionType: collectionType, overview: candidate, taglines: taglines, genres: genres, communityRating: communityRating, criticRating: criticRating, officialRating: officialRating, productionYear: productionYear, premiereDate: premiereDate, endDate: endDate, status: status, runTimeTicks: runTimeTicks, container: container, path: path, isFolder: isFolder, parentId: parentId, seriesId: seriesId, seriesName: seriesName, seasonId: seasonId, seasonName: seasonName, indexNumber: indexNumber, parentIndexNumber: parentIndexNumber, childCount: childCount, recursiveItemCount: recursiveItemCount, imageTags: imageTags, backdropImageTags: backdropImageTags, parentBackdropItemId: parentBackdropItemId, parentBackdropImageTags: parentBackdropImageTags, seriesPrimaryImageTag: seriesPrimaryImageTag, primaryImageAspectRatio: primaryImageAspectRatio, userData: userData, mediaSources: mediaSources, mediaStreams: mediaStreams, people: people, studios: studios, providerIds: providerIds, chapters: chapters, dateCreated: dateCreated, uhdPosterURL: uhdPosterURL, uhdBackdropURL: uhdBackdropURL, uhdLogoURL: uhdLogoURL, uhdThumbURL: uhdThumbURL, uhdMediaType: uhdMediaType
         )
     }
 
