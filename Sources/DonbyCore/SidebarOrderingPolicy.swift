@@ -196,8 +196,8 @@ public enum SidebarOrderingPolicy {
 
         guard effectiveTargetIdx != draggedIdx else { return base }
         var result = base
-        let destination = effectiveTargetIdx > draggedIdx ? effectiveTargetIdx + 1 : effectiveTargetIdx
-        result.move(fromOffsets: IndexSet(integer: draggedIdx), toOffset: destination)
+        let moved = result.remove(at: draggedIdx)
+        result.insert(moved, at: effectiveTargetIdx)
         return result
     }
 }
