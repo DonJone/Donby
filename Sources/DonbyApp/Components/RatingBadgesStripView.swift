@@ -148,8 +148,12 @@ private struct RatingPlatformEmblemView: View {
 
 // MARK: - 1. TMDB Stacked Cyan-Teal Logo
 
-private struct TMDBStackedBadgeIcon: View {
-    let height: CGFloat
+public struct TMDBStackedBadgeIcon: View {
+    public let height: CGFloat
+
+    public init(height: CGFloat) {
+        self.height = height
+    }
 
     private let gradient = LinearGradient(
         colors: [
@@ -161,7 +165,7 @@ private struct TMDBStackedBadgeIcon: View {
         endPoint: .trailing
     )
 
-    var body: some View {
+    public var body: some View {
         let scale = height / 17.0
         VStack(alignment: .leading, spacing: 0.6 * scale) {
             HStack(spacing: 1.8 * scale) {

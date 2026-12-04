@@ -9,22 +9,22 @@ public struct SeriesCollectionDetailView: View {
         case unwatched
     }
 
-    private struct IndexedSeriesPart: Identifiable {
+    struct IndexedSeriesPart: Identifiable {
         let orderIndex: Int
         let part: SeriesCollectionPart
         var id: String { part.id }
     }
 
     public let initialItem: EmbyItem
-    @EnvironmentObject private var appState: AppState
+    @EnvironmentObject var appState: AppState
 
-    @State private var observedDownloadIndex: DonbyDownloadStatusIndex = DonbyDownloadManager.shared.statusIndex
-    @State private var collection: SeriesCollectionInfo?
-    @State private var isLoading: Bool = false
-    @State private var loadError: String? = nil
+    @State var observedDownloadIndex: DonbyDownloadStatusIndex = DonbyDownloadManager.shared.statusIndex
+    @State var collection: SeriesCollectionInfo?
+    @State var isLoading: Bool = false
+    @State var loadError: String? = nil
     @State private var selectedFilter: SeriesPartFilter = .all
-    @State private var isOverviewExpanded: Bool = false
-    @State private var refreshToken: Int = 0
+    @State var isOverviewExpanded: Bool = false
+    @State var refreshToken: Int = 0
 
     @MainActor
     public init(initialItem: EmbyItem) {
@@ -33,7 +33,7 @@ public struct SeriesCollectionDetailView: View {
         self._collection = State(initialValue: cached)
     }
 
-    private var effectiveServer: EmbyServerConfig? {
+    var effectiveServer: EmbyServerConfig? {
         appState.resolvedDetailServer(for: initialItem)
     }
 
@@ -69,30 +69,7 @@ public struct SeriesCollectionDetailView: View {
         return (initialItem, srv)
     }
 
-    private var displayTitle: String {
-        let name = collection?.name.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return name.isEmpty ? initialItem.name : name
-    }
-
-    private var displayOverview: String {
-        let raw = collection?.overview ?? initialItem.overview ?? ""
-        return raw.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private var sourceCaption: String {
-        switch collection?.source {
-        case .hybrid:
-            return "Emby 合集 · TMDB 系列"
-        case .embyBoxSet:
-            return "Emby 合集"
-        case .tmdbCollection:
-            return "TMDB 系列"
-        case nil:
-            return "系列合集"
-        }
-    }
-
-    private var indexedParts: [IndexedSeriesPart] {
+    var indexedParts: [IndexedSeriesPart] {
         guard let parts = collection?.parts else { return [] }
         return parts.enumerated().map { IndexedSeriesPart(orderIndex: $0.offset + 1, part: $0.element) }
     }
@@ -126,7 +103,7 @@ public struct SeriesCollectionDetailView: View {
         }
     }
 
-    private var shouldShowContinueWatching: Bool {
+    var shouldShowContinueWatching: Bool {
         guard let c = collection, let nextPart = c.nextPlayablePart else { return false }
         if (nextPart.matchedItem?.progressFraction ?? 0) > 0.01 { return true }
         return c.playedCount > 0 && c.playedCount < c.availableCount
@@ -138,8 +115,8 @@ public struct SeriesCollectionDetailView: View {
 
         return GeometryReader { viewportGeo in
             let heroHeight = min(
-                max(360, min(viewportGeo.size.width * 0.36, viewportGeo.size.height * 0.52)),
-                540
+                max(440, min(viewportGeo.size.width * 0.42, viewportGeo.size.height * 0.64)),
+                680
             )
 
             ZStack(alignment: .top) {
@@ -164,7 +141,7 @@ public struct SeriesCollectionDetailView: View {
                         )
 
                         contentSection
-                            .padding(.top, 20)
+                            .padding(.top, 18)
                             .padding(.bottom, 48)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(canvasCol)
@@ -194,122 +171,6 @@ public struct SeriesCollectionDetailView: View {
         }
         .task(id: "\(initialItem.id)|\(refreshToken)") {
             await loadCollectionData()
-        }
-    }
-
-    // MARK: - Hero Header
-
-    private func heroHeaderSection(heroHeight: CGFloat, artworkItem: EmbyItem, artworkServer: EmbyServerConfig?, canvasCol: Color) -> some View {
-        let light = appState.isLightMode
-        return ZStack(alignment: .bottomLeading) {
-            MediaArtworkView(server: artworkServer, item: artworkItem, kind: .backdrop, maxWidth: 3840, alignment: .top)
-                .frame(maxWidth: .infinity)
-                .frame(height: heroHeight)
-                .clipped()
-
-            LinearGradient(
-                stops: [
-                    .init(color: .clear, location: 0.0),
-                    .init(color: .clear, location: 0.42),
-                    .init(color: canvasCol.opacity(light ? 0.34 : 0.28), location: light ? 0.60 : 0.58),
-                    .init(color: canvasCol.opacity(light ? 0.80 : 0.76), location: light ? 0.78 : 0.76),
-                    .init(color: canvasCol.opacity(0.96), location: light ? 0.91 : 0.90),
-                    .init(color: canvasCol, location: 1.0)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: heroHeight)
-            .allowsHitTesting(false)
-
-            VStack(alignment: .leading, spacing: 12) {
-                Spacer(minLength: 68)
-
-                Text(sourceCaption)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: light))
-                    .padding(.horizontal, 10).padding(.vertical, 4)
-                    .background(Capsule(style: .continuous).fill(light ? Color.black.opacity(0.06) : Color.white.opacity(0.10)))
-                    .overlay(Capsule(style: .continuous).strokeBorder(DonbyGlassPalette.separator(isLight: light), lineWidth: 0.6))
-
-                Text(displayTitle)
-                    .font(.system(size: 32, weight: .bold))
-                    .foregroundStyle(DonbyGlassPalette.primaryText(isLight: light))
-                    .lineLimit(2)
-
-                if let c = collection {
-                    HStack(spacing: 14) {
-                        Text("共 \(c.totalCount) 部 · 已收录 \(c.availableCount) 部 · 已观看 \(c.playedCount) 部")
-                            .font(.system(size: 12.5, weight: .medium))
-                            .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: light))
-                        if c.availableCount > 0 { seriesProgressBar(fraction: c.progressFraction) }
-                    }
-                }
-
-                if !displayOverview.isEmpty {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(displayOverview)
-                            .font(.system(size: 13))
-                            .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: light))
-                            .lineSpacing(3)
-                            .lineLimit(isOverviewExpanded ? nil : 3)
-                            .frame(maxWidth: 740, alignment: .leading)
-
-                        if displayOverview.count > 110 {
-                            Button {
-                                withAnimation(.easeOut(duration: 0.16)) { isOverviewExpanded.toggle() }
-                            } label: {
-                                Text(isOverviewExpanded ? "收起" : "展开")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(appState.lightSurfaceAccentColor)
-                                    .padding(.vertical, 2)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-
-                HStack(spacing: 12) {
-                    if let nextPart = collection?.nextPlayablePart, let targetItem = nextPart.matchedItem {
-                        let targetServer = appState.servers.first(where: { $0.id == nextPart.matchedServerId }) ?? effectiveServer
-                        LiquidGlassCapsuleButton(
-                            title: shouldShowContinueWatching ? "继续观看" : "开始观看",
-                            systemImage: "play.fill",
-                            tint: appState.accentColor,
-                            textColorOverride: appState.accentTextColor,
-                            progressFraction: targetItem.progressFraction
-                        ) {
-                            Task { await appState.startPlayback(item: targetItem, serverOverride: targetServer) }
-                        }
-                    }
-
-                    ToolbarVectorButton(tooltip: "刷新合集信息") {
-                        refreshToken &+= 1
-                    } icon: { _ in
-                        RefreshVectorIcon(size: 14, color: DonbyGlassPalette.primaryText(isLight: light), isSpinning: isLoading)
-                    }
-                }
-                .padding(.top, 2)
-            }
-            .padding(.horizontal, 28)
-            .padding(.bottom, 22)
-        }
-        .frame(minHeight: heroHeight, alignment: .bottomLeading)
-    }
-
-    private func seriesProgressBar(fraction: Double) -> some View {
-        let clamped = min(1.0, max(0.0, fraction))
-        return ZStack(alignment: .leading) {
-            Capsule(style: .continuous)
-                .fill(appState.isLightMode ? Color.black.opacity(0.10) : Color.white.opacity(0.14))
-                .frame(width: 136, height: 4)
-
-            if clamped > 0 {
-                Capsule(style: .continuous)
-                    .fill(appState.accentColor)
-                    .frame(width: max(4, 136 * clamped), height: 4)
-            }
         }
     }
 

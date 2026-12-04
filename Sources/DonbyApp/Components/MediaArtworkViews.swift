@@ -650,9 +650,8 @@ public struct ClearLogoHeaderView: View {
                     }
                     continue
                 }
-                guard let server else { continue }
                 do {
-                    let req = EmbyClient.shared.makeImageRequest(url: url, server: server)
+                    let req = server.map { EmbyClient.shared.makeImageRequest(url: url, server: $0) } ?? URLRequest(url: url)
                     let (data, resp) = try await ArtworkDownloadManager.shared.download(for: req)
                     if Task.isCancelled { return }
                     if let http = resp as? HTTPURLResponse, (200...299).contains(http.statusCode),
