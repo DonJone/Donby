@@ -110,8 +110,14 @@ extension DonbyDownloadManager {
         expectedSize: Int64
     ) -> Bool {
         let res = materializeCompletedVideoFile(store: store, destinationURL: destinationURL, expectedSize: expectedSize)
-        if res.success && !res.keptCacheForActiveReader {
-            DonbyTurboCacheEngine.shared.removeAsset(assetKey: assetKey, forceIncludePinned: true)
+        if res.success {
+            if !res.keptCacheForActiveReader {
+                DonbyTurboCacheEngine.shared.removeAsset(assetKey: assetKey, forceIncludePinned: true)
+            } else {
+                // Already copied to ~/Movies/Donby; unpin so this cache copy never becomes a permanent orphan
+                // once the active player reader closes.
+                store.setPinned(false)
+            }
         }
         return res.success
     }

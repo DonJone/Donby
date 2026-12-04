@@ -158,6 +158,27 @@ static COMPANION_STATE: OnceLock<Mutex<CompanionState>> = OnceLock::new();
 static NEXT_STORE_ID: AtomicU64 = AtomicU64::new(1);
 static COMPANION_OVERRIDE_BPS: AtomicI64 = AtomicI64::new(-2);
 
+const DEFAULT_UNPINNED_DISK_BUDGET_BYTES: i64 = 2 * 1024 * 1024 * 1024;
+const MIN_UNPINNED_DISK_BUDGET_BYTES: i64 = 128 * 1024 * 1024;
+static UNPINNED_DISK_BUDGET_BYTES: AtomicI64 = AtomicI64::new(DEFAULT_UNPINNED_DISK_BUDGET_BYTES);
+
+pub fn set_unpinned_disk_budget_bytes(max_bytes: i64) {
+    if max_bytes <= 0 {
+        return;
+    }
+    let clamped = max_bytes.max(MIN_UNPINNED_DISK_BUDGET_BYTES);
+    UNPINNED_DISK_BUDGET_BYTES.store(clamped, Ordering::Release);
+}
+
+pub fn unpinned_disk_budget_bytes() -> i64 {
+    UNPINNED_DISK_BUDGET_BYTES.load(Ordering::Acquire)
+}
+
+#[cfg(test)]
+pub(crate) fn set_unpinned_disk_budget_bytes_for_test(max_bytes: i64) -> i64 {
+    UNPINNED_DISK_BUDGET_BYTES.swap(max_bytes.max(1), Ordering::AcqRel)
+}
+
 pub(crate) fn next_store_id() -> u64 {
     NEXT_STORE_ID.fetch_add(1, Ordering::Relaxed)
 }
@@ -281,5 +302,50 @@ mod tests {
         // Release playback -> unlimited (-1)
         update_playback_companion_state(-1, 0, false, false, false, 0, 0);
         assert_eq!(current_companion_rate_limit_bps(), -1);
+    }
+
+    #[test]
+    fn unpinned_disk_budget_caps_streaming_writes_but_allows_anchors_and_pinned() {
+        let chunk_sz = 65_536usize;
+        let prev_budget = set_unpinned_disk_budget_bytes_for_test((chunk_sz * 5) as i64);
+
+        let root_unpinned = std::env::temp_dir().join(format!("donby_cap_unpinned_{}", next_store_id()));
+        let _ = std::fs::remove_dir_all(&root_unpinned);
+        let store = disk_store::DKChunkStore::open(&root_unpinned, (chunk_sz * 12) as i64, chunk_sz, true, false, &[]);
+        let payload = vec![0x5Au8; chunk_sz];
+
+        // Fill 0..=4 (5 chunks = exact budget) -> all persist to disk bitmap
+        for i in 0..=4 {
+            store.write_slice(i, &payload, true);
+        }
+        store.drain_pending_disk();
+        for i in 0..=4 {
+            assert!(store.completed_indices().contains(&i), "chunk {i} should persist within budget");
+        }
+
+        // Chunk 5 exceeds budget -> stays readable in L1 slab, must NOT persist to disk bitmap
+        store.write_slice(5, &payload, true);
+        store.drain_pending_disk();
+        assert!(store.has_chunk(5), "capped chunk must still be readable from L1 slab");
+        assert!(!store.completed_indices().contains(&5), "capped chunk must not persist to disk");
+
+        // EOF anchor chunk 11 (last 2 chunks) is exempt so Cues/moov stay persisted
+        store.write_slice(11, &payload, true);
+        store.drain_pending_disk();
+        assert!(store.completed_indices().contains(&11), "EOF anchor chunk should remain persisted");
+
+        // Pinned offline download store bypasses unpinned disk budget
+        let root_pinned = std::env::temp_dir().join(format!("donby_cap_pinned_{}", next_store_id()));
+        let _ = std::fs::remove_dir_all(&root_pinned);
+        let pinned_store = disk_store::DKChunkStore::open(&root_pinned, (chunk_sz * 12) as i64, chunk_sz, true, true, &[]);
+        for i in 0..=6 {
+            pinned_store.write_slice(i, &payload, false);
+        }
+        pinned_store.drain_pending_disk();
+        assert!(pinned_store.completed_indices().contains(&6), "pinned download must bypass unpinned cap");
+
+        set_unpinned_disk_budget_bytes_for_test(prev_budget);
+        let _ = std::fs::remove_dir_all(&root_unpinned);
+        let _ = std::fs::remove_dir_all(&root_pinned);
     }
 }

@@ -321,6 +321,9 @@ def check_docs_hygiene(root: Path, version: str | None) -> list[str]:
             stxt = shard.read_text(encoding="utf-8")
             if len(stxt.splitlines()) > 350:
                 errs.append(f"{shard.relative_to(root).as_posix()} exceeds 350L; rotate to a new shard")
+            entries = re.findall(r"^##\s+v(\d+\.\d+\.\d+)\s+\|", stxt, re.MULTILINE)
+            if len(entries) > 5:
+                errs.append(f"{shard.relative_to(root).as_posix()} has {len(entries)} entries (> 5); archive the previous 5 versions into `v{major}.{minor}.A-v{major}.{minor}.B.md` and start a fresh shard")
             m = re.search(r"^##\s+v(\d+\.\d+\.\d+)\s+\|", stxt, re.MULTILINE)
             if not m or m.group(1) != version:
                 errs.append(f"{shard.relative_to(root).as_posix()}: top changelog entry must be `## v{version} | ...`")

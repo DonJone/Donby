@@ -538,4 +538,54 @@ struct OfflineDownloadAndLibraryTests {
         let roundTrip = try JSONDecoder().decode(WatchRecordItem.self, from: encoded)
         #expect(roundTrip.serverId == uhdServer.id)
     }
+
+    @Test func reconcileOrphanPinnedAndPhysicalDiskAccounting() throws {
+        let fm = FileManager.default
+        let root = DonbyTurboCacheEngine.shared.cacheRootDirectory
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+
+        let suffix = UUID().uuidString.prefix(8)
+        let orphanKey = "test_orphan_pinned_\(suffix)"
+        let validKey = "test_valid_pinned_\(suffix)"
+        let staleMetaKey = "test_stale_meta_unpinned_\(suffix)"
+
+        let orphanDir = root.appendingPathComponent(orphanKey, isDirectory: true)
+        let validDir = root.appendingPathComponent(validKey, isDirectory: true)
+        let staleMetaDir = root.appendingPathComponent(staleMetaKey, isDirectory: true)
+        defer {
+            DonbyTurboCacheEngine.shared.removeAsset(assetKey: orphanKey, forceIncludePinned: true)
+            DonbyTurboCacheEngine.shared.removeAsset(assetKey: validKey, forceIncludePinned: true)
+            DonbyTurboCacheEngine.shared.removeAsset(assetKey: staleMetaKey, forceIncludePinned: true)
+        }
+
+        try fm.createDirectory(at: orphanDir, withIntermediateDirectories: true)
+        try fm.createDirectory(at: validDir, withIntermediateDirectories: true)
+        try fm.createDirectory(at: staleMetaDir, withIntermediateDirectories: true)
+
+        let payload = Data(repeating: 0xAB, count: 2 * 1024 * 1024) // 2 MiB actual physical blocks
+        try payload.write(to: orphanDir.appendingPathComponent("media.bin"))
+        try payload.write(to: validDir.appendingPathComponent("media.bin"))
+        try payload.write(to: staleMetaDir.appendingPathComponent("media.bin"))
+
+        let encoder = JSONEncoder()
+        let orphanMeta = ChunkStoreMeta(assetKey: orphanKey, totalSize: Int64(payload.count), pinned: true)
+        let validMeta = ChunkStoreMeta(assetKey: validKey, totalSize: Int64(payload.count), pinned: true)
+        // Simulate Architecture 2A lag: meta.json has empty completedChunks while media.bin holds 2 MiB on disk.
+        let staleMeta = ChunkStoreMeta(assetKey: staleMetaKey, totalSize: Int64(payload.count), completedChunks: [], pinned: false)
+
+        try encoder.encode(orphanMeta).write(to: orphanDir.appendingPathComponent("meta.json"))
+        try encoder.encode(validMeta).write(to: validDir.appendingPathComponent("meta.json"))
+        try encoder.encode(staleMeta).write(to: staleMetaDir.appendingPathComponent("meta.json"))
+
+        // 1. Orphan pinned directory must be removed while valid pinned directory survives
+        let reconciled = DonbyTurboCacheEngine.shared.reconcileOrphanPinnedAssets(validPinnedAssetKeys: [validKey])
+        #expect(reconciled.removedCount >= 1)
+        #expect(reconciled.freedBytes >= 1_500_000)
+        #expect(!fm.fileExists(atPath: orphanDir.path))
+        #expect(fm.fileExists(atPath: validDir.path))
+
+        // 2. Physical disk usage must reflect real media.bin blocks even when meta.completedChunks is empty
+        let usage = DonbyTurboCacheEngine.shared.calculateDiskUsage()
+        #expect(usage.unpinnedCacheBytes >= 1_500_000)
+    }
 }

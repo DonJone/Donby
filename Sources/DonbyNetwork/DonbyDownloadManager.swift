@@ -63,6 +63,25 @@ public final class DonbyDownloadManager: ObservableObject {
         DonbyTurboCacheEngine.shared.removeAsset(assetKey: assetKey, forceIncludePinned: true)
     }
 
+    /// Returns the set of asset keys that still legitimately require a `pinned=true` cache directory:
+    /// active/paused/failed downloads for resume, plus completed entries not yet materialized to `~/Movies/Donby`.
+    public func activePinnedCacheAssetKeys() -> Set<String> {
+        var valid = Set<String>()
+        for entry in entries {
+            switch entry.status {
+            case .queued, .downloading, .paused, .failed:
+                valid.insert(entry.assetKey)
+            case .completed:
+                if let localPath = entry.localVideoFilePath,
+                   FileManager.default.fileExists(atPath: localPath) {
+                    continue
+                }
+                valid.insert(entry.assetKey)
+            }
+        }
+        return valid
+    }
+
     func bumpWorkerEpoch(for assetKey: String) -> UInt64 {
         let next = (workerEpochByKey[assetKey] ?? 0) &+ 1
         workerEpochByKey[assetKey] = next

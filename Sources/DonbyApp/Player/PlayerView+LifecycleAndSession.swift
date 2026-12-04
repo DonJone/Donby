@@ -465,6 +465,7 @@ extension PlayerView {
         if exitingWasFinished {
             appState.cleanupAutoArchivedEntryIfFinished(itemId: exitingItemId, mediaSourceId: exitingSourceId)
         }
+        DonbyTurboCacheEngine.shared.scheduleDiskBudgetSweep(minIntervalSeconds: 5.0)
         appState.activePlayback = nil
     }
 

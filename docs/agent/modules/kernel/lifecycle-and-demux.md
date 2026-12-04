@@ -1,6 +1,6 @@
 # Kernel Sub-Module: Lifecycle, Demux, Tracks & C ABI
 
-> Last synced: `v2.2.0`
+> Last synced: `v2.2.3`
 
 ## 1. Module Responsibilities
 - `KernelRust/src/lib.rs`: Crate root, module declarations, `LOG_CALLBACK` / `LIVE_PLAYERS` registry, `dk_rust_forward_ffmpeg_log` (feeding thread-local open-error capture), `ReaderGuard`, URL normalization/redaction (`normalize_path_or_url`, `redact_url_for_log`).
@@ -10,10 +10,10 @@
 - `KernelRust/src/demux.rs`: `demux_worker` packet loop (executes `initial_open_seek_pending` on first iteration in parallel with unlocked multi-lane Turbo prefetch and CoreAudio HAL setup; passes `disc_ctx` to `dk_shim_read_frame`/`dk_shim_seek_format`), media-source-aware buffer caps (local `2.5s/12MB`, custom IO `16s/64MB`, direct HTTP `30s/96MB`), 4 MB sliding unselected-audio packet ring (`audio_hist_mtx`), lock-free `current_pos_bits` / `stream_types` hot path, EOF handling, DoVi NAL 62/63 probing, and `execute_pending_seek` (seek flush + `AVDISCARD_NONREF` accurate-seek arming + single `stop_reset_audio_queue`).
 - `KernelRust/src/tracks.rs`: `score_auto_subtitle_stream`, subtitle packet history (`record_sub_pkt_history`, `replay_sub_pkt_history`), track/chapter enumeration (overlaying Blu-ray chapters from `disc_ctx`), `select_track` (zero-seek seamless audio track switching via `audio_hist_mtx` + sample-accurate `next_aq_pts` handoff with automatic seek fallback), `select_secondary_subtitle_track`.
 - `KernelRust/src/c_api.rs`: All 40 `#[no_mangle] pub unsafe extern "C" fn dk_*` entrypoints matching `Sources/DonbyKernelC/include/donby_kernel.h` (including `dk_player_is_seeking`, `dk_player_copy_last_open_error`, and `dk_player_notify_metal_first_frame` emitting `[StartupTiming]`).
-- `KernelRust/src/c_api_net.rs`: Thin `dk_net_*` (including `dk_net_init_tls_ca`) and `dk_player_attach_stream_bridge` C ABI wrappers for `GlobalSlabPool`, `DKChunkStore`, `DKStreamBridge`, `DKDownloadAssembler`, and `PlaybackCompanionPacer`.
-- `KernelRust/src/net/mod.rs`: Darwin `SEEK_DATA`/`SEEK_HOLE` sparse extent validators, physical-RAM-tiered slab budget sizing (`96/160/256/384 MiB`), and `PlaybackCompanionPacer`.
+- `KernelRust/src/c_api_net.rs`: Thin `dk_net_*` (including `dk_net_init_tls_ca` and `dk_net_set_unpinned_disk_budget_bytes`) and `dk_player_attach_stream_bridge` C ABI wrappers for `GlobalSlabPool`, `DKChunkStore`, `DKStreamBridge`, `DKDownloadAssembler`, and `PlaybackCompanionPacer`.
+- `KernelRust/src/net/mod.rs`: Darwin `SEEK_DATA`/`SEEK_HOLE` sparse extent validators, physical-RAM-tiered slab budget sizing (`96/160/256/384 MiB`), global unpinned disk write budget (`set_unpinned_disk_budget_bytes`/`unpinned_disk_budget_bytes`), and `PlaybackCompanionPacer`.
 - `KernelRust/src/net/slab.rs`: `GlobalSlabPool` fixed `512 KiB` page pool with global hard byte cap, anchor protection (`0..3` + EOF tail), and LRU eviction.
-- `KernelRust/src/net/disk_store.rs`: `DKChunkStore` POSIX `pread`/`pwrite` sparse `media.bin` I/O (lock-free `read_bytes` via `try_clone()` outside `meta_mtx`, concurrency-guarded `!loaded_valid` bitmap clear, unpinned `MAX_PENDING_DISK_CHUNKS` spill-cap non-blocking skip) and bounded background disk write worker.
+- `KernelRust/src/net/disk_store.rs`: `DKChunkStore` POSIX `pread`/`pwrite` sparse `media.bin` I/O (lock-free `read_bytes` via `try_clone()` outside `meta_mtx`, concurrency-guarded `!loaded_valid` bitmap clear, per-store unpinned disk write budget cap falling back to L1 slab while exempting `0..=3`/EOF anchors and `pinned=true` downloads, unpinned `MAX_PENDING_DISK_CHUNKS` spill-cap non-blocking skip) and bounded background disk write worker.
 - `KernelRust/src/net/disk_reconcile.rs`: `chunks.bitmap` FNV-64 binary codec, open-time `SEEK_DATA` reconciliation, legacy `.chk` folding, and tombstone `invalidate_for_removal`.
 - `KernelRust/src/net/avio_bridge.rs`: `DKStreamBridge` in-kernel `AVIO` fast-path reader (authoritatively advances `cursor_offset` to `cur + n` on `miss_read_cb` `n > 0` so Rust fast paths never replay stale offsets), zero-copy partial `SlabPage` ingestion, and `DKDownloadAssembler`.
 - `KernelRust/src/abi.rs`: Frozen C ABI `#[repr(C)]` structs/enums, compile-time size/align assertions, `offset_of!` tests, `DKGpuColorUniforms::default_sdr()`, and C-string helpers (`cchar_array_to_string`, `write_str_to_cchar`).

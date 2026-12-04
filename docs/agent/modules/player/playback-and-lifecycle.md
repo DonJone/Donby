@@ -1,6 +1,6 @@
 # Player Sub-Map: Playback Engine, Timers & Session Lifecycle
 
-> Last synced: `v2.2.0`. Parent: [player/INDEX.md](INDEX.md). Covers `PlayerView+PlaybackEngine.swift`, `PlayerView+TurboSetup.swift`, and `PlayerView+LifecycleAndSession.swift`.
+> Last synced: `v2.2.3`. Parent: [player/INDEX.md](INDEX.md). Covers `PlayerView+PlaybackEngine.swift`, `PlayerView+TurboSetup.swift`, and `PlayerView+LifecycleAndSession.swift`.
 
 ## 1. Native Kernel & Turbo Bridge (`PlayerView+PlaybackEngine.swift` & `PlayerView+TurboSetup.swift`)
 - `PlayerView+PlaybackEngine.swift` — C-ABI callbacks, kernel open/stop/seek, 0.25s progress loop, health recovery.

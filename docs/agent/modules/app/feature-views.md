@@ -1,6 +1,6 @@
 # App Sub-Map: Server, Files, Settings, Downloads & Utility Views
 
-> Last synced: `v2.2.1`. Parent: [app/INDEX.md](INDEX.md). Covers 14 files (`ServerViews.swift`, `ServerConfigSheet.swift`, and 12 files under `Sources/DonbyApp/Views/`).
+> Last synced: `v2.2.3`. Parent: [app/INDEX.md](INDEX.md). Covers 14 files (`ServerViews.swift`, `ServerConfigSheet.swift`, and 12 files under `Sources/DonbyApp/Views/`).
 
 ## 1. File Inventory & Responsibilities
 - **Servers & Line Switching**:
@@ -11,7 +11,7 @@
   - `Views/FilesModuleView+FolderBrowser.swift` — Bounded async local thumbnail loader (`LocalFileThumbView` hitting `local_frame_<path>` cache, sidecars including `poster.jpg`/`folder.jpg` for `.strm`, resolving local `.strm` targets while skipping network frame extraction for remote `.strm` URLs, `AVAssetImageGenerator`, and `dk_extract_video_thumbnail`) and recursive folder browser (`folderDetailHeader` clickable breadcrumbs, sort field/order, List/Grid toggle, `inaccessibleFolderView`, subfolder/video rows & cards, and context menus).
   - `Views/FilesModuleView+CardsAndSheets.swift` — `FilesFolderAccessHelper` (off-MainActor security-scoped bookmark resolution & resolved-root path mapping), `localFolderCard`, `recentMediaCard`, Cinema Glass `dropOverlay`, overview/search empty states, and validated `directURLSheetContent`.
 - **Settings & Software Updates**:
-  - `Views/SettingsView.swift` — `SettingsSectionTab`, sidebar + `generalSettingsTab` (hosts `DonbyExtensionSettingsCard()`), `playerSettingsTab`, `networkSettingsTab` (unified image+metadata cache size display, budget slider wired to `ImageMetadataCacheCoordinator.shared.updateDiskLimitMB`, and unified `clearAllAsync()`), `settingsCard`, `settingsHeader`, `SettingsTabRowButton`.
+  - `Views/SettingsView.swift` — `SettingsSectionTab`, sidebar + `generalSettingsTab` (hosts `DonbyExtensionSettingsCard()`), `playerSettingsTab`, `networkSettingsTab` (unified image+metadata cache size display, budget slider wired to `ImageMetadataCacheCoordinator.shared.updateDiskLimitMB`, `turboDiskCacheMB` picker immediately syncing `DonbyTurboCacheEngine.shared.setDiskBudget`, and unified `clearAllAsync()`), `settingsCard`, `settingsHeader`, `SettingsTabRowButton`.
   - `Views/SettingsView+About.swift` — `aboutSettingsTab`, `shortcutRow`, `softwareUpdateCard`, `updateStateBanner`, `updateDateFormatter` (`AppUpdateManager.shared`).
 - **Downloads & Offline Library**:
   - `Views/DownloadsView.swift` — 3-scope Downloads hub (`已下载 | 传输队列 | 播放缓存`), 54pt header bar, offline library poster grid, series-grouped transfer queue with batch controls & confirmation alerts, streaming cache management, structural snapshot diffing, and token-guarded async reconciliation/disk scan (`scheduleRefreshDiskUsage`).
