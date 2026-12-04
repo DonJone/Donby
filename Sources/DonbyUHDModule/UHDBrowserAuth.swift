@@ -51,7 +51,11 @@ public enum UHDBrowserAuth {
     }
 
     public static func resolveWebBaseURL(customBaseURL: String?) -> String? {
-        UHDModuleEndpoints.normalizedBaseURL(customBaseURL)
+        let trimmed = customBaseURL?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if trimmed.isEmpty {
+            return UHDModuleEndpoints.defaultWebBaseURL
+        }
+        return UHDModuleEndpoints.normalizedBaseURL(trimmed)
     }
 
     public static func buildAuthorizeURL(
@@ -62,7 +66,9 @@ public enum UHDBrowserAuth {
     ) -> URL? {
         let trimmedState = state.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedState.isEmpty else { return nil }
-        guard let normalizedBase = resolveWebBaseURL(customBaseURL: webBase),
+        let trimmedWebBase = webBase.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedWebBase.isEmpty,
+              let normalizedBase = UHDModuleEndpoints.normalizedBaseURL(trimmedWebBase),
               var comps = URLComponents(string: normalizedBase) else { return nil }
         let basePath = comps.path.hasSuffix("/") ? String(comps.path.dropLast()) : comps.path
         comps.path = "\(basePath)/authorize"

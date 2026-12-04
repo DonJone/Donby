@@ -484,7 +484,9 @@ public final class UHDAppExtensionPlugin: DonbyAppUIExtensionPlugin {
     public func initialCustomEndpoint(for server: EmbyServerConfig) -> String {
         guard server.type == .uhdNative else { return "" }
         let hostTrimmed = server.host.trimmingCharacters(in: .whitespacesAndNewlines)
-        return hostTrimmed.isEmpty ? "" : server.mainLineURL
+        guard !hostTrimmed.isEmpty else { return "" }
+        let mainURL = server.mainLineURL
+        return UHDModuleEndpoints.isBuiltInEndpoint(mainURL) ? "" : mainURL
     }
 
     public func applyCustomEndpointOnSaveOnly(_ customEndpoint: String, to draft: inout EmbyServerConfig) {

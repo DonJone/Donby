@@ -38,12 +38,19 @@ final class UHDBrowserAuthCoordinator {
         }
 
         let trimmedEndpoint = customEndpoint?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard let normalizedApiBase = UHDModuleEndpoints.normalizedBaseURL(trimmedEndpoint) else {
-            onStatus(.failed("请先输入有效的服务器地址"))
+        let normalizedApiBase: String?
+        if trimmedEndpoint.isEmpty {
+            normalizedApiBase = nil
+        } else if let valid = UHDModuleEndpoints.normalizedBaseURL(trimmedEndpoint) {
+            normalizedApiBase = valid
+        } else {
+            onStatus(.failed("自定义服务器地址无效，请检查格式"))
             return false
         }
+
         let trimmedWeb = webBaseOverride?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard let webBase = UHDBrowserAuth.resolveWebBaseURL(customBaseURL: trimmedWeb.isEmpty ? normalizedApiBase : trimmedWeb) else {
+        let webBaseInput: String? = !trimmedWeb.isEmpty ? trimmedWeb : normalizedApiBase
+        guard let webBase = UHDBrowserAuth.resolveWebBaseURL(customBaseURL: webBaseInput) else {
             onStatus(.failed("网页授权地址无效，请检查格式"))
             return false
         }

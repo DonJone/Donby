@@ -165,19 +165,15 @@ public final class UHDModuleManager: ObservableObject {
         }
 
         let explicitCustom = customEndpointOverride?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let customBase: String? = {
-            if !explicitCustom.isEmpty {
-                return explicitCustom
+        let customBase: String?
+        if !explicitCustom.isEmpty {
+            guard let valid = UHDModuleEndpoints.normalizedBaseURL(explicitCustom) else {
+                throw EmbyClientError.httpStatus(400, "请输入有效的服务器地址")
             }
+            customBase = valid
+        } else {
             let existingHost = server.host.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !existingHost.isEmpty {
-                return server.mainLineURL
-            }
-            return nil
-        }()
-
-        guard let validBase = UHDModuleEndpoints.normalizedBaseURL(customBase) else {
-            throw EmbyClientError.httpStatus(400, "请输入有效的服务器地址")
+            customBase = existingHost.isEmpty ? nil : UHDModuleEndpoints.normalizedBaseURL(server.mainLineURL)
         }
 
         let trimmedLoginCode = uhdLoginCode?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -185,11 +181,11 @@ public final class UHDModuleManager: ObservableObject {
         let hasPassword = !server.password.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let hasUsername = !server.username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 
-        var resolvedBaseURL = validBase
+        var resolvedBaseURL = customBase ?? ""
 
         if !trimmedLoginCode.isEmpty {
             let outcome = try await UHDStreamClient.shared.loginWithCodeAutoFallback(
-                customBaseURL: validBase,
+                customBaseURL: customBase,
                 rawCode: trimmedLoginCode
             )
             server.host = outcome.host
@@ -204,7 +200,7 @@ public final class UHDModuleManager: ObservableObject {
             server.serverName = "UHDNow"
         } else if hasUsername && hasPassword {
             let outcome = try await UHDStreamClient.shared.loginWithAutoFallback(
-                customBaseURL: validBase,
+                customBaseURL: customBase,
                 username: server.username,
                 password: server.password
             )
@@ -221,7 +217,7 @@ public final class UHDModuleManager: ObservableObject {
             server.serverName = "UHDNow"
         } else if hasToken {
             let outcome = try await UHDStreamClient.shared.validateTokenAutoFallback(
-                customBaseURL: validBase,
+                customBaseURL: customBase,
                 token: server.accessToken
             )
             server.host = outcome.host

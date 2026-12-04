@@ -165,7 +165,7 @@ extension UHDStreamClient {
                 let hasNext = idx + 1 < candidates.count
                 if hasNext && UHDModuleEndpoints.shouldFallbackToStandardEndpoint(after: error, authKind: .password) {
                     DonbyLogger.shared.log(
-                        "UHD 优先节点 \(base) 登录回退至备用节点: \(error.localizedDescription)",
+                        "UHD 优先入口登录回退至备用入口: \(error.localizedDescription)",
                         level: .info,
                         subsystem: "UHD"
                     )
@@ -227,7 +227,7 @@ extension UHDStreamClient {
                 let hasNext = idx + 1 < candidates.count
                 if hasNext && UHDModuleEndpoints.shouldFallbackToStandardEndpoint(after: error, authKind: .loginCode) {
                     DonbyLogger.shared.log(
-                        "UHD 登录码优先节点 \(base) 回退至备用节点: \(error.localizedDescription)",
+                        "UHD 登录码优先入口回退至备用入口: \(error.localizedDescription)",
                         level: .info,
                         subsystem: "UHD"
                     )

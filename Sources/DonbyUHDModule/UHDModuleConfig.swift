@@ -58,9 +58,57 @@ public struct UHDResolvedTokenOutcome: Sendable {
     }
 }
 
-/// Endpoint normalization & line selection policy for the optional UHDNow module.
-/// Per UHDNow Streaming API spec, initial `UHD_BASE` is configured by the user.
+/// Endpoint normalization, obfuscated bootstrap resolution, & line selection policy for the optional UHDNow module.
 public enum UHDModuleEndpoints {
+    private static let keystreamMask: [UInt8] = [0xA7, 0x5C, 0x91, 0x3E, 0xD4, 0x6B, 0x2F, 0x89]
+
+    private static let encodedWebBase: [UInt8] = [
+        0x82, 0x5A, 0x72, 0xF2, 0x46, 0x57, 0x2B, 0xF6,
+        0xA5, 0xB1, 0x59, 0xF4, 0xA8, 0x2D, 0x18, 0x9F,
+        0x55, 0xE9, 0x58, 0x51, 0x8A, 0x50
+    ]
+
+    private static let encodedPrimaryAPIBase: [UInt8] = [
+        0xBC, 0xB0, 0x58, 0xAC, 0xA0, 0x7D, 0x51, 0xD0,
+        0x4F, 0xF1, 0x15, 0x46, 0x8F, 0x11, 0x23, 0x7F,
+        0x00, 0xDA, 0xF3, 0x7B, 0xAD, 0x74, 0xE1, 0x22
+    ]
+
+    private static let encodedFallbackAPIBase: [UInt8] = [
+        0x7A, 0xF2, 0x1A, 0x6A, 0xEE, 0x3F, 0x93, 0x1E,
+        0x0C, 0x6F, 0x98, 0x07, 0xCD, 0x99, 0xFA, 0x06,
+        0xD5, 0x58, 0xBD, 0x25, 0x20
+    ]
+
+    private static func decodeBootstrap(_ bytes: [UInt8], salt: UInt8) -> String {
+        var decoded = [UInt8](repeating: 0, count: bytes.count)
+        let maskCount = keystreamMask.count
+        for idx in bytes.indices {
+            let streamByte = (salt &+ UInt8(truncatingIfNeeded: idx &* 37)) ^ keystreamMask[idx % maskCount]
+            decoded[idx] = bytes[idx] ^ streamByte
+        }
+        return String(decoding: decoded, as: UTF8.self)
+    }
+
+    public static var defaultWebBaseURL: String {
+        decodeBootstrap(encodedWebBase, salt: 0x4D)
+    }
+
+    public static var defaultAPIBaseURLs: [String] {
+        [
+            decodeBootstrap(encodedPrimaryAPIBase, salt: 0x73),
+            decodeBootstrap(encodedFallbackAPIBase, salt: 0xB5)
+        ]
+    }
+
+    /// Returns `true` when `rawURL` matches one of the built-in obfuscated bootstrap endpoints,
+    /// allowing UI editors to keep custom endpoint fields blank instead of exposing built-in routes.
+    public static func isBuiltInEndpoint(_ rawURL: String?) -> Bool {
+        guard let normalized = normalizedBaseURL(rawURL)?.lowercased() else { return false }
+        let builtIns = (defaultAPIBaseURLs + [defaultWebBaseURL]).map { $0.lowercased() }
+        return builtIns.contains(normalized)
+    }
+
     public static func normalizedBaseURL(_ rawURL: String?) -> String? {
         let trimmed = rawURL?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !trimmed.isEmpty else { return nil }
@@ -76,10 +124,10 @@ public enum UHDModuleEndpoints {
     }
 
     public static func candidateBaseURLs(customBaseURL: String?) -> [String] {
-        guard let normalized = normalizedBaseURL(customBaseURL) else {
-            return []
+        if let normalized = normalizedBaseURL(customBaseURL) {
+            return [normalized]
         }
-        return [normalized]
+        return defaultAPIBaseURLs
     }
 
     public static func isChinaOptimizedHost(_ rawURLOrHost: String) -> Bool {

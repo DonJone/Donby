@@ -109,9 +109,13 @@ struct UHDAndArtworkIntegrationTests {
     }
 
     @Test func uhdModuleEndpointsDynamicConfigFallbackAndChinaOptimizedSelection() {
-        // Empty/nil customBaseURL must return []
-        #expect(UHDModuleEndpoints.candidateBaseURLs(customBaseURL: nil).isEmpty)
-        #expect(UHDModuleEndpoints.candidateBaseURLs(customBaseURL: "   ").isEmpty)
+        // Empty/nil customBaseURL must resolve to obfuscated built-in HTTPS bootstrap endpoints
+        let builtInNil = UHDModuleEndpoints.candidateBaseURLs(customBaseURL: nil)
+        let builtInBlank = UHDModuleEndpoints.candidateBaseURLs(customBaseURL: "   ")
+        #expect(builtInNil.count == 2)
+        #expect(builtInNil == builtInBlank)
+        #expect(builtInNil.allSatisfy { $0.hasPrefix("https://") && UHDModuleEndpoints.isBuiltInEndpoint($0) })
+        #expect(!UHDModuleEndpoints.isBuiltInEndpoint("https://custom.example.test"))
 
         let custom = UHDModuleEndpoints.candidateBaseURLs(customBaseURL: "custom.example.test/")
         #expect(custom == ["https://custom.example.test"])
@@ -303,10 +307,15 @@ struct UHDAndArtworkIntegrationTests {
         #expect(state.count == 32)
         #expect(state != UHDBrowserAuth.generateState())
 
-        // Empty/missing webBase must return nil
-        #expect(UHDBrowserAuth.resolveWebBaseURL(customBaseURL: nil) == nil)
-        #expect(UHDBrowserAuth.resolveWebBaseURL(customBaseURL: "   ") == nil)
+        // Empty/missing webBase resolves to built-in obfuscated web auth base; empty explicit arg to buildAuthorizeURL stays nil
+        let defaultWeb = UHDBrowserAuth.resolveWebBaseURL(customBaseURL: nil)
+        #expect(defaultWeb == UHDModuleEndpoints.defaultWebBaseURL)
+        #expect(UHDBrowserAuth.resolveWebBaseURL(customBaseURL: "   ") == defaultWeb)
+        #expect(defaultWeb?.hasPrefix("https://") == true)
+        #expect(UHDModuleEndpoints.isBuiltInEndpoint(defaultWeb))
         #expect(UHDBrowserAuth.buildAuthorizeURL(webBase: "", state: state) == nil)
+        let defaultAuthURL = try #require(defaultWeb.flatMap { UHDBrowserAuth.buildAuthorizeURL(webBase: $0, state: state) })
+        #expect(URLComponents(url: defaultAuthURL, resolvingAgainstBaseURL: false)?.path == "/authorize")
 
         let authURL = UHDBrowserAuth.buildAuthorizeURL(
             webBase: "https://portal.example.test",
