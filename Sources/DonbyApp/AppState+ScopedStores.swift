@@ -295,6 +295,44 @@ extension AppState {
         }
     }
 
+    public func toggleSidebarTabPin(_ tab: MainNavigationTab) {
+        let willPin = !pinnedSidebarTabs.contains(tab)
+        let next = SidebarOrderingPolicy.togglingTabPin(
+            tab,
+            order: sidebarTabOrder,
+            pinned: pinnedSidebarTabs
+        )
+        sidebarTabOrder = next.order
+        pinnedSidebarTabs = next.pinned
+        SidebarOrderingPolicy.saveSidebarTabLayout(order: next.order, pinned: next.pinned)
+        showToast(willPin ? "已置顶 \(tab.title)" : "已取消置顶 \(tab.title)", icon: willPin ? "pin.fill" : "pin.slash")
+    }
+
+    public func moveSidebarTab(dragged: MainNavigationTab, toTarget: MainNavigationTab, persist: Bool = true) {
+        let nextOrder = SidebarOrderingPolicy.movingTab(
+            dragged: dragged,
+            toTarget: toTarget,
+            order: sidebarTabOrder,
+            pinned: pinnedSidebarTabs
+        )
+        guard nextOrder != sidebarTabOrder else { return }
+        sidebarTabOrder = nextOrder
+        if persist {
+            SidebarOrderingPolicy.saveSidebarTabLayout(order: nextOrder, pinned: pinnedSidebarTabs)
+        }
+    }
+
+    public func commitSidebarTabLayoutToDisk() {
+        SidebarOrderingPolicy.saveSidebarTabLayout(order: sidebarTabOrder, pinned: pinnedSidebarTabs)
+    }
+
+    public func resetSidebarTabLayout() {
+        let next = SidebarOrderingPolicy.resetSidebarTabLayout()
+        sidebarTabOrder = next.order
+        pinnedSidebarTabs = next.pinned
+        showToast("已恢复导航默认顺序", icon: "arrow.counterclockwise")
+    }
+
     // MARK: - Cross-Server Ownership Resolution & Detail Stack Navigation
 
     public func resolvedOwningServer(

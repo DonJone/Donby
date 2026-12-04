@@ -3,12 +3,6 @@ import DonbyCore
 import DonbyNetwork
 
 public struct SeriesCollectionDetailView: View {
-    private enum SeriesPartFilter: String, CaseIterable, Hashable {
-        case all
-        case available
-        case unwatched
-    }
-
     struct IndexedSeriesPart: Identifiable {
         let orderIndex: Int
         let part: SeriesCollectionPart
@@ -22,7 +16,6 @@ public struct SeriesCollectionDetailView: View {
     @State var collection: SeriesCollectionInfo?
     @State var isLoading: Bool = false
     @State var loadError: String? = nil
-    @State private var selectedFilter: SeriesPartFilter = .all
     @State var isOverviewExpanded: Bool = false
     @State var refreshToken: Int = 0
 
@@ -74,35 +67,6 @@ public struct SeriesCollectionDetailView: View {
         return parts.enumerated().map { IndexedSeriesPart(orderIndex: $0.offset + 1, part: $0.element) }
     }
 
-    private var filteredParts: [IndexedSeriesPart] {
-        switch selectedFilter {
-        case .all:
-            return indexedParts
-        case .available:
-            return indexedParts.filter { $0.part.isAvailable }
-        case .unwatched:
-            return indexedParts.filter { $0.part.isAvailable && !$0.part.isPlayed }
-        }
-    }
-
-    private var unwatchedAvailableCount: Int {
-        collection?.parts.filter { $0.isAvailable && !$0.isPlayed }.count ?? 0
-    }
-
-    private func filterTitle(for filter: SeriesPartFilter) -> String {
-        let total = collection?.totalCount ?? 0
-        let available = collection?.availableCount ?? 0
-        let unwatched = unwatchedAvailableCount
-        switch filter {
-        case .all:
-            return "全部 (\(total))"
-        case .available:
-            return "已收录 (\(available))"
-        case .unwatched:
-            return "未观看 (\(unwatched))"
-        }
-    }
-
     var shouldShowContinueWatching: Bool {
         guard let c = collection, let nextPart = c.nextPlayablePart else { return false }
         if (nextPart.matchedItem?.progressFraction ?? 0) > 0.01 { return true }
@@ -141,7 +105,7 @@ public struct SeriesCollectionDetailView: View {
                         )
 
                         contentSection
-                            .padding(.top, 18)
+                            .padding(.top, 10)
                             .padding(.bottom, 48)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(canvasCol)
@@ -174,11 +138,11 @@ public struct SeriesCollectionDetailView: View {
         }
     }
 
-    // MARK: - Filter Bar & Parts Grid
+    // MARK: - Parts Grid
 
     @ViewBuilder
     private var contentSection: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 16) {
             if isLoading && collection == nil {
                 HStack(spacing: 10) {
                     ProgressView()
@@ -227,36 +191,15 @@ public struct SeriesCollectionDetailView: View {
                 )
                 .padding(.horizontal, 28)
             } else if let c = collection {
-                HStack(alignment: .center, spacing: 12) {
-                    DonbySegmentedControl(
-                        options: SeriesPartFilter.allCases,
-                        selection: $selectedFilter,
-                        isLightMode: appState.isLightMode,
-                        accentColor: appState.accentColor,
-                        accentTextColor: appState.accentTextColor,
-                        title: filterTitle(for:)
-                    )
-
-                    Spacer()
-
-                    if isLoading {
-                        ProgressView()
-                            .controlSize(.small)
-                    }
-                }
-                .padding(.horizontal, 28)
-
                 if c.parts.isEmpty {
                     emptyStateView(message: "该合集暂无影片")
-                } else if filteredParts.isEmpty {
-                    emptyStateView(message: selectedFilter == .unwatched ? "已收录影片均已观看" : "当前筛选下暂无影片")
                 } else {
                     LazyVGrid(
                         columns: [GridItem(.adaptive(minimum: 148, maximum: 172), spacing: 18)],
                         alignment: .leading,
                         spacing: 22
                     ) {
-                        ForEach(filteredParts) { indexed in
+                        ForEach(indexedParts) { indexed in
                             partCard(indexed: indexed)
                         }
                     }
@@ -342,10 +285,14 @@ public struct SeriesCollectionDetailView: View {
                         HStack(alignment: .top, spacing: 4) {
                             orderIndexPill(orderIndex)
                             Spacer()
-                            smokedGlassPill("未收录", weight: .semibold, fillOpacity: 0.64)
                         }
                         .padding(7)
                         Spacer()
+                        HStack(alignment: .bottom, spacing: 4) {
+                            Spacer()
+                            smokedGlassPill("未收录", weight: .semibold, fillOpacity: 0.64)
+                        }
+                        .padding(7)
                     }
                 }
                 .frame(width: 152, height: 228)

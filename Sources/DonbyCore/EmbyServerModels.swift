@@ -221,6 +221,7 @@ public struct EmbyServerConfig: Codable, Identifiable, Hashable, Sendable {
     public var serverVersion: String
     public var iconURL: String
     public var isDefaultHome: Bool
+    public var isPinned: Bool
     public var isEncrypted: Bool
     public var enableGlobalSearch: Bool
     public var strmUsePath: Bool
@@ -269,9 +270,10 @@ public struct EmbyServerConfig: Codable, Identifiable, Hashable, Sendable {
         isDemoServer: Bool = false,
         keepSignedIn: Bool = true,
         lastLoginDate: Date? = nil,
-        tokenExpiresAt: String? = nil
+        tokenExpiresAt: String? = nil,
+        isPinned: Bool = false
     ) {
-        self.id = id; self.name = name; self.note = note; self.type = type; self.host = host; self.port = port; self.isHttps = isHttps; self.path = path; self.username = username; self.password = password; self.accessToken = accessToken; self.userId = userId; self.serverId = serverId; self.serverName = serverName; self.serverVersion = serverVersion; self.iconURL = iconURL; self.isDefaultHome = isDefaultHome; self.isEncrypted = isEncrypted; self.enableGlobalSearch = enableGlobalSearch; self.strmUsePath = strmUsePath; self.cache302Request = cache302Request; self.movieCount = movieCount; self.episodeCount = episodeCount; self.selectedLineId = selectedLineId; self.mainLineLatencyMs = mainLineLatencyMs; self.backupLines = backupLines; self.lastExtDomainSyncDate = lastExtDomainSyncDate; self.lastWatchedDate = lastWatchedDate; self.isDemoServer = isDemoServer; self.keepSignedIn = keepSignedIn; self.lastLoginDate = lastLoginDate; self.tokenExpiresAt = tokenExpiresAt
+        self.id = id; self.name = name; self.note = note; self.type = type; self.host = host; self.port = port; self.isHttps = isHttps; self.path = path; self.username = username; self.password = password; self.accessToken = accessToken; self.userId = userId; self.serverId = serverId; self.serverName = serverName; self.serverVersion = serverVersion; self.iconURL = iconURL; self.isDefaultHome = isDefaultHome; self.isPinned = isPinned; self.isEncrypted = isEncrypted; self.enableGlobalSearch = enableGlobalSearch; self.strmUsePath = strmUsePath; self.cache302Request = cache302Request; self.movieCount = movieCount; self.episodeCount = episodeCount; self.selectedLineId = selectedLineId; self.mainLineLatencyMs = mainLineLatencyMs; self.backupLines = backupLines; self.lastExtDomainSyncDate = lastExtDomainSyncDate; self.lastWatchedDate = lastWatchedDate; self.isDemoServer = isDemoServer; self.keepSignedIn = keepSignedIn; self.lastLoginDate = lastLoginDate; self.tokenExpiresAt = tokenExpiresAt
     }
 
     public init(from decoder: Decoder) throws {
@@ -293,6 +295,7 @@ public struct EmbyServerConfig: Codable, Identifiable, Hashable, Sendable {
         self.serverVersion = try c.decodeIfPresent(String.self, forKey: .serverVersion) ?? ""
         self.iconURL = try c.decodeIfPresent(String.self, forKey: .iconURL) ?? "uhd"
         self.isDefaultHome = try c.decodeIfPresent(Bool.self, forKey: .isDefaultHome) ?? false
+        self.isPinned = try c.decodeIfPresent(Bool.self, forKey: .isPinned) ?? false
         self.isEncrypted = try c.decodeIfPresent(Bool.self, forKey: .isEncrypted) ?? false
         self.enableGlobalSearch = try c.decodeIfPresent(Bool.self, forKey: .enableGlobalSearch) ?? true
         self.strmUsePath = try c.decodeIfPresent(Bool.self, forKey: .strmUsePath) ?? false

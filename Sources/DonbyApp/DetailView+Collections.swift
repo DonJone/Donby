@@ -71,19 +71,11 @@ extension DetailView {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .center, spacing: 8) {
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
-                        Text("所属系列")
+                        let collectionTitle = collection.displayName
+                        Text(collectionTitle.isEmpty ? "系列合集" : collectionTitle)
                             .font(.system(size: 16.5, weight: .bold))
                             .foregroundStyle(DonbyGlassPalette.primaryText(isLight: isLight))
-
-                        if !collection.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            Text("·")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: isLight))
-                            Text(collection.name)
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(DonbyGlassPalette.primaryText(isLight: isLight).opacity(0.9))
-                                .lineLimit(1)
-                        }
+                            .lineLimit(1)
 
                         Text("已收录 \(collection.availableCount)/\(collection.totalCount) 部")
                             .font(.system(size: 12, weight: .medium))
@@ -193,7 +185,7 @@ extension DetailView {
         let subtitleText = part.displayYear.map { "\($0)" } ?? "未收录"
 
         return VStack(alignment: .leading, spacing: 7) {
-            ZStack(alignment: .topTrailing) {
+            ZStack(alignment: .bottomTrailing) {
                 MediaArtworkView(server: nil, item: synthetic, kind: .primary, maxWidth: 420)
                     .frame(width: Self.seriesPosterWidth, height: Self.seriesPosterHeight)
                     .opacity(0.56)

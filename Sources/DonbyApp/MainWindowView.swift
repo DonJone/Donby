@@ -10,6 +10,7 @@ public struct MainWindowView: View {
     @State private var showDelayedResolvePill: Bool = false
     @State private var escapeKeyMonitor: Any? = nil
     @State private var hasMountedServerHome: Bool = false
+    @StateObject private var sidebarDragState = SidebarDragState()
 
     public init() {}
 
@@ -292,11 +293,16 @@ public struct MainWindowView: View {
                     if !visibleServers.isEmpty {
                         VStack(alignment: .leading, spacing: 3) {
                             ForEach(visibleServers) { server in
-                                SidebarServerItemButton(server: server)
+                                SidebarServerItemButton(
+                                    server: server,
+                                    dragState: sidebarDragState
+                                )
                             }
                         }
+                        .coordinateSpace(name: SidebarDragLayout.serverCoordinateSpace)
                         .padding(.horizontal, 12)
                         .padding(.top, 4)
+                        .zIndex(sidebarDragState.isAnyServerVisualActive ? 2 : 0)
 
                         Rectangle()
                             .fill(DonbyGlassPalette.separator(isLight: appState.isLightMode))
@@ -306,16 +312,25 @@ public struct MainWindowView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 3) {
-                        ForEach(MainNavigationTab.allCases) { tab in
+                        ForEach(appState.orderedSidebarTabs) { tab in
                             let isSelected = (appState.openedServerId == nil && appState.currentDetailItem == nil && appState.selectedTab == tab)
-                            SidebarTabItemButton(tab: tab, isSelected: isSelected)
+                            SidebarTabItemButton(
+                                tab: tab,
+                                isSelected: isSelected,
+                                dragState: sidebarDragState
+                            )
                         }
                     }
+                    .coordinateSpace(name: SidebarDragLayout.tabCoordinateSpace)
                     .padding(.horizontal, 12)
                     .padding(.top, visibleServers.isEmpty ? 4 : 0)
                     .padding(.bottom, 16)
+                    .zIndex(sidebarDragState.isAnyTabVisualActive ? 2 : 0)
                 }
             }
+        }
+        .onDisappear {
+            sidebarDragState.endDragImmediately()
         }
     }
 }
@@ -326,16 +341,28 @@ private struct SidebarTabItemButton: View {
     @ObservedObject private var updater = AppUpdateManager.shared
     let tab: MainNavigationTab
     let isSelected: Bool
+    @ObservedObject var dragState: SidebarDragState
     @State private var isHovered: Bool = false
 
+    private var isPinned: Bool {
+        appState.isSidebarTabPinned(tab)
+    }
+
+    private var dragTarget: SidebarDragTarget { .tab(tab) }
+
     var body: some View {
+        let isLifted = dragState.isRowLifted(dragTarget)
+        let isElevated = dragState.isVisualElevated(dragTarget)
         Button {
+            guard !dragState.shouldSuppressTap else { return }
             appState.selectSidebarModule(tab)
         } label: {
             HStack(spacing: 11) {
                 let iconFg = isSelected
                     ? (appState.isMonochromeTheme ? Color.white : appState.accentTextColor)
-                    : (isHovered ? DonbyGlassPalette.primaryText(isLight: appState.isLightMode) : DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+                    : ((isHovered && !dragState.isAnyDragging) || isLifted
+                        ? DonbyGlassPalette.primaryText(isLight: appState.isLightMode)
+                        : DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 Image(systemName: tab.icon)
                     .font(.system(size: 14.5, weight: isSelected ? .semibold : .medium))
                     .foregroundStyle(iconFg)
@@ -352,29 +379,74 @@ private struct SidebarTabItemButton: View {
                         .fill(isSelected ? (appState.isMonochromeTheme ? .white : appState.accentTextColor) : appState.accentColor)
                         .frame(width: 7, height: 7)
                 }
+
+                if isPinned {
+                    Image(systemName: "pin.fill")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(
+                            isSelected
+                                ? (appState.isMonochromeTheme ? Color.white.opacity(0.85) : appState.accentTextColor.opacity(0.85))
+                                : DonbyGlassPalette.secondaryText(isLight: appState.isLightMode).opacity(0.72)
+                        )
+                }
             }
             .padding(.horizontal, 12)
             .frame(height: 35)
             .background(
-                Group {
-                    if isSelected {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(appState.isMonochromeTheme
-                                  ? (appState.isLightMode ? Color(white: 0.12) : Color.white.opacity(0.20))
-                                  : appState.accentColor)
-                            .shadow(color: appState.isMonochromeTheme ? Color.black.opacity(0.12) : appState.accentColor.opacity(0.35), radius: 4, y: 1.5)
-                    } else if isHovered {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(appState.isLightMode ? Color.black.opacity(0.05) : Color.white.opacity(0.07))
-                    } else {
-                        Color.clear
-                    }
-                }
+                SidebarRowBackground(
+                    isSelected: isSelected,
+                    isHovered: isHovered,
+                    isLifted: isLifted,
+                    isAnyDragging: dragState.isAnyDragging,
+                    isLightMode: appState.isLightMode,
+                    isMonochromeTheme: appState.isMonochromeTheme,
+                    accentColor: appState.accentColor
+                )
             )
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
+        .contextMenu {
+            Button {
+                appState.toggleSidebarTabPin(tab)
+            } label: {
+                Label(isPinned ? "取消置顶" : "置顶", systemImage: isPinned ? "pin.slash" : "pin")
+            }
+            if appState.hasCustomSidebarTabLayout {
+                Divider()
+                Button {
+                    appState.resetSidebarTabLayout()
+                } label: {
+                    Label("恢复默认顺序", systemImage: "arrow.counterclockwise")
+                }
+            }
+        }
+        .offset(y: dragState.compensationOffset(for: dragTarget))
+        .offset(y: dragState.rawOffset(for: dragTarget))
+        .zIndex(isElevated ? 10 : 0)
+        .highPriorityGesture(
+            DragGesture(minimumDistance: 5, coordinateSpace: .named(SidebarDragLayout.tabCoordinateSpace))
+                .onChanged { value in
+                    dragState.handleDragChanged(
+                        target: dragTarget,
+                        translationHeight: value.translation.height,
+                        rowPitch: SidebarDragLayout.tabRowPitch,
+                        items: appState.orderedSidebarTabs,
+                        matches: { $0 == tab },
+                        isPinned: { appState.isSidebarTabPinned($0) },
+                        onSwapToItem: { targetTab in
+                            appState.moveSidebarTab(dragged: tab, toTarget: targetTab, persist: false)
+                        },
+                        commitPersist: {
+                            appState.commitSidebarTabLayoutToDisk()
+                        }
+                    )
+                }
+                .onEnded { _ in
+                    dragState.handleDragEnded()
+                }
+        )
     }
 }
 
@@ -517,14 +589,20 @@ private struct AppUpdatePromptSheet: View {
 private struct SidebarServerItemButton: View {
     @EnvironmentObject private var appState: AppState
     let server: EmbyServerConfig
+    @ObservedObject var dragState: SidebarDragState
     @State private var isHovered: Bool = false
 
     private var isServerOpen: Bool {
         appState.openedServerId == server.id
     }
 
+    private var dragTarget: SidebarDragTarget { .server(server.id) }
+
     var body: some View {
+        let isLifted = dragState.isRowLifted(dragTarget)
+        let isElevated = dragState.isVisualElevated(dragTarget)
         Button {
+            guard !dragState.shouldSuppressTap else { return }
             appState.openServer(server)
         } label: {
             HStack(spacing: 10) {
@@ -537,24 +615,29 @@ private struct SidebarServerItemButton: View {
                     .lineLimit(1)
 
                 Spacer()
+
+                if server.isPinned {
+                    Image(systemName: "pin.fill")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(
+                            isServerOpen
+                                ? (appState.isMonochromeTheme ? Color.white.opacity(0.85) : appState.accentTextColor.opacity(0.85))
+                                : DonbyGlassPalette.secondaryText(isLight: appState.isLightMode).opacity(0.72)
+                        )
+                }
             }
             .padding(.horizontal, 12)
             .frame(height: 33)
             .background(
-                Group {
-                    if isServerOpen {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(appState.isMonochromeTheme
-                                  ? (appState.isLightMode ? Color(white: 0.12) : Color.white.opacity(0.20))
-                                  : appState.accentColor)
-                            .shadow(color: appState.isMonochromeTheme ? Color.black.opacity(0.12) : appState.accentColor.opacity(0.35), radius: 4, y: 1.5)
-                    } else if isHovered {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(appState.isLightMode ? Color.black.opacity(0.05) : Color.white.opacity(0.07))
-                    } else {
-                        Color.clear
-                    }
-                }
+                SidebarRowBackground(
+                    isSelected: isServerOpen,
+                    isHovered: isHovered,
+                    isLifted: isLifted,
+                    isAnyDragging: dragState.isAnyDragging,
+                    isLightMode: appState.isLightMode,
+                    isMonochromeTheme: appState.isMonochromeTheme,
+                    accentColor: appState.accentColor
+                )
             )
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
@@ -564,6 +647,32 @@ private struct SidebarServerItemButton: View {
         .contextMenu {
             ServerContextMenuItems(server: server)
         }
+        .offset(y: dragState.compensationOffset(for: dragTarget))
+        .offset(y: dragState.rawOffset(for: dragTarget))
+        .zIndex(isElevated ? 10 : 0)
+        .highPriorityGesture(
+            DragGesture(minimumDistance: 5, coordinateSpace: .named(SidebarDragLayout.serverCoordinateSpace))
+                .onChanged { value in
+                    let currentVisibleServers = appState.servers.filter { !appState.hideEncryptedServers || !$0.isEncrypted }
+                    dragState.handleDragChanged(
+                        target: dragTarget,
+                        translationHeight: value.translation.height,
+                        rowPitch: SidebarDragLayout.serverRowPitch,
+                        items: currentVisibleServers,
+                        matches: { $0.id == server.id },
+                        isPinned: \.isPinned,
+                        onSwapToItem: { targetServer in
+                            appState.moveServer(draggedId: server.id, toTargetId: targetServer.id, persist: false)
+                        },
+                        commitPersist: {
+                            appState.commitServerOrderToDisk()
+                        }
+                    )
+                }
+                .onEnded { _ in
+                    dragState.handleDragEnded()
+                }
+        )
     }
 }
 

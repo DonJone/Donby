@@ -2,7 +2,8 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
   <title>Donby — macOS 原生 Emby / Jellyfin 4K HDR 媒体播放器</title>
   <meta name="description" content="Donby 是专为 macOS 13+（Apple Silicon 与 Intel x64）打造的原生媒体播放器，支持 Emby、Jellyfin、UHDNow API、IPTV 与本地影库，自研 Rust/C11 内核与 Metal EDR 渲染，流畅支持 4K HDR10、杜比视界与双语字幕对齐。" />
   <link rel="canonical" href="https://donjone.github.io/Donby/" />
@@ -185,9 +186,11 @@
             </a>
             <p class="hero-subline">
               <span>Apple Silicon &amp; Intel x64</span>
+              <span class="ua-arch-badge" data-ua-arch-badge hidden></span>
               <a class="link-on-dark" href="https://github.com/DonJone/Donby" rel="noopener">GitHub</a>
               <span>AGPL-3.0</span>
             </p>
+            <div data-ua-hero-note hidden></div>
           </div>
         </div>
       </div>
@@ -344,10 +347,12 @@
           <a class="link-on-dark caption" href="https://github.com/DonJone/Donby" rel="noopener">查看 GitHub 源码</a>
         </div>
 
+        <div data-ua-download-note hidden></div>
+
         <div class="deploy-grid" data-reveal>
           <div class="deploy-panel">
             <h3>DMG 安装与解除隔离</h3>
-            <p>按芯片下载 <code>arm64</code> 或 <code>x86_64</code> DMG，拖入 Applications。若首次启动受限：</p>
+            <p>按芯片下载 <code data-arch-token="arm64">arm64</code> 或 <code data-arch-token="x86_64">x86_64</code> DMG，拖入 Applications。若首次启动受限：</p>
             <div class="cmd-block">
               <div class="cmd-header">
                 <span class="cmd-label">GATEKEEPER</span>
