@@ -601,22 +601,52 @@ public final class UHDAppExtensionPlugin: DonbyAppUIExtensionPlugin {
         )
     }
 
+    private enum DetailFetchPart: Sendable {
+        case item(EmbyItem?), credits([EmbyPerson]?), assets([MediaSourceInfo]?), seasons([EmbyItem]?), tvState(UHDTVPlaybackState?)
+    }
+
+    private struct DetailFetchBundle: Sendable {
+        var item: EmbyItem?, credits: [EmbyPerson]?, assets: [MediaSourceInfo]?, seasons: [EmbyItem]?, tvState: UHDTVPlaybackState?
+    }
+
     public func loadDetailPayload(
+        server: EmbyServerConfig,
+        initialItem: EmbyItem,
+        targetSeriesId: String?
+    ) async -> DonbyExtensionDetailPayload {
+        await Self.loadDetailPayloadOffMain(server: server, initialItem: initialItem, targetSeriesId: targetSeriesId)
+    }
+
+    /// Runs UHD detail fan-out off `@MainActor` via `withTaskGroup` instead of conditionally-awaited `async let`s,
+    /// avoiding Swift Concurrency LIFO task-allocator aborts (`_swift_task_dealloc_specific`) on scope exit / cancellation.
+    private nonisolated static func collectDetailBundle(
+        _ populate: (inout TaskGroup<DetailFetchPart>) -> Void
+    ) async -> DetailFetchBundle {
+        var bundle = DetailFetchBundle()
+        await withTaskGroup(of: DetailFetchPart.self) { group in
+            populate(&group)
+            for await part in group {
+                switch part {
+                case .item(let v): bundle.item = v
+                case .credits(let v): bundle.credits = v
+                case .assets(let v): bundle.assets = v
+                case .seasons(let v): bundle.seasons = v
+                case .tvState(let v): bundle.tvState = v
+                }
+            }
+        }
+        return bundle
+    }
+
+    private nonisolated static func loadDetailPayloadOffMain(
         server: EmbyServerConfig,
         initialItem: EmbyItem,
         targetSeriesId: String?
     ) async -> DonbyExtensionDetailPayload {
         let trimmedTargetSeries = targetSeriesId?.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedItemSeries = initialItem.seriesId?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let initialSeriesId: String? = if let sid = trimmedTargetSeries, !sid.isEmpty {
-            sid
-        } else if initialItem.isSeries {
-            initialItem.id
-        } else if initialItem.isEpisode, let sid = trimmedItemSeries, !sid.isEmpty {
-            sid
-        } else {
-            nil
-        }
+        let initialSeriesId: String? = (trimmedTargetSeries?.isEmpty == false) ? trimmedTargetSeries
+            : (initialItem.isSeries ? initialItem.id : (initialItem.isEpisode && trimmedItemSeries?.isEmpty == false ? trimmedItemSeries : nil))
 
         let explicitKind = initialItem.uhdMediaType?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let needsDetailFirstForSeriesContext = initialSeriesId == nil
@@ -635,37 +665,24 @@ public final class UHDAppExtensionPlugin: DonbyAppUIExtensionPlugin {
             } else {
                 initialItem
             }
-            let creditMediaId = detailTarget.id
-            async let detailTask = try? UHDStreamClient.shared.fetchItemDetail(server: server, item: detailTarget)
-            async let creditsTask = try? UHDStreamClient.shared.fetchCredits(server: server, mediaId: creditMediaId)
-            async let assetsTask: [MediaSourceInfo]? = {
-                guard !detailTarget.isSeries else { return nil }
-                return try? await UHDStreamClient.shared.fetchAssetMediaSources(server: server, item: detailTarget)
-            }()
-            async let seasonsTask: [EmbyItem]? = {
-                guard let sid = initialSeriesId, !sid.isEmpty else { return nil }
-                return try? await UHDStreamClient.shared.fetchSeasons(server: server, tvId: sid)
-            }()
-            async let tvPlaybackStateTask: UHDTVPlaybackState? = {
-                guard let sid = initialSeriesId, !sid.isEmpty else { return nil }
-                return try? await UHDStreamClient.shared.fetchTVPlaybackState(server: server, tvId: sid)
-            }()
-
-            var enriched: EmbyItem? = nil
-            if let detailed = await detailTask {
-                let loadedSources = await assetsTask
-                let loadedPeople = await creditsTask
-                enriched = detailed.withDetailEnrichment(mediaSources: loadedSources, people: loadedPeople)
+            let bundle = await collectDetailBundle { group in
+                group.addTask { .item(try? await UHDStreamClient.shared.fetchItemDetail(server: server, item: detailTarget)) }
+                group.addTask { .credits(try? await UHDStreamClient.shared.fetchCredits(server: server, mediaId: detailTarget.id)) }
+                if !detailTarget.isSeries {
+                    group.addTask { .assets(try? await UHDStreamClient.shared.fetchAssetMediaSources(server: server, item: detailTarget)) }
+                }
+                if let sid = initialSeriesId, !sid.isEmpty {
+                    group.addTask { .seasons(try? await UHDStreamClient.shared.fetchSeasons(server: server, tvId: sid)) }
+                    if !initialItem.isEpisode {
+                        group.addTask { .tvState(try? await UHDStreamClient.shared.fetchTVPlaybackState(server: server, tvId: sid)) }
+                    }
+                }
             }
-            let seasons = await seasonsTask
-            let preferredTuple: (seasonId: String, seasonNumber: Int?, episodeId: String)?
-            if initialItem.isEpisode {
-                preferredTuple = (seasonId: initialItem.seasonId ?? "", seasonNumber: initialItem.parentIndexNumber, episodeId: initialItem.id)
-            } else {
-                let prefEp = await tvPlaybackStateTask?.preferredEpisode
-                preferredTuple = prefEp.map { ($0.seasonId, $0.seasonNumber, $0.episodeId) }
-            }
-            return DonbyExtensionDetailPayload(enrichedItem: enriched, seasons: seasons, preferredEpisode: preferredTuple)
+            let enriched = bundle.item?.withDetailEnrichment(mediaSources: bundle.assets, people: bundle.credits)
+            let preferredTuple: (seasonId: String, seasonNumber: Int?, episodeId: String)? = initialItem.isEpisode
+                ? (seasonId: initialItem.seasonId ?? "", seasonNumber: initialItem.parentIndexNumber, episodeId: initialItem.id)
+                : bundle.tvState?.preferredEpisode.map { ($0.seasonId, $0.seasonNumber, $0.episodeId) }
+            return DonbyExtensionDetailPayload(enrichedItem: enriched, seasons: bundle.seasons, preferredEpisode: preferredTuple)
         }
 
         // Stub entry path (e.g. Watch Party invite or Watch Record lacking seriesId / resolved type):
@@ -673,10 +690,9 @@ public final class UHDAppExtensionPlugin: DonbyAppUIExtensionPlugin {
         let preflightTask: Task<[MediaSourceInfo]?, Never>? = (explicitKind == "episode" || explicitKind == "movie")
             ? Task { try? await UHDStreamClient.shared.fetchAssetMediaSources(server: server, item: initialItem) }
             : nil
-        defer { if Task.isCancelled { preflightTask?.cancel() } }
-        async let detailTask = try? UHDStreamClient.shared.fetchItemDetail(server: server, item: initialItem)
+        defer { preflightTask?.cancel() }
 
-        guard let detailed = await detailTask else {
+        guard let detailed = try? await UHDStreamClient.shared.fetchItemDetail(server: server, item: initialItem) else {
             let fallbackSources = await preflightTask?.value
             return DonbyExtensionDetailPayload(
                 enrichedItem: fallbackSources != nil ? initialItem.withDetailEnrichment(mediaSources: fallbackSources, people: nil) : nil,
@@ -685,55 +701,44 @@ public final class UHDAppExtensionPlugin: DonbyAppUIExtensionPlugin {
             )
         }
 
-        let resolvedSeriesId: String? = if detailed.isSeries {
-            detailed.id
-        } else if detailed.isEpisode, let sid = detailed.seriesId, !sid.isEmpty {
-            sid
-        } else {
-            nil
-        }
+        let resolvedSeriesId: String? = detailed.isSeries ? detailed.id
+            : (detailed.isEpisode && detailed.seriesId?.isEmpty == false ? detailed.seriesId : nil)
         let creditMediaId = detailed.isEpisode ? (resolvedSeriesId ?? detailed.id) : detailed.id
+        let bundle = await collectDetailBundle { group in
+            if detailed.isEpisode, let sid = resolvedSeriesId, !sid.isEmpty {
+                let seriesStub = EmbyItem(
+                    id: sid,
+                    name: (detailed.seriesName?.isEmpty == false) ? detailed.seriesName! : detailed.name,
+                    serverId: detailed.serverId,
+                    type: "Series",
+                    uhdMediaType: "tv"
+                )
+                group.addTask { .item(try? await UHDStreamClient.shared.fetchItemDetail(server: server, item: seriesStub)) }
+            }
+            group.addTask { .credits(try? await UHDStreamClient.shared.fetchCredits(server: server, mediaId: creditMediaId)) }
+            if !detailed.isSeries || preflightTask != nil {
+                group.addTask {
+                    if let preloaded = await preflightTask?.value { return .assets(preloaded) }
+                    guard !detailed.isSeries else { return .assets(nil) }
+                    return .assets(try? await UHDStreamClient.shared.fetchAssetMediaSources(server: server, item: detailed))
+                }
+            }
+            if let sid = resolvedSeriesId, !sid.isEmpty {
+                group.addTask { .seasons(try? await UHDStreamClient.shared.fetchSeasons(server: server, tvId: sid)) }
+                group.addTask { .tvState(try? await UHDStreamClient.shared.fetchTVPlaybackState(server: server, tvId: sid)) }
+            }
+        }
 
-        async let upgradedSeriesTask: EmbyItem? = {
-            guard detailed.isEpisode, let sid = resolvedSeriesId, !sid.isEmpty else { return nil }
-            let seriesStub = EmbyItem(
-                id: sid,
-                name: (detailed.seriesName?.isEmpty == false) ? detailed.seriesName! : detailed.name,
-                serverId: detailed.serverId,
-                type: "Series",
-                uhdMediaType: "tv"
-            )
-            return try? await UHDStreamClient.shared.fetchItemDetail(server: server, item: seriesStub)
-        }()
-        async let creditsTask = try? UHDStreamClient.shared.fetchCredits(server: server, mediaId: creditMediaId)
-        async let fallbackAssetsTask: [MediaSourceInfo]? = {
-            if let preloaded = await preflightTask?.value { return preloaded }
-            guard !detailed.isSeries else { return nil }
-            return try? await UHDStreamClient.shared.fetchAssetMediaSources(server: server, item: detailed)
-        }()
-        async let seasonsTask: [EmbyItem]? = {
-            guard let sid = resolvedSeriesId, !sid.isEmpty else { return nil }
-            return try? await UHDStreamClient.shared.fetchSeasons(server: server, tvId: sid)
-        }()
-        async let tvPlaybackStateTask: UHDTVPlaybackState? = {
-            guard let sid = resolvedSeriesId, !sid.isEmpty else { return nil }
-            return try? await UHDStreamClient.shared.fetchTVPlaybackState(server: server, tvId: sid)
-        }()
-
-        let loadedPeople = await creditsTask
-        let seasons = await seasonsTask
         let enriched: EmbyItem
         let preferredTuple: (seasonId: String, seasonNumber: Int?, episodeId: String)?
-        if let upgradedSeries = await upgradedSeriesTask {
-            enriched = upgradedSeries.withDetailEnrichment(people: loadedPeople)
+        if let upgradedSeries = bundle.item {
+            enriched = upgradedSeries.withDetailEnrichment(people: bundle.credits)
             preferredTuple = (seasonId: detailed.seasonId ?? "", seasonNumber: detailed.parentIndexNumber, episodeId: detailed.id)
         } else {
-            let loadedSources = await fallbackAssetsTask
-            enriched = detailed.withDetailEnrichment(mediaSources: loadedSources, people: loadedPeople)
-            let prefEp = await tvPlaybackStateTask?.preferredEpisode
-            preferredTuple = prefEp.map { ($0.seasonId, $0.seasonNumber, $0.episodeId) }
+            enriched = detailed.withDetailEnrichment(mediaSources: bundle.assets, people: bundle.credits)
+            preferredTuple = bundle.tvState?.preferredEpisode.map { ($0.seasonId, $0.seasonNumber, $0.episodeId) }
         }
-        return DonbyExtensionDetailPayload(enrichedItem: enriched, seasons: seasons, preferredEpisode: preferredTuple)
+        return DonbyExtensionDetailPayload(enrichedItem: enriched, seasons: bundle.seasons, preferredEpisode: preferredTuple)
     }
 
     public func wrapRootSheets(_ content: AnyView) -> AnyView {
