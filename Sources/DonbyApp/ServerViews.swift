@@ -429,6 +429,8 @@ public struct ServerLinePickSheet: View {
     @Environment(\.dismiss) private var dismiss
     public let serverId: UUID
 
+    @State private var isLineURLMasked: Bool = true
+
     private var server: EmbyServerConfig? { appState.servers.first(where: { $0.id == serverId }) }
 
     public init(serverId: UUID) { self.serverId = serverId }
@@ -461,6 +463,8 @@ public struct ServerLinePickSheet: View {
                     }
 
                     Spacer()
+
+                    ServerLineMaskToggleButton(isMasked: $isLineURLMasked)
 
                     ToolbarVectorButton(tooltip: "关闭", action: { dismiss() }) { hovered in
                         let iconCol = appState.isLightMode ? (hovered ? Color.black : Color(white: 0.35)) : (hovered ? .white : Color(white: 0.72))
@@ -498,6 +502,7 @@ public struct ServerLinePickSheet: View {
                     lastSpeedMbps: nil,
                     isSelected: server.selectedLineId == nil,
                     isTesting: false,
+                    isURLMasked: isLineURLMasked,
                     onRunSpeedTest: nil
                 ) {
                     appState.switchLineImmediate(to: nil, for: server.id)
@@ -511,6 +516,7 @@ public struct ServerLinePickSheet: View {
                         lastSpeedMbps: line.lastSpeedMbps,
                         isSelected: server.selectedLineId == line.id,
                         isTesting: false,
+                        isURLMasked: isLineURLMasked,
                         onRunSpeedTest: nil
                     ) {
                         appState.switchLineImmediate(to: line.id, for: server.id)
@@ -565,6 +571,29 @@ public struct ServerLinePickSheet: View {
     }
 }
 
+struct ServerLineMaskToggleButton: View {
+    @EnvironmentObject private var appState: AppState
+    @Binding var isMasked: Bool
+
+    var body: some View {
+        ToolbarVectorButton(
+            tooltip: isMasked ? "显示线路地址" : "模糊线路地址",
+            action: {
+                withAnimation(.spring(response: 0.30, dampingFraction: 0.88)) {
+                    isMasked.toggle()
+                }
+            }
+        ) { hovered in
+            let iconCol = appState.isLightMode
+                ? (hovered ? Color.black : Color(white: 0.35))
+                : (hovered ? .white : Color(white: 0.72))
+            Image(systemName: isMasked ? "eye.slash" : "eye")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(iconCol)
+        }
+    }
+}
+
 struct ServerLineOptionRow: View {
     @EnvironmentObject private var appState: AppState
     let title: String
@@ -572,10 +601,18 @@ struct ServerLineOptionRow: View {
     let lastSpeedMbps: Double?
     let isSelected: Bool
     let isTesting: Bool
+    var isURLMasked: Bool = false
     let onRunSpeedTest: (() -> Void)?
     let action: () -> Void
 
     @State private var isHovered: Bool = false
+
+    private var maskedURLPlaceholder: String {
+        guard !url.isEmpty else { return "" }
+        return String(url.map { ch in
+            (ch == "." || ch == ":" || ch == "/") ? ch : "•"
+        })
+    }
 
     private var rowBackground: Color {
         if isSelected {
@@ -627,10 +664,31 @@ struct ServerLineOptionRow: View {
                             .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                             .lineLimit(1)
 
-                        Text(url)
-                            .font(.system(size: 10.5, design: .monospaced))
-                            .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
-                            .lineLimit(1)
+                        ZStack(alignment: .leading) {
+                            Text(url)
+                                .font(.system(size: 10.5, design: .monospaced))
+                                .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+                                .lineLimit(1)
+                                .blur(radius: isURLMasked ? 6.0 : 0)
+                                .opacity(isURLMasked ? 0 : 1)
+
+                            if !url.isEmpty {
+                                Text(maskedURLPlaceholder)
+                                    .font(.system(size: 10.5, design: .monospaced))
+                                    .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+                                    .lineLimit(1)
+                                    .blur(radius: isURLMasked ? 4.2 : 0)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                            .fill(appState.isLightMode ? Color.black.opacity(0.055) : Color.white.opacity(0.085))
+                                            .padding(.horizontal, -4)
+                                            .padding(.vertical, -1)
+                                    )
+                                    .opacity(isURLMasked ? 1 : 0)
+                            }
+                        }
+                        .animation(.spring(response: 0.30, dampingFraction: 0.88), value: isURLMasked)
+                        .accessibilityLabel(isURLMasked ? "已隐藏线路地址" : url)
                     }
 
                     Spacer(minLength: 6)
