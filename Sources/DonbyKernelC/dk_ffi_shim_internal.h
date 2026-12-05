@@ -175,6 +175,8 @@ CGImageRef dk_shim_thumbnailer_extract(
     double max_pts_delta_sec,
     const bool* cache_miss_flag
 );
+bool dk_shim_thumbnailer_has_index(const void* raw_thumb);
+bool dk_shim_thumbnailer_load_index(void* raw_thumb);
 void dk_shim_thumbnailer_close(void* raw_thumb);
 
 // Audio decoder, SwrContext resampler, VAD tap, and AudioQueue (dk_ffi_audio.c)

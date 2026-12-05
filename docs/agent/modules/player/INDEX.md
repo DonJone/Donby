@@ -1,6 +1,6 @@
 # Module Map: Player Surface & Playback UI (`Sources/DonbyApp/Player/*`)
 
-> Last synced: `v2.2.14`. Load this index for any task inside `Sources/DonbyApp/Player/`, then load ONLY the relevant sub-doc below.
+> Last synced: `v2.2.16`. Load this index for any task inside `Sources/DonbyApp/Player/`, then load ONLY the relevant sub-doc below.
 
 ## 1. Sub-Doc Routing
 
@@ -17,7 +17,7 @@
 - `PlayerWindowController.swift` — `DonbyPlayerWindow` (standalone frameless-look dark `NSWindow` with transparent full-size titlebar, traffic-light auto-hide, always-on-top pinning), `PlayerWindowController` lifecycle manager decoupled from `MainWindowView`, `PlayerDarkCinemaBlurView`, and `PlayerNonDraggableBackdrop`.
 - `PlayerView.swift` — `PlayerView` stored properties (`autoHideBox`, `telemetryBox` non-observable containers, `isWindowPinned`, session-only `colorPipelineState` mapped to `DKVideoColorOverride`), `init(session:)`, `body` shell, right-edge floating glass pill, gesture/`NSEvent` monitor wiring, traffic-light chrome sync, `showControlsAndResetTimer()`, `syncVisiblePlaybackStateFromBox()`, `adjustVolume()`.
 - `PlayerControls.swift` — `PlayerDrawerTab`, `TracksDrawerSection`, `SubtitleAlignUndoState`, `PlayerSubtitleSelection`, track option models, `PlayerAutoHideBox` (holding `healthPolicy` & `lastRecordedPosition`), `OpeningPlayerBox`, `MiniVolumeSlider`, `PlayerConsoleIconButton`, `PlayerCircleMenu`, `PlayerTimelineScrubberView` (hover/scrub video frame & timestamp preview via `PlayerTimelinePreviewEngine`).
-- `PlayerTimelinePreviewEngine.swift` — `PlayerTimelinePreviewEngine` (serial background `DKThumbnailer` coordinator for local/downloaded paths and cache-only `TieredAssetChunkStore` segments with 48-entry LRU cache, latest-wins coalescing, and uncached cooldown) and leaf `PlayerScrubberPreviewOverlayView` (rounded dark cinema preview frame card with timestamp scrim, falling back to compact timestamp pill on uncached segments).
+- `PlayerTimelinePreviewEngine.swift` — `PlayerTimelinePreviewEngine` (serial background `DKThumbnailer` coordinator for local/downloaded paths and Turbo-backed `TieredAssetChunkStore` streams with 120-entry LRU cache, pre-warmed index/connection, `40ms` debounced on-demand streaming Range fetch via `TurboStreamByteHandle`, unindexed cache-only probe guard, latest-wins coalescing, and uncached cooldown) and leaf `PlayerScrubberPreviewOverlayView` (rounded dark cinema preview frame card with timestamp scrim, falling back to compact timestamp pill on uncached segments).
 - `PlayerHUDTelemetryStores.swift` — Narrow `ObservableObject` slices (`PlayerTimelineClockStore`, `PlayerWireSpeedStore`, `PlayerMediaStatsStore`), compatibility `PlayerHUDTelemetry`, non-observable `PlayerTelemetryBox` (also hosting `PlayerTimelinePreviewEngine` and track-option snapshot caches), and `PlayerMediaSpecFormatter`.
 - `PlayerOverlays.swift` — stateless overlays: `PlayerLoadingOverlayView`, `PlayerBufferingOverlayView`, `PlayerErrorOverlayView`, `PlayerSkipBannerView`.
 - `PlayerView+HUD.swift` — `topBarTitleString`, `topOSDBar`, `cachedAudioOptions`/`cachedSubtitleOptions`, `bottomControlBar`, isolated `PlayerTimelineClockSectionView`, `PlayerTopSpeedView`, `PlayerSpecBadgeHostView`, and bottom circular dropdown menus (`audio`, `subtitle`, `decoder`, `speed`, `more`).

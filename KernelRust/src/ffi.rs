@@ -230,6 +230,8 @@ extern "C" {
         max_pts_delta_sec: f64,
         cache_miss_flag: *const bool,
     ) -> CGImageRef;
+    pub fn dk_shim_thumbnailer_has_index(raw_thumb: *const c_void) -> bool;
+    pub fn dk_shim_thumbnailer_load_index(raw_thumb: *mut c_void) -> bool;
     pub fn dk_shim_thumbnailer_close(raw_thumb: *mut c_void);
 
     pub fn dk_shim_open_audio_decoder(

@@ -604,6 +604,39 @@ CGImageRef dk_shim_thumbnailer_extract(
     return result_cg;
 }
 
+bool dk_shim_thumbnailer_has_index(const void* raw_thumb) {
+    const DKShimThumbnailer* th = (const DKShimThumbnailer*)raw_thumb;
+    if (!th || !th->fmt_ctx || th->video_stream_idx < 0) return false;
+    if ((unsigned)th->video_stream_idx >= th->fmt_ctx->nb_streams) return false;
+    const AVStream* st = th->fmt_ctx->streams[th->video_stream_idx];
+    if (!st) return false;
+    int n = avformat_index_get_entries_count(st);
+    if (n <= 0) return false;
+    if (n >= 16) return true;
+    double dur_sec = (th->fmt_ctx->duration != AV_NOPTS_VALUE && th->fmt_ctx->duration > 0)
+        ? ((double)th->fmt_ctx->duration / (double)AV_TIME_BASE)
+        : 0.0;
+    return (dur_sec > 0.0 && dur_sec < 60.0);
+}
+
+bool dk_shim_thumbnailer_load_index(void* raw_thumb) {
+    DKShimThumbnailer* th = (DKShimThumbnailer*)raw_thumb;
+    if (!th || !th->fmt_ctx || th->video_stream_idx < 0) return false;
+    if (dk_shim_thumbnailer_has_index(th)) return true;
+
+    // Trigger deferred container index loading (e.g. Matroska Cues at EOF) via a seek near start
+    // so only the index tail is fetched without touching mid-file media chunks.
+    double dur_sec = (th->fmt_ctx->duration != AV_NOPTS_VALUE && th->fmt_ctx->duration > 0)
+        ? ((double)th->fmt_ctx->duration / (double)AV_TIME_BASE)
+        : 0.0;
+    double probe_sec = (dur_sec > 10.0) ? 1.0 : 0.0;
+    (void)dk_shim_seek_format(th->fmt_ctx, th->disc_ctx, probe_sec, false);
+    if (th->codec_ctx) {
+        avcodec_flush_buffers(th->codec_ctx);
+    }
+    return dk_shim_thumbnailer_has_index(th);
+}
+
 void dk_shim_thumbnailer_close(void* raw_thumb) {
     DKShimThumbnailer* th = (DKShimThumbnailer*)raw_thumb;
     if (!th) return;

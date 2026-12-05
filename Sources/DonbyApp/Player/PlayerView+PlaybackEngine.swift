@@ -359,7 +359,7 @@ extension PlayerView {
         if currentResource.isLocalOrOfflineMedia {
             telemetryBox.previewEngine.configure(localPath: urlStr)
         } else if let preparedTurboStore {
-            telemetryBox.previewEngine.configure(chunkStore: preparedTurboStore)
+            telemetryBox.previewEngine.configure(chunkStore: preparedTurboStore, turboHandle: preparedTurboHandle)
         } else {
             telemetryBox.previewEngine.reset()
         }
