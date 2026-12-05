@@ -210,6 +210,7 @@ private struct UHDLineAndAccountSheetView: View {
     @EnvironmentObject private var appState: AppState
     @ObservedObject private var uhd = UHDModuleManager.shared
     @StateObject private var speedModel = UHDSpeedTestSessionModel()
+    @State private var isLineURLMasked: Bool = true
 
     let serverId: UUID
     let onDismiss: () -> Void
@@ -235,6 +236,8 @@ private struct UHDLineAndAccountSheetView: View {
                     }
 
                     Spacer()
+
+                    ServerLineMaskToggleButton(isMasked: $isLineURLMasked)
 
                     ToolbarVectorButton(tooltip: "关闭", action: {
                         speedModel.cancel()
@@ -281,6 +284,7 @@ private struct UHDLineAndAccountSheetView: View {
                         lastSpeedMbps: nil,
                         isSelected: server.selectedLineId == nil,
                         isTesting: false,
+                        isURLMasked: isLineURLMasked,
                         onRunSpeedTest: nil
                     ) {
                         appState.switchLineImmediate(to: nil, for: server.id)
@@ -303,6 +307,7 @@ private struct UHDLineAndAccountSheetView: View {
                         lastSpeedMbps: line.lastSpeedMbps,
                         isSelected: server.selectedLineId == line.id,
                         isTesting: isTestingLine,
+                        isURLMasked: isLineURLMasked,
                         onRunSpeedTest: speedAction
                     ) {
                         appState.switchLineImmediate(to: line.id, for: server.id)
