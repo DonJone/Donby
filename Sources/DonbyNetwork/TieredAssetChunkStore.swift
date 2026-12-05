@@ -192,6 +192,18 @@ public final class TieredAssetChunkStore: @unchecked Sendable {
         return cached
     }
 
+    public func progressFast() -> (cachedBytes: Int64, totalBytes: Int64, isFullyCached: Bool) {
+        var cached: Int64 = 0
+        var total: Int64 = 0
+        var full = false
+        dk_net_store_get_progress(rawStore, &cached, &total, &full)
+        return (cached, total, full)
+    }
+
+    public func contiguousCachedEndOffset(fromByteOffset offset: Int64) -> Int64 {
+        dk_net_store_contiguous_cached_end_offset(rawStore, max(0, offset))
+    }
+
     public func totalSizeFast() -> Int64 {
         lock.lock()
         defer { lock.unlock() }

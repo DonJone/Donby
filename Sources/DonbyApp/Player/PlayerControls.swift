@@ -359,28 +359,33 @@ struct PlayerTimelineScrubberView: View {
             let knobCenter = knobRadius + playedRatio * travelWidth
             let knobOffset = knobCenter - knobRadius
             let playedTrackWidth = min(width, max(trackHeight, knobCenter))
-            let bufferedTrackWidth = min(width, max(playedTrackWidth, knobRadius + bufferedRatio * travelWidth))
+            let rawBufferedWidth = bufferedRatio >= 0.999 ? width : min(width, knobRadius + bufferedRatio * travelWidth)
+            let bufferedTrackWidth = max(playedTrackWidth, rawBufferedWidth)
 
             ZStack(alignment: .leading) {
-                // 1. Unbuffered dark background track
-                Capsule()
-                    .fill(Color.white.opacity(0.18))
-                    .frame(width: width, height: trackHeight)
+                ZStack(alignment: .leading) {
+                    // 1. Unbuffered dark background track
+                    Rectangle()
+                        .fill(Color.white.opacity(0.18))
+                        .frame(width: width, height: trackHeight)
 
-                // 2. Cached / Buffered progress indicator ahead of playhead (matching Image #1)
-                if bufferedTrackWidth > trackHeight {
-                    Capsule()
-                        .fill(Color(white: 0.48))
-                        .frame(width: bufferedTrackWidth, height: trackHeight)
-                        .animation(.easeOut(duration: 0.20), value: bufferedRatio)
-                }
+                    // 2. Cached / Buffered progress indicator ahead of playhead
+                    if bufferedTrackWidth > playedTrackWidth {
+                        Rectangle()
+                            .fill(Color.white.opacity(0.45))
+                            .frame(width: bufferedTrackWidth, height: trackHeight)
+                            .animation(.easeOut(duration: 0.20), value: bufferedRatio)
+                    }
 
-                // 3. Played progress segment (solid white)
-                if playedTrackWidth > 0 {
-                    Capsule()
-                        .fill(Color.white)
-                        .frame(width: playedTrackWidth, height: trackHeight)
+                    // 3. Played progress segment (solid white)
+                    if playedTrackWidth > 0 {
+                        Rectangle()
+                            .fill(Color.white)
+                            .frame(width: playedTrackWidth, height: trackHeight)
+                    }
                 }
+                .frame(width: width, height: trackHeight)
+                .clipShape(Capsule())
 
                 // 4. Circular playhead thumb (solid white circle with shadow)
                 Circle()

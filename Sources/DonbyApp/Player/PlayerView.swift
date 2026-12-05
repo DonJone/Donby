@@ -20,7 +20,6 @@ public struct PlayerView: View {
     @State var volume: Float = 1.0
     @State var isMuted: Bool = false
     @State var playbackSpeed: Float = 1.0
-    @State var showRemainingTime: Bool = false
     @State var showControls: Bool = true
     @State var isWindowPinned: Bool = false
     @State var isOpeningMedia: Bool = true

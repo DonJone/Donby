@@ -17,7 +17,7 @@ final class PlayerTimelineClockStore: ObservableObject {
     }
 
     func updateBufferedAhead(_ value: Double) {
-        if abs(bufferedAheadSeconds - value) > 0.25 {
+        if abs(bufferedAheadSeconds - value) > 0.25 || (value == 0 && bufferedAheadSeconds != 0) {
             bufferedAheadSeconds = value
         }
     }
@@ -81,7 +81,7 @@ final class PlayerHUDTelemetry: ObservableObject {
     }
 
     func updateBufferedAhead(_ value: Double) {
-        if abs(bufferedAheadSeconds - value) > 0.25 {
+        if abs(bufferedAheadSeconds - value) > 0.25 || (value == 0 && bufferedAheadSeconds != 0) {
             bufferedAheadSeconds = value
         }
     }

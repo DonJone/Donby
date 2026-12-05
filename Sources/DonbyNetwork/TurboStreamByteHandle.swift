@@ -791,4 +791,9 @@ public final class TurboStreamByteHandle: @unchecked Sendable {
         }
         return resultPos
     }
+
+    public func currentReadCursorOffset() -> Int64 {
+        if let rawBridge { return max(0, dk_net_bridge_get_cursor(rawBridge)) }
+        condition.lock(); defer { condition.unlock() }; return max(0, cursorOffset)
+    }
 }

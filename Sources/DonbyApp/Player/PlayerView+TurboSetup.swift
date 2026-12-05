@@ -13,6 +13,37 @@ extension PlayerView {
         return max(24, min(360, base))
     }
 
+    func resolveEffectiveBufferedAheadSeconds(
+        demuxBuffered: Double,
+        currentTime: Double,
+        duration: Double
+    ) -> Double {
+        let base = max(0.0, demuxBuffered)
+        guard !currentResource.isLocalOrOfflineMedia,
+              let turboHandle = activeTurboHandle,
+              duration > 0 else {
+            return base
+        }
+        let remaining = max(0.0, duration - max(0.0, currentTime))
+        let progress = turboHandle.store.progressFast()
+        let totalSize = progress.totalBytes > 0 ? progress.totalBytes : turboHandle.store.totalSizeFast()
+        guard totalSize > 0 else { return min(remaining, base) }
+        if progress.isFullyCached {
+            return max(base, remaining)
+        }
+        let cursor = turboHandle.currentReadCursorOffset()
+        let contiguousEnd = turboHandle.store.contiguousCachedEndOffset(fromByteOffset: cursor)
+        if contiguousEnd >= totalSize {
+            return max(base, remaining)
+        }
+        guard contiguousEnd > cursor else { return min(remaining, base) }
+        let extraBytes = Double(contiguousEnd - cursor)
+        let avgBytesPerSec = Double(totalSize) / duration
+        guard avgBytesPerSec > 0 else { return min(remaining, base) }
+        let combined = base + (extraBytes / avgBytesPerSec)
+        return min(remaining, max(base, combined))
+    }
+
     func prepareTurboPlaybackHandle(
         urlStr: String,
         startSeconds: Double

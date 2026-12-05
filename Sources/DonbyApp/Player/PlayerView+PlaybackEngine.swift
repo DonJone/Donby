@@ -84,16 +84,18 @@ extension PlayerView {
             } else if isWaitingForSeekOrBuffer {
                 isWaitingForSeekOrBuffer = false
             }
-            let newBuffered = dk_player_get_buffered_duration(handle)
-            autoHideBox.liveBufferedAheadSeconds = newBuffered
-            if hudVisible {
-                telemetryBox.updateBufferedAhead(newBuffered, syncLegacy: needsLegacyMediaInfo)
-            }
             let dur = dk_player_get_duration(handle)
+            let effectiveDuration = dur > 0 ? dur : (currentItem.durationSeconds > 0 ? currentItem.durationSeconds : telemetryBox.duration)
             if dur > 0 {
                 telemetryBox.updateDuration(dur, syncLegacy: needsLegacyMediaInfo)
             } else if currentItem.durationSeconds > 0 {
                 telemetryBox.updateDuration(currentItem.durationSeconds, syncLegacy: needsLegacyMediaInfo)
+            }
+            let newBuffered = dk_player_get_buffered_duration(handle)
+            let displayBuffered = resolveEffectiveBufferedAheadSeconds(demuxBuffered: newBuffered, currentTime: livePos, duration: effectiveDuration)
+            autoHideBox.liveBufferedAheadSeconds = displayBuffered
+            if hudVisible {
+                telemetryBox.updateBufferedAhead(displayBuffered, syncLegacy: needsLegacyMediaInfo)
             }
             let needsColorSanitize = hasRenderedFirstFrame && !PlayerColorPipelineState.isDynamicRangeTargetAvailable(
                 colorPipelineState.dynamicRange,

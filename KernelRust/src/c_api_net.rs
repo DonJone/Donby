@@ -191,6 +191,16 @@ pub unsafe extern "C" fn dk_net_store_get_progress(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn dk_net_store_contiguous_cached_end_offset(
+    store: *mut DKChunkStore,
+    from_offset: i64,
+) -> i64 {
+    store
+        .as_ref()
+        .map_or(from_offset.max(0), |s| s.contiguous_cached_end_offset(from_offset))
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn dk_net_store_copy_completed_indices(
     store: *mut DKChunkStore,
     out_indices: *mut i32,

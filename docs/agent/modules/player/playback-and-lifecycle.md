@@ -1,10 +1,10 @@
 # Player Sub-Map: Playback Engine, Timers & Session Lifecycle
 
-> Last synced: `v2.2.3`. Parent: [player/INDEX.md](INDEX.md). Covers `PlayerView+PlaybackEngine.swift`, `PlayerView+TurboSetup.swift`, and `PlayerView+LifecycleAndSession.swift`.
+> Last synced: `v2.2.13`. Parent: [player/INDEX.md](INDEX.md). Covers `PlayerView+PlaybackEngine.swift`, `PlayerView+TurboSetup.swift`, and `PlayerView+LifecycleAndSession.swift`.
 
 ## 1. Native Kernel & Turbo Bridge (`PlayerView+PlaybackEngine.swift` & `PlayerView+TurboSetup.swift`)
 - `PlayerView+PlaybackEngine.swift` — C-ABI callbacks, kernel open/stop/seek, 0.25s progress loop, health recovery.
-- `PlayerView+TurboSetup.swift` — `resolvedTurboPrefetchChunks`, `prepareTurboPlaybackHandle`, `resetStartupFallbackContext`, `prepareStartupAttemptMetadata`, `copyKernelLastOpenError`, `recordAndFormatStartupOpenFailure`, `handleStartupOpenFailure`, `prepareNextStartupFallbackResource`, `computePreOpenTrackHints`, `makeRedirectStoreHandler`, `makeRedirectInvalidateHandler`.
+- `PlayerView+TurboSetup.swift` — `resolvedTurboPrefetchChunks`, `resolveEffectiveBufferedAheadSeconds` (fusing kernel demux buffer with contiguous ahead-of-cursor Turbo L1/L2 cache bytes while keeping raw `demuxBuffered` isolated for `PlaybackHealthPolicy`), `prepareTurboPlaybackHandle`, `resetStartupFallbackContext`, `prepareStartupAttemptMetadata`, `copyKernelLastOpenError`, `recordAndFormatStartupOpenFailure`, `handleStartupOpenFailure`, `prepareNextStartupFallbackResource`, `computePreOpenTrackHints`, `makeRedirectStoreHandler`, `makeRedirectInvalidateHandler`.
 - `PlayerView+LifecycleAndSession.swift` — `isDirectOrLocalPlaybackSession` guard (suppressing Emby sync/start/stopped reporting for local, `.strm`, and `direct-` sessions, and anchoring `saveCurrentWatchProgress` on `localOriginFileURL` when present), 10s Emby sync, next-episode micro-stage prefetch, intro/outro skip, `0ms` synchronous episode switch/exit, companion & GPU danmu gate (Section 2).
 - **C-ABI Callbacks (file-private top-level funcs)**: `dkTurboReadCB`, `dkTurboSeekCB`, `dkTurboAbortCB`, `dkTurboCloseCB` bridge `TurboStreamByteHandle` via `Unmanaged` into `dk_player_open_with_tracks`, paired with `dk_player_attach_stream_bridge` so L1/L2/partial `AVIO` reads execute inside `KernelRust` without crossing into Swift. Keep callbacks as file-private top-level functions (C function pointers cannot capture Swift context).
 - **Startup & Open Flow**:
