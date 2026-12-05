@@ -441,6 +441,7 @@ extension DetailView {
             } else {
                 self.item = detailed
             }
+            if self.item.isSeries { TraktSyncManager.shared.registerSeriesMetadata(self.item) }
             if let people = self.item.people, !people.isEmpty {
                 let recordedPeople = people
                 Task.detached(priority: .utility) {

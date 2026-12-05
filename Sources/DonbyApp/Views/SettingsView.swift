@@ -8,6 +8,7 @@ public enum SettingsSectionTab: String, CaseIterable, Identifiable {
     case general = "基础设置"
     case player = "播放"
     case network = "网络与缓存"
+    case trakt = "Trakt"
     case logs = "运行日志"
     case about = "关于"
 
@@ -18,6 +19,7 @@ public enum SettingsSectionTab: String, CaseIterable, Identifiable {
         case .general: return "gearshape.fill"
         case .player: return "play.circle.fill"
         case .network: return "network"
+        case .trakt: return "arrow.triangle.2.circlepath"
         case .logs: return "terminal.fill"
         case .about: return "info.circle.fill"
         }
@@ -106,16 +108,12 @@ public struct SettingsView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
                         switch currentTab {
-                        case .general:
-                            generalSettingsTab
-                        case .player:
-                            playerSettingsTab
-                        case .network:
-                            networkSettingsTab
-                        case .logs:
-                            EmptyView()
-                        case .about:
-                            aboutSettingsTab
+                        case .general: generalSettingsTab
+                        case .player: playerSettingsTab
+                        case .network: networkSettingsTab
+                        case .trakt: TraktSettingsView()
+                        case .logs: EmptyView()
+                        case .about: aboutSettingsTab
                         }
                     }
                     .padding(32)

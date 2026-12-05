@@ -382,6 +382,7 @@ extension AppState {
         cancelPendingPlaybackStart()
         let resolvedServer = resolvedOwningServer(for: item, preferredServerId: serverId)
         let entry = normalizedDetailEntry(for: item).withServerIdFallback(resolvedServer?.canonicalServerTag)
+        if entry.isSeries { TraktSyncManager.shared.registerSeriesMetadata(entry) }
         if preferOfflineFocus { detailOfflineFocusIds.insert(entry.id) } else { detailOfflineFocusIds.remove(entry.id) }
         let key = Self.detailSeriesKey(for: entry)
         if let sid = serverId ?? resolvedServer?.id {
@@ -487,6 +488,7 @@ extension AppState {
                 try? await EmbyClient.shared.setPlayed(server: server, itemId: item.id, played: newPlayed)
             }
         }
+        TraktSyncManager.shared.syncTogglePlayed(item: item, isPlayed: newPlayed)
         showToast(newPlayed ? "已标记为已观看" : "已标记为未观看", icon: "checkmark.circle.fill")
         return updated
     }

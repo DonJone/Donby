@@ -140,6 +140,7 @@ extension PlayerView {
                 isPlaying = false
                 telemetryBox.updateCurrentTime(livePos, force: true, syncLegacy: needsLegacyMediaInfo)
                 finishedItemPendingCleanup = (currentItem.id, currentResource.mediaSource.id)
+                traktNotifyStopped(positionSeconds: livePos, isFinished: true)
                 companionBox.companion?.onPlaybackEnded(livePos: livePos, playbackSpeed: playbackSpeed)
                 let srv = resolvedServer
                 if !isDirectOrLocalPlaybackSession {
@@ -624,6 +625,7 @@ extension PlayerView {
             }
         }
 
+        traktNotifyStarted(positionSeconds: startSeconds)
         guard !isDirectOrLocalPlaybackSession, !srv.host.isEmpty, !srv.accessToken.isEmpty else { return }
         let itm = currentItem
         let msId = currentResource.mediaSource.id
@@ -714,6 +716,7 @@ extension PlayerView {
             dk_player_play(handle)
             isPlaying = true
         }
+        traktNotifyPlayPauseChanged(isPlaying: isPlaying)
         companionBox.companion?.onLocalPlayPauseChanged(
             isPlaying: isPlaying,
             livePos: autoHideBox.liveCurrentTime,
