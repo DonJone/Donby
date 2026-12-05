@@ -198,9 +198,23 @@ public enum TraktTargetResolver {
     }
 }
 
-// MARK: - Trakt Auth & Device OAuth Models
+// MARK: - Trakt Auth & OAuth Models
+
+public enum TraktOAuthDefaults {
+    public static let defaultProxyBaseURL = "https://trakt.donnny.top"
+    public static let callbackScheme = "donby"
+    public static let callbackHost = "trakt"
+    public static let callbackPath = "/callback"
+}
+
+public enum TraktAuthMode: String, Codable, Equatable, Sendable {
+    case proxy
+    case custom
+}
 
 public struct TraktAuthCredentials: Codable, Equatable, Sendable {
+    public var authMode: TraktAuthMode
+    public var proxyBaseURL: String
     public var clientId: String
     public var clientSecret: String
     public var accessToken: String
@@ -212,7 +226,24 @@ public struct TraktAuthCredentials: Codable, Equatable, Sendable {
     public var userSlug: String?
     public var isVIP: Bool
 
+    enum CodingKeys: String, CodingKey {
+        case authMode
+        case proxyBaseURL
+        case clientId
+        case clientSecret
+        case accessToken
+        case refreshToken
+        case tokenCreatedAt
+        case expiresIn
+        case username
+        case displayName
+        case userSlug
+        case isVIP
+    }
+
     public init(
+        authMode: TraktAuthMode? = nil,
+        proxyBaseURL: String = TraktOAuthDefaults.defaultProxyBaseURL,
         clientId: String = "",
         clientSecret: String = "",
         accessToken: String = "",
@@ -224,8 +255,13 @@ public struct TraktAuthCredentials: Codable, Equatable, Sendable {
         userSlug: String? = nil,
         isVIP: Bool = false
     ) {
-        self.clientId = clientId.trimmingCharacters(in: .whitespacesAndNewlines)
-        self.clientSecret = clientSecret.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedId = clientId.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedSecret = clientSecret.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedProxy = proxyBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.authMode = authMode ?? (trimmedSecret.isEmpty ? .proxy : .custom)
+        self.proxyBaseURL = trimmedProxy.isEmpty ? TraktOAuthDefaults.defaultProxyBaseURL : trimmedProxy
+        self.clientId = trimmedId
+        self.clientSecret = trimmedSecret
         self.accessToken = accessToken.trimmingCharacters(in: .whitespacesAndNewlines)
         self.refreshToken = refreshToken.trimmingCharacters(in: .whitespacesAndNewlines)
         self.tokenCreatedAt = tokenCreatedAt
@@ -236,16 +272,58 @@ public struct TraktAuthCredentials: Codable, Equatable, Sendable {
         self.isVIP = isVIP
     }
 
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let decodedClientId = (try container.decodeIfPresent(String.self, forKey: .clientId) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let decodedClientSecret = (try container.decodeIfPresent(String.self, forKey: .clientSecret) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let decodedMode = try container.decodeIfPresent(TraktAuthMode.self, forKey: .authMode)
+        let decodedProxy = (try container.decodeIfPresent(String.self, forKey: .proxyBaseURL) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        self.authMode = decodedMode ?? (decodedClientSecret.isEmpty ? .proxy : .custom)
+        self.proxyBaseURL = decodedProxy.isEmpty ? TraktOAuthDefaults.defaultProxyBaseURL : decodedProxy
+        self.clientId = decodedClientId
+        self.clientSecret = decodedClientSecret
+        self.accessToken = (try container.decodeIfPresent(String.self, forKey: .accessToken) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        self.refreshToken = (try container.decodeIfPresent(String.self, forKey: .refreshToken) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        self.tokenCreatedAt = try container.decodeIfPresent(Date.self, forKey: .tokenCreatedAt)
+        self.expiresIn = try container.decodeIfPresent(TimeInterval.self, forKey: .expiresIn)
+        self.username = try container.decodeIfPresent(String.self, forKey: .username)
+        self.displayName = try container.decodeIfPresent(String.self, forKey: .displayName)
+        self.userSlug = try container.decodeIfPresent(String.self, forKey: .userSlug)
+        self.isVIP = try container.decodeIfPresent(Bool.self, forKey: .isVIP) ?? false
+    }
+
+    public var resolvedProxyBaseURL: URL? {
+        let trimmed = proxyBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let raw = trimmed.isEmpty ? TraktOAuthDefaults.defaultProxyBaseURL : trimmed
+        return URL(string: raw)
+    }
+
     public var hasAppCredentials: Bool {
         !clientId.isEmpty && !clientSecret.isEmpty
     }
 
     public var isAuthorized: Bool {
-        hasAppCredentials && !accessToken.isEmpty
+        switch authMode {
+        case .proxy:
+            return !clientId.isEmpty && !accessToken.isEmpty
+        case .custom:
+            return hasAppCredentials && !accessToken.isEmpty
+        }
     }
 
     public var canRefresh: Bool {
-        hasAppCredentials && !refreshToken.isEmpty
+        switch authMode {
+        case .proxy:
+            return !refreshToken.isEmpty
+        case .custom:
+            return hasAppCredentials && !refreshToken.isEmpty
+        }
     }
 
     public var expiresAt: Date? {
@@ -260,8 +338,10 @@ public struct TraktAuthCredentials: Codable, Equatable, Sendable {
 
     public func clearedTokens() -> TraktAuthCredentials {
         TraktAuthCredentials(
-            clientId: clientId,
-            clientSecret: clientSecret,
+            authMode: authMode,
+            proxyBaseURL: proxyBaseURL,
+            clientId: authMode == .custom ? clientId : "",
+            clientSecret: authMode == .custom ? clientSecret : "",
             accessToken: "",
             refreshToken: "",
             tokenCreatedAt: nil,
@@ -305,6 +385,7 @@ public struct TraktTokenResponse: Codable, Equatable, Sendable {
     public let refreshToken: String
     public let scope: String?
     public let createdAt: TimeInterval
+    public let clientId: String?
 
     enum CodingKeys: String, CodingKey {
         case accessToken = "access_token"
@@ -313,6 +394,7 @@ public struct TraktTokenResponse: Codable, Equatable, Sendable {
         case refreshToken = "refresh_token"
         case scope
         case createdAt = "created_at"
+        case clientId = "client_id"
     }
 
     public init(
@@ -321,7 +403,8 @@ public struct TraktTokenResponse: Codable, Equatable, Sendable {
         expiresIn: TimeInterval,
         refreshToken: String,
         scope: String? = "public",
-        createdAt: TimeInterval
+        createdAt: TimeInterval,
+        clientId: String? = nil
     ) {
         self.accessToken = accessToken
         self.tokenType = tokenType
@@ -329,6 +412,7 @@ public struct TraktTokenResponse: Codable, Equatable, Sendable {
         self.refreshToken = refreshToken
         self.scope = scope
         self.createdAt = createdAt
+        self.clientId = clientId
     }
 }
 

@@ -1,6 +1,6 @@
 # App Sub-Map: Server, Files, Settings, Downloads & Utility Views
 
-> Last synced: `v2.2.8`. Parent: [app/INDEX.md](INDEX.md). Covers 17 files (`ServerViews.swift`, `ServerConfigSheet.swift`, and 15 files under `Sources/DonbyApp/Views/`).
+> Last synced: `v2.2.9`. Parent: [app/INDEX.md](INDEX.md). Covers 17 files (`ServerViews.swift`, `ServerConfigSheet.swift`, and 15 files under `Sources/DonbyApp/Views/`).
 
 ## 1. File Inventory & Responsibilities
 - **Servers & Line Switching**:
@@ -13,7 +13,7 @@
 - **Settings & Software Updates**:
   - `Views/SettingsView.swift` — `SettingsSectionTab` (including `.trakt`), sidebar + `generalSettingsTab` (hosts `DonbyExtensionSettingsCard()`), `playerSettingsTab`, `networkSettingsTab` (unified image+metadata cache size display, budget slider wired to `ImageMetadataCacheCoordinator.shared.updateDiskLimitMB`, `turboDiskCacheMB` picker immediately syncing `DonbyTurboCacheEngine.shared.setDiskBudget`, and unified `clearAllAsync()`), `settingsCard`, `settingsHeader`, `SettingsTabRowButton`.
   - `Views/SettingsView+About.swift` — `aboutSettingsTab`, `shortcutRow`, `softwareUpdateCard`, `updateStateBanner`, `updateDateFormatter` (`AppUpdateManager.shared`).
-  - `Views/TraktSettingsView.swift` — `TraktSettingsView` Liquid Glass settings tab for Trakt account status, AES-256-GCM `Client ID`/`Client Secret` configuration, 8-digit Device OAuth activation with live countdown and copy+open `trakt.tv/activate`, sync behavior toggles, and cloud sync stats + manual sync button.
+  - `Views/TraktSettingsView.swift` — `TraktSettingsView` Liquid Glass settings tab featuring default one-click browser OAuth login (via the thin OAuth proxy) in the account status card, collapsible advanced custom `Client ID`/`Client Secret` + 8-digit Device OAuth fallback section, sync behavior toggles, and cloud sync stats + manual sync button.
 - **Downloads & Offline Library**:
   - `Views/DownloadsView.swift` — 3-scope Downloads hub (`已下载 | 传输队列 | 播放缓存`), 54pt header bar, offline library poster grid, series-grouped transfer queue with batch controls & confirmation alerts, streaming cache management, structural snapshot diffing, and token-guarded async reconciliation/disk scan (`scheduleRefreshDiskUsage`).
   - `Views/DownloadsView+SeriesDetail.swift` — `OfflineLibraryGroupCard`, `DownloadsSeriesBreadcrumbHeader` (with isolated episode search), `DownloadsSeriesDetailView` (season `DonbySegmentedControl` & sorted `SxxExx` `OfflineEpisodeRowCard` list), and `DownloadsQueueDisplayItem` series queue grouping.

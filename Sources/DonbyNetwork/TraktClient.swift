@@ -73,6 +73,7 @@ public actor TraktClient {
     private let session: URLSession
     private let credentialStore: TraktCredentialStore
     private let baseURL: URL
+    private let defaultProxyBaseURL: URL
     private let snapshotFileURL: URL
     private var searchCache: [String: TraktMediaIDs] = [:]
     private var inFlightRefreshTask: Task<TraktAuthCredentials, Error>?
@@ -81,6 +82,7 @@ public actor TraktClient {
         session: URLSession? = nil,
         credentialStore: TraktCredentialStore = .shared,
         baseURL: URL = URL(string: "https://api.trakt.tv")!,
+        defaultProxyBaseURL: URL = URL(string: TraktOAuthDefaults.defaultProxyBaseURL)!,
         snapshotFileURL: URL? = nil
     ) {
         if let session {
@@ -93,12 +95,39 @@ public actor TraktClient {
         }
         self.credentialStore = credentialStore
         self.baseURL = baseURL
+        self.defaultProxyBaseURL = defaultProxyBaseURL
         self.snapshotFileURL = snapshotFileURL ?? DonbyStoragePaths.applicationSupportDirectoryURL
             .appendingPathComponent("Donby", isDirectory: true)
             .appendingPathComponent("trakt_sync_snapshot.json")
     }
 
-    // MARK: - Device OAuth & Token Lifecycle
+    // MARK: - Proxy OAuth & Device OAuth Lifecycle
+
+    public func exchangeAuthorizationCode(
+        code: String,
+        codeVerifier: String? = nil,
+        proxyBaseURL: URL? = nil
+    ) async throws -> TraktTokenResponse {
+        let trimmedCode = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedCode.isEmpty else { throw TraktClientError.invalidResponse }
+        let targetBase = proxyBaseURL ?? defaultProxyBaseURL
+        var body: [String: Any] = ["code": trimmedCode]
+        if let verifier = codeVerifier?.trimmingCharacters(in: .whitespacesAndNewlines), !verifier.isEmpty {
+            body["code_verifier"] = verifier
+        }
+        let (data, status) = try await rawProxyJSONRequest(
+            baseURL: targetBase,
+            path: "/oauth/exchange",
+            jsonBody: body
+        )
+        guard status == 200 else {
+            throw mapHTTPError(status: status, data: data)
+        }
+        guard let token = try? JSONDecoder().decode(TraktTokenResponse.self, from: data) else {
+            throw TraktClientError.invalidResponse
+        }
+        return token
+    }
 
     public func requestDeviceCode(clientId: String) async throws -> TraktDeviceCodeResponse {
         let trimmedId = clientId.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -167,7 +196,9 @@ public actor TraktClient {
 
     public func refreshAccessTokenIfNeeded(force: Bool = false) async throws -> TraktAuthCredentials {
         let current = credentialStore.load()
-        guard current.hasAppCredentials else { throw TraktClientError.missingAppCredentials }
+        if current.authMode == .custom && !current.hasAppCredentials {
+            throw TraktClientError.missingAppCredentials
+        }
         guard current.isAuthorized else { throw TraktClientError.notAuthorized }
         if !force && !current.isAccessTokenExpired() {
             return current
@@ -181,20 +212,31 @@ public actor TraktClient {
         }
 
         let task = Task<TraktAuthCredentials, Error> {
-            let body: [String: Any] = [
-                "refresh_token": current.refreshToken,
-                "client_id": current.clientId,
-                "client_secret": current.clientSecret,
-                "redirect_uri": "urn:ietf:wg:oauth:2.0:oob",
-                "grant_type": "refresh_token"
-            ]
-            let (data, status) = try await self.rawJSONRequest(
-                path: "/oauth/token",
-                method: "POST",
-                clientId: current.clientId,
-                accessToken: nil,
-                jsonBody: body
-            )
+            let data: Data
+            let status: Int
+            if current.authMode == .proxy {
+                let proxyBase = current.resolvedProxyBaseURL ?? self.defaultProxyBaseURL
+                (data, status) = try await self.rawProxyJSONRequest(
+                    baseURL: proxyBase,
+                    path: "/oauth/refresh",
+                    jsonBody: ["refresh_token": current.refreshToken]
+                )
+            } else {
+                let body: [String: Any] = [
+                    "refresh_token": current.refreshToken,
+                    "client_id": current.clientId,
+                    "client_secret": current.clientSecret,
+                    "redirect_uri": "urn:ietf:wg:oauth:2.0:oob",
+                    "grant_type": "refresh_token"
+                ]
+                (data, status) = try await self.rawJSONRequest(
+                    path: "/oauth/token",
+                    method: "POST",
+                    clientId: current.clientId,
+                    accessToken: nil,
+                    jsonBody: body
+                )
+            }
             guard status == 200 else {
                 if status == 400 || status == 401 {
                     throw TraktClientError.unauthorized
@@ -205,6 +247,10 @@ public actor TraktClient {
                 throw TraktClientError.invalidResponse
             }
             var updated = self.credentialStore.load()
+            if let returnedClientId = token.clientId?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !returnedClientId.isEmpty {
+                updated.clientId = returnedClientId
+            }
             updated.accessToken = token.accessToken
             updated.refreshToken = token.refreshToken
             updated.tokenCreatedAt = Date(timeIntervalSince1970: token.createdAt)
@@ -222,18 +268,27 @@ public actor TraktClient {
     public func revokeAndDisconnect() async {
         let current = credentialStore.load()
         if current.isAuthorized {
-            let body: [String: Any] = [
-                "token": current.accessToken,
-                "client_id": current.clientId,
-                "client_secret": current.clientSecret
-            ]
-            _ = try? await rawJSONRequest(
-                path: "/oauth/revoke",
-                method: "POST",
-                clientId: current.clientId,
-                accessToken: nil,
-                jsonBody: body
-            )
+            if current.authMode == .proxy {
+                let proxyBase = current.resolvedProxyBaseURL ?? defaultProxyBaseURL
+                _ = try? await rawProxyJSONRequest(
+                    baseURL: proxyBase,
+                    path: "/oauth/revoke",
+                    jsonBody: ["token": current.accessToken]
+                )
+            } else {
+                let body: [String: Any] = [
+                    "token": current.accessToken,
+                    "client_id": current.clientId,
+                    "client_secret": current.clientSecret
+                ]
+                _ = try? await rawJSONRequest(
+                    path: "/oauth/revoke",
+                    method: "POST",
+                    clientId: current.clientId,
+                    accessToken: nil,
+                    jsonBody: body
+                )
+            }
         }
         _ = credentialStore.clearTokensKeepingAppCredentials()
         try? FileManager.default.removeItem(at: snapshotFileURL)
@@ -552,6 +607,33 @@ public actor TraktClient {
         if let jsonBody {
             request.httpBody = try JSONSerialization.data(withJSONObject: jsonBody, options: [])
         }
+        do {
+            let (data, response) = try await session.data(for: request)
+            guard let http = response as? HTTPURLResponse else {
+                throw TraktClientError.invalidResponse
+            }
+            return (data, http.statusCode)
+        } catch let err as TraktClientError {
+            throw err
+        } catch {
+            throw TraktClientError.networkError(error.localizedDescription)
+        }
+    }
+
+    private func rawProxyJSONRequest(
+        baseURL: URL,
+        path: String,
+        jsonBody: [String: Any]
+    ) async throws -> (Data, Int) {
+        guard let url = URL(string: path, relativeTo: baseURL) else {
+            throw TraktClientError.invalidResponse
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("Donby/\(DonbyAppInfo.version)", forHTTPHeaderField: "User-Agent")
+        request.httpBody = try JSONSerialization.data(withJSONObject: jsonBody, options: [])
         do {
             let (data, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse else {

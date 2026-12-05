@@ -431,6 +431,9 @@ extension AppState {
     }
 
     public func handleIncomingURL(_ url: URL) {
+        if TraktSyncManager.shared.handleIncomingAuthCallback(url) {
+            return
+        }
         if DonbyAppExtensionCenter.shared.plugin?.handleIncomingExtensionURL(url, appState: self) == true {
             return
         }

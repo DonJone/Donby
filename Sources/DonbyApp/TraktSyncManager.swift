@@ -3,6 +3,13 @@ import SwiftUI
 import DonbyCore
 import DonbyNetwork
 
+public enum TraktProxyAuthPhase: Equatable {
+    case idle
+    case authorizing
+    case exchanging
+    case failed(String)
+}
+
 public enum TraktDeviceAuthPhase: Equatable {
     case idle
     case requestingCode
@@ -23,9 +30,11 @@ public final class TraktSyncManager: ObservableObject {
 
     @Published public private(set) var isConnected: Bool = false
     @Published public private(set) var hasAppCredentials: Bool = false
+    @Published public private(set) var authMode: TraktAuthMode = .proxy
     @Published public private(set) var username: String?
     @Published public private(set) var displayName: String?
     @Published public private(set) var isVIP: Bool = false
+    @Published public private(set) var proxyAuthPhase: TraktProxyAuthPhase = .idle
     @Published public private(set) var deviceAuthPhase: TraktDeviceAuthPhase = .idle
     @Published public private(set) var isSyncing: Bool = false
     @Published public private(set) var lastSyncDate: Date?
@@ -44,6 +53,8 @@ public final class TraktSyncManager: ObservableObject {
 
     private let client: TraktClient
     private let credentialStore: TraktCredentialStore
+    private let browserAuthCoordinator = TraktBrowserAuthCoordinator()
+    private var proxyAuthTask: Task<Void, Never>?
     private var devicePollTask: Task<Void, Never>?
     private var lastPullUptime: TimeInterval = 0
     private var lastScrobbleKey: String?
@@ -76,6 +87,7 @@ public final class TraktSyncManager: ObservableObject {
     public func reloadFromVault() {
         let creds = credentialStore.load()
         hasAppCredentials = creds.hasAppCredentials
+        authMode = creds.authMode
         isConnected = creds.isAuthorized
         username = creds.username
         displayName = creds.displayName
@@ -84,6 +96,9 @@ public final class TraktSyncManager: ObservableObject {
 
     public func loadEditableAppCredentials() -> (clientId: String, clientSecret: String) {
         let creds = credentialStore.load()
+        guard creds.authMode == .custom || creds.hasAppCredentials else {
+            return ("", "")
+        }
         return (creds.clientId, creds.clientSecret)
     }
 
@@ -92,7 +107,8 @@ public final class TraktSyncManager: ObservableObject {
         var creds = credentialStore.load()
         let trimmedId = clientId.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedSecret = clientSecret.trimmingCharacters(in: .whitespacesAndNewlines)
-        let appChanged = (creds.clientId != trimmedId || creds.clientSecret != trimmedSecret)
+        let appChanged = (creds.authMode != .custom || creds.clientId != trimmedId || creds.clientSecret != trimmedSecret)
+        creds.authMode = .custom
         creds.clientId = trimmedId
         creds.clientSecret = trimmedSecret
         if appChanged && creds.isAuthorized {
@@ -102,6 +118,90 @@ public final class TraktSyncManager: ObservableObject {
         let ok = credentialStore.save(creds)
         reloadFromVault()
         return ok
+    }
+
+    // MARK: - One-Click Browser OAuth Flow (Cloudflare Worker Proxy)
+
+    public func startProxyBrowserAuthorization(proxyBaseURL: URL? = nil) {
+        cancelDeviceAuthorization()
+        cancelProxyAuthorization()
+
+        let resolvedBase = proxyBaseURL
+            ?? URL(string: TraktOAuthDefaults.defaultProxyBaseURL)!
+        proxyAuthPhase = .authorizing
+
+        proxyAuthTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let authResult = try await self.browserAuthCoordinator.startAuthorization(proxyBaseURL: resolvedBase)
+                guard !Task.isCancelled else { return }
+
+                self.proxyAuthPhase = .exchanging
+                let tokenResp = try await self.client.exchangeAuthorizationCode(
+                    code: authResult.code,
+                    codeVerifier: authResult.codeVerifier,
+                    proxyBaseURL: resolvedBase
+                )
+                guard !Task.isCancelled else { return }
+
+                let returnedClientId = tokenResp.clientId?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                guard !returnedClientId.isEmpty else {
+                    self.proxyAuthPhase = .failed("登录代理未返回有效的 Client ID，请稍后重试")
+                    return
+                }
+
+                var updated = TraktAuthCredentials(
+                    authMode: .proxy,
+                    proxyBaseURL: resolvedBase.absoluteString,
+                    clientId: returnedClientId,
+                    clientSecret: "",
+                    accessToken: tokenResp.accessToken,
+                    refreshToken: tokenResp.refreshToken,
+                    tokenCreatedAt: Date(timeIntervalSince1970: tokenResp.createdAt),
+                    expiresIn: tokenResp.expiresIn
+                )
+                _ = self.credentialStore.save(updated)
+
+                if let profile = try? await self.client.fetchUserProfile() {
+                    updated.username = profile.username
+                    updated.displayName = profile.displayName
+                    updated.userSlug = profile.slug
+                    updated.isVIP = profile.isVIP
+                    _ = self.credentialStore.save(updated)
+                }
+
+                self.reloadFromVault()
+                self.proxyAuthPhase = .idle
+                self.lastSyncError = nil
+                DonbyLogger.shared.log(
+                    "Trakt 一键登录成功: \(self.username ?? "unknown")",
+                    level: .info,
+                    subsystem: "Trakt"
+                )
+                if self.pullSyncEnabled {
+                    await self.pullSyncNow(force: true)
+                }
+            } catch TraktBrowserAuthError.canceled {
+                self.proxyAuthPhase = .idle
+            } catch is CancellationError {
+                self.proxyAuthPhase = .idle
+            } catch {
+                self.proxyAuthPhase = .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    public func cancelProxyAuthorization() {
+        browserAuthCoordinator.cancel()
+        proxyAuthTask?.cancel()
+        proxyAuthTask = nil
+        if case .idle = proxyAuthPhase { return }
+        proxyAuthPhase = .idle
+    }
+
+    @discardableResult
+    public func handleIncomingAuthCallback(_ url: URL) -> Bool {
+        browserAuthCoordinator.handleExternalCallbackURL(url)
     }
 
     // MARK: - Device OAuth Flow
@@ -146,6 +246,7 @@ public final class TraktSyncManager: ObservableObject {
                     case .authorized(let tokenResp):
                         self.deviceAuthPhase = .finishing
                         var updated = self.credentialStore.load()
+                        updated.authMode = .custom
                         updated.clientId = trimmedId
                         updated.clientSecret = trimmedSecret
                         updated.accessToken = tokenResp.accessToken
@@ -207,6 +308,7 @@ public final class TraktSyncManager: ObservableObject {
     }
 
     public func disconnect() async {
+        cancelProxyAuthorization()
         cancelDeviceAuthorization()
         await client.revokeAndDisconnect()
         snapshot = nil
