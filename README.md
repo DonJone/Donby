@@ -81,6 +81,14 @@ cd Donby && ./build_app.sh
 - [FFmpeg](https://ffmpeg.org/)、[libass](https://github.com/libass/libass)、[Silero VAD](https://github.com/snakers4/silero-vad)
 - 视觉与交互参考了 SenPlayer
 
+## Trakt 声明
+
+Donby uses Trakt, but is not endorsed or certified by Trakt.（Donby 使用 Trakt，但未获得 Trakt 的认可或认证。）
+
+## 隐私政策
+
+详见 [PRIVACY.md](./PRIVACY.md)。
+
 ## License
 
 Copyright (c) 2026 [DonJone](https://github.com/DonJone). [GNU AGPL-3.0 + Commons Clause v1.0](./LICENSE).

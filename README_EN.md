@@ -81,6 +81,14 @@ Incremental build and unit tests:
 - [FFmpeg](https://ffmpeg.org/), [libass](https://github.com/libass/libass), and [Silero VAD](https://github.com/snakers4/silero-vad)
 - UI and interaction inspired by SenPlayer
 
+## Trakt Notice
+
+Donby uses Trakt, but is not endorsed or certified by Trakt.
+
+## Privacy
+
+See [PRIVACY.md](./PRIVACY.md).
+
 ## License
 
 Copyright (c) 2026 [DonJone](https://github.com/DonJone). [GNU AGPL-3.0 + Commons Clause v1.0](./LICENSE).
