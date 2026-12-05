@@ -217,6 +217,20 @@ extern "C" {
     pub fn dk_shim_retain_pixbuf(pb: CVPixelBufferRef);
     pub fn dk_shim_release_pixbuf(pb: CVPixelBufferRef);
     pub fn dk_shim_extract_thumbnail(path: *const c_char, target_sec: f64) -> CGImageRef;
+    pub fn dk_shim_thumbnailer_open_path(path: *const c_char) -> *mut c_void;
+    pub fn dk_shim_thumbnailer_open_custom_io(
+        io_opaque: *mut c_void,
+        io_read: unsafe extern "C" fn(*mut c_void, *mut u8, i32) -> i32,
+        io_seek: unsafe extern "C" fn(*mut c_void, i64, i32) -> i64,
+    ) -> *mut c_void;
+    pub fn dk_shim_thumbnailer_extract(
+        raw_thumb: *mut c_void,
+        target_sec: f64,
+        max_width: i32,
+        max_pts_delta_sec: f64,
+        cache_miss_flag: *const bool,
+    ) -> CGImageRef;
+    pub fn dk_shim_thumbnailer_close(raw_thumb: *mut c_void);
 
     pub fn dk_shim_open_audio_decoder(
         fmt: *const c_void,

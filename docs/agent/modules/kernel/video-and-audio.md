@@ -1,6 +1,6 @@
 # Kernel Sub-Module: Video, Audio, Clock, DoVi & VAD
 
-> Last synced: `v2.2.0`
+> Last synced: `v2.2.11`
 
 ## 1. Module Responsibilities
 - `KernelRust/src/video.rs`: VideoToolbox failure callbacks (`is_vt_failed_thunk`, `on_sw_format_selected_thunk`), `fallback_video_to_software`, `video_decode_worker` (resolution-aware `max_video_frames` 3 for >=1440p / 5 for <=1080p, `AVDISCARD_NONREF` fast-forward accurate seek until `target - 0.18s`, batched codec lock, lock-free `last_decoded_pts_bits`), `acquire_frame` (`CVDisplayLink` presentation path: presents `force_present_next_frame` immediately after seek while holding the fresh frame until `audio_queue_started`, and signals `audio_rebuffer_requested` on `>= 14_400` underrun samples without calling `AudioQueueStop`/`Reset`), `extract_video_thumbnail`.
@@ -9,7 +9,9 @@
 - `KernelRust/src/clock.rs`: Monotonic nanosecond helpers (`steady_now_ns`, `elapsed_since_ns`), `pub(crate)` `ClockState` atomics, and smoothed `SpeedTracker`.
 - `KernelRust/src/dovi.rs`: `check_dovi_rpu_or_el` (HEVC NAL 62/63 scanner used by `demux.rs`); `check_dovi_fel` and `pq_norm_to_nits` are `#[cfg(test)]` only (runtime DoVi RPU parsing and PQ EOTF run inside `Sources/DonbyKernelC/dk_ffi_video.c`).
 - `KernelRust/src/vad.rs`: `VadAudioRing` (60s @ 16kHz mono 3:1 center-weighted decimator fed by `audio_decode_worker`).
+- `KernelRust/src/thumbnail.rs`: Persistent `DKThumbnailer` C ABI (`dk_thumbnailer_create_from_path`, `dk_thumbnailer_create_from_store`, `dk_thumbnailer_extract`, `dk_thumbnailer_destroy`) with `StoreReadCtx` reading strictly from already-cached `Arc<DKChunkStore>` chunks (zero network I/O) and retaining/releasing active store reader counts.
 - `Sources/DonbyKernelC/dk_ffi_video.c`: VideoToolbox hwaccel callbacks, `IOSurface`-backed `CVPixelBufferPool` + `SwsContext` software fallback, HDR10/HLG & Dolby Vision P5/P8 RPU `DKGpuColorUniforms` builder, and thumbnail extraction.
+- `Sources/DonbyKernelC/dk_ffi_thumbnail.c`: Persistent timeline `DKShimThumbnailer` (`dk_shim_thumbnailer_open_path`, `dk_shim_thumbnailer_open_custom_io`, `dk_shim_thumbnailer_extract`, `dk_shim_thumbnailer_close`) with non-video stream discard, `max_pts_delta_sec` uncached-seek guard, SAR correction, and 256-entry PQ/HLG-to-sRGB LUT tone-mapping.
 - `Sources/DonbyKernelC/dk_ffi_audio.c`: FFmpeg audio decoder, `SwrContext` 48kHz stereo float resampler + 5.1 downmix + center-weighted VAD mono tap, and `AudioQueue` C trampoline & playback/clock wrappers (lazy `EnableTimePitch` enabled only when `rate != 1.0`, skipping redundant `AudioQueuePrime` on uncompressed Linear PCM at 1.0x, `dk_shim_aq_stop_reset` using `AudioQueuePause` + `AudioQueueReset` to reuse `AudioQueue`/`AQConverterThread` across seeks).
 
 ## 2. Critical Threading & Sync Invariants

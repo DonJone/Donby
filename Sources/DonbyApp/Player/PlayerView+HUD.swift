@@ -147,6 +147,7 @@ extension PlayerView {
         return PlayerBottomControlBarView(
             clockStore: telemetryBox.clock,
             statsStore: telemetryBox.mediaStats,
+            previewEngine: telemetryBox.previewEngine,
             currentItem: currentItem,
             canPlayPreviousEpisode: canPlayPrev,
             canPlayNextEpisode: canPlayNext,
@@ -154,7 +155,7 @@ extension PlayerView {
             enableHardwareDecode: appState.enableHardwareDecode,
             activeLineName: resolvedServer.activeLineName,
             subtitleTooltip: subtitleTooltip,
-            showRemainingTime: $showRemainingTime,
+            showRemainingTime: $appState.showRemainingTime,
             volume: $volume,
             isMuted: $isMuted,
             colorPipelineState: $colorPipelineState,
@@ -523,6 +524,7 @@ private struct PlayerSpecBadgeHostView: View {
 
 private struct PlayerTimelineClockSectionView: View {
     @ObservedObject var clockStore: PlayerTimelineClockStore
+    let previewEngine: PlayerTimelinePreviewEngine
     let accentColor: Color
     @Binding var showRemainingTime: Bool
     let formatTime: (Double) -> String
@@ -545,6 +547,7 @@ private struct PlayerTimelineClockSectionView: View {
                 bufferedAheadSeconds: clockStore.bufferedAheadSeconds,
                 duration: clockStore.duration,
                 accentColor: accentColor,
+                previewEngine: previewEngine,
                 isScrubbing: $isScrubbing,
                 scrubTime: $scrubTime,
                 formatTime: formatTime,
@@ -573,6 +576,7 @@ private struct PlayerBottomControlBarView<
 >: View {
     let clockStore: PlayerTimelineClockStore
     let statsStore: PlayerMediaStatsStore
+    let previewEngine: PlayerTimelinePreviewEngine
     let currentItem: EmbyItem
     let canPlayPreviousEpisode: Bool
     let canPlayNextEpisode: Bool
@@ -662,6 +666,7 @@ private struct PlayerBottomControlBarView<
 
                 PlayerTimelineClockSectionView(
                     clockStore: clockStore,
+                    previewEngine: previewEngine,
                     accentColor: accentColor,
                     showRemainingTime: $showRemainingTime,
                     formatTime: formatTime,

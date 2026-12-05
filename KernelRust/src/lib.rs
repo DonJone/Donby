@@ -13,12 +13,14 @@ mod c_api_net;
 mod demux;
 mod lifecycle;
 mod player;
+mod thumbnail;
 mod tracks;
 mod video;
 
 pub use c_api::*;
 pub use c_api_net::*;
 pub use player::DKPlayer;
+pub use thumbnail::*;
 
 use std::ffi::{c_char, c_int, c_void, CString};
 use std::ptr;

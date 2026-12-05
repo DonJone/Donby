@@ -159,6 +159,24 @@ void dk_shim_retain_pixbuf(CVPixelBufferRef pb);
 void dk_shim_release_pixbuf(CVPixelBufferRef pb);
 CGImageRef dk_shim_extract_thumbnail(const char* path, double target_sec);
 
+// Persistent timeline thumbnailer (dk_ffi_thumbnail.c)
+typedef int32_t (*DKShimThumbReadFn)(void* opaque, uint8_t* buf, int32_t buf_size);
+typedef int64_t (*DKShimThumbSeekFn)(void* opaque, int64_t offset, int32_t whence);
+void* dk_shim_thumbnailer_open_path(const char* path);
+void* dk_shim_thumbnailer_open_custom_io(
+    void* io_opaque,
+    DKShimThumbReadFn io_read,
+    DKShimThumbSeekFn io_seek
+);
+CGImageRef dk_shim_thumbnailer_extract(
+    void* raw_thumb,
+    double target_sec,
+    int32_t max_width,
+    double max_pts_delta_sec,
+    const bool* cache_miss_flag
+);
+void dk_shim_thumbnailer_close(void* raw_thumb);
+
 // Audio decoder, SwrContext resampler, VAD tap, and AudioQueue (dk_ffi_audio.c)
 int dk_shim_open_audio_decoder(
     const void* fmt_raw, int32_t stream_idx, void** out_codec_ctx, void** out_swr,
