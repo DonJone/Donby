@@ -134,9 +134,6 @@ public struct DanmakuSettingsView: View {
 
                     ForEach(detectedBuiltInSources, id: \.source.id) { entry in
                         HStack(spacing: 10) {
-                            Image(systemName: "sparkles")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(appState.accentColor)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(entry.source.name)
                                     .font(.system(size: 12.5, weight: .semibold))
