@@ -1,10 +1,16 @@
-// Persistent FFmpeg thumbnailer for timeline scrubbing previews (local/offline files & cache-only ChunkStore AVIO).
+// Persistent FFmpeg + VideoToolbox thumbnailer for timeline scrubbing previews
+// (local/downloaded files & cache-only ChunkStore AVIO).
 
 #include "dk_ffi_shim_internal.h"
 
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
+#include <libavutil/hwcontext.h>
 #include <libswscale/swscale.h>
+#include <CoreFoundation/CoreFoundation.h>
+#include <CoreGraphics/CoreGraphics.h>
+#include <CoreVideo/CoreVideo.h>
+#include <VideoToolbox/VideoToolbox.h>
 #include <math.h>
 #include <pthread.h>
 #include <stdlib.h>
@@ -18,15 +24,26 @@ typedef struct DKShimThumbnailer {
     void* disc_ctx;
     int video_stream_idx;
     AVCodecContext* codec_ctx;
+    AVBufferRef* hw_dev_ctx;
     AVPacket* pkt;
     AVFrame* frame;
+
+    // Hardware downscale path (VideoToolbox CVPixelBuffer -> small 32BGRA CVPixelBuffer)
+    VTPixelTransferSessionRef vt_transfer;
+    CVPixelBufferRef vt_dst_pb;
+    int vt_dst_w;
+    int vt_dst_h;
+
+    // Software fallback path
     struct SwsContext* sws;
     int sws_src_w;
     int sws_src_h;
     int sws_src_fmt;
     int sws_dst_w;
     int sws_dst_h;
+
     bool is_store_backed;
+    bool using_hw;
     void* io_opaque;
     DKShimThumbReadFn io_read;
     DKShimThumbSeekFn io_seek;
@@ -58,7 +75,6 @@ static void init_hdr_preview_luts(void) {
     for (int i = 0; i < 256; i++) {
         double e = (double)i / 255.0;
 
-        // ST.2084 PQ -> nits -> soft Reinhard knee around 220 nits -> sRGB
         double ep = pow(e, 1.0 / m2);
         double num = fmax(ep - c1, 0.0);
         double den = fmax(c2 - c3 * ep, 1e-9);
@@ -67,7 +83,6 @@ static void init_hdr_preview_luts(void) {
         double mapped_pq = l_pq / (1.0 + l_pq * 0.65);
         g_pq_to_srgb_lut[i] = linear_to_srgb_u8(mapped_pq);
 
-        // ARIB STD-B67 HLG -> linear -> soft roll-off -> sRGB
         double l_hlg = (e <= 0.5)
             ? (e * e / 3.0)
             : ((exp((e - 0.55991073) / 0.17883277) + 0.28466892) / 12.0);
@@ -94,6 +109,21 @@ static void apply_hdr_preview_lut_rgba(uint8_t* rgba, size_t pixel_count, enum A
         rgba[off + 1] = lut[rgba[off + 1]];
         rgba[off + 2] = lut[rgba[off + 2]];
     }
+}
+
+static enum AVPixelFormat dk_thumb_get_hw_format(AVCodecContext* ctx, const enum AVPixelFormat* pix_fmts) {
+    (void)ctx;
+    for (const enum AVPixelFormat* p = pix_fmts; *p != AV_PIX_FMT_NONE; p++) {
+        if (*p == AV_PIX_FMT_VIDEOTOOLBOX) {
+            return *p;
+        }
+    }
+    for (const enum AVPixelFormat* p = pix_fmts; *p != AV_PIX_FMT_NONE; p++) {
+        if (*p != AV_PIX_FMT_VIDEOTOOLBOX) {
+            return *p;
+        }
+    }
+    return AV_PIX_FMT_NONE;
 }
 
 static int dk_thumb_avio_read(void* opaque, uint8_t* buf, int buf_size) {
@@ -133,10 +163,34 @@ static bool dk_thumb_init_decoder(DKShimThumbnailer* th) {
         avcodec_free_context(&codec_ctx);
         return false;
     }
-    codec_ctx->thread_count = 4;
+
+    bool try_hw = true;
+#if defined(__x86_64__)
+    if (st->codecpar->codec_id == AV_CODEC_ID_AV1 ||
+        (st->codecpar->codec_id == AV_CODEC_ID_H264 &&
+         (st->codecpar->bits_per_raw_sample > 8 || st->codecpar->profile == AV_PROFILE_H264_HIGH_10))) {
+        try_hw = false;
+    }
+#endif
+
+    AVBufferRef* hw_dev = NULL;
+    if (try_hw && av_hwdevice_ctx_create(&hw_dev, AV_HWDEVICE_TYPE_VIDEOTOOLBOX, NULL, NULL, 0) == 0 && hw_dev) {
+        codec_ctx->hw_device_ctx = av_buffer_ref(hw_dev);
+        codec_ctx->get_format = dk_thumb_get_hw_format;
+        codec_ctx->hwaccel_flags |= AV_HWACCEL_FLAG_IGNORE_LEVEL |
+                                    AV_HWACCEL_FLAG_ALLOW_HIGH_DEPTH |
+                                    AV_HWACCEL_FLAG_ALLOW_PROFILE_MISMATCH;
+        th->using_hw = true;
+    } else {
+        codec_ctx->thread_count = 2;
+        codec_ctx->skip_loop_filter = AVDISCARD_ALL;
+    }
+    codec_ctx->skip_frame = AVDISCARD_NONKEY;
     codec_ctx->flags2 |= AV_CODEC_FLAG2_FAST;
+
     if (avcodec_open2(codec_ctx, decoder, NULL) < 0) {
         avcodec_free_context(&codec_ctx);
+        if (hw_dev) av_buffer_unref(&hw_dev);
         return false;
     }
 
@@ -146,13 +200,43 @@ static bool dk_thumb_init_decoder(DKShimThumbnailer* th) {
         av_packet_free(&pkt);
         av_frame_free(&frame);
         avcodec_free_context(&codec_ctx);
+        if (hw_dev) av_buffer_unref(&hw_dev);
         return false;
     }
 
     th->codec_ctx = codec_ctx;
+    th->hw_dev_ctx = hw_dev;
     th->pkt = pkt;
     th->frame = frame;
     return true;
+}
+
+static bool dk_thumb_open_fast_local_file(const char* path, AVFormatContext** out_fmt) {
+    AVFormatContext* fmt = avformat_alloc_context();
+    if (!fmt) return false;
+    fmt->probesize = 2 * 1024 * 1024;
+    fmt->max_analyze_duration = (int64_t)(1.5 * AV_TIME_BASE);
+    if (avformat_open_input(&fmt, path, NULL, NULL) < 0) {
+        return false;
+    }
+    for (unsigned i = 0; i < fmt->nb_streams; i++) {
+        if (fmt->streams[i]->codecpar->codec_type != AVMEDIA_TYPE_VIDEO) {
+            fmt->streams[i]->discard = AVDISCARD_ALL;
+        }
+    }
+    if (avformat_find_stream_info(fmt, NULL) < 0) {
+        avformat_close_input(&fmt);
+        return false;
+    }
+    *out_fmt = fmt;
+    return true;
+}
+
+static bool dk_thumb_is_disc_path(const char* path) {
+    size_t len = strlen(path);
+    if (len >= 4 && strcasecmp(path + len - 4, ".iso") == 0) return true;
+    if (strstr(path, "/BDMV") != NULL || strstr(path, "/VIDEO_TS") != NULL) return true;
+    return false;
 }
 
 void* dk_shim_thumbnailer_open_path(const char* path) {
@@ -164,10 +248,20 @@ void* dk_shim_thumbnailer_open_path(const char* path) {
     void* fmt_raw = NULL;
     void* disc_avio = NULL;
     void* disc_ctx = NULL;
-    if (!dk_disc_open_thumbnail_input(path, &fmt_raw, &disc_avio, &disc_ctx)) {
-        free(th);
-        return NULL;
+
+    if (path[0] == '/' && !dk_thumb_is_disc_path(path)) {
+        AVFormatContext* fast_fmt = NULL;
+        if (dk_thumb_open_fast_local_file(path, &fast_fmt)) {
+            fmt_raw = fast_fmt;
+        }
     }
+    if (!fmt_raw) {
+        if (!dk_disc_open_thumbnail_input(path, &fmt_raw, &disc_avio, &disc_ctx)) {
+            free(th);
+            return NULL;
+        }
+    }
+
     th->fmt_ctx = (AVFormatContext*)fmt_raw;
     th->custom_avio = disc_avio;
     th->disc_ctx = disc_ctx;
@@ -218,7 +312,7 @@ void* dk_shim_thumbnailer_open_custom_io(
     fmt->pb = avio;
     fmt->flags |= AVFMT_FLAG_CUSTOM_IO;
     fmt->probesize = 2 * 1024 * 1024;
-    fmt->max_analyze_duration = 2 * AV_TIME_BASE;
+    fmt->max_analyze_duration = (int64_t)(1.5 * AV_TIME_BASE);
 
     if (avformat_open_input(&fmt, "", NULL, NULL) < 0) {
         av_freep(&avio->buffer);
@@ -227,7 +321,6 @@ void* dk_shim_thumbnailer_open_custom_io(
         return NULL;
     }
 
-    // Discard non-video streams before stream-info probing to stay inside cached head chunks.
     for (unsigned i = 0; i < fmt->nb_streams; i++) {
         if (fmt->streams[i]->codecpar->codec_type != AVMEDIA_TYPE_VIDEO) {
             fmt->streams[i]->discard = AVDISCARD_ALL;
@@ -252,6 +345,85 @@ void* dk_shim_thumbnailer_open_custom_io(
     return th;
 }
 
+static CGImageRef dk_thumb_convert_vt_pixbuf_to_cgimage(
+    DKShimThumbnailer* th,
+    CVPixelBufferRef src_pb,
+    int dst_w,
+    int dst_h
+) {
+    if (!src_pb) return NULL;
+
+    if (!th->vt_transfer) {
+        if (VTPixelTransferSessionCreate(kCFAllocatorDefault, &th->vt_transfer) != noErr || !th->vt_transfer) {
+            return NULL;
+        }
+        VTSessionSetProperty(th->vt_transfer, kVTPixelTransferPropertyKey_ScalingMode, kVTScalingMode_Normal);
+        VTSessionSetProperty(th->vt_transfer, kVTPixelTransferPropertyKey_DestinationColorPrimaries, kCVImageBufferColorPrimaries_ITU_R_709_2);
+        VTSessionSetProperty(th->vt_transfer, kVTPixelTransferPropertyKey_DestinationTransferFunction, kCVImageBufferTransferFunction_ITU_R_709_2);
+        VTSessionSetProperty(th->vt_transfer, kVTPixelTransferPropertyKey_DestinationYCbCrMatrix, kCVImageBufferYCbCrMatrix_ITU_R_709_2);
+    }
+
+    if (!th->vt_dst_pb || th->vt_dst_w != dst_w || th->vt_dst_h != dst_h) {
+        if (th->vt_dst_pb) {
+            CVPixelBufferRelease(th->vt_dst_pb);
+            th->vt_dst_pb = NULL;
+        }
+        CFMutableDictionaryRef attrs = CFDictionaryCreateMutable(
+            kCFAllocatorDefault, 2, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks
+        );
+        if (!attrs) return NULL;
+        CFDictionarySetValue(attrs, kCVPixelBufferCGImageCompatibilityKey, kCFBooleanTrue);
+        CFDictionarySetValue(attrs, kCVPixelBufferIOSurfacePropertiesKey, CFDictionaryCreate(
+            kCFAllocatorDefault, NULL, NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks
+        ));
+        // Clean up nested empty dict cleanly via CFRelease after CVPixelBufferCreate
+        CFTypeRef iosurf_dict = CFDictionaryGetValue(attrs, kCVPixelBufferIOSurfacePropertiesKey);
+        CVReturn cv_ret = CVPixelBufferCreate(
+            kCFAllocatorDefault, (size_t)dst_w, (size_t)dst_h,
+            kCVPixelFormatType_32BGRA, attrs, &th->vt_dst_pb
+        );
+        if (iosurf_dict) CFRelease(iosurf_dict);
+        CFRelease(attrs);
+        if (cv_ret != kCVReturnSuccess || !th->vt_dst_pb) {
+            th->vt_dst_pb = NULL;
+            return NULL;
+        }
+        th->vt_dst_w = dst_w;
+        th->vt_dst_h = dst_h;
+    }
+
+    if (VTPixelTransferSessionTransferImage(th->vt_transfer, src_pb, th->vt_dst_pb) != noErr) {
+        return NULL;
+    }
+
+    if (CVPixelBufferLockBaseAddress(th->vt_dst_pb, kCVPixelBufferLock_ReadOnly) != kCVReturnSuccess) {
+        return NULL;
+    }
+    const uint8_t* base = (const uint8_t*)CVPixelBufferGetBaseAddress(th->vt_dst_pb);
+    size_t bytes_per_row = CVPixelBufferGetBytesPerRow(th->vt_dst_pb);
+    size_t total_bytes = bytes_per_row * (size_t)dst_h;
+    CGImageRef cg_img = NULL;
+    if (base && total_bytes > 0) {
+        CFDataRef cf_data = CFDataCreate(kCFAllocatorDefault, base, (CFIndex)total_bytes);
+        if (cf_data) {
+            CGDataProviderRef provider = CGDataProviderCreateWithCFData(cf_data);
+            CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+            if (provider && cs) {
+                cg_img = CGImageCreate(
+                    (size_t)dst_w, (size_t)dst_h, 8, 32, bytes_per_row, cs,
+                    (CGBitmapInfo)kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little,
+                    provider, NULL, true, kCGRenderingIntentDefault
+                );
+            }
+            if (cs) CGColorSpaceRelease(cs);
+            if (provider) CGDataProviderRelease(provider);
+            CFRelease(cf_data);
+        }
+    }
+    CVPixelBufferUnlockBaseAddress(th->vt_dst_pb, kCVPixelBufferLock_ReadOnly);
+    return cg_img;
+}
+
 CGImageRef dk_shim_thumbnailer_extract(
     void* raw_thumb,
     double target_sec,
@@ -270,16 +442,37 @@ CGImageRef dk_shim_thumbnailer_extract(
     avcodec_flush_buffers(th->codec_ctx);
     av_frame_unref(th->frame);
 
+    // Fast single-keyframe drain: send the first keyframe packet and immediately flush
+    // instead of decoding 4-6 extra 4K B/P frames just to push the keyframe through reorder.
     bool got_frame = false;
-    int max_total_pkts = 1200;
-    int max_video_pkts = 90;
+    bool sent_video_pkt = false;
+    int non_key_seen = 0;
+    int max_total_pkts = 400;
+    int max_video_pkts = 24;
     while (max_total_pkts-- > 0 && max_video_pkts > 0 && av_read_frame(th->fmt_ctx, th->pkt) >= 0) {
         if (th->pkt->stream_index == th->video_stream_idx) {
             max_video_pkts--;
+            bool is_key = (th->pkt->flags & AV_PKT_FLAG_KEY) != 0;
+            if (!is_key && !sent_video_pkt && non_key_seen < 12) {
+                non_key_seen++;
+                av_packet_unref(th->pkt);
+                continue;
+            }
             if (avcodec_send_packet(th->codec_ctx, th->pkt) == 0) {
-                if (avcodec_receive_frame(th->codec_ctx, th->frame) == 0) {
+                sent_video_pkt = true;
+                int rx = avcodec_receive_frame(th->codec_ctx, th->frame);
+                if (rx == 0) {
                     got_frame = true;
                     av_packet_unref(th->pkt);
+                    break;
+                }
+                if (is_key) {
+                    // Drain this single keyframe immediately without reading more packets.
+                    av_packet_unref(th->pkt);
+                    avcodec_send_packet(th->codec_ctx, NULL);
+                    if (avcodec_receive_frame(th->codec_ctx, th->frame) == 0) {
+                        got_frame = true;
+                    }
                     break;
                 }
             }
@@ -288,7 +481,7 @@ CGImageRef dk_shim_thumbnailer_extract(
     }
 
     bool had_miss = (cache_miss_flag != NULL && *cache_miss_flag);
-    if (!got_frame && !(th->is_store_backed && had_miss)) {
+    if (!got_frame && sent_video_pkt && !(th->is_store_backed && had_miss)) {
         avcodec_send_packet(th->codec_ctx, NULL);
         if (avcodec_receive_frame(th->codec_ctx, th->frame) == 0) {
             got_frame = true;
@@ -335,7 +528,7 @@ CGImageRef dk_shim_thumbnailer_extract(
         }
     }
 
-    int cap_w = (max_width >= 64 && max_width <= 960) ? max_width : 480;
+    int cap_w = (max_width >= 64 && max_width <= 960) ? max_width : 320;
     int dst_w = disp_w;
     int dst_h = src_h;
     if (dst_w > cap_w) {
@@ -347,59 +540,63 @@ CGImageRef dk_shim_thumbnailer_extract(
     if (dst_w < 16) dst_w = 16;
     if (dst_h < 16) dst_h = 16;
 
-    if (!th->sws ||
-        th->sws_src_w != src_w || th->sws_src_h != src_h ||
-        th->sws_src_fmt != th->frame->format ||
-        th->sws_dst_w != dst_w || th->sws_dst_h != dst_h) {
-        if (th->sws) {
-            sws_freeContext(th->sws);
-            th->sws = NULL;
-        }
-        th->sws = sws_getContext(
-            src_w, src_h, (enum AVPixelFormat)th->frame->format,
-            dst_w, dst_h, AV_PIX_FMT_RGBA,
-            SWS_FAST_BILINEAR, NULL, NULL, NULL
-        );
-        th->sws_src_w = src_w;
-        th->sws_src_h = src_h;
-        th->sws_src_fmt = th->frame->format;
-        th->sws_dst_w = dst_w;
-        th->sws_dst_h = dst_h;
-    }
-
     CGImageRef result_cg = NULL;
-    if (th->sws) {
-        size_t byte_len = (size_t)dst_w * (size_t)dst_h * 4;
-        uint8_t* rgba_data = (uint8_t*)malloc(byte_len);
-        if (rgba_data) {
-            uint8_t* dst_data[4] = { rgba_data, NULL, NULL, NULL };
-            int dst_linesize[4] = { dst_w * 4, 0, 0, 0 };
-            sws_scale(
-                th->sws,
-                (const uint8_t* const*)th->frame->data,
-                th->frame->linesize,
-                0,
-                src_h,
-                dst_data,
-                dst_linesize
+    if (th->frame->format == AV_PIX_FMT_VIDEOTOOLBOX && th->frame->data[3] != NULL) {
+        CVPixelBufferRef src_pb = (CVPixelBufferRef)th->frame->data[3];
+        result_cg = dk_thumb_convert_vt_pixbuf_to_cgimage(th, src_pb, dst_w, dst_h);
+    } else {
+        if (!th->sws ||
+            th->sws_src_w != src_w || th->sws_src_h != src_h ||
+            th->sws_src_fmt != th->frame->format ||
+            th->sws_dst_w != dst_w || th->sws_dst_h != dst_h) {
+            if (th->sws) {
+                sws_freeContext(th->sws);
+                th->sws = NULL;
+            }
+            th->sws = sws_getContext(
+                src_w, src_h, (enum AVPixelFormat)th->frame->format,
+                dst_w, dst_h, AV_PIX_FMT_RGBA,
+                SWS_FAST_BILINEAR, NULL, NULL, NULL
             );
+            th->sws_src_w = src_w;
+            th->sws_src_h = src_h;
+            th->sws_src_fmt = th->frame->format;
+            th->sws_dst_w = dst_w;
+            th->sws_dst_h = dst_h;
+        }
+        if (th->sws) {
+            size_t byte_len = (size_t)dst_w * (size_t)dst_h * 4;
+            uint8_t* rgba_data = (uint8_t*)malloc(byte_len);
+            if (rgba_data) {
+                uint8_t* dst_data[4] = { rgba_data, NULL, NULL, NULL };
+                int dst_linesize[4] = { dst_w * 4, 0, 0, 0 };
+                sws_scale(
+                    th->sws,
+                    (const uint8_t* const*)th->frame->data,
+                    th->frame->linesize,
+                    0,
+                    src_h,
+                    dst_data,
+                    dst_linesize
+                );
 
-            apply_hdr_preview_lut_rgba(rgba_data, (size_t)dst_w * (size_t)dst_h, th->frame->color_trc);
+                apply_hdr_preview_lut_rgba(rgba_data, (size_t)dst_w * (size_t)dst_h, th->frame->color_trc);
 
-            CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-            CFDataRef cf_data = CFDataCreate(kCFAllocatorDefault, rgba_data, (CFIndex)byte_len);
-            CGDataProviderRef provider = CGDataProviderCreateWithCFData(cf_data);
+                CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+                CFDataRef cf_data = CFDataCreate(kCFAllocatorDefault, rgba_data, (CFIndex)byte_len);
+                CGDataProviderRef provider = CGDataProviderCreateWithCFData(cf_data);
 
-            result_cg = CGImageCreate(
-                (size_t)dst_w, (size_t)dst_h, 8, 32, (size_t)(dst_w * 4), cs,
-                (CGBitmapInfo)kCGImageAlphaNoneSkipLast | kCGBitmapByteOrderDefault,
-                provider, NULL, true, kCGRenderingIntentDefault
-            );
+                result_cg = CGImageCreate(
+                    (size_t)dst_w, (size_t)dst_h, 8, 32, (size_t)(dst_w * 4), cs,
+                    (CGBitmapInfo)kCGImageAlphaNoneSkipLast | kCGBitmapByteOrderDefault,
+                    provider, NULL, true, kCGRenderingIntentDefault
+                );
 
-            CGDataProviderRelease(provider);
-            CFRelease(cf_data);
-            CGColorSpaceRelease(cs);
-            free(rgba_data);
+                CGDataProviderRelease(provider);
+                CFRelease(cf_data);
+                CGColorSpaceRelease(cs);
+                free(rgba_data);
+            }
         }
     }
 
@@ -410,6 +607,15 @@ CGImageRef dk_shim_thumbnailer_extract(
 void dk_shim_thumbnailer_close(void* raw_thumb) {
     DKShimThumbnailer* th = (DKShimThumbnailer*)raw_thumb;
     if (!th) return;
+    if (th->vt_transfer) {
+        VTPixelTransferSessionInvalidate(th->vt_transfer);
+        CFRelease(th->vt_transfer);
+        th->vt_transfer = NULL;
+    }
+    if (th->vt_dst_pb) {
+        CVPixelBufferRelease(th->vt_dst_pb);
+        th->vt_dst_pb = NULL;
+    }
     if (th->sws) {
         sws_freeContext(th->sws);
         th->sws = NULL;
@@ -422,6 +628,9 @@ void dk_shim_thumbnailer_close(void* raw_thumb) {
     }
     if (th->codec_ctx) {
         avcodec_free_context(&th->codec_ctx);
+    }
+    if (th->hw_dev_ctx) {
+        av_buffer_unref(&th->hw_dev_ctx);
     }
     void* fmt_raw = th->fmt_ctx;
     void* avio_raw = th->custom_avio;

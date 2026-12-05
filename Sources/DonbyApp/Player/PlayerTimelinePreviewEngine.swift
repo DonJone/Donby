@@ -21,8 +21,11 @@ final class PlayerTimelinePreviewEngine: ObservableObject, @unchecked Sendable {
     /// never trigger re-renders in `PlayerView` or `PlayerTimelineClockSectionView`.
     @Published private(set) var previewImage: NSImage? = nil
 
-    private let workerQueue = DispatchQueue(label: "com.donby.player.timeline-preview", qos: .userInitiated)
+    private let workerQueue = DispatchQueue(label: "com.donby.player.timeline-preview", qos: .utility)
     private let stateLock = NSLock()
+
+    // MainActor-only fast-path guard to skip redundant 120Hz hover calls within the same bucket
+    private var lastMainActorBucket: Int? = nil
 
     // Protected by `stateLock`
     private var generation: UInt64 = 0
@@ -39,8 +42,8 @@ final class PlayerTimelinePreviewEngine: ObservableObject, @unchecked Sendable {
     private var nativeGeneration: UInt64 = 0
     private var lastOpenFailUptime: TimeInterval = 0
 
-    private let maxCachedImages = 48
-    private let maxThumbnailWidthPx: Int32 = 480
+    private let maxCachedImages = 120
+    private let maxThumbnailWidthPx: Int32 = 320
     private let storeMaxPtsDeltaSeconds: Double = 22.0
     private let uncachedRetryCooldownSeconds: TimeInterval = 1.5
     private let openRetryCooldownSeconds: TimeInterval = 2.0
@@ -81,6 +84,7 @@ final class PlayerTimelinePreviewEngine: ObservableObject, @unchecked Sendable {
         stateLock.unlock()
 
         DispatchQueue.main.async { [weak self] in
+            self?.lastMainActorBucket = nil
             self?.previewImage = nil
         }
 
@@ -90,6 +94,25 @@ final class PlayerTimelinePreviewEngine: ObservableObject, @unchecked Sendable {
             self.nativeGeneration = targetGen
             self.lastOpenFailUptime = 0
         }
+
+        // Pre-warm the persistent thumbnailer off the startup critical path so the first hover is instant.
+        let prewarmDelay: TimeInterval?
+        switch newSource {
+        case .none: prewarmDelay = nil
+        case .localPath: prewarmDelay = 0.35
+        case .chunkStore: prewarmDelay = 0.85
+        }
+        if let prewarmDelay {
+            workerQueue.asyncAfter(deadline: .now() + prewarmDelay) { [weak self] in
+                guard let self else { return }
+                self.stateLock.lock()
+                let stillCurrent = (self.generation == targetGen)
+                let src = self.source
+                self.stateLock.unlock()
+                guard stillCurrent else { return }
+                _ = self.ensureNativeThumbnailerOnWorker(for: targetGen, source: src)
+            }
+        }
     }
 
     /// Requests a preview frame for the hovered/scrubbed timestamp.
@@ -98,6 +121,14 @@ final class PlayerTimelinePreviewEngine: ObservableObject, @unchecked Sendable {
         let clamped = max(0.0, min(safeDuration, seconds))
         let bucketStep = Self.bucketIntervalSeconds(for: safeDuration)
         let bucket = Int((clamped / bucketStep).rounded())
+
+        if Thread.isMainThread, lastMainActorBucket == bucket {
+            return
+        }
+        if Thread.isMainThread {
+            lastMainActorBucket = bucket
+        }
+
         let targetSec = max(0.0, min(safeDuration, Double(bucket) * bucketStep))
 
         stateLock.lock()
@@ -155,19 +186,20 @@ final class PlayerTimelinePreviewEngine: ObservableObject, @unchecked Sendable {
         stateLock.unlock()
 
         if Thread.isMainThread {
+            lastMainActorBucket = nil
             if previewImage != nil {
                 previewImage = nil
             }
         } else {
             DispatchQueue.main.async { [weak self] in
+                self?.lastMainActorBucket = nil
                 self?.previewImage = nil
             }
         }
     }
 
     static func bucketIntervalSeconds(for duration: Double) -> Double {
-        if duration > 5400 { return 2.0 }
-        return 1.0
+        max(1.0, min(5.0, (duration / 360.0).rounded()))
     }
 
     private func isGenerationAndHoverActive(_ expectedGen: UInt64) -> Bool {
@@ -291,9 +323,9 @@ final class PlayerTimelinePreviewEngine: ObservableObject, @unchecked Sendable {
                 )
                 uncachedBucketsUntil.removeValue(forKey: req.bucket)
                 storeCachedImageLocked(bucket: req.bucket, image: nsImage)
-                let hasNewer = (pendingRequest != nil)
                 stateLock.unlock()
-                if activeAfterDecode && !hasNewer {
+                // Publish immediately even when a newer hover position is queued so continuous scrubbing stays fluid.
+                if activeAfterDecode {
                     publishPreviewImage(nsImage, forGeneration: currentGen)
                 }
             } else {
