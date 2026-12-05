@@ -14,6 +14,10 @@
   <a href="https://donjone.github.io/Donby/">官方网站</a>
   &nbsp;&middot;&nbsp;
   <a href="https://github.com/DonJone/Donby/releases">下载 DMG</a>
+  &nbsp;&middot;&nbsp;
+  <a href="https://t.me/donbyplayer">Telegram 频道</a>
+  &nbsp;&middot;&nbsp;
+  <a href="https://t.me/+IOVwvBk_ydsyMWRl">Telegram 群聊</a>
 </p>
 
 <p align="center">
@@ -75,6 +79,11 @@ cd Donby && ./build_app.sh
 ./scripts/dev.sh build
 ./scripts/dev.sh test
 ```
+
+## 社区交流
+
+- **Telegram 频道**：[t.me/donbyplayer](https://t.me/donbyplayer)（版本发布与更新通知）
+- **Telegram 群聊**：[加入交流群](https://t.me/+IOVwvBk_ydsyMWRl)（问题反馈与使用讨论）
 
 ## 致谢
 

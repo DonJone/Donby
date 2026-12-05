@@ -14,6 +14,10 @@
   <a href="https://donjone.github.io/Donby/en/">Website</a>
   &nbsp;&middot;&nbsp;
   <a href="https://github.com/DonJone/Donby/releases">Download DMG</a>
+  &nbsp;&middot;&nbsp;
+  <a href="https://t.me/donbyplayer">Telegram Channel</a>
+  &nbsp;&middot;&nbsp;
+  <a href="https://t.me/+IOVwvBk_ydsyMWRl">Telegram Group</a>
 </p>
 
 <p align="center">
@@ -75,6 +79,11 @@ Incremental build and unit tests:
 ./scripts/dev.sh build
 ./scripts/dev.sh test
 ```
+
+## Community
+
+- **Telegram Channel**: [t.me/donbyplayer](https://t.me/donbyplayer) (release announcements and updates)
+- **Telegram Group**: [Join Group](https://t.me/+IOVwvBk_ydsyMWRl) (support, feedback, and discussion)
 
 ## Acknowledgements
 
