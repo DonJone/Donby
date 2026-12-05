@@ -327,6 +327,7 @@ struct PlayerTimelineScrubberView: View {
     let bufferedAheadSeconds: Double
     let duration: Double
     let accentColor: Color
+    let previewEngine: PlayerTimelinePreviewEngine
     @Binding var isScrubbing: Bool
     @Binding var scrubTime: Double
     let formatTime: (Double) -> String
@@ -392,18 +393,13 @@ struct PlayerTimelineScrubberView: View {
             .overlay(alignment: .topLeading) {
                 if let previewTime = isScrubbing ? scrubTime : hoverTime {
                     let previewX = isScrubbing ? knobCenter : hoverX
-                    Text(formatTime(previewTime))
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(
-                            Capsule()
-                                .fill(Color(red: 0.06, green: 0.065, blue: 0.08).opacity(0.92))
-                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.20), lineWidth: 0.6))
-                        )
-                        .position(x: min(max(26, previewX), max(26, width - 26)), y: -14)
-                        .allowsHitTesting(false)
+                    PlayerScrubberPreviewOverlayView(
+                        previewEngine: previewEngine,
+                        previewTime: previewTime,
+                        previewX: previewX,
+                        scrubberWidth: width,
+                        formatTime: formatTime
+                    )
                 }
             }
             .contentShape(Rectangle())
@@ -414,13 +410,20 @@ struct PlayerTimelineScrubberView: View {
                         withAnimation(.easeOut(duration: 0.14)) { isHovered = true }
                     }
                     let ratio = travelWidth > 0 ? max(0.0, min(1.0, Double((loc.x - knobRadius) / travelWidth))) : 0.0
+                    let target = ratio * safeDuration
                     hoverX = loc.x
-                    hoverTime = ratio * safeDuration
+                    hoverTime = target
+                    if !isScrubbing {
+                        previewEngine.requestPreview(at: target, duration: safeDuration)
+                    }
                 case .ended:
                     if isHovered {
                         withAnimation(.easeOut(duration: 0.14)) { isHovered = false }
                     }
                     hoverTime = nil
+                    if !isScrubbing {
+                        previewEngine.clearHoverPreview()
+                    }
                 }
             }
             .gesture(
@@ -431,7 +434,9 @@ struct PlayerTimelineScrubberView: View {
                             onScrubbingChanged(true)
                         }
                         let ratio = travelWidth > 0 ? max(0.0, min(1.0, Double((value.location.x - knobRadius) / travelWidth))) : 0.0
-                        scrubTime = ratio * safeDuration
+                        let target = ratio * safeDuration
+                        scrubTime = target
+                        previewEngine.requestPreview(at: target, duration: safeDuration)
                     }
                     .onEnded { value in
                         let ratio = travelWidth > 0 ? max(0.0, min(1.0, Double((value.location.x - knobRadius) / travelWidth))) : 0.0
@@ -439,11 +444,17 @@ struct PlayerTimelineScrubberView: View {
                         scrubTime = target
                         isScrubbing = false
                         onScrubbingChanged(false)
+                        if !isHovered {
+                            previewEngine.clearHoverPreview()
+                        }
                         onCommitSeek(target)
                     }
             )
         }
         .frame(height: 20)
+        .onDisappear {
+            previewEngine.clearHoverPreview()
+        }
     }
 }
 

@@ -1,6 +1,6 @@
 # Module Map: Playback Kernel (`KernelRust` + `DonbyKernelC` ABI)
 
-> Last synced: `v2.2.0` (C++20 baseline archived on `legacy/cpp-kernel`). Read [../../decisions/003-rust-kernel-migration.md](../../decisions/003-rust-kernel-migration.md), [../../decisions/004-zero-serial-rtt-instant-play-v3.md](../../decisions/004-zero-serial-rtt-instant-play-v3.md), [../../decisions/005-zero-crate-rust-media-data-plane-2a.md](../../decisions/005-zero-crate-rust-media-data-plane-2a.md), [../../decisions/006-intel-x64-and-hackintosh-support.md](../../decisions/006-intel-x64-and-hackintosh-support.md), and [../../decisions/007-libbluray-udfread-and-strm-playback.md](../../decisions/007-libbluray-udfread-and-strm-playback.md) for architecture rationale.
+> Last synced: `v2.2.11` (C++20 baseline archived on `legacy/cpp-kernel`). Read [../../decisions/003-rust-kernel-migration.md](../../decisions/003-rust-kernel-migration.md), [../../decisions/004-zero-serial-rtt-instant-play-v3.md](../../decisions/004-zero-serial-rtt-instant-play-v3.md), [../../decisions/005-zero-crate-rust-media-data-plane-2a.md](../../decisions/005-zero-crate-rust-media-data-plane-2a.md), [../../decisions/006-intel-x64-and-hackintosh-support.md](../../decisions/006-intel-x64-and-hackintosh-support.md), and [../../decisions/007-libbluray-udfread-and-strm-playback.md](../../decisions/007-libbluray-udfread-and-strm-playback.md) for architecture rationale.
 
 ## 1. Sub-Document Routing
 
@@ -12,13 +12,14 @@
 
 ## 2. File Inventory
 
-- `Sources/DonbyKernelC/include/donby_kernel.h` (**FROZEN C ABI**) — 40 `dk_player_*` / `dk_*` public entrypoints (including `dk_player_is_seeking` and `dk_player_copy_last_open_error`) plus `dk_net_*` 2A data plane & `dk_net_init_tls_ca`.
+- `Sources/DonbyKernelC/include/donby_kernel.h` (**FROZEN C ABI**) — `dk_player_*` / `dk_*` public entrypoints (including `dk_player_is_seeking`, `dk_player_copy_last_open_error`, and persistent timeline `dk_thumbnailer_*`) plus `dk_net_*` 2A data plane & `dk_net_init_tls_ca`.
 - `Sources/DonbyKernelC/dk_ffi_shim_internal.h` (pure C11 internal header) — shared `DKShimStreamMeta`, callback typedefs, and cross-unit `dk_shim_*` / `dk_disc_*` prototypes.
 - `Sources/DonbyKernelC/dk_ffi_disc_internal.h` (pure C11 internal header) — private `DKDiscContext`, `DKDiscBlockSrc`, `DKDiscVobSeg`, and block-source/DVD helper prototypes.
 - `Sources/DonbyKernelC/dk_ffi_disc.c` (pure C11) — Blu-ray `.iso` & `BDMV` adapter via `libbluray` (`bd_open_disc` / `bd_open_stream`), AACS/BD+ encryption fast-fail, longest-title & chapter/language extraction, sector-16 ISO/UDF probe for custom AVIO, disc `AVIOContext` + PTS-offset normalization, and `.iso`/`BDMV`/`VIDEO_TS` thumbnail opener.
 - `Sources/DonbyKernelC/dk_ffi_disc_dvd.c` (pure C11) — `2048`-byte sector block reader (`DKDiscBlockSrc` over custom AVIO / remote `AVIOContext` with `interrupt_cb` checks), DVD `.iso` (`libudfread`) & local `VIDEO_TS` largest-titleset concatenated VOB (`VTS_XX_1..9.VOB`) reader/seeker.
 - `Sources/DonbyKernelC/dk_ffi_shim.c` (pure C11) — `_Static_assert` ABI checks, `av_log` bridge, packet/frame alloc, format open with `ca_file`/`user_agent` TLS/HTTP options, disc delegation, and PGS/DVD fast-probe bypass, custom AVIO, stream/chapter metadata, seek/read, shared codec helpers.
 - `Sources/DonbyKernelC/dk_ffi_video.c` (pure C11) — VideoToolbox hwaccel, `IOSurface`-backed `CVPixelBufferPool` + `SwsContext` fallback, HDR10/DoVi RPU `DKGpuColorUniforms` builder, thumbnail extraction (delegating disc `.iso`/`BDMV`/`VIDEO_TS` and HTTP/HTTPS `ca_file` open to `dk_disc_open_thumbnail_input`).
+- `Sources/DonbyKernelC/dk_ffi_thumbnail.c` (pure C11) — Persistent timeline `DKShimThumbnailer` (`dk_shim_thumbnailer_open_path`, `dk_shim_thumbnailer_open_custom_io`, `dk_shim_thumbnailer_extract`, `dk_shim_thumbnailer_close`) reusing `AVFormatContext`/`AVCodecContext`/`SwsContext` with non-video stream discard, SAR aspect handling, and HDR10 PQ/HLG-to-sRGB LUT tone-mapping.
 - `Sources/DonbyKernelC/dk_ffi_audio.c` (pure C11) — audio decoder, `SwrContext` 48kHz stereo resampler + 5.1 downmix + VAD tap, `AudioQueue` C trampoline & playback/clock wrappers.
 - `Sources/DonbyKernelC/dk_ffi_subtitle.c` (pure C11) — `CFStringTransform`, FFmpeg ASS/PGS/DVD subtitle packet decode, and `libass` struct accessors.
 - `KernelRust/src/` (`donby_kernel_rs`, zero external Cargo deps -> `build_kernel/libdonby_kernel.a`):
@@ -28,6 +29,7 @@
   - `lifecycle.rs` — AVIO/interrupt thunks, `create_raw`/`destroy_raw`/`request_abort_raw`, `open_with_tracks`, 9-step `close_session`.
   - `demux.rs` — `demux_worker`, buffer backpressure, DoVi probe, `execute_pending_seek`.
   - `video.rs` — VT callbacks, software fallback, `video_decode_worker`, `acquire_frame`, `extract_video_thumbnail`.
+  - `thumbnail.rs` — Persistent `DKThumbnailer` C ABI (`dk_thumbnailer_create_from_path`, `dk_thumbnailer_create_from_store`, `dk_thumbnailer_extract`, `dk_thumbnailer_destroy`) with zero-network cache-only `StoreReadCtx` over `Arc<DKChunkStore>` (`retain_reader`/`release_reader` + `had_miss` tracking).
   - `audio.rs` — AQ trampolines, `stop_reset_audio_queue`/`stop_dispose_audio_queue`, clock, `audio_decode_worker`, playback controls.
   - `audio_control.rs` — Per-player `"donby-aq-ctrl"` background worker for non-blocking `AudioQueuePause`/`AudioQueueStart` dispatch, seek barriers, and teardown sync.
   - `tracks.rs` — Auto-subtitle scoring, subtitle packet history, track/chapter getters, `select_track`.

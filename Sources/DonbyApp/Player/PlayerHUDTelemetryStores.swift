@@ -140,6 +140,7 @@ final class PlayerTelemetryBox {
     let clock = PlayerTimelineClockStore()
     let speed = PlayerWireSpeedStore()
     let mediaStats = PlayerMediaStatsStore()
+    let previewEngine = PlayerTimelinePreviewEngine()
     let legacyTelemetry = PlayerHUDTelemetry()
 
     private var cachedAudioSnapshotKey: PlayerAudioTrackSnapshotKey?

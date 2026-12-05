@@ -354,6 +354,13 @@ extension PlayerView {
         let preparedTurboStore = turboSetup.store
         let hadWarmCachedHeader = turboSetup.hadWarmCachedHeader
         self.activeTurboHandle = preparedTurboHandle
+        if currentResource.isLocalOrOfflineMedia {
+            telemetryBox.previewEngine.configure(localPath: urlStr)
+        } else if let preparedTurboStore {
+            telemetryBox.previewEngine.configure(chunkStore: preparedTurboStore)
+        } else {
+            telemetryBox.previewEngine.reset()
+        }
 
         let srv = resolvedServer
         let serverCapDesc = appState.serverCapabilities[srv.id].map { String($0.activeVideoDeliveryLimit) } ?? "none"
@@ -670,6 +677,7 @@ extension PlayerView {
         releasePlaybackNetworkPriority()
         episodeSwitchTask?.cancel()
         episodeSwitchTask = nil
+        telemetryBox.previewEngine.reset()
         telemetryBox.updateDownloadSpeed(0.0, syncLegacy: true)
         telemetryBox.updateBufferedAhead(0, syncLegacy: true)
         skipBannerLabel = nil

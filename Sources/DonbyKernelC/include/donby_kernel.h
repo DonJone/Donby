@@ -202,8 +202,15 @@ int32_t       dk_player_copy_last_open_error(const DKPlayer* player, char* out_b
 
 CGImageRef    dk_extract_video_thumbnail(const char* file_path_or_url, double target_sec);
 
-// Zero-dependency Rust Media Data Plane (2A: GlobalSlabPool, sparse DKChunkStore, AVIO bridge & download assembler)
+// Persistent timeline preview thumbnailer (local/downloaded paths & cache-only DKChunkStore)
+typedef struct DKThumbnailer DKThumbnailer;
 typedef struct DKChunkStore DKChunkStore;
+DKThumbnailer* dk_thumbnailer_create_from_path(const char* file_path_or_url);
+DKThumbnailer* dk_thumbnailer_create_from_store(DKChunkStore* store);
+CGImageRef     dk_thumbnailer_extract(DKThumbnailer* thumb, double target_sec, int32_t max_width, double max_pts_delta_sec);
+void           dk_thumbnailer_destroy(DKThumbnailer* thumb);
+
+// Zero-dependency Rust Media Data Plane (2A: GlobalSlabPool, sparse DKChunkStore, AVIO bridge & download assembler)
 typedef struct DKStreamBridge DKStreamBridge;
 typedef struct DKDownloadAssembler DKDownloadAssembler;
 

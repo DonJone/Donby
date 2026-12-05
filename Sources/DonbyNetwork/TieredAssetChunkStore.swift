@@ -303,6 +303,15 @@ public final class TieredAssetChunkStore: @unchecked Sendable {
         dk_net_store_has_chunk(rawStore, Int32(index))
     }
 
+    /// Creates a cache-only native `DKThumbnailer` backed strictly by already-cached L1/L2 chunks (zero network I/O).
+    public func createCacheOnlyThumbnailer() -> OpaquePointer? {
+        lock.lock()
+        let removed = isRemovedFromDisk || isClosedForDisk
+        lock.unlock()
+        guard !removed else { return nil }
+        return dk_thumbnailer_create_from_store(rawStore)
+    }
+
     public func expectedChunkLength(for index: Int) -> Int {
         lock.lock()
         defer { lock.unlock() }
