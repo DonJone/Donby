@@ -3,17 +3,49 @@ import AppKit
 import DonbyNetwork
 import DonbyKernelC
 
-/// Coordinates non-blocking, zero-network timeline preview thumbnails for local/downloaded media
-/// and already-cached segments of Turbo-backed remote streams.
+private final class PreviewChunkFetchContext: @unchecked Sendable {
+    let turboHandle: TurboStreamByteHandle
+    let isCancelled: @Sendable () -> Bool
+    let registerCancel: (@escaping @Sendable () -> Void) -> Void
+
+    init(
+        turboHandle: TurboStreamByteHandle,
+        isCancelled: @escaping @Sendable () -> Bool,
+        registerCancel: @escaping (@escaping @Sendable () -> Void) -> Void
+    ) {
+        self.turboHandle = turboHandle
+        self.isCancelled = isCancelled
+        self.registerCancel = registerCancel
+    }
+}
+
+private func dkPreviewFetchChunkTrampoline(_ opaque: UnsafeMutableRawPointer?, _ chunkIdx: Int32) -> Bool {
+    guard let opaque else { return false }
+    let ctx = Unmanaged<PreviewChunkFetchContext>.fromOpaque(opaque).takeUnretainedValue()
+    return ctx.turboHandle.fetchSingleChunkForPreview(
+        chunkIndex: Int(chunkIdx),
+        timeout: 4.5,
+        isCancelled: ctx.isCancelled,
+        registerCancel: ctx.registerCancel
+    )
+}
+
+/// Coordinates non-blocking timeline preview thumbnails for local/downloaded media
+/// and Turbo-backed remote streams (instant cache-only + debounced on-demand single-frame Range fetch).
 final class PlayerTimelinePreviewEngine: ObservableObject, @unchecked Sendable {
     enum Source: @unchecked Sendable {
         case none
         case localPath(String)
-        case chunkStore(TieredAssetChunkStore)
+        case chunkStore(TieredAssetChunkStore, turboHandle: TurboStreamByteHandle?)
 
         var isStoreBacked: Bool {
             if case .chunkStore = self { return true }
             return false
+        }
+
+        var turboHandle: TurboStreamByteHandle? {
+            if case .chunkStore(_, let handle) = self { return handle }
+            return nil
         }
     }
 
@@ -24,14 +56,18 @@ final class PlayerTimelinePreviewEngine: ObservableObject, @unchecked Sendable {
     private let workerQueue = DispatchQueue(label: "com.donby.player.timeline-preview", qos: .utility)
     private let stateLock = NSLock()
 
-    // MainActor-only fast-path guard to skip redundant 120Hz hover calls within the same bucket
+    // MainActor-only fast-path guard to skip redundant 120Hz hover calls when the bucket already has a frame
     private var lastMainActorBucket: Int? = nil
 
     // Protected by `stateLock`
     private var generation: UInt64 = 0
+    private var networkToken: UInt64 = 0
     private var source: Source = .none
     private var isPreviewActive: Bool = false
     private var pendingRequest: (bucket: Int, time: Double, generation: UInt64)? = nil
+    private var scheduledNetworkBucket: Int? = nil
+    private var pendingNetworkFetch: (bucket: Int, time: Double, generation: UInt64, token: UInt64)? = nil
+    private var activeNetworkCancel: (@Sendable () -> Void)? = nil
     private var workerScheduled: Bool = false
     private var imageCache: [Int: NSImage] = [:]
     private var lruOrder: [Int] = []
@@ -45,8 +81,10 @@ final class PlayerTimelinePreviewEngine: ObservableObject, @unchecked Sendable {
     private let maxCachedImages = 120
     private let maxThumbnailWidthPx: Int32 = 320
     private let storeMaxPtsDeltaSeconds: Double = 22.0
-    private let uncachedRetryCooldownSeconds: TimeInterval = 1.5
+    private let uncachedRetryCooldownSeconds: TimeInterval = 2.0
     private let openRetryCooldownSeconds: TimeInterval = 2.0
+    private let onDemandDebounceSeconds: TimeInterval = 0.04
+    private let maxOnDemandFetchChunks: Int32 = 4
 
     deinit {
         let thumb = nativeThumbnailer
@@ -61,9 +99,9 @@ final class PlayerTimelinePreviewEngine: ObservableObject, @unchecked Sendable {
         configure(source: localPath.isEmpty ? .none : .localPath(localPath))
     }
 
-    /// Configures the preview source for a Turbo-cached remote playback session (cache-only, zero network).
-    func configure(chunkStore: TieredAssetChunkStore) {
-        configure(source: .chunkStore(chunkStore))
+    /// Configures the preview source for a Turbo-backed remote playback session.
+    func configure(chunkStore: TieredAssetChunkStore, turboHandle: TurboStreamByteHandle? = nil) {
+        configure(source: .chunkStore(chunkStore, turboHandle: turboHandle))
     }
 
     /// Clears all cached thumbnails and tears down the native thumbnailer session.
@@ -74,14 +112,20 @@ final class PlayerTimelinePreviewEngine: ObservableObject, @unchecked Sendable {
     private func configure(source newSource: Source) {
         stateLock.lock()
         generation &+= 1
+        networkToken &+= 1
         let targetGen = generation
         source = newSource
         isPreviewActive = false
         pendingRequest = nil
+        scheduledNetworkBucket = nil
+        pendingNetworkFetch = nil
+        let cancelToRun = activeNetworkCancel
+        activeNetworkCancel = nil
         imageCache.removeAll(keepingCapacity: false)
         lruOrder.removeAll(keepingCapacity: false)
         uncachedBucketsUntil.removeAll(keepingCapacity: false)
         stateLock.unlock()
+        cancelToRun?()
 
         DispatchQueue.main.async { [weak self] in
             self?.lastMainActorBucket = nil
@@ -103,16 +147,54 @@ final class PlayerTimelinePreviewEngine: ObservableObject, @unchecked Sendable {
         case .chunkStore: prewarmDelay = 0.85
         }
         if let prewarmDelay {
-            workerQueue.asyncAfter(deadline: .now() + prewarmDelay) { [weak self] in
+            let runPrewarm: (Bool) -> Void = { [weak self] allowRetry in
                 guard let self else { return }
                 self.stateLock.lock()
                 let stillCurrent = (self.generation == targetGen)
                 let src = self.source
                 self.stateLock.unlock()
                 guard stillCurrent else { return }
-                _ = self.ensureNativeThumbnailerOnWorker(for: targetGen, source: src)
+                guard let thumb = self.ensureNativeThumbnailerOnWorker(for: targetGen, source: src) else {
+                    if allowRetry, case .chunkStore = src {
+                        self.workerQueue.asyncAfter(deadline: .now() + 2.2) { [weak self] in
+                            guard let self else { return }
+                            self.stateLock.lock()
+                            let ok = (self.generation == targetGen)
+                            let retrySrc = self.source
+                            self.stateLock.unlock()
+                            guard ok, let retryThumb = self.ensureNativeThumbnailerOnWorker(for: targetGen, source: retrySrc) else { return }
+                            self.ensureIndexOnWorkerIfNeeded(thumb: retryThumb, source: retrySrc, targetGen: targetGen)
+                        }
+                    }
+                    return
+                }
+                self.ensureIndexOnWorkerIfNeeded(thumb: thumb, source: src, targetGen: targetGen)
+            }
+            workerQueue.asyncAfter(deadline: .now() + prewarmDelay) {
+                runPrewarm(true)
             }
         }
+    }
+
+    private func ensureIndexOnWorkerIfNeeded(thumb: OpaquePointer, source: Source, targetGen: UInt64) {
+        guard let turboHandle = source.turboHandle else { return }
+        if dk_thumbnailer_has_index(thumb) {
+            turboHandle.preconnectPreviewSession()
+            return
+        }
+        let ctx = PreviewChunkFetchContext(
+            turboHandle: turboHandle,
+            isCancelled: { [weak self] in
+                guard let self else { return true }
+                self.stateLock.lock()
+                defer { self.stateLock.unlock() }
+                return self.generation != targetGen
+            },
+            registerCancel: { _ in }
+        )
+        let retained = Unmanaged.passRetained(ctx)
+        defer { retained.release() }
+        _ = dk_thumbnailer_ensure_index(thumb, retained.toOpaque(), dkPreviewFetchChunkTrampoline, 4)
     }
 
     /// Requests a preview frame for the hovered/scrubbed timestamp.
@@ -122,9 +204,10 @@ final class PlayerTimelinePreviewEngine: ObservableObject, @unchecked Sendable {
         let bucketStep = Self.bucketIntervalSeconds(for: safeDuration)
         let bucket = Int((clamped / bucketStep).rounded())
 
-        if Thread.isMainThread, lastMainActorBucket == bucket {
+        if Thread.isMainThread, lastMainActorBucket == bucket, previewImage != nil {
             return
         }
+        let bucketChanged = !Thread.isMainThread || lastMainActorBucket != bucket
         if Thread.isMainThread {
             lastMainActorBucket = bucket
         }
@@ -138,11 +221,20 @@ final class PlayerTimelinePreviewEngine: ObservableObject, @unchecked Sendable {
         }
         isPreviewActive = true
         let currentGen = generation
+        var cancelToRun: (@Sendable () -> Void)? = nil
 
         if let cached = imageCache[bucket] {
             touchLRULocked(bucket: bucket)
             pendingRequest = nil
+            if bucketChanged {
+                networkToken &+= 1
+                scheduledNetworkBucket = nil
+                pendingNetworkFetch = nil
+                cancelToRun = activeNetworkCancel
+                activeNetworkCancel = nil
+            }
             stateLock.unlock()
+            cancelToRun?()
             if Thread.isMainThread {
                 if self.previewImage !== cached {
                     self.previewImage = cached
@@ -158,10 +250,33 @@ final class PlayerTimelinePreviewEngine: ObservableObject, @unchecked Sendable {
 
         let now = ProcessInfo.processInfo.systemUptime
         if source.isStoreBacked, let retryAfter = uncachedBucketsUntil[bucket], now < retryAfter {
+            if bucketChanged {
+                networkToken &+= 1
+                scheduledNetworkBucket = nil
+                pendingNetworkFetch = nil
+                cancelToRun = activeNetworkCancel
+                activeNetworkCancel = nil
+            }
             pendingRequest = nil
             stateLock.unlock()
+            cancelToRun?()
             publishPreviewImage(nil, forGeneration: currentGen)
             return
+        }
+
+        // If the cursor stayed in the same uncached bucket while an on-demand fetch is already debouncing/running,
+        // do not cancel or restart it on 120Hz hover jitter.
+        if !bucketChanged && (pendingNetworkFetch?.bucket == bucket || scheduledNetworkBucket == bucket) {
+            stateLock.unlock()
+            return
+        }
+
+        if bucketChanged {
+            networkToken &+= 1
+            scheduledNetworkBucket = nil
+            pendingNetworkFetch = nil
+            cancelToRun = activeNetworkCancel
+            activeNetworkCancel = nil
         }
 
         pendingRequest = (bucket: bucket, time: targetSec, generation: currentGen)
@@ -170,6 +285,7 @@ final class PlayerTimelinePreviewEngine: ObservableObject, @unchecked Sendable {
             workerScheduled = true
         }
         stateLock.unlock()
+        cancelToRun?()
 
         if shouldSchedule {
             workerQueue.async { [weak self] in
@@ -182,8 +298,14 @@ final class PlayerTimelinePreviewEngine: ObservableObject, @unchecked Sendable {
     func clearHoverPreview() {
         stateLock.lock()
         isPreviewActive = false
+        networkToken &+= 1
         pendingRequest = nil
+        scheduledNetworkBucket = nil
+        pendingNetworkFetch = nil
+        let cancelToRun = activeNetworkCancel
+        activeNetworkCancel = nil
         stateLock.unlock()
+        cancelToRun?()
 
         if Thread.isMainThread {
             lastMainActorBucket = nil
@@ -267,7 +389,7 @@ final class PlayerTimelinePreviewEngine: ObservableObject, @unchecked Sendable {
             return nil
         case .localPath(let path):
             created = path.withCString { dk_thumbnailer_create_from_path($0) }
-        case .chunkStore(let store):
+        case .chunkStore(let store, _):
             created = store.createCacheOnlyThumbnailer()
         }
 
@@ -281,67 +403,229 @@ final class PlayerTimelinePreviewEngine: ObservableObject, @unchecked Sendable {
         }
     }
 
+    private func scheduleOnDemandFetch(bucket: Int, time: Double, generation expectedGen: UInt64, token expectedToken: UInt64) {
+        workerQueue.asyncAfter(deadline: .now() + onDemandDebounceSeconds) { [weak self] in
+            guard let self else { return }
+            self.stateLock.lock()
+            let stillValid = (self.generation == expectedGen)
+                && self.isPreviewActive
+                && (self.networkToken == expectedToken)
+                && (self.imageCache[bucket] == nil)
+                && (self.pendingRequest == nil)
+            if !stillValid {
+                self.stateLock.unlock()
+                return
+            }
+            self.pendingNetworkFetch = (bucket: bucket, time: time, generation: expectedGen, token: expectedToken)
+            let shouldSchedule = !self.workerScheduled
+            if shouldSchedule {
+                self.workerScheduled = true
+            }
+            self.stateLock.unlock()
+            if shouldSchedule {
+                self.drainPendingRequestsOnWorker()
+            }
+        }
+    }
+
+    private func extractWithOnDemandFetch(
+        thumb: OpaquePointer,
+        time: Double,
+        turboHandle: TurboStreamByteHandle,
+        expectedGen: UInt64,
+        expectedToken: UInt64
+    ) -> CGImage? {
+        let ctx = PreviewChunkFetchContext(
+            turboHandle: turboHandle,
+            isCancelled: { [weak self] in
+                guard let self else { return true }
+                self.stateLock.lock()
+                defer { self.stateLock.unlock() }
+                return self.generation != expectedGen || !self.isPreviewActive || self.networkToken != expectedToken
+            },
+            registerCancel: { [weak self] cancel in
+                guard let self else {
+                    cancel()
+                    return
+                }
+                self.stateLock.lock()
+                let cancelled = (self.generation != expectedGen) || !self.isPreviewActive || (self.networkToken != expectedToken)
+                if !cancelled {
+                    self.activeNetworkCancel = cancel
+                }
+                self.stateLock.unlock()
+                if cancelled {
+                    cancel()
+                }
+            }
+        )
+        let retained = Unmanaged.passRetained(ctx)
+        defer { retained.release() }
+        let img = dk_thumbnailer_extract_with_fetch(
+            thumb,
+            time,
+            maxThumbnailWidthPx,
+            storeMaxPtsDeltaSeconds,
+            retained.toOpaque(),
+            dkPreviewFetchChunkTrampoline,
+            maxOnDemandFetchChunks
+        )?.takeRetainedValue()
+        stateLock.lock()
+        if networkToken == expectedToken {
+            activeNetworkCancel = nil
+        }
+        stateLock.unlock()
+        return img
+    }
+
     private func drainPendingRequestsOnWorker() {
         while true {
             stateLock.lock()
-            guard let req = pendingRequest else {
-                workerScheduled = false
-                stateLock.unlock()
-                return
-            }
-            pendingRequest = nil
-            let currentGen = generation
-            let currentSource = source
-            let stillActive = isPreviewActive
-            if req.generation != currentGen || !stillActive {
-                stateLock.unlock()
-                continue
-            }
-            if let cached = imageCache[req.bucket] {
-                touchLRULocked(bucket: req.bucket)
-                stateLock.unlock()
-                publishPreviewImage(cached, forGeneration: currentGen)
-                continue
-            }
-            stateLock.unlock()
-
-            guard let thumb = ensureNativeThumbnailerOnWorker(for: currentGen, source: currentSource) else {
-                publishPreviewImage(nil, forGeneration: currentGen)
-                continue
-            }
-
-            let maxPtsDelta = currentSource.isStoreBacked ? storeMaxPtsDeltaSeconds : 0.0
-            let cgImage = dk_thumbnailer_extract(thumb, req.time, maxThumbnailWidthPx, maxPtsDelta)?.takeRetainedValue()
-
-            stateLock.lock()
-            let validAfterDecode = (generation == currentGen)
-            let activeAfterDecode = isPreviewActive
-            if let cgImage, validAfterDecode {
-                let nsImage = NSImage(
-                    cgImage: cgImage,
-                    size: NSSize(width: cgImage.width, height: cgImage.height)
-                )
-                uncachedBucketsUntil.removeValue(forKey: req.bucket)
-                storeCachedImageLocked(bucket: req.bucket, image: nsImage)
-                stateLock.unlock()
-                // Publish immediately even when a newer hover position is queued so continuous scrubbing stays fluid.
-                if activeAfterDecode {
-                    publishPreviewImage(nsImage, forGeneration: currentGen)
+            if let req = pendingRequest {
+                pendingRequest = nil
+                let currentGen = generation
+                let currentToken = networkToken
+                let currentSource = source
+                let stillActive = isPreviewActive
+                if req.generation != currentGen || !stillActive {
+                    stateLock.unlock()
+                    continue
                 }
-            } else {
-                if validAfterDecode && currentSource.isStoreBacked {
-                    let now = ProcessInfo.processInfo.systemUptime
-                    uncachedBucketsUntil[req.bucket] = now + uncachedRetryCooldownSeconds
-                    if uncachedBucketsUntil.count > 128 {
-                        uncachedBucketsUntil = uncachedBucketsUntil.filter { $0.value > now }
+                if let cached = imageCache[req.bucket] {
+                    touchLRULocked(bucket: req.bucket)
+                    stateLock.unlock()
+                    publishPreviewImage(cached, forGeneration: currentGen)
+                    continue
+                }
+                stateLock.unlock()
+
+                guard let thumb = ensureNativeThumbnailerOnWorker(for: currentGen, source: currentSource) else {
+                    publishPreviewImage(nil, forGeneration: currentGen)
+                    continue
+                }
+
+                // Avoid running a cache-only seek before container Cues/index are loaded on network streams:
+                // a cache-only miss on EOF Cues clears Matroska's deferred-Cues flag and forces a full reopen.
+                let skipCacheOnlyProbe = (currentSource.turboHandle != nil) && !dk_thumbnailer_has_index(thumb)
+                let maxPtsDelta = currentSource.isStoreBacked ? storeMaxPtsDeltaSeconds : 0.0
+                let cgImage: CGImage? = skipCacheOnlyProbe
+                    ? nil
+                    : dk_thumbnailer_extract(thumb, req.time, maxThumbnailWidthPx, maxPtsDelta)?.takeRetainedValue()
+
+                stateLock.lock()
+                let validAfterDecode = (generation == currentGen)
+                let activeAfterDecode = isPreviewActive
+                let tokenStillCurrent = (networkToken == currentToken)
+                if let cgImage, validAfterDecode {
+                    let nsImage = NSImage(
+                        cgImage: cgImage,
+                        size: NSSize(width: cgImage.width, height: cgImage.height)
+                    )
+                    uncachedBucketsUntil.removeValue(forKey: req.bucket)
+                    storeCachedImageLocked(bucket: req.bucket, image: nsImage)
+                    stateLock.unlock()
+                    if activeAfterDecode {
+                        publishPreviewImage(nsImage, forGeneration: currentGen)
+                    }
+                } else {
+                    let hasNewer = (pendingRequest != nil)
+                    let canFetchOnDemand = validAfterDecode
+                        && activeAfterDecode
+                        && tokenStillCurrent
+                        && !hasNewer
+                        && (currentSource.turboHandle != nil)
+                    if validAfterDecode && currentSource.isStoreBacked && !canFetchOnDemand {
+                        let now = ProcessInfo.processInfo.systemUptime
+                        uncachedBucketsUntil[req.bucket] = now + uncachedRetryCooldownSeconds
+                        if uncachedBucketsUntil.count > 128 {
+                            uncachedBucketsUntil = uncachedBucketsUntil.filter { $0.value > now }
+                        }
+                    }
+                    if canFetchOnDemand {
+                        scheduledNetworkBucket = req.bucket
+                    }
+                    stateLock.unlock()
+                    if validAfterDecode && activeAfterDecode && !hasNewer {
+                        publishPreviewImage(nil, forGeneration: currentGen)
+                    }
+                    if canFetchOnDemand {
+                        scheduleOnDemandFetch(
+                            bucket: req.bucket,
+                            time: req.time,
+                            generation: currentGen,
+                            token: currentToken
+                        )
                     }
                 }
-                let hasNewer = (pendingRequest != nil)
-                stateLock.unlock()
-                if validAfterDecode && activeAfterDecode && !hasNewer {
-                    publishPreviewImage(nil, forGeneration: currentGen)
-                }
+                continue
             }
+
+            if let netReq = pendingNetworkFetch {
+                pendingNetworkFetch = nil
+                let currentGen = generation
+                let currentSource = source
+                let valid = (netReq.generation == currentGen) && isPreviewActive && (networkToken == netReq.token)
+                if !valid {
+                    stateLock.unlock()
+                    continue
+                }
+                if let cached = imageCache[netReq.bucket] {
+                    touchLRULocked(bucket: netReq.bucket)
+                    stateLock.unlock()
+                    publishPreviewImage(cached, forGeneration: currentGen)
+                    continue
+                }
+                guard let turboHandle = currentSource.turboHandle else {
+                    stateLock.unlock()
+                    continue
+                }
+                stateLock.unlock()
+
+                guard let thumb = ensureNativeThumbnailerOnWorker(for: currentGen, source: currentSource) else {
+                    continue
+                }
+                let cgImage = extractWithOnDemandFetch(
+                    thumb: thumb,
+                    time: netReq.time,
+                    turboHandle: turboHandle,
+                    expectedGen: currentGen,
+                    expectedToken: netReq.token
+                )
+
+                stateLock.lock()
+                let validAfterFetch = (generation == currentGen)
+                let stillSameToken = (networkToken == netReq.token)
+                let activeAfterFetch = isPreviewActive
+                if scheduledNetworkBucket == netReq.bucket {
+                    scheduledNetworkBucket = nil
+                }
+                if let cgImage, validAfterFetch {
+                    let nsImage = NSImage(
+                        cgImage: cgImage,
+                        size: NSSize(width: cgImage.width, height: cgImage.height)
+                    )
+                    uncachedBucketsUntil.removeValue(forKey: netReq.bucket)
+                    storeCachedImageLocked(bucket: netReq.bucket, image: nsImage)
+                    stateLock.unlock()
+                    if activeAfterFetch && stillSameToken {
+                        publishPreviewImage(nsImage, forGeneration: currentGen)
+                    }
+                } else {
+                    if validAfterFetch && stillSameToken {
+                        let now = ProcessInfo.processInfo.systemUptime
+                        uncachedBucketsUntil[netReq.bucket] = now + uncachedRetryCooldownSeconds
+                        if uncachedBucketsUntil.count > 128 {
+                            uncachedBucketsUntil = uncachedBucketsUntil.filter { $0.value > now }
+                        }
+                    }
+                    stateLock.unlock()
+                }
+                continue
+            }
+
+            workerScheduled = false
+            stateLock.unlock()
+            return
         }
     }
 }
