@@ -7,6 +7,8 @@
 - Website (English): https://donjone.github.io/Donby/en/
 - GitHub Repository: https://github.com/DonJone/Donby
 - DMG & App Releases: https://github.com/DonJone/Donby/releases
+- Telegram Channel: https://t.me/donbyplayer
+- Telegram Group: https://t.me/+IOVwvBk_ydsyMWRl
 - License (AGPL-3.0 + Commons Clause v1.0): https://github.com/DonJone/Donby/blob/main/LICENSE
 
 ## Current Release & Platform Support
