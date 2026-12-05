@@ -13,6 +13,7 @@ public struct TraktSettingsView: View {
     @State private var clientSecretInput: String = ""
     @State private var didLoadCredentials: Bool = false
     @State private var showDisconnectConfirm: Bool = false
+    @State private var isAdvancedExpanded: Bool = false
 
     private static let syncDateFormatter: DateFormatter = {
         let fmt = DateFormatter()
@@ -30,49 +31,49 @@ public struct TraktSettingsView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Trakt 同步")
+                Text("Trakt")
                     .font(.system(size: 18, weight: .bold))
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                Text("自动记录播放进度、双向同步已看状态与断点续播（覆盖 Emby / Jellyfin / UHDNow 与离线下载）")
+                Text("同步观影记录、已看状态与播放进度")
                     .font(.system(size: 12))
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
             }
 
             accountStatusCard
-            appCredentialsCard
-            if !trakt.isConnected {
-                deviceAuthCard
-            }
             syncOptionsCard
             if trakt.isConnected {
                 syncSummaryCard
             }
+            advancedCustomCredentialsCard
         }
         .onAppear {
             if !didLoadCredentials {
                 let creds = trakt.loadEditableAppCredentials()
                 clientIdInput = creds.clientId
                 clientSecretInput = creds.clientSecret
+                if trakt.authMode == .custom && (!creds.clientId.isEmpty || !creds.clientSecret.isEmpty) {
+                    isAdvancedExpanded = true
+                }
                 didLoadCredentials = true
             }
         }
-        .alert("断开 Trakt 账号？", isPresented: $showDisconnectConfirm) {
+        .alert("断开 Trakt 连接？", isPresented: $showDisconnectConfirm) {
             Button("取消", role: .cancel) {}
             Button("断开连接", role: .destructive) {
                 Task {
                     await trakt.disconnect()
-                    appState.showToast("已断开 Trakt 账号连接", icon: "checkmark.circle.fill")
+                    appState.showToast("已断开 Trakt 连接", icon: "checkmark.circle.fill")
                 }
             }
         } message: {
-            Text("将撤销当前授权并清除本地同步缓存，已填写的 Client ID 与 Client Secret 会保留。")
+            Text("断开后将停止同步，并清除本地同步缓存。")
         }
     }
 
-    // MARK: - 1. Account Status Card
+    // MARK: - 1. Account Status & Default One-Click Login Card
 
     private var accountStatusCard: some View {
-        cardContainer(spacing: 12) {
+        cardContainer(spacing: 14) {
             HStack(spacing: 12) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -93,9 +94,18 @@ public struct TraktSettingsView: View {
 
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
-                        Text(trakt.isConnected ? (trakt.displayName?.isEmpty == false ? trakt.displayName! : (trakt.username ?? "Trakt 已连接")) : "未连接 Trakt 账号")
+                        Text(trakt.isConnected ? (trakt.displayName?.isEmpty == false ? trakt.displayName! : (trakt.username ?? "Trakt 已连接")) : "Trakt 账号")
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
+                        if trakt.isConnected && trakt.authMode == .custom {
+                            Text("自定义凭证")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(subtleFill)
+                                .clipShape(Capsule())
+                        }
                         if trakt.isConnected && trakt.isVIP {
                             Text("VIP")
                                 .font(.system(size: 10, weight: .bold))
@@ -107,12 +117,12 @@ public struct TraktSettingsView: View {
                         }
                     }
                     if trakt.isConnected, let user = trakt.username, !user.isEmpty {
-                        Text("@\(user) · 令牌已使用 AES-256-GCM 加密保存在本地保险库")
-                            .font(.system(size: 11.5))
+                        Text("@\(user)")
+                            .font(.system(size: 12))
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                     } else {
-                        Text("填写 Trakt App 凭证后，使用 8 位设备激活码即可完成授权")
-                            .font(.system(size: 11.5))
+                        Text("登录以同步观影记录与播放进度")
+                            .font(.system(size: 12))
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                     }
                 }
@@ -134,16 +144,106 @@ public struct TraktSettingsView: View {
                     .buttonStyle(.plain)
                 }
             }
+
+            if !trakt.isConnected {
+                Divider().opacity(0.12)
+                oneClickAuthSection
+            }
         }
     }
 
-    // MARK: - 2. App Credentials Card
+    @ViewBuilder
+    private var oneClickAuthSection: some View {
+        switch trakt.proxyAuthPhase {
+        case .idle:
+            HStack(spacing: 10) {
+                primaryActionButton(title: "登录 Trakt", systemImage: "safari.fill") {
+                    trakt.startProxyBrowserAuthorization()
+                }
+                Spacer()
+            }
 
-    private var appCredentialsCard: some View {
+        case .authorizing:
+            HStack(spacing: 10) {
+                ProgressView().controlSize(.small)
+                Text("正在等待浏览器授权...")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+                Spacer()
+                secondaryCancelButton {
+                    trakt.cancelProxyAuthorization()
+                }
+            }
+
+        case .exchanging:
+            HStack(spacing: 10) {
+                ProgressView().controlSize(.small)
+                Text("正在完成登录...")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+                Spacer()
+            }
+
+        case .failed(let message):
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(Color.orange)
+                    Text(message)
+                        .font(.system(size: 12))
+                        .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
+                }
+                primaryActionButton(title: "重新登录", systemImage: "arrow.clockwise") {
+                    trakt.startProxyBrowserAuthorization()
+                }
+            }
+        }
+    }
+
+    // MARK: - 2. Collapsible Advanced Custom Credentials & Device OAuth Card
+
+    private var advancedCustomCredentialsCard: some View {
         cardContainer(spacing: 14) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    isAdvancedExpanded.toggle()
+                }
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+                        .rotationEffect(.degrees(isAdvancedExpanded ? 90 : 0))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("自定义应用凭证")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
+                        Text("高级选项，使用个人 Trakt 应用连接")
+                            .font(.system(size: 11))
+                            .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+                    }
+                    Spacer()
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if isAdvancedExpanded {
+                Divider().opacity(0.12)
+                customCredentialsBody
+                if !trakt.isConnected {
+                    Divider().opacity(0.12)
+                    deviceAuthBody
+                }
+            }
+        }
+    }
+
+    private var customCredentialsBody: some View {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Trakt 应用凭证")
-                    .font(.system(size: 13, weight: .bold))
+                Text("应用凭证")
+                    .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                 Spacer()
                 Button {
@@ -152,7 +252,7 @@ public struct TraktSettingsView: View {
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Text("创建 / 查看 Trakt App")
+                        Text("管理 Trakt 应用")
                         Image(systemName: "arrow.up.right.square")
                     }
                     .font(.system(size: 11.5, weight: .medium))
@@ -161,7 +261,7 @@ public struct TraktSettingsView: View {
                 .buttonStyle(.plain)
             }
 
-            Text("在 trakt.tv/oauth/applications 新建应用（Redirect URI 填写 urn:ietf:wg:oauth:2.0:oob），将 Client ID 与 Client Secret 粘贴到下方。密钥仅以 AES-256-GCM 加密保存在本机。")
+            Text("填写个人 Trakt 应用的 Client ID 与 Client Secret，仅保存在本机。")
                 .font(.system(size: 11.5))
                 .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
 
@@ -169,7 +269,7 @@ public struct TraktSettingsView: View {
                 Text("Client ID")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                TextField("粘贴 Trakt Client ID", text: $clientIdInput)
+                TextField("输入 Client ID", text: $clientIdInput)
                     .donbyFlatTextField(isLight: appState.isLightMode)
             }
 
@@ -177,7 +277,7 @@ public struct TraktSettingsView: View {
                 Text("Client Secret")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                SecureField("粘贴 Trakt Client Secret", text: $clientSecretInput)
+                SecureField("输入 Client Secret", text: $clientSecretInput)
                     .donbyFlatTextField(isLight: appState.isLightMode)
             }
 
@@ -185,12 +285,12 @@ public struct TraktSettingsView: View {
                 Button {
                     let ok = trakt.saveAppCredentials(clientId: clientIdInput, clientSecret: clientSecretInput)
                     appState.showToast(
-                        ok ? "Trakt 应用凭证已加密保存" : "保存 Trakt 凭证失败",
+                        ok ? "凭证已保存" : "保存失败",
                         icon: ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill",
                         isError: !ok
                     )
                 } label: {
-                    Text("保存凭证")
+                    Text("保存")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                         .padding(.horizontal, 14)
@@ -211,20 +311,20 @@ public struct TraktSettingsView: View {
         }
     }
 
-    // MARK: - 3. Device OAuth Authorization Card
+    // MARK: - Device OAuth Authorization Section (Inside Advanced)
 
-    private var deviceAuthCard: some View {
-        cardContainer(spacing: 14) {
-            Text("设备激活码授权（Device OAuth）")
-                .font(.system(size: 13, weight: .bold))
+    private var deviceAuthBody: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("激活码登录")
+                .font(.system(size: 12.5, weight: .semibold))
                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
 
             switch trakt.deviceAuthPhase {
             case .idle:
-                Text("点击下方按钮生成 8 位一次性激活码，在浏览器打开 trakt.tv/activate 输入确认后自动完成登录。")
+                Text("生成 8 位激活码并在浏览器中确认授权。")
                     .font(.system(size: 12))
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
-                primaryActionButton(title: "获取激活码并授权", systemImage: "key.fill") {
+                primaryActionButton(title: "获取激活码", systemImage: "key.fill") {
                     trakt.startDeviceAuthorization(clientId: clientIdInput, clientSecret: clientSecretInput)
                 }
                 .disabled(clientIdInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -233,7 +333,7 @@ public struct TraktSettingsView: View {
             case .requestingCode:
                 HStack(spacing: 10) {
                     ProgressView().controlSize(.small)
-                    Text("正在向 Trakt 请求设备激活码...")
+                    Text("正在获取激活码...")
                         .font(.system(size: 12.5))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 }
@@ -326,16 +426,16 @@ public struct TraktSettingsView: View {
 
     private var syncOptionsCard: some View {
         cardContainer(spacing: 14) {
-            Text("同步行为")
+            Text("同步选项")
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
 
             Toggle(isOn: $trakt.scrobbleEnabled) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("实时 Scrobble（播放 / 暂停 / 停止自动同步）")
+                    Text("自动记录播放进度")
                         .font(.system(size: 13))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                    Text("播放进度达到 80% 及以上时自动在 Trakt 标记为已观看并写入观影历史")
+                    Text("播放、暂停或看完时同步到 Trakt")
                         .font(.system(size: 11))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 }
@@ -345,10 +445,10 @@ public struct TraktSettingsView: View {
 
             Toggle(isOn: $trakt.syncPlayedEnabled) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("同步详情页“标记已看 / 未看”操作")
+                    Text("同步已看状态")
                         .font(.system(size: 13))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                    Text("在详情页手动切换已看/未看状态时，同步写入或移除 Trakt 观影记录")
+                    Text("手动标记已看或未看时同步更新")
                         .font(.system(size: 11))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 }
@@ -358,10 +458,10 @@ public struct TraktSettingsView: View {
 
             Toggle(isOn: $trakt.pullSyncEnabled) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("从 Trakt 拉取观影记录与断点进度（双向同步）")
+                    Text("同步其他设备的观看进度")
                         .font(.system(size: 13))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                    Text("启动时自动同步 Trakt 已看列表与未看完断点，并在跨设备续播时优先合并最新进度")
+                    Text("启动时自动获取 Trakt 已看记录与续播进度")
                         .font(.system(size: 11))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 }
@@ -375,7 +475,7 @@ public struct TraktSettingsView: View {
         cardContainer(spacing: 14) {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("云端同步状态")
+                    Text("同步记录")
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                     if let last = trakt.lastSyncDate {
@@ -383,7 +483,7 @@ public struct TraktSettingsView: View {
                             .font(.system(size: 11.5))
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                     } else {
-                        Text("尚未执行过云端拉取同步")
+                        Text("尚未同步")
                             .font(.system(size: 11.5))
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                     }
@@ -393,7 +493,7 @@ public struct TraktSettingsView: View {
                     Task {
                         let ok = await trakt.pullSyncNow(force: true)
                         appState.showToast(
-                            ok ? "Trakt 观影记录与断点已同步" : (trakt.lastSyncError ?? "Trakt 同步失败"),
+                            ok ? "同步完成" : (trakt.lastSyncError ?? "同步失败"),
                             icon: ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill",
                             isError: !ok
                         )
@@ -422,7 +522,7 @@ public struct TraktSettingsView: View {
                 HStack(spacing: 12) {
                     statPill(title: "已看电影", value: "\(snap.watchedMovieCount)")
                     statPill(title: "已看剧集", value: "\(snap.watchedEpisodeCount) 集")
-                    statPill(title: "断点进度", value: "\(snap.playbackProgressCount) 条")
+                    statPill(title: "继续观看", value: "\(snap.playbackProgressCount) 条")
                 }
             }
 
@@ -455,6 +555,19 @@ public struct TraktSettingsView: View {
         .padding(.vertical, 10)
         .background(subtleFill)
         .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+    }
+
+    private func secondaryCancelButton(action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text("取消")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(subtleFill)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
     }
 
     private func primaryActionButton(title: String, systemImage: String, action: @escaping () -> Void) -> some View {

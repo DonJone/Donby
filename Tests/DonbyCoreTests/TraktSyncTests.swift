@@ -293,6 +293,138 @@ struct TraktSyncTests {
         let loadedSnap = await client.loadCachedSnapshot()
         #expect(loadedSnap?.watchedMovieCount == 1)
     }
+
+    @Test("TraktAuthCredentials legacy JSON decode and proxy mode semantics")
+    func credentialsLegacyAndProxySemantics() throws {
+        // Legacy v2.2.8 JSON without authMode/proxyBaseURL must decode as .custom when clientSecret is present.
+        let legacyJSON = """
+        {
+          "clientId": "legacy-id",
+          "clientSecret": "legacy-secret",
+          "accessToken": "legacy-access",
+          "refreshToken": "legacy-refresh",
+          "isVIP": false
+        }
+        """
+        let decodedLegacy = try JSONDecoder().decode(TraktAuthCredentials.self, from: Data(legacyJSON.utf8))
+        #expect(decodedLegacy.authMode == .custom)
+        #expect(decodedLegacy.isAuthorized == true)
+        #expect(decodedLegacy.canRefresh == true)
+        let clearedLegacy = decodedLegacy.clearedTokens()
+        #expect(clearedLegacy.clientId == "legacy-id")
+        #expect(clearedLegacy.clientSecret == "legacy-secret")
+
+        // Proxy mode works with empty clientSecret.
+        let proxyCreds = TraktAuthCredentials(
+            authMode: .proxy,
+            proxyBaseURL: "https://trakt.donnny.top",
+            clientId: "public-client-id",
+            clientSecret: "",
+            accessToken: "proxy-access",
+            refreshToken: "proxy-refresh"
+        )
+        #expect(proxyCreds.authMode == .proxy)
+        #expect(proxyCreds.isAuthorized == true)
+        #expect(proxyCreds.canRefresh == true)
+        let clearedProxy = proxyCreds.clearedTokens()
+        #expect(clearedProxy.authMode == .proxy)
+        #expect(clearedProxy.clientId.isEmpty)
+        #expect(clearedProxy.accessToken.isEmpty)
+        #expect(clearedProxy.proxyBaseURL == "https://trakt.donnny.top")
+    }
+
+    @Test("TraktClient proxy OAuth exchange, 401 refresh, direct API, and revoke")
+    func clientProxyOAuthFlow() async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("donby-trakt-proxy-test-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let vaultBackend = EncryptedFileVaultBackend(
+            fileURL: dir.appendingPathComponent("trakt.vault")
+        )
+        let store = TraktCredentialStore(backend: vaultBackend)
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.protocolClasses = [MockTraktURLProtocol.self]
+        let session = URLSession(configuration: cfg)
+        let proxyBase = URL(string: "https://trakt.donnny.top")!
+        let client = TraktClient(
+            session: session,
+            credentialStore: store,
+            baseURL: URL(string: "https://api.trakt.tv")!,
+            defaultProxyBaseURL: proxyBase,
+            snapshotFileURL: dir.appendingPathComponent("snapshot.json")
+        )
+
+        var proxyPathsHit: [String] = []
+        var profileAttempts = 0
+        let nowUnix = Int(Date().timeIntervalSince1970)
+
+        MockTraktURLProtocol.handler = { req in
+            let host = req.url?.host ?? ""
+            let path = req.url?.path ?? ""
+            let method = req.httpMethod ?? "GET"
+            if host == "trakt.donnny.top" {
+                proxyPathsHit.append(path)
+                switch (method, path) {
+                case ("POST", "/oauth/exchange"):
+                    return (200, """
+                    {"access_token":"proxy_tok_1","token_type":"bearer","expires_in":86400,"refresh_token":"proxy_ref_1","scope":"public","created_at":\(nowUnix),"client_id":"proxy-client-id"}
+                    """)
+                case ("POST", "/oauth/refresh"):
+                    return (200, """
+                    {"access_token":"proxy_tok_2","token_type":"bearer","expires_in":86400,"refresh_token":"proxy_ref_2","scope":"public","created_at":\(nowUnix),"client_id":"proxy-client-id"}
+                    """)
+                case ("POST", "/oauth/revoke"):
+                    return (200, #"{"revoked":true}"#)
+                default:
+                    return (404, #"{"error":"unexpected proxy path"}"#)
+                }
+            }
+            if host == "api.trakt.tv" && method == "GET" && path == "/users/settings" {
+                profileAttempts += 1
+                #expect(req.value(forHTTPHeaderField: "trakt-api-key") == "proxy-client-id")
+                if req.value(forHTTPHeaderField: "Authorization") == "Bearer proxy_tok_1" {
+                    return (401, #"{"error":"expired"}"#)
+                }
+                #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer proxy_tok_2")
+                return (200, #"{"user":{"username":"don","name":"Don","vip":true,"ids":{"slug":"don"}}}"#)
+            }
+            return (404, #"{"error":"unexpected \#(host) \#(path)"}"#)
+        }
+        defer { MockTraktURLProtocol.handler = nil }
+
+        // 1. Exchange authorization code through proxy (PKCE code_verifier)
+        let token = try await client.exchangeAuthorizationCode(
+            code: "auth_code_123",
+            codeVerifier: "pkce_verifier_abcdefghijklmnopqrstuvwxyz_1234567890",
+            proxyBaseURL: proxyBase
+        )
+        #expect(token.accessToken == "proxy_tok_1")
+        #expect(token.clientId == "proxy-client-id")
+
+        _ = store.save(TraktAuthCredentials(
+            authMode: .proxy,
+            proxyBaseURL: proxyBase.absoluteString,
+            clientId: token.clientId ?? "",
+            clientSecret: "",
+            accessToken: token.accessToken,
+            refreshToken: token.refreshToken,
+            tokenCreatedAt: Date(),
+            expiresIn: token.expiresIn
+        ))
+
+        // 2. Direct Trakt API call hits 401 -> refreshes via proxy -> retries directly
+        let profile = try await client.fetchUserProfile()
+        #expect(profile.username == "don")
+        #expect(profile.isVIP == true)
+        #expect(profileAttempts == 2)
+        #expect(store.load().accessToken == "proxy_tok_2")
+
+        // 3. Revoke via proxy and clear local tokens
+        await client.revokeAndDisconnect()
+        #expect(store.load().isAuthorized == false)
+        #expect(proxyPathsHit == ["/oauth/exchange", "/oauth/refresh", "/oauth/revoke"])
+    }
 }
 
 private final class MockTraktURLProtocol: URLProtocol {
