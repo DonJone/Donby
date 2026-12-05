@@ -409,12 +409,14 @@ struct PlayerTimelineScrubberView: View {
                     if !isHovered {
                         withAnimation(.easeOut(duration: 0.14)) { isHovered = true }
                     }
-                    let ratio = travelWidth > 0 ? max(0.0, min(1.0, Double((loc.x - knobRadius) / travelWidth))) : 0.0
-                    let target = ratio * safeDuration
-                    hoverX = loc.x
-                    hoverTime = target
-                    if !isScrubbing {
-                        previewEngine.requestPreview(at: target, duration: safeDuration)
+                    if hoverTime == nil || abs(loc.x - hoverX) >= 1.5 {
+                        let ratio = travelWidth > 0 ? max(0.0, min(1.0, Double((loc.x - knobRadius) / travelWidth))) : 0.0
+                        let target = ratio * safeDuration
+                        hoverX = loc.x
+                        hoverTime = target
+                        if !isScrubbing {
+                            previewEngine.requestPreview(at: target, duration: safeDuration)
+                        }
                     }
                 case .ended:
                     if isHovered {
