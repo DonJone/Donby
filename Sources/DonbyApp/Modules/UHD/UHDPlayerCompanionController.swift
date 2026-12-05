@@ -5,7 +5,7 @@ import DonbyCore
 import DonbyNetwork
 import DonbyUHDModule
 
-// MARK: - Player Companion Implementation (Danmu + Watch Party Sync)
+// MARK: - Player Companion Implementation (Watch Party Sync)
 
 @MainActor
 final class UHDPlayerCompanionController: ObservableObject, DonbyPlayerCompanion {
@@ -13,18 +13,6 @@ final class UHDPlayerCompanionController: ObservableObject, DonbyPlayerCompanion
     weak var appState: AppState?
     private let notifyHost: () -> Void
 
-    @Published var uhdDanmuTrack: UHDDanmuTrack? = nil {
-        didSet { if oldValue?.revision != uhdDanmuTrack?.revision { notifyHost() } }
-    }
-    @Published var uhdDanmuMatchedTitle: String = "" {
-        didSet { if oldValue != uhdDanmuMatchedTitle { notifyHost() } }
-    }
-    @Published var isLoadingUHDDanmu: Bool = false {
-        didSet { if oldValue != isLoadingUHDDanmu { notifyHost() } }
-    }
-    @Published var showUHDDanmuPickerSheet: Bool = false {
-        didSet { if oldValue != showUHDDanmuPickerSheet { notifyHost() } }
-    }
     @Published var showWatchPartyCreateSheetInPlayer: Bool = false {
         didSet { if oldValue != showWatchPartyCreateSheetInPlayer { notifyHost() } }
     }
@@ -99,23 +87,7 @@ final class UHDPlayerCompanionController: ObservableObject, DonbyPlayerCompanion
         enableDanmaku: Bool,
         hasRenderedFirstFrame: Bool
     ) async {
-        guard UHDModuleManager.shared.isActive(for: server), enableDanmaku else { return }
-        guard hasRenderedFirstFrame else { return }
-        guard !server.accessToken.isEmpty else { return }
-        // Yield slightly after first video frame renders so 2 MB danmu fetch never competes with initial stream buffering
-        try? await Task.sleep(nanoseconds: 200_000_000)
-        guard !Task.isCancelled else { return }
-        isLoadingUHDDanmu = true
-        defer { isLoadingUHDDanmu = false }
-        if let loaded = try? await UHDDanmuClient.shared.autoLoadComments(
-            server: server,
-            item: item,
-            mediaSource: mediaSource
-        ) {
-            guard !Task.isCancelled else { return }
-            uhdDanmuMatchedTitle = loaded.matchedTitle
-            uhdDanmuTrack = UHDDanmuTrack(title: loaded.matchedTitle, comments: loaded.comments)
-        }
+        // Danmaku loading is handled universally by DanmakuPlayerController for all servers.
     }
 
     func onProgressTick(
@@ -295,20 +267,7 @@ final class UHDPlayerCompanionController: ObservableObject, DonbyPlayerCompanion
         playbackRate: Double,
         timeProvider: @escaping () -> (Double, TimeInterval)
     ) -> AnyView {
-        if UHDModuleManager.shared.isActive(for: server) {
-            return AnyView(
-                UHDDanmuLiveOverlay(
-                    track: uhdDanmuTrack,
-                    isEnabled: isEnabled,
-                    isPlaying: isPlaying,
-                    playbackRate: playbackRate,
-                    timeProvider: timeProvider
-                )
-                .allowsHitTesting(false)
-                .ignoresSafeArea()
-            )
-        }
-        return AnyView(EmptyView())
+        AnyView(EmptyView())
     }
 
     func makeTopBarControls(activeDrawer: Binding<PlayerDrawerTab?>) -> AnyView {
@@ -350,50 +309,6 @@ private struct UHDPlayerTopBarControlsView: View {
                 }
             }
         }
-
-        if uhd.isActive(for: controller.server) {
-            Button {
-                appState.enableDanmaku.toggle()
-                appState.showToast(
-                    appState.enableDanmaku ? "已开启弹幕" : "已关闭弹幕",
-                    icon: appState.enableDanmaku ? "text.bubble.fill" : "text.bubble"
-                )
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: appState.enableDanmaku ? "text.bubble.fill" : "text.bubble")
-                        .font(.system(size: 11.5, weight: .semibold))
-                    Text(
-                        appState.enableDanmaku && !(controller.uhdDanmuTrack?.comments.isEmpty ?? true)
-                            ? "弹幕 \(controller.uhdDanmuTrack?.comments.count ?? 0)"
-                            : "弹幕"
-                    )
-                    .font(.system(size: 11.5, weight: .semibold))
-                }
-                .foregroundStyle(appState.enableDanmaku ? .white : .white.opacity(0.72))
-                .padding(.horizontal, 11)
-                .padding(.vertical, 5.5)
-                .background(
-                    Capsule()
-                        .fill(
-                            appState.enableDanmaku
-                                ? (appState.isMonochromeTheme
-                                    ? Color(red: 0.08, green: 0.085, blue: 0.105).opacity(0.84)
-                                    : appState.accentColor.opacity(0.82))
-                                : Color(red: 0.06, green: 0.065, blue: 0.08).opacity(0.72)
-                        )
-                        .overlay(
-                            Capsule()
-                                .strokeBorder(
-                                    Color.white.opacity(appState.enableDanmaku ? 0.38 : 0.18),
-                                    lineWidth: 0.7
-                                )
-                        )
-                )
-                .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .help("切换弹幕")
-        }
     }
 }
 
@@ -407,12 +322,6 @@ private struct UHDPlayerContextMenuItemsView: View {
         if uhd.isActive(for: controller.server) {
             Button(uhd.activeWatchPartySession != nil ? "打开同看面板" : "同看房间...") {
                 withAnimation(.easeInOut(duration: 0.18)) { activeDrawer = .watchParty }
-            }
-            Button(appState.enableDanmaku ? "关闭弹幕" : "开启弹幕") {
-                appState.enableDanmaku.toggle()
-            }
-            Button("匹配弹幕...") {
-                controller.showUHDDanmuPickerSheet = true
             }
         }
     }
@@ -466,62 +375,6 @@ private struct UHDPlayerDrawerContentView: View {
                     .buttonStyle(.plain)
                 }
             }
-
-            if uhd.isActive(for: controller.server) {
-                PlayerDrawerGlassCard {
-                    HStack {
-                        Text("弹幕")
-                            .font(.system(size: 12.5, weight: .bold))
-                            .foregroundStyle(.white)
-                        Spacer()
-                        Toggle("", isOn: $appState.enableDanmaku)
-                            .labelsHidden()
-                            .toggleStyle(
-                                DonbySwitchToggleStyle(
-                                    isLightMode: false,
-                                    accentColor: accentTint,
-                                    accentTextColor: appState.isMonochromeTheme ? .black : .white,
-                                    compact: true
-                                )
-                            )
-                    }
-                    if !controller.uhdDanmuMatchedTitle.isEmpty {
-                        Text("\(controller.uhdDanmuMatchedTitle)（\(controller.uhdDanmuTrack?.comments.count ?? 0) 条）")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.white.opacity(0.68))
-                            .lineLimit(2)
-                    } else if controller.isLoadingUHDDanmu {
-                        HStack(spacing: 6) {
-                            ProgressView().controlSize(.mini)
-                            Text("正在匹配弹幕...")
-                                .font(.system(size: 11))
-                                .foregroundStyle(.white.opacity(0.68))
-                        }
-                    }
-
-                    Button {
-                        controller.showUHDDanmuPickerSheet = true
-                    } label: {
-                        HStack {
-                            Image(systemName: "magnifyingglass")
-                            Text("手动匹配弹幕")
-                        }
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 7)
-                        .background(
-                            PlayerDrawerRowBackground(
-                                isSelected: false,
-                                isMonochromeTheme: appState.isMonochromeTheme,
-                                accentColor: appState.accentColor
-                            )
-                        )
-                        .contentShape(RoundedRectangle(cornerRadius: 9))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
         }
     }
 }
@@ -534,18 +387,6 @@ private struct UHDPlayerSheetsModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: $controller.showUHDDanmuPickerSheet) {
-                UHDDanmuPickerSheet(
-                    server: controller.server,
-                    initialKeyword: currentItem.isEpisode ? (currentItem.seriesName ?? currentItem.name) : currentItem.name,
-                    onSelectEpisode: { label, _, comments in
-                        controller.uhdDanmuMatchedTitle = label
-                        controller.uhdDanmuTrack = UHDDanmuTrack(title: label, comments: comments)
-                        appState.enableDanmaku = true
-                        appState.showToast("已加载 \(comments.count) 条弹幕 · \(label)", icon: "text.bubble.fill")
-                    }
-                )
-            }
             .sheet(isPresented: $controller.showWatchPartyCreateSheetInPlayer) {
                 UHDWatchPartyCreateSheet(
                     server: controller.server,

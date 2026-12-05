@@ -68,6 +68,8 @@ public struct PlayerView: View {
     @State var colorPipelineState = PlayerColorPipelineState()
     @State var telemetryBox = PlayerTelemetryBox()
     @StateObject var companionBox = DonbyPlayerCompanionBox()
+    @StateObject var danmakuController = DanmakuPlayerController()
+    @ObservedObject var danmakuStore = DanmakuSettingsStore.shared
 
     var resolvedServer: EmbyServerConfig {
         appState.servers.first(where: { $0.id == session.server.id }) ?? session.server
@@ -221,6 +223,20 @@ public struct PlayerView: View {
                         }
                     }
                 }
+
+            DanmakuLiveOverlayView(
+                track: danmakuController.track,
+                isEnabled: appState.enableDanmaku,
+                isPlaying: isPlaying && hasRenderedFirstFrame && !isWaitingForSeekOrBuffer,
+                playbackRate: Double(playbackSpeed),
+                style: danmakuStore.style,
+                timeOffsetSeconds: danmakuController.timeOffsetSeconds,
+                timeProvider: {
+                    (autoHideBox.liveCurrentTime, autoHideBox.lastObservedPosUptime > 0 ? autoHideBox.lastObservedPosUptime : ProcessInfo.processInfo.systemUptime)
+                }
+            )
+            .allowsHitTesting(false)
+            .ignoresSafeArea()
 
             if let companion = companionBox.companion {
                 companion.makeVideoOverlay(
@@ -472,13 +488,38 @@ public struct PlayerView: View {
         .onAppear {
             configureAndBindCompanionIfNeeded()
         }
-        .task(id: "\(currentItem.id)|\(appState.enableDanmaku)|\(hasRenderedFirstFrame)") {
+        .task(id: "\(currentItem.id)|\(appState.enableDanmaku)|\(hasRenderedFirstFrame)|\(danmakuStore.customSources.map { "\($0.id):\($0.isEnabled):\($0.baseURL)" }.joined(separator: ","))") {
             configureAndBindCompanionIfNeeded()
+            await danmakuController.loadIfNeeded(
+                server: resolvedServer,
+                item: currentItem,
+                mediaSource: currentResource.mediaSource,
+                isEnabled: appState.enableDanmaku,
+                hasRenderedFirstFrame: hasRenderedFirstFrame
+            )
             await companionBox.companion?.onMediaOrFirstFrameChanged(
                 item: currentItem,
                 mediaSource: currentResource.mediaSource,
                 enableDanmaku: appState.enableDanmaku,
                 hasRenderedFirstFrame: hasRenderedFirstFrame
+            )
+        }
+        .sheet(isPresented: $danmakuController.showPickerSheet) {
+            DanmakuPickerSheet(
+                sources: danmakuController.availableSources(for: resolvedServer),
+                initialKeyword: currentItem.isEpisode ? (currentItem.seriesName ?? currentItem.name) : currentItem.name,
+                onSelectEpisode: { source, animeTitle, allEpisodes, chosenEpisode, comments in
+                    danmakuController.applyManualSelection(
+                        source: source,
+                        animeTitle: animeTitle,
+                        episodes: allEpisodes,
+                        selectedEpisode: chosenEpisode,
+                        comments: comments,
+                        item: currentItem
+                    )
+                    appState.enableDanmaku = true
+                    appState.showToast("已加载 \(comments.count) 条弹幕 · \(animeTitle)", icon: "text.bubble.fill")
+                }
             )
         }
         .modifier(
