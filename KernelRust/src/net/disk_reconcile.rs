@@ -407,10 +407,96 @@ impl DKChunkStore {
     }
 }
 
+impl DKChunkStore {
+    pub fn contiguous_cached_end_offset(&self, from_offset: i64) -> i64 {
+        let clamped_from = from_offset.max(0);
+        if self.removed_flag.load(Ordering::Acquire) {
+            return clamped_from;
+        }
+        let Ok(st) = self.meta_mtx.lock() else {
+            return clamped_from;
+        };
+        if st.removed_tombstone || st.chunk_size <= 0 {
+            return clamped_from;
+        }
+        let chunk_size = st.chunk_size as i64;
+        let total = st.total_size;
+        let total_chunks = Self::calc_total_chunks(total, st.chunk_size);
+        let start_chunk = (clamped_from / chunk_size) as i32;
+        if total_chunks > 0 && start_chunk >= total_chunks {
+            return total.max(clamped_from);
+        }
+
+        let has_chunk_locked = |i: i32| -> bool {
+            st.get_bit(i)
+                || st.pending_disk.contains_key(&i)
+                || st.in_flight_write.as_ref().is_some_and(|(w, _)| *w == i)
+        };
+
+        let mut idx = if has_chunk_locked(start_chunk) {
+            start_chunk
+        } else if (clamped_from % chunk_size) > 0 && has_chunk_locked(start_chunk + 1) {
+            start_chunk + 1
+        } else {
+            return clamped_from;
+        };
+
+        loop {
+            if total_chunks > 0 && idx >= total_chunks {
+                break;
+            }
+            if (idx & 63) == 0 {
+                let w = (idx as usize) >> 6;
+                if w < st.completed_words.len() && st.completed_words[w] == u64::MAX {
+                    idx += 64;
+                    continue;
+                }
+            }
+            if !has_chunk_locked(idx) {
+                break;
+            }
+            idx += 1;
+        }
+        if total_chunks > 0 && idx > total_chunks {
+            idx = total_chunks;
+        }
+        let end_offset = (idx as i64).saturating_mul(chunk_size);
+        let bounded_end = if total > 0 { end_offset.min(total) } else { end_offset };
+        bounded_end.max(clamped_from)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::net::next_store_id;
+
+    #[test]
+    fn contiguous_cached_end_offset_scans_words_and_stops_at_hole() {
+        let root = std::env::temp_dir().join(format!("donby_rs_contig_{}", next_store_id()));
+        let _ = fs::remove_dir_all(&root);
+        let chunk_sz = 65_536usize;
+        let total = (chunk_sz * 100) as i64;
+        {
+            let store = DKChunkStore::open(&root, total, chunk_sz, false, false, &[]);
+            let payload = vec![0xAA; chunk_sz];
+            for i in 0..70 {
+                store.write_slice(i, &payload, true);
+            }
+            // Hole at 70, cached again at 71..75
+            for i in 71..75 {
+                store.write_slice(i, &payload, true);
+            }
+            assert_eq!(store.contiguous_cached_end_offset(0), 70 * chunk_sz as i64);
+            assert_eq!(store.contiguous_cached_end_offset(64 * chunk_sz as i64), 70 * chunk_sz as i64);
+            // Mid-chunk inside hole 70 with next chunk 71 cached advances through 75
+            assert_eq!(store.contiguous_cached_end_offset(70 * chunk_sz as i64 + 1024), 75 * chunk_sz as i64);
+            // Exact start of uncached hole 70 stays at hole
+            assert_eq!(store.contiguous_cached_end_offset(70 * chunk_sz as i64), 70 * chunk_sz as i64);
+            store.invalidate_for_removal();
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn sparse_direct_write_and_tombstone_prevent_zombie_files() {

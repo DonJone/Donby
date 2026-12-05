@@ -1,6 +1,6 @@
 # App Sub-Map: Server, Files, Settings, Downloads & Utility Views
 
-> Last synced: `v2.2.10`. Parent: [app/INDEX.md](INDEX.md). Covers 17 files (`ServerViews.swift`, `ServerConfigSheet.swift`, and 15 files under `Sources/DonbyApp/Views/`).
+> Last synced: `v2.2.13`. Parent: [app/INDEX.md](INDEX.md). Covers 17 files (`ServerViews.swift`, `ServerConfigSheet.swift`, and 15 files under `Sources/DonbyApp/Views/`).
 
 ## 1. File Inventory & Responsibilities
 - **Servers & Line Switching**:
@@ -11,7 +11,7 @@
   - `Views/FilesModuleView+FolderBrowser.swift` — Bounded async local thumbnail loader (`LocalFileThumbView` hitting `local_frame_<path>` cache, sidecars including `poster.jpg`/`folder.jpg` for `.strm`, resolving local `.strm` targets while skipping network frame extraction for remote `.strm` URLs, `AVAssetImageGenerator`, and `dk_extract_video_thumbnail`) and recursive folder browser (`folderDetailHeader` clickable breadcrumbs, sort field/order, List/Grid toggle, `inaccessibleFolderView`, subfolder/video rows & cards, and context menus).
   - `Views/FilesModuleView+CardsAndSheets.swift` — `FilesFolderAccessHelper` (off-MainActor security-scoped bookmark resolution & resolved-root path mapping), `localFolderCard`, `recentMediaCard`, Cinema Glass `dropOverlay`, overview/search empty states, and validated `directURLSheetContent`.
 - **Settings & Software Updates**:
-  - `Views/SettingsView.swift` — `SettingsSectionTab` (including `.trakt`), sidebar + `generalSettingsTab` (hosts `DonbyExtensionSettingsCard()`), `playerSettingsTab`, `networkSettingsTab` (unified image+metadata cache size display, budget slider wired to `ImageMetadataCacheCoordinator.shared.updateDiskLimitMB`, `turboDiskCacheMB` picker immediately syncing `DonbyTurboCacheEngine.shared.setDiskBudget`, and unified `clearAllAsync()`), `settingsCard`, `settingsHeader`, `SettingsTabRowButton`.
+  - `Views/SettingsView.swift` — `SettingsSectionTab` (including `.trakt`), sidebar + `generalSettingsTab` (hosts `DonbyExtensionSettingsCard()`), `playerSettingsTab` (including persisted `showRemainingTime` toggle), `networkSettingsTab` (unified image+metadata cache size display, budget slider wired to `ImageMetadataCacheCoordinator.shared.updateDiskLimitMB`, `turboDiskCacheMB` picker immediately syncing `DonbyTurboCacheEngine.shared.setDiskBudget`, and unified `clearAllAsync()`), `settingsCard`, `settingsHeader`, `SettingsTabRowButton`.
   - `Views/SettingsView+About.swift` — `aboutSettingsTab`, `shortcutRow`, `softwareUpdateCard`, `updateStateBanner`, `updateDateFormatter` (`AppUpdateManager.shared`).
   - `Views/TraktSettingsView.swift` — `TraktSettingsView` Liquid Glass settings tab featuring default one-click browser OAuth login (via the thin OAuth proxy) in the account status card, collapsible advanced custom `Client ID`/`Client Secret` + 8-digit Device OAuth fallback section, sync behavior toggles, and cloud sync stats + manual sync button.
 - **Downloads & Offline Library**:

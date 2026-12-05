@@ -382,6 +382,11 @@ public struct SettingsView: View {
                     )
                 }
 
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle("播放页面显示剩余时长", isOn: $appState.showRemainingTime)
+                    Text("用剩余时长替代总时长显示").font(.system(size: 11.5)).foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+                }
+
                 HStack {
                     Text("默认播放倍速")
                         .font(.system(size: 13))
@@ -393,9 +398,7 @@ public struct SettingsView: View {
                         isLightMode: appState.isLightMode,
                         accentColor: appState.accentColor,
                         width: 100
-                    ) { spd in
-                        String(format: "%.2gx", spd)
-                    }
+                    ) { String(format: "%.2gx", $0) }
                 }
 
                 Divider().opacity(appState.isLightMode ? 0.30 : 0.12)

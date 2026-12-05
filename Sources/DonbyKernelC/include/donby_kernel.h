@@ -248,6 +248,7 @@ bool          dk_net_store_has_chunk(DKChunkStore* store, int32_t chunk_index);
 void          dk_net_store_write_slice(DKChunkStore* store, int32_t chunk_index, const uint8_t* data, int32_t len, bool cache_in_l1);
 int32_t       dk_net_store_read_bytes(DKChunkStore* store, int32_t chunk_index, int32_t offset_in_chunk, uint8_t* dst, int32_t count);
 void          dk_net_store_get_progress(DKChunkStore* store, int64_t* out_cached_bytes, int64_t* out_total_bytes, bool* out_fully_cached);
+int64_t       dk_net_store_contiguous_cached_end_offset(DKChunkStore* store, int64_t from_offset);
 int32_t       dk_net_store_copy_completed_indices(DKChunkStore* store, int32_t* out_indices, int32_t max_count);
 void          dk_net_store_evict_behind_cursor(DKChunkStore* store, int32_t cursor_chunk, int32_t keep_back);
 void          dk_net_store_evict_distant_chunks(DKChunkStore* store, int32_t center_chunk, int32_t keep_back, int32_t keep_ahead);
