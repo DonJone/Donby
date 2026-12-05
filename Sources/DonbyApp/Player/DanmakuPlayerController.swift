@@ -1,0 +1,314 @@
+import SwiftUI
+import AppKit
+import UniformTypeIdentifiers
+import DonbyCore
+import DonbyNetwork
+
+// MARK: - Persistent Danmaku Store (Sources + Style)
+
+@MainActor
+public final class DanmakuSettingsStore: ObservableObject {
+    public static let shared = DanmakuSettingsStore()
+
+    private static let sourcesStorageKey = "donby.danmakuSources.v1"
+    private static let styleStorageKey = "donby.danmakuStyle.v1"
+
+    private let encoder = JSONEncoder()
+    private let decoder = JSONDecoder()
+    private var isLoading = false
+
+    @Published public var customSources: [DanmakuSourceConfig] = [] {
+        didSet {
+            guard !isLoading else { return }
+            if let data = try? encoder.encode(customSources) {
+                UserDefaults.standard.set(data, forKey: Self.sourcesStorageKey)
+            }
+        }
+    }
+
+    @Published public var style: DanmakuStyleSettings = .default {
+        didSet {
+            guard !isLoading else { return }
+            if let data = try? encoder.encode(style) {
+                UserDefaults.standard.set(data, forKey: Self.styleStorageKey)
+            }
+        }
+    }
+
+    private init() {
+        isLoading = true
+        if let data = UserDefaults.standard.data(forKey: Self.sourcesStorageKey),
+           let decoded = try? decoder.decode([DanmakuSourceConfig].self, from: data) {
+            self.customSources = decoded
+        }
+        if let data = UserDefaults.standard.data(forKey: Self.styleStorageKey),
+           let decoded = try? decoder.decode(DanmakuStyleSettings.self, from: data) {
+            self.style = decoded
+        }
+        isLoading = false
+    }
+
+    public func effectiveSources(for server: EmbyServerConfig) -> [DanmakuSourceConfig] {
+        DonbyDanmakuSourceRegistry.shared.effectiveSources(for: server, customSources: customSources)
+    }
+
+    public func builtInSources(for server: EmbyServerConfig) -> [DanmakuSourceConfig] {
+        DonbyDanmakuSourceRegistry.shared.builtInSources(for: server)
+    }
+
+    public func upsertSource(_ source: DanmakuSourceConfig) {
+        if let idx = customSources.firstIndex(where: { $0.id == source.id }) {
+            customSources[idx] = source
+        } else {
+            customSources.append(source)
+        }
+    }
+
+    public func deleteSource(id: String) {
+        customSources.removeAll { $0.id == id }
+    }
+
+    public func moveSource(id: String, direction: Int) {
+        guard let idx = customSources.firstIndex(where: { $0.id == id }) else { return }
+        let target = idx + direction
+        guard target >= 0, target < customSources.count else { return }
+        let item = customSources.remove(at: idx)
+        customSources.insert(item, at: target)
+    }
+
+    public func resetStyle() {
+        style = .default
+    }
+
+    public func openSettings(appState: AppState) {
+        appState.preferredSettingsTabRaw = SettingsSectionTab.danmaku.rawValue
+        appState.selectedTab = .settings
+        NSApp.activate(ignoringOtherApps: true)
+        for window in NSApp.windows where !(window is DonbyPlayerWindow) {
+            if window.canBecomeMain {
+                window.makeKeyAndOrderFront(nil)
+                break
+            }
+        }
+    }
+}
+
+// MARK: - Per-Player Danmaku Session Controller
+
+@MainActor
+public final class DanmakuPlayerController: ObservableObject {
+    @Published public var track: DanmakuTrack? = nil
+    @Published public var matchedTitle: String = ""
+    @Published public var activeSourceName: String = ""
+    @Published public var isLoading: Bool = false
+    @Published public var statusHint: String = ""
+    @Published public var timeOffsetSeconds: Double = 0.0
+    @Published public var showPickerSheet: Bool = false
+
+    private var lastLoadedKey: String = ""
+
+    public init() {}
+
+    public func availableSources(for server: EmbyServerConfig) -> [DanmakuSourceConfig] {
+        DanmakuSettingsStore.shared.effectiveSources(for: server)
+    }
+
+    public func loadIfNeeded(
+        server: EmbyServerConfig,
+        item: EmbyItem,
+        mediaSource: MediaSourceInfo,
+        isEnabled: Bool,
+        hasRenderedFirstFrame: Bool,
+        force: Bool = false
+    ) async {
+        guard isEnabled, hasRenderedFirstFrame else { return }
+        let sources = availableSources(for: server)
+        let sourceFingerprint = sources.map { "\($0.id):\($0.baseURL)" }.joined(separator: ",")
+        let loadKey = "\(item.id)|\(mediaSource.id)|\(sourceFingerprint)"
+
+        if !force, loadKey == lastLoadedKey, track != nil {
+            return
+        }
+
+        if sources.isEmpty {
+            track = nil
+            matchedTitle = ""
+            activeSourceName = ""
+            statusHint = "尚未配置可用的弹幕 API 源"
+            return
+        }
+
+        // Yield briefly after first video frame so danmaku fetch never competes with initial stream buffering
+        if !force {
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            guard !Task.isCancelled else { return }
+        }
+
+        isLoading = true
+        statusHint = "正在匹配弹幕..."
+        defer { isLoading = false }
+
+        if let loaded = await DanmakuClient.shared.autoLoadComments(
+            sources: sources,
+            item: item,
+            mediaSource: mediaSource
+        ) {
+            guard !Task.isCancelled else { return }
+            lastLoadedKey = loadKey
+            matchedTitle = loaded.matchedTitle
+            activeSourceName = loaded.source.name
+            statusHint = ""
+            timeOffsetSeconds = 0.0
+            track = DanmakuTrack(
+                title: loaded.matchedTitle,
+                sourceName: loaded.source.name,
+                sourceId: loaded.source.id,
+                comments: loaded.comments
+            )
+        } else {
+            guard !Task.isCancelled else { return }
+            lastLoadedKey = loadKey
+            track = nil
+            matchedTitle = ""
+            activeSourceName = ""
+            statusHint = "未自动匹配到弹幕，可尝试手动搜索或导入 XML"
+        }
+    }
+
+    public func applyManualSelection(
+        source: DanmakuSourceConfig,
+        animeTitle: String,
+        episodes: [DanmakuEpisodeOption],
+        selectedEpisode: DanmakuEpisodeOption,
+        comments: [DanmakuComment],
+        item: EmbyItem
+    ) {
+        let label = [animeTitle, selectedEpisode.episodeTitle]
+            .filter { !$0.isEmpty }
+            .joined(separator: " · ")
+        matchedTitle = label
+        activeSourceName = source.name
+        statusHint = ""
+        timeOffsetSeconds = 0.0
+        track = DanmakuTrack(
+            title: label,
+            sourceName: source.name,
+            sourceId: source.id,
+            comments: comments
+        )
+        let seriesKey = DanmakuClient.seriesBindingKey(for: item)
+        if !seriesKey.isEmpty, !episodes.isEmpty {
+            Task {
+                await DanmakuClient.shared.rememberManualSeriesMatch(
+                    seriesKey: seriesKey,
+                    sourceId: source.id,
+                    animeTitle: animeTitle,
+                    episodes: episodes
+                )
+            }
+        }
+    }
+
+    public func importLocalXML(appState: AppState) {
+        let panel = NSOpenPanel()
+        panel.title = "导入本地 XML 弹幕文件"
+        panel.allowedContentTypes = [.xml]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let data = try? Data(contentsOf: url) else {
+            appState.showToast("无法读取弹幕文件", icon: "exclamationmark.triangle")
+            return
+        }
+        let parsed = DanmakuCommentParser.parseBilibiliXML(data)
+        guard !parsed.isEmpty else {
+            appState.showToast("未在 XML 中解析到有效弹幕", icon: "exclamationmark.triangle")
+            return
+        }
+        let fileTitle = url.deletingPathExtension().lastPathComponent
+        matchedTitle = fileTitle
+        activeSourceName = "本地 XML"
+        statusHint = ""
+        timeOffsetSeconds = 0.0
+        track = DanmakuTrack(
+            title: fileTitle,
+            sourceName: "本地 XML",
+            sourceId: "local-xml",
+            comments: parsed
+        )
+        appState.enableDanmaku = true
+        appState.showToast("已导入 \(parsed.count) 条本地弹幕", icon: "text.bubble.fill")
+    }
+
+    public func adjustTimeOffset(delta: Double) {
+        timeOffsetSeconds = (round((timeOffsetSeconds + delta) * 10.0) / 10.0)
+    }
+
+    public func resetTimeOffset() {
+        timeOffsetSeconds = 0.0
+    }
+}
+
+// MARK: - Top Bar Danmaku Toggle Pill
+
+public struct PlayerTopDanmakuPill: View {
+    @EnvironmentObject private var appState: AppState
+    @ObservedObject var controller: DanmakuPlayerController
+    let server: EmbyServerConfig
+    @Binding var activeDrawer: PlayerDrawerTab?
+    let onInteraction: () -> Void
+
+    public var body: some View {
+        let count = controller.track?.comments.count ?? 0
+        let hasSources = !controller.availableSources(for: server).isEmpty
+        Button {
+            if !hasSources && count == 0 {
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    activeDrawer = (activeDrawer == .danmaku) ? nil : .danmaku
+                }
+            } else {
+                appState.enableDanmaku.toggle()
+                appState.showToast(
+                    appState.enableDanmaku ? "已开启弹幕" : "已关闭弹幕",
+                    icon: appState.enableDanmaku ? "text.bubble.fill" : "text.bubble"
+                )
+            }
+            onInteraction()
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: appState.enableDanmaku ? "text.bubble.fill" : "text.bubble")
+                    .font(.system(size: 11.5, weight: .semibold))
+                Text(
+                    appState.enableDanmaku && count > 0
+                        ? "弹幕 \(count)"
+                        : "弹幕"
+                )
+                .font(.system(size: 11.5, weight: .semibold))
+            }
+            .foregroundStyle(appState.enableDanmaku ? .white : .white.opacity(0.72))
+            .padding(.horizontal, 11)
+            .padding(.vertical, 5.5)
+            .background(
+                Capsule()
+                    .fill(
+                        appState.enableDanmaku
+                            ? (appState.isMonochromeTheme
+                                ? Color(red: 0.08, green: 0.085, blue: 0.105).opacity(0.84)
+                                : appState.accentColor.opacity(0.82))
+                            : Color(red: 0.06, green: 0.065, blue: 0.08).opacity(0.72)
+                    )
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(
+                                Color.white.opacity(appState.enableDanmaku ? 0.38 : 0.18),
+                                lineWidth: 0.7
+                            )
+                    )
+            )
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(hasSources ? "切换弹幕开关（更多设置请在右侧抽屉打开「弹幕」）" : "打开弹幕面板配置弹幕 API")
+    }
+}
+

@@ -1,6 +1,6 @@
 # Player Sub-Map: HUD, Overlays, Drawers & Controls
 
-> Last synced: `v2.2.13`. Parent: [player/INDEX.md](INDEX.md). Covers `PlayerWindowController.swift`, `PlayerView.swift`, `PlayerOverlays.swift`, `PlayerView+HUD.swift`, `PlayerDecoderMenuView.swift`, `PlayerView+Drawers.swift`, `PlayerSubtitleStyleDrawerView.swift`, `PlayerControls.swift`, `PlayerTimelinePreviewEngine.swift`, `PlayerHUDTelemetryStores.swift`.
+> Last synced: `v2.2.14`. Parent: [player/INDEX.md](INDEX.md). Covers `PlayerWindowController.swift`, `PlayerView.swift`, `PlayerOverlays.swift`, `PlayerView+HUD.swift`, `PlayerDecoderMenuView.swift`, `PlayerView+Drawers.swift`, `PlayerSubtitleStyleDrawerView.swift`, `PlayerControls.swift`, `PlayerTimelinePreviewEngine.swift`, `PlayerHUDTelemetryStores.swift`, `DanmakuOverlayView.swift`, `DanmakuPlayerController.swift`, `DanmakuDrawerViews.swift`.
 
 ## 1. Component Responsibilities
 - `PlayerWindowController.swift`: `DonbyPlayerWindow` (standalone always-dark `NSWindow` with `.fullSizeContentView`, transparent titlebar, animated traffic-light auto-hide synced to HUD visibility, and `.floating` always-on-top pin toggle), `PlayerWindowController` singleton lifecycle decoupled from `MainWindowView`, `PlayerDarkCinemaBlurView` (`NSVisualEffectView` pinned to `.darkAqua` for frosted glass HUD bars immune to Light Mode), and `PlayerNonDraggableBackdrop` (prevents slider/control drags from moving the window).
@@ -17,6 +17,9 @@
 - `PlayerDecoderMenuView.swift`: Extracted `PlayerDecoderCircleMenu` (`PlayerMediaStatsStore` leaf) + `PlayerDecoderCircleVisual` (matching `PlayerCircleMenu` full-area hit-testing and highlighting stroke/text with theme `accentColor` whenever `!colorPipelineState.isDefault`). Houses `媒体信息`, `解码与线路`, 4-stage `色彩管理` submenus (`动态范围` with `isDynamicRangeTargetAvailable` disabling, `动态范围提升`, `色彩模式`, `画面纹理` + disabled-when-off `纹理强度`, conditional `恢复默认色彩`), and `查看详细流媒体参数...`.
 - `PlayerView+Drawers.swift`: `rightDrawerPanel(tab:)` (`.playlist` with `LazyVStack`, `.tracks` 2-section segmented pill `轨道` | `样式与对齐` via `PlayerDrawerSegmentedPill` plus top-pinned `PlayerSubtitleStatusCard` showing active single/bilingual/dual-synthesized subtitle tracks, `.mediaInfo` with read-only `色彩管理` row displaying `colorPipelineState.drawerSummary`, `.watchParty`).
 - `PlayerSubtitleStyleDrawerView.swift`: Standalone `View` owning `@State private var showMoreSubtitleOptions` and live-preview `draftScale`/`draftVerticalPos` (calling `onLivePreviewStyle` during drag and committing on `onEditingChanged(false)`).
+- `DanmakuOverlayView.swift`: `DanmakuGlyphRenderer` (explicit CJK PostScript font resolution defaulting to `PingFangSC-Medium`, two-pass CoreText pure outer stroke + crisp fill with subpixel smoothing disabled on transparent layers), `DanmakuLiveOverlayView`, `DanmakuSpriteHostView` (120Hz WindowServer GPU `CABasicAnimation` + physics-aware lane collision avoidance), and `DanmakuStylePreviewCanvas`.
+- `DanmakuPlayerController.swift`: `DanmakuSettingsStore` (`donby.danmakuSources.v1` / `donby.danmakuStyle.v1` persistence + effective source resolution), `DanmakuPlayerController` (universal auto-load, manual match memory, local XML import, time offset), and `PlayerTopDanmakuPill`.
+- `DanmakuDrawerViews.swift`: `DanmakuPlayerDrawerView` (`.danmaku` drawer tab with toggle, source status, time offset steppers, and live style controls) and multi-source `DanmakuPickerSheet`.
 
 ## 2. Critical UI Invariants (DO NOT BREAK)
 1. **Menu Flicker Prevention (`v1.4.7`, `v1.4.15`)**:

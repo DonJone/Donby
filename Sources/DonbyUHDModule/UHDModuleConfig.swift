@@ -407,14 +407,42 @@ public final class DonbyUHDServiceProvider: DonbyMediaServiceProvider, @unchecke
     }
 }
 
+/// Built-in managed danmaku source provider for active UHDNow servers.
+public final class DonbyUHDDanmakuBuiltInSourceProvider: DonbyDanmakuBuiltInSourceProvider, Sendable {
+    public static let shared = DonbyUHDDanmakuBuiltInSourceProvider()
+    public let providerId: String = "uhd-managed-danmaku"
+
+    private init() {}
+
+    public func builtInDanmakuSource(for server: EmbyServerConfig) -> DanmakuSourceConfig? {
+        guard server.type == .uhdNative, !server.accessToken.isEmpty else { return nil }
+        var cleanOrigin = server.activeBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        while cleanOrigin.hasSuffix("/") { cleanOrigin.removeLast() }
+        guard !cleanOrigin.isEmpty else { return nil }
+        let encodedToken = server.accessToken.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? server.accessToken
+        return DanmakuSourceConfig(
+            id: "builtin-uhd-\(server.serverId)",
+            name: "UHDNow 内置弹幕",
+            baseURL: "\(cleanOrigin)/api/v1/danmu/\(encodedToken)",
+            authToken: "",
+            authHeaderName: "",
+            isEnabled: true,
+            scope: .server(serverId: server.serverId),
+            isBuiltIn: true
+        )
+    }
+}
+
 /// Lifecycle entry point for installing / uninstalling the optional UHDNow module at runtime.
 public enum DonbyUHDModule {
     public static func install() {
         DonbyMediaServiceRegistry.shared.register(DonbyUHDServiceProvider.shared)
+        DonbyDanmakuSourceRegistry.shared.register(DonbyUHDDanmakuBuiltInSourceProvider.shared)
     }
 
     public static func uninstall() {
         DonbyMediaServiceRegistry.shared.unregister(serverType: .uhdNative)
+        DonbyDanmakuSourceRegistry.shared.unregister(providerId: DonbyUHDDanmakuBuiltInSourceProvider.shared.providerId)
     }
 
     public static var isInstalled: Bool {

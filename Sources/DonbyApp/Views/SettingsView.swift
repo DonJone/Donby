@@ -7,6 +7,7 @@ import DonbyNetwork
 public enum SettingsSectionTab: String, CaseIterable, Identifiable {
     case general = "基础设置"
     case player = "播放"
+    case danmaku = "弹幕"
     case network = "网络与缓存"
     case trakt = "Trakt"
     case logs = "运行日志"
@@ -16,12 +17,13 @@ public enum SettingsSectionTab: String, CaseIterable, Identifiable {
 
     public var icon: String {
         switch self {
-        case .general: return "gearshape.fill"
-        case .player: return "play.circle.fill"
-        case .network: return "network"
-        case .trakt: return "arrow.triangle.2.circlepath"
-        case .logs: return "terminal.fill"
-        case .about: return "info.circle.fill"
+        case .general: "gearshape.fill"
+        case .player: "play.circle.fill"
+        case .danmaku: "text.bubble.fill"
+        case .network: "network"
+        case .trakt: "arrow.triangle.2.circlepath"
+        case .logs: "terminal.fill"
+        case .about: "info.circle.fill"
         }
     }
 }
@@ -40,13 +42,9 @@ public struct SettingsView: View {
     @State private var hasLoadedImageCacheUsage: Bool = false
     @State private var isClearingImageCache: Bool = false
     @State private var imageCacheRefreshToken: Int = 0
-
     private static let cacheByteFormatter: ByteCountFormatter = {
-        let formatter = ByteCountFormatter()
-        formatter.countStyle = .file
-        return formatter
+        let f = ByteCountFormatter(); f.countStyle = .file; return f
     }()
-
     public init() {}
 
     public var body: some View {
@@ -110,6 +108,7 @@ public struct SettingsView: View {
                         switch currentTab {
                         case .general: generalSettingsTab
                         case .player: playerSettingsTab
+                        case .danmaku: DanmakuSettingsView()
                         case .network: networkSettingsTab
                         case .trakt: TraktSettingsView()
                         case .logs: EmptyView()
@@ -421,7 +420,6 @@ public struct SettingsView: View {
 
                 Toggle("自动跳过片头片尾", isOn: $appState.autoSkipIntroOutro)
                 Toggle("片尾自动播放下一集", isOn: $appState.autoNextEpisode)
-                Toggle("启用弹幕", isOn: $appState.enableDanmaku)
             }
 
             settingsCard(spacing: 14) {

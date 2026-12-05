@@ -55,7 +55,7 @@ extension PlayerView {
         if companionBox.companion?.showsCompanionDrawerTab == true {
             return PlayerDrawerTab.allCases
         }
-        return [.playlist, .tracks, .mediaInfo]
+        return [.playlist, .tracks, .danmaku, .mediaInfo]
     }
 
     func rightDrawerPanel(tab: PlayerDrawerTab) -> some View {
@@ -355,6 +355,15 @@ extension PlayerView {
                         activeLineName: session.server.activeLineName,
                         onExportDiagnostics: { exportRedactedDiagnostics() },
                         onShowLogs: { showLogSheet = true }
+                    )
+
+                case .danmaku:
+                    DanmakuPlayerDrawerView(
+                        controller: danmakuController,
+                        server: resolvedServer,
+                        currentItem: currentItem,
+                        currentMediaSource: currentResource.mediaSource,
+                        accentTint: drawerSelectedAccentTint()
                     )
 
                 case .watchParty:

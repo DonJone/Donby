@@ -45,6 +45,13 @@ extension PlayerView {
                         companion.makeTopBarControls(activeDrawer: $activeDrawer)
                     }
 
+                    PlayerTopDanmakuPill(
+                        controller: danmakuController,
+                        server: resolvedServer,
+                        activeDrawer: $activeDrawer,
+                        onInteraction: { showControlsAndResetTimer() }
+                    )
+
                     if !currentResource.isLocalOrOfflineMedia {
                         PlayerTopSpeedView(speedStore: telemetryBox.speed)
                     }
@@ -410,6 +417,20 @@ extension PlayerView {
         Section("面板与工具") {
             Button("选集播放列表") {
                 withAnimation(.easeInOut(duration: 0.18)) { activeDrawer = .playlist }
+            }
+            Button("弹幕面板与样式...") {
+                withAnimation(.easeInOut(duration: 0.18)) { activeDrawer = .danmaku }
+            }
+            Button(appState.enableDanmaku ? "关闭弹幕" : "开启弹幕") {
+                appState.enableDanmaku.toggle()
+            }
+            if !danmakuController.availableSources(for: resolvedServer).isEmpty {
+                Button("手动匹配弹幕...") {
+                    danmakuController.showPickerSheet = true
+                }
+            }
+            Button("导入本地 XML 弹幕...") {
+                danmakuController.importLocalXML(appState: appState)
             }
             if let companion = companionBox.companion {
                 companion.makeContextMenuItems(activeDrawer: $activeDrawer)
