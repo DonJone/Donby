@@ -503,6 +503,7 @@ public final class AppState: ObservableObject {
         }
         isLoadingFromDisk = false
         scheduleAsyncDiskHydration()
+        TraktSyncManager.shared.pullSyncIfStale()
 
         DonbyOfflineLibraryStorage.ensureRootDirectories()
         self.downloadStatusIndex = DonbyDownloadManager.shared.statusIndex

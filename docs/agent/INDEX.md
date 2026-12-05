@@ -6,7 +6,7 @@
 ## 1. Repository Overview
 - **Product**: Donby — native macOS media player (macOS 13+, Apple Silicon & Intel x64) for Emby / Jellyfin / UHDNow / local media.
 - **Stack**: SwiftUI + AppKit (`DonbyApp`, `DonbyCore`, `DonbyNetwork`, optional `DonbyUHDModule`), Metal EDR renderer (`DonbyMetalRenderer`), Rust + FFmpeg/VideoToolbox/AudioToolbox/libass playback kernel (`KernelRust` + C11 header shim `DonbyKernelC`; legacy C++20 baseline archived on `legacy/cpp-kernel`).
-- **Current Version**: `2.2.7` (bound to every code commit + changelog entry + GitHub Release per `AGENTS.md`; default channel: `pre-release`).
+- **Current Version**: `2.2.8` (bound to every code commit + changelog entry + GitHub Release per `AGENTS.md`; default channel: `pre-release`).
 
 ## 2. Task-to-Module Routing Table
 
@@ -31,7 +31,7 @@
 - [decisions/007-libbluray-udfread-and-strm-playback.md](decisions/007-libbluray-udfread-and-strm-playback.md) — Direct `libbluray`/`libudfread` linkage with 2048B custom-AVIO block streaming over Turbo and local `.strm` origin-path identity.
 
 ## 4. Changelog Shards (L2)
-- [changelog/v2.2.md](changelog/v2.2.md) — Active shard (`v2.2.5` onward: DetailView-aligned Series Collection hero & title cleanup, sidebar drag-to-reorder & pinning, landing site platform/arch detection).
+- [changelog/v2.2.md](changelog/v2.2.md) — Active shard (`v2.2.5` onward: Trakt Device OAuth / Scrobble / bidirectional sync, macOS 15 SDK fix, sidebar drag-to-reorder & pinning, DetailView-aligned Series Collection hero).
 - [changelog/v2.2.0-v2.2.4.md](changelog/v2.2.0-v2.2.4.md) — Archived shard (`v2.2.0`–`v2.2.4`: dynamic UHDNow line discovery & per-round delivery domain resolution, direct browser login, `async let` crash fix, hard disk cache budget & orphan pinned reconciliation, native Emby BoxSet + TMDB series collections).
 - [changelog/v2.1.md](changelog/v2.1.md) — Archived shard (`v2.1.18`–`v2.1.27`: embedded ASS fonts, 4-stage color pipeline, STRM/5xx fallback, TLS CA fix, local STRM & libbluray/UDF ISO playback, cross-server person homepage, macOS 15 dylib gate).
 - [changelog/v2.1.0-v2.1.17.md](changelog/v2.1.0-v2.1.17.md) — Archived shard (`v2.1.0`–`v2.1.17`: Stable milestone, Architecture 2A Rust data plane, Intel/Hackintosh support, standalone player window).

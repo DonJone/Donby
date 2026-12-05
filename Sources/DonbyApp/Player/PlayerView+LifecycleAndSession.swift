@@ -12,6 +12,65 @@ extension PlayerView {
             || currentResource.playSessionId.hasPrefix("direct-")
     }
 
+    /// Eligible for Trakt scrobble: remote Emby/Jellyfin/UHDNow streams plus offline downloads with Emby metadata.
+    var isTraktEligibleSession: Bool {
+        if currentResource.playSessionId.hasPrefix("offline-") {
+            return true
+        }
+        return !isDirectOrLocalPlaybackSession
+    }
+
+    func traktScrobbleDurationSeconds() -> Double {
+        let dur = telemetryBox.duration
+        if dur > 0 { return dur }
+        return currentItem.durationSeconds
+    }
+
+    func traktNotifyStarted(positionSeconds: Double) {
+        autoHideBox.didSendTraktStopForCurrentItem = false
+        TraktSyncManager.shared.handlePlaybackStarted(
+            item: currentItem,
+            positionSeconds: positionSeconds,
+            durationSeconds: traktScrobbleDurationSeconds(),
+            isEligible: isTraktEligibleSession
+        )
+    }
+
+    func traktNotifyPlayPauseChanged(isPlaying: Bool) {
+        let pos = autoHideBox.liveCurrentTime
+        let dur = traktScrobbleDurationSeconds()
+        if isPlaying {
+            TraktSyncManager.shared.handlePlaybackResumed(
+                item: currentItem,
+                positionSeconds: pos,
+                durationSeconds: dur,
+                isEligible: isTraktEligibleSession
+            )
+        } else {
+            TraktSyncManager.shared.handlePlaybackPaused(
+                item: currentItem,
+                positionSeconds: pos,
+                durationSeconds: dur,
+                isEligible: isTraktEligibleSession
+            )
+        }
+    }
+
+    func traktNotifyStopped(item: EmbyItem? = nil, positionSeconds: Double? = nil, isFinished: Bool = false) {
+        guard !autoHideBox.didSendTraktStopForCurrentItem else { return }
+        autoHideBox.didSendTraktStopForCurrentItem = true
+        let targetItem = item ?? currentItem
+        let pos = positionSeconds ?? autoHideBox.liveCurrentTime
+        let dur = telemetryBox.duration > 0 ? telemetryBox.duration : targetItem.durationSeconds
+        TraktSyncManager.shared.handlePlaybackStopped(
+            item: targetItem,
+            positionSeconds: pos,
+            durationSeconds: dur,
+            isFinished: isFinished,
+            isEligible: isTraktEligibleSession
+        )
+    }
+
     func handleEmbySyncTimerTick() {
         guard !isOpeningMedia, openingErrorMessage == nil, playerHandle != nil, !didHandlePlaybackEnded else { return }
         guard !isDirectOrLocalPlaybackSession else { return }
@@ -275,6 +334,7 @@ extension PlayerView {
         saveCurrentWatchProgress(isFinal: true)
 
         func commitEpisodeSwitch(with res: ResolvedPlaybackResource) {
+            traktNotifyStopped(item: prevItem, positionSeconds: prevPos, isFinished: prevWasFinished)
             if !server.host.isEmpty && !server.accessToken.isEmpty {
                 Task {
                     if let ext = DonbyMediaServiceRegistry.shared.provider(for: server.type) {
@@ -436,6 +496,7 @@ extension PlayerView {
 
         if wasOpenedSuccessfully {
             saveCurrentWatchProgress(isFinal: true)
+            traktNotifyStopped(isFinished: exitingWasFinished)
 
             let srv = resolvedServer
             if !isDirectOrLocalPlaybackSession && !srv.host.isEmpty && !srv.accessToken.isEmpty {

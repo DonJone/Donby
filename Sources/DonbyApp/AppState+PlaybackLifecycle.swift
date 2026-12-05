@@ -207,7 +207,12 @@ extension AppState {
             }
             guard currentStartGen == playbackStartGeneration else { return }
 
-            let startSec = fromBeginning ? 0 : targetItem.resumePositionSeconds
+            let startSec = fromBeginning
+                ? 0
+                : TraktSyncManager.shared.reconciledResumeSeconds(
+                    for: targetItem,
+                    localOrServerSeconds: targetItem.resumePositionSeconds
+                )
             let remotePoster = EmbyClient.shared.imageURL(server: server, item: targetItem, kind: .primary, maxWidth: 320)?.absoluteString
 
             let recTitle: String
@@ -228,6 +233,7 @@ extension AppState {
                         }
                         if let seriesDetail, !seriesDetail.name.isEmpty {
                             await MainActor.run {
+                                TraktSyncManager.shared.registerSeriesMetadata(seriesDetail)
                                 self?.cachedSeriesNames[capturedTarget.id] = seriesDetail.name
                                 self?.cachedSeriesNames[sid] = seriesDetail.name
                                 self?.saveCachedSeriesNamesToDisk()
@@ -417,7 +423,7 @@ extension AppState {
         }), record.progressRatio > 0, record.progressRatio < 0.92 {
             best = max(best, record.positionSeconds)
         }
-        return best
+        return TraktSyncManager.shared.reconciledResumeSeconds(for: item, localOrServerSeconds: best)
     }
 
     private func launchOfflinePlayback(

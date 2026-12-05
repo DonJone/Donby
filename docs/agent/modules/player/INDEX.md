@@ -1,6 +1,6 @@
 # Module Map: Player Surface & Playback UI (`Sources/DonbyApp/Player/*`)
 
-> Last synced: `v2.2.0`. Load this index for any task inside `Sources/DonbyApp/Player/`, then load ONLY the relevant sub-doc below.
+> Last synced: `v2.2.8`. Load this index for any task inside `Sources/DonbyApp/Player/`, then load ONLY the relevant sub-doc below.
 
 ## 1. Sub-Doc Routing
 
@@ -24,7 +24,7 @@
 - `PlayerView+TurboSetup.swift` — `resolvedTurboPrefetchChunks`, `prepareTurboPlaybackHandle` (wiring `TurboStreamByteHandle`, `DonbyDownloadManager.beginPlaybackNetworkPriority`, `NetworkRouteWarmStore` 302 lookup, and 403/404/410 redirect invalidation), `computePreOpenTrackHints`, `makeRedirectStoreHandler`, and `makeRedirectInvalidateHandler`.
 - `PlayerView+TrackSelection.swift` — `embyAudioStreams`, `embySubtitleStreams`, `resolvedAudioOptions`, `resolvedSubtitleOptions`, `queryKernelTracks`, primary/secondary audio & subtitle selection.
 - `PlayerView+SubtitlesAndAlignment.swift` — remote/local external subtitle loading, `resolvedDualAnchorMode`, `makeKernelSubtitleStyleConfig`, `applyKernelSubtitleStyle`, `formatSubtitleDelay`, `snapshotSubtitleIntervals`, AI voice/dual-subtitle auto-alignment, undo & time-scale reset.
-- `PlayerView+LifecycleAndSession.swift` — `handleEmbySyncTimerTick()`, `prefetchNextEpisodeIfNearEnd()` (resolving via `PlaybackIntentCoordinator` + micro-staging next-episode head/Cues/intro-skip landing when `bufferedAhead >= 12s`), `evaluateIntroOutroSkipWindow()`, `exportRedactedDiagnostics()`, `playAdjacentEpisode()`, `switchToEpisode()` (`0ms` synchronous fast-cut on prefetched/cached resources), `toggleFullScreen()`, `exitPlayer()`, `configureAndBindCompanionIfNeeded()`, `watchPartyDrawerContent`, `saveCurrentWatchProgress()`, `formatTime()`.
+- `PlayerView+LifecycleAndSession.swift` — `handleEmbySyncTimerTick()`, `isTraktEligibleSession` & `traktNotifyStarted/PlayPauseChanged/Stopped` (remote servers + `offline-` downloads), `prefetchNextEpisodeIfNearEnd()` (resolving via `PlaybackIntentCoordinator` + micro-staging next-episode head/Cues/intro-skip landing when `bufferedAhead >= 12s`), `evaluateIntroOutroSkipWindow()`, `exportRedactedDiagnostics()`, `playAdjacentEpisode()`, `switchToEpisode()` (`0ms` synchronous fast-cut on prefetched/cached resources), `toggleFullScreen()`, `exitPlayer()`, `configureAndBindCompanionIfNeeded()`, `watchPartyDrawerContent`, `saveCurrentWatchProgress()`, `formatTime()`.
 
 ## 3. Cross-Cutting Player Invariants
 1. **SwiftUI `@State` & `init(session:)` Anchoring**: `_currentItem`, `_currentResource`, `_selectedAudioIdx`, `_selectedSubIdx`, and `_explicitSubtitleOff` are initialized via `State(initialValue:)` in `PlayerView.init(session:)` and must stay in `PlayerView.swift`.

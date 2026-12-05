@@ -1,0 +1,322 @@
+import Foundation
+import Testing
+@testable import DonbyCore
+@testable import DonbyNetwork
+
+@Suite("TraktSyncTests", .serialized)
+struct TraktSyncTests {
+
+    // MARK: - 1. ID Normalization & Target Resolution
+
+    @Test("TraktMediaIDs extracts case-insensitive providerIds and normalizes IMDb IDs")
+    func mediaIDsExtraction() {
+        let ids = TraktMediaIDs.from(providerIds: [
+            "IMDB": " 0133093 ",
+            "Tmdb": "603",
+            "tvdb": "invalid",
+            "Trakt": "481"
+        ])
+        #expect(ids.imdb == "tt0133093")
+        #expect(ids.tmdb == 603)
+        #expect(ids.tvdb == nil)
+        #expect(ids.trakt == 481)
+        #expect(ids.lookupKeys == ["imdb:tt0133093", "tmdb:603", "trakt:481"])
+
+        let dict = ids.toAPIDictionary()
+        #expect(dict["imdb"] as? String == "tt0133093")
+        #expect(dict["tmdb"] as? Int == 603)
+        #expect(dict["trakt"] as? Int == 481)
+        #expect(dict["tvdb"] == nil)
+    }
+
+    @Test("TraktTargetResolver resolves movies, episodes with parent series, and rejects incomplete episodes")
+    func targetResolution() {
+        let movie = EmbyItem(
+            id: "m1",
+            name: "黑客帝国",
+            originalTitle: "The Matrix",
+            type: "Movie",
+            productionYear: 1999,
+            providerIds: ["Tmdb": "603", "Imdb": "tt0133093"]
+        )
+        let movieTarget = TraktTargetResolver.resolve(item: movie)
+        #expect(movieTarget == .movie(
+            ids: TraktMediaIDs(imdb: "tt0133093", tmdb: 603),
+            title: "The Matrix",
+            year: 1999
+        ))
+
+        let series = EmbyItem(
+            id: "s1",
+            name: "绝命毒师",
+            originalTitle: "Breaking Bad",
+            type: "Series",
+            productionYear: 2008,
+            providerIds: ["Tvdb": "81189", "Tmdb": "1396"]
+        )
+        let ep = EmbyItem(
+            id: "e1",
+            name: "Pilot",
+            type: "Episode",
+            seriesId: "s1",
+            seriesName: "绝命毒师",
+            indexNumber: 1,
+            parentIndexNumber: 1
+        )
+        let epTarget = TraktTargetResolver.resolve(item: ep, seriesItem: series)
+        #expect(epTarget == .episode(
+            showIds: TraktMediaIDs(tmdb: 1396, tvdb: 81189),
+            episodeIds: TraktMediaIDs(),
+            showTitle: "Breaking Bad",
+            showYear: 2008,
+            season: 1,
+            episode: 1
+        ))
+
+        let badEp = EmbyItem(id: "e2", name: "Unknown", type: "Episode")
+        #expect(TraktTargetResolver.resolve(item: badEp) == nil)
+        #expect(TraktTargetResolver.progressPercent(positionSeconds: 1800, durationSeconds: 3600) == 50.0)
+        #expect(TraktTargetResolver.progressPercent(positionSeconds: 4000, durationSeconds: 3600) == 100.0)
+    }
+
+    // MARK: - 2. Encrypted Vault Persistence
+
+    @Test("TraktCredentialStore persists encrypted credentials and preserves app credentials on disconnect")
+    func encryptedVaultRoundTrip() throws {
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("trakt-vault-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+        let vaultURL = tmpDir.appendingPathComponent("trakt.vault")
+        let backend = EncryptedFileVaultBackend(fileURL: vaultURL, machineSalt: "unit-test-host")
+        let store = TraktCredentialStore(backend: backend)
+
+        let saved = TraktAuthCredentials(
+            clientId: "cid_123",
+            clientSecret: "csec_456",
+            accessToken: "tok_abc",
+            refreshToken: "ref_xyz",
+            tokenCreatedAt: Date(timeIntervalSince1970: 1_750_000_000),
+            expiresIn: 86_400,
+            username: "donbyuser",
+            displayName: "Donby",
+            userSlug: "donbyuser",
+            isVIP: true
+        )
+        #expect(store.save(saved))
+
+        // Verify raw file on disk is encrypted (does not contain plaintext secret)
+        let rawBytes = try Data(contentsOf: vaultURL)
+        let rawString = String(decoding: rawBytes, as: UTF8.self)
+        #expect(!rawString.contains("csec_456"))
+        #expect(!rawString.contains("tok_abc"))
+
+        // Reload in a fresh store instance
+        let reloaded = TraktCredentialStore(backend: EncryptedFileVaultBackend(fileURL: vaultURL, machineSalt: "unit-test-host")).load()
+        #expect(reloaded == saved)
+
+        // Disconnect clears tokens while retaining clientId & clientSecret
+        let cleared = store.clearTokensKeepingAppCredentials()
+        #expect(cleared.clientId == "cid_123")
+        #expect(cleared.clientSecret == "csec_456")
+        #expect(!cleared.isAuthorized)
+        #expect(cleared.username == nil)
+    }
+
+    // MARK: - 3. Snapshot Queries & Optimistic Updates
+
+    @Test("TraktSyncSnapshot matches watched state, computes resume seconds, and applies optimistic updates")
+    func snapshotMatchingAndUpdates() {
+        let movie = EmbyItem(id: "m1", name: "Inception", type: "Movie", runTimeTicks: 7200 * 10_000_000, providerIds: ["Tmdb": "27205"])
+        let ep = EmbyItem(id: "e1", name: "Ep 2", type: "Episode", runTimeTicks: 3000 * 10_000_000, indexNumber: 2, parentIndexNumber: 1)
+        let seriesProviders = ["Tmdb": "1396"]
+
+        var snap = TraktSyncSnapshot(
+            syncedAt: Date(),
+            watchedMovies: [TraktWatchedMovieEntry(ids: TraktMediaIDs(tmdb: 27205), title: "Inception", year: 2010)],
+            watchedShows: [TraktWatchedShowEntry(ids: TraktMediaIDs(tmdb: 1396), watchedEpisodes: [1: [1: Date()]])],
+            playbackItems: [
+                TraktPlaybackProgressEntry(
+                    playbackId: 101,
+                    type: .episode,
+                    progress: 40.0,
+                    pausedAt: Date(),
+                    showIds: TraktMediaIDs(tmdb: 1396),
+                    season: 1,
+                    episode: 2
+                )
+            ]
+        )
+
+        #expect(snap.isWatched(item: movie) == true)
+        #expect(snap.isWatched(item: ep, seriesProviderIds: seriesProviders) == false)
+        #expect(snap.resumeSeconds(for: ep, durationSeconds: 3000, seriesProviderIds: seriesProviders) == 1200.0)
+
+        // Optimistically mark episode watched -> watched=true and playback entry cleared
+        let epTarget = TraktScrobbleTarget.episode(
+            showIds: TraktMediaIDs(tmdb: 1396),
+            episodeIds: TraktMediaIDs(),
+            showTitle: "Breaking Bad",
+            showYear: 2008,
+            season: 1,
+            episode: 2
+        )
+        snap.applyLocalPlayedUpdate(target: epTarget, isPlayed: true)
+        #expect(snap.isWatched(item: ep, seriesProviderIds: seriesProviders) == true)
+        #expect(snap.resumeSeconds(for: ep, durationSeconds: 3000, seriesProviderIds: seriesProviders) == nil)
+    }
+
+    // MARK: - 4. TraktClient Offline Mock HTTP Protocol Tests
+
+    @Test("TraktClient handles Device OAuth, search fallback, 401 token refresh, scrobble, history, and pull sync")
+    func clientEndToEndMock() async throws {
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("trakt-client-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+        let store = TraktCredentialStore(
+            backend: EncryptedFileVaultBackend(
+                fileURL: tmpDir.appendingPathComponent("trakt.vault"),
+                machineSalt: "client-mock-host"
+            )
+        )
+        let snapshotURL = tmpDir.appendingPathComponent("snapshot.json")
+
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.protocolClasses = [MockTraktURLProtocol.self]
+        let session = URLSession(configuration: cfg)
+        let client = TraktClient(
+            session: session,
+            credentialStore: store,
+            baseURL: URL(string: "https://mock.trakt.local")!,
+            snapshotFileURL: snapshotURL
+        )
+
+        var pollAttempts = 0
+        var scrobbleAttempts = 0
+        var historyEndpointsHit: [String] = []
+
+        MockTraktURLProtocol.handler = { req in
+            let path = req.url?.path ?? ""
+            let method = req.httpMethod ?? "GET"
+            let apiVersion = req.value(forHTTPHeaderField: "trakt-api-version")
+            let apiKey = req.value(forHTTPHeaderField: "trakt-api-key")
+            #expect(apiVersion == "2")
+            #expect(apiKey == "test-client-id")
+
+            switch (method, path) {
+            case ("POST", "/oauth/device/code"):
+                return (200, """
+                {"device_code":"dev_001","user_code":"ABCD1234","verification_url":"https://trakt.tv/activate","expires_in":600,"interval":5}
+                """)
+            case ("POST", "/oauth/device/token"):
+                pollAttempts += 1
+                if pollAttempts == 1 { return (400, "{}") }
+                if pollAttempts == 2 { return (429, "{}") }
+                return (200, """
+                {"access_token":"tok_initial","token_type":"bearer","expires_in":86400,"refresh_token":"ref_initial","scope":"public","created_at":1750000000}
+                """)
+            case ("POST", "/oauth/token"):
+                return (200, """
+                {"access_token":"tok_refreshed","token_type":"bearer","expires_in":86400,"refresh_token":"ref_new","scope":"public","created_at":1750003600}
+                """)
+            case ("GET", "/search/movie"):
+                return (200, """
+                [{"type":"movie","score":100,"movie":{"title":"Dune","year":2021,"ids":{"trakt":281020,"tmdb":438631,"imdb":"tt1160419"}}}]
+                """)
+            case ("POST", "/scrobble/start"):
+                scrobbleAttempts += 1
+                if req.value(forHTTPHeaderField: "Authorization") == "Bearer tok_initial" {
+                    return (401, #"{"error":"invalid_token"}"#)
+                }
+                #expect(req.value(forHTTPHeaderField: "Authorization") == "Bearer tok_refreshed")
+                return (201, #"{"action":"start","progress":12.5}"#)
+            case ("POST", "/sync/history"), ("POST", "/sync/history/remove"):
+                historyEndpointsHit.append(path)
+                return (201, #"{"added":{"movies":1}}"#)
+            case ("GET", "/sync/watched/movies"):
+                return (200, #"[{"plays":2,"last_watched_at":"2026-01-10T10:00:00.000Z","movie":{"title":"Dune","year":2021,"ids":{"tmdb":438631}}}]"#)
+            case ("GET", "/sync/watched/shows"):
+                return (200, #"[{"show":{"title":"Shogun","year":2024,"ids":{"tmdb":126308}},"seasons":[{"number":1,"episodes":[{"number":1,"last_watched_at":"2026-01-11T10:00:00.000Z"}]}]}]"#)
+            case ("GET", "/sync/playback/movies"):
+                return (200, #"[{"id":1,"progress":45.5,"paused_at":"2026-01-12T10:00:00.000Z","type":"movie","movie":{"title":"Matrix","year":1999,"ids":{"tmdb":603}}}]"#)
+            case ("GET", "/sync/playback/episodes"):
+                return (200, "[]")
+            default:
+                return (404, #"{"error":"unexpected \#(method) \#(path)"}"#)
+            }
+        }
+        defer { MockTraktURLProtocol.handler = nil }
+
+        // 1. Device code + poll sequence
+        let code = try await client.requestDeviceCode(clientId: "test-client-id")
+        #expect(code.userCode == "ABCD1234")
+        #expect(try await client.pollDeviceToken(deviceCode: code.deviceCode, clientId: "test-client-id", clientSecret: "test-secret") == .pending)
+        #expect(try await client.pollDeviceToken(deviceCode: code.deviceCode, clientId: "test-client-id", clientSecret: "test-secret") == .slowDown)
+        let finalPoll = try await client.pollDeviceToken(deviceCode: code.deviceCode, clientId: "test-client-id", clientSecret: "test-secret")
+        guard case .authorized(let tok) = finalPoll else {
+            Issue.record("Expected authorized outcome")
+            return
+        }
+        #expect(tok.accessToken == "tok_initial")
+
+        // Save initial token (valid expiry so first request uses tok_initial, triggers 401 -> refresh)
+        _ = store.save(TraktAuthCredentials(
+            clientId: "test-client-id",
+            clientSecret: "test-secret",
+            accessToken: tok.accessToken,
+            refreshToken: tok.refreshToken,
+            tokenCreatedAt: Date(),
+            expiresIn: 86_400
+        ))
+
+        // 2. Scrobble movie without IDs -> triggers /search/movie + 401 auto-refresh + retry
+        let resp = try await client.scrobble(
+            action: .start,
+            target: .movie(ids: TraktMediaIDs(), title: "Dune", year: 2021),
+            progressPercent: 12.5
+        )
+        #expect(resp.action == "start")
+        #expect(scrobbleAttempts == 2)
+        #expect(store.load().accessToken == "tok_refreshed")
+
+        // 3. History add & remove
+        try await client.syncPlayed(target: .movie(ids: TraktMediaIDs(tmdb: 438631), title: "Dune", year: 2021), isPlayed: true)
+        try await client.syncPlayed(target: .movie(ids: TraktMediaIDs(tmdb: 438631), title: "Dune", year: 2021), isPlayed: false)
+        #expect(historyEndpointsHit == ["/sync/history", "/sync/history/remove"])
+
+        // 4. Pull sync + disk cache reload
+        let snap = try await client.pullSyncSnapshot()
+        #expect(snap.watchedMovieCount == 1)
+        #expect(snap.watchedEpisodeCount == 1)
+        #expect(snap.playbackProgressCount == 1)
+        let loadedSnap = await client.loadCachedSnapshot()
+        #expect(loadedSnap?.watchedMovieCount == 1)
+    }
+}
+
+private final class MockTraktURLProtocol: URLProtocol {
+    nonisolated(unsafe) static var handler: ((URLRequest) -> (Int, String))?
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        guard let handler = Self.handler, let url = request.url else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+            return
+        }
+        let (status, body) = handler(request)
+        let response = HTTPURLResponse(
+            url: url,
+            statusCode: status,
+            httpVersion: "HTTP/1.1",
+            headerFields: ["Content-Type": "application/json"]
+        )!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+}

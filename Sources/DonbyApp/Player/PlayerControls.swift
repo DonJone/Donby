@@ -202,6 +202,7 @@ final class PlayerAutoHideBox {
     var startupAttemptCount: Int = 0
     var startupAuthStripped: Bool = false
     var startupRouteFailureSummaries: [String] = []
+    var didSendTraktStopForCurrentItem: Bool = false
     weak var hostWindow: NSWindow? = nil
 }
 
