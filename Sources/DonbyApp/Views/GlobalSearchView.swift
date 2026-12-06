@@ -70,7 +70,10 @@ public struct GlobalSearchView: View {
     }
 
     private var configuredServers: [EmbyServerConfig] {
-        appState.servers.filter { !$0.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        appState.servers.filter {
+            !$0.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                && (!appState.hideEncryptedServers || !$0.isEncrypted)
+        }
     }
 
     private var effectiveSelectedServerId: UUID? {
@@ -391,6 +394,7 @@ public struct GlobalSearchView: View {
                                         VStack(alignment: .leading, spacing: 14) {
                                             SearchServerSectionHeader(
                                                 server: group.server,
+                                                disambiguationSubtitle: group.server.disambiguationSubtitle(in: configuredServers),
                                                 count: group.items.count,
                                                 isLightMode: appState.isLightMode,
                                                 accentColor: appState.accentColor
@@ -594,22 +598,53 @@ public struct GlobalSearchView: View {
 
             let resultsByServerId = await withTaskGroup(of: (UUID, [EmbyItem]).self) { group in
                 for server in servers {
+                    let serverLabel = server.disambiguatedDisplayTitle(in: servers)
                     group.addTask {
+                        func runRemoteSearch() async throws -> [EmbyItem] {
+                            if let ext = DonbyMediaServiceRegistry.shared.provider(for: server.type) {
+                                return try await ext.search(server: server, query: trimmed, limit: 48).items
+                            }
+                            let resp = try await EmbyClient.shared.fetchItems(
+                                server: server,
+                                includeItemTypes: "Movie,Series,Video,BoxSet",
+                                searchTerm: trimmed,
+                                limit: 48
+                            )
+                            return resp.items
+                        }
+
                         let items: [EmbyItem]
-                        if let ext = DonbyMediaServiceRegistry.shared.provider(for: server.type) {
-                            if let res = try? await ext.search(server: server, query: trimmed, limit: 48) {
-                                items = res.items
+                        do {
+                            items = try await runRemoteSearch()
+                        } catch let err as EmbyClientError {
+                            if case .httpStatus(429, _) = err {
+                                try? await Task.sleep(nanoseconds: 600_000_000)
+                                do {
+                                    items = try await runRemoteSearch()
+                                } catch {
+                                    DonbyLogger.shared.log(
+                                        "全局搜索重试仍失败 [\(serverLabel)]: \(error.localizedDescription)",
+                                        level: .warning,
+                                        subsystem: "Search"
+                                    )
+                                    items = []
+                                }
                             } else {
+                                DonbyLogger.shared.log(
+                                    "全局搜索失败 [\(serverLabel)]: \(err.localizedDescription)",
+                                    level: .warning,
+                                    subsystem: "Search"
+                                )
                                 items = []
                             }
-                        } else if let resp = try? await EmbyClient.shared.fetchItems(
-                            server: server,
-                            includeItemTypes: "Movie,Series,Video,BoxSet",
-                            searchTerm: trimmed,
-                            limit: 48
-                        ) {
-                            items = resp.items
-                        } else {
+                        } catch {
+                            if !(error is CancellationError) {
+                                DonbyLogger.shared.log(
+                                    "全局搜索失败 [\(serverLabel)]: \(error.localizedDescription)",
+                                    level: .warning,
+                                    subsystem: "Search"
+                                )
+                            }
                             items = []
                         }
                         return (server.id, items)
@@ -708,7 +743,7 @@ public struct GlobalSearchView: View {
                             .font(.system(size: 15, weight: .bold))
                             .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                         if let srv = displayServer {
-                            Text(srv.cardDisplayTitle)
+                            Text(srv.disambiguatedDisplayTitle(in: configuredServers))
                                 .font(.system(size: 11.5, weight: .semibold))
                                 .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                                 .padding(.horizontal, 8)

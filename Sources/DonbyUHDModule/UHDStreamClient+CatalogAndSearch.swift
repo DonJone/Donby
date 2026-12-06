@@ -593,14 +593,33 @@ extension UHDStreamClient {
                 qItems.append(URLQueryItem(name: "type", value: mediaType))
             }
         }
+        let primaryBase = apiBase(for: server)
         let req = try makeRequest(
-            baseURL: apiBase(for: server),
+            baseURL: primaryBase,
             path: "/api/v1/stream/library/search",
             queryItems: qItems,
             token: server.accessToken
         )
-        let data = try await performRequest(UHDSearchDataDTO.self, request: req, priority: .normal)
-        return (data.items.map { mapSummary($0, server: server) }, data.truncated ?? false)
+        do {
+            let data = try await performRequest(UHDSearchDataDTO.self, request: req, priority: .normal)
+            return (data.items.map { mapSummary($0, server: server) }, data.truncated ?? false)
+        } catch {
+            if case EmbyClientError.unauthorized = error { throw error }
+            if case EmbyClientError.httpStatus(let code, _) = error,
+               code == 401 || code == 403 || code == 429 {
+                throw error
+            }
+            let fallbackBase = normalizedAPIBase(server.mainLineURL)
+            guard !fallbackBase.isEmpty, fallbackBase != primaryBase else { throw error }
+            let fallbackReq = try makeRequest(
+                baseURL: fallbackBase,
+                path: "/api/v1/stream/library/search",
+                queryItems: qItems,
+                token: server.accessToken
+            )
+            let data = try await performRequest(UHDSearchDataDTO.self, request: fallbackReq, priority: .normal)
+            return (data.items.map { mapSummary($0, server: server) }, data.truncated ?? false)
+        }
     }
 
     public func search(
