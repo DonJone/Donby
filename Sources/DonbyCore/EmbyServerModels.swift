@@ -124,6 +124,18 @@ public enum ServerType: String, Codable, CaseIterable, Identifiable, Sendable {
         case .smb: return "SMB"
         }
     }
+
+    public var shortBadgeName: String {
+        switch self {
+        case .uhdNative: return "UHDNow"
+        case .jellyfin: return "Jellyfin"
+        case .emby: return "Emby"
+        case .feiniu: return "飞牛影视"
+        case .plex: return "Plex"
+        case .webdav: return "WebDAV"
+        case .smb: return "SMB"
+        }
+    }
 }
 
 public struct ServerLineInfo: Codable, Identifiable, Hashable, Sendable {
@@ -388,6 +400,74 @@ public struct EmbyServerConfig: Codable, Identifiable, Hashable, Sendable {
         let trimmedUsername = username.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmedUsername.isEmpty { return trimmedUsername }
         return cardDisplayTitle
+    }
+
+    /// Returns a concise differentiator (username, type, host, or ordinal) when multiple servers
+    /// share the same `cardDisplayTitle` (for example, multiple UHDNow accounts), or `nil` when unique.
+    public func disambiguationSubtitle(in servers: [EmbyServerConfig]) -> String? {
+        let base = cardDisplayTitle
+        let sameTitle = servers.filter { $0.cardDisplayTitle == base }
+        guard sameTitle.count > 1 else { return nil }
+
+        let sameTitleAndType = sameTitle.filter { $0.type == type }
+        let trimmedUsername = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedHost = host.trimmingCharacters(in: .whitespacesAndNewlines)
+        let badge = type.shortBadgeName
+
+        if sameTitleAndType.count == 1 {
+            if badge != base {
+                return badge
+            }
+            if !trimmedUsername.isEmpty {
+                return trimmedUsername
+            }
+            return badge
+        }
+
+        let needsTypePrefix = sameTitle.count > sameTitleAndType.count && badge != base
+        let prefix = needsTypePrefix ? "\(badge) · " : ""
+
+        if !trimmedUsername.isEmpty {
+            let sameUsernameCount = sameTitleAndType.filter {
+                $0.username.trimmingCharacters(in: .whitespacesAndNewlines) == trimmedUsername
+            }.count
+            if sameUsernameCount == 1 {
+                return "\(prefix)\(trimmedUsername)"
+            }
+            if !trimmedHost.isEmpty && trimmedHost != base {
+                return "\(prefix)\(trimmedUsername) @ \(trimmedHost)"
+            }
+            if let ordinal = sameTitleAndType.firstIndex(where: { $0.id == id }) {
+                return "\(prefix)\(trimmedUsername) #\(ordinal + 1)"
+            }
+            return "\(prefix)\(trimmedUsername)"
+        }
+
+        if !trimmedHost.isEmpty && trimmedHost != base {
+            let sameHostCount = sameTitleAndType.filter {
+                $0.host.trimmingCharacters(in: .whitespacesAndNewlines) == trimmedHost
+            }.count
+            if sameHostCount == 1 {
+                return "\(prefix)\(trimmedHost)"
+            }
+            if let ordinal = sameTitleAndType.firstIndex(where: { $0.id == id }) {
+                return "\(prefix)\(trimmedHost) #\(ordinal + 1)"
+            }
+            return "\(prefix)\(trimmedHost)"
+        }
+
+        if let ordinal = sameTitleAndType.firstIndex(where: { $0.id == id }) {
+            return "\(prefix)\(badge) #\(ordinal + 1)"
+        }
+        return "\(prefix)\(badge)"
+    }
+
+    public func disambiguatedDisplayTitle(in servers: [EmbyServerConfig]) -> String {
+        let base = cardDisplayTitle
+        guard let subtitle = disambiguationSubtitle(in: servers), !subtitle.isEmpty else {
+            return base
+        }
+        return "\(base) (\(subtitle))"
     }
 
     public static func resolvedDisplayName(

@@ -6,7 +6,7 @@
 ## 1. Repository Overview
 - **Product**: Donby — native macOS media player (macOS 13+, Apple Silicon & Intel x64) for Emby / Jellyfin / UHDNow / local media.
 - **Stack**: SwiftUI + AppKit (`DonbyApp`, `DonbyCore`, `DonbyNetwork`, optional `DonbyUHDModule`), Metal EDR renderer (`DonbyMetalRenderer`), Rust + FFmpeg/VideoToolbox/AudioToolbox/libass playback kernel (`KernelRust` + C11 header shim `DonbyKernelC`; legacy C++20 baseline archived on `legacy/cpp-kernel`).
-- **Current Version**: `2.2.16` (bound to every code commit + changelog entry + GitHub Release per `AGENTS.md`; default channel: `pre-release`).
+- **Current Version**: `2.2.17` (bound to every code commit + changelog entry + GitHub Release per `AGENTS.md`; default channel: `pre-release`).
 
 ## 2. Task-to-Module Routing Table
 
@@ -31,7 +31,7 @@
 - [decisions/007-libbluray-udfread-and-strm-playback.md](decisions/007-libbluray-udfread-and-strm-playback.md) — Direct `libbluray`/`libudfread` linkage with 2048B custom-AVIO block streaming over Turbo and local `.strm` origin-path identity.
 
 ## 4. Changelog Shards (L2)
-- [changelog/v2.2.md](changelog/v2.2.md) — Active shard (`v2.2.15` onward: danmaku settings UI polish, low-latency uncached timeline frame preview).
+- [changelog/v2.2.md](changelog/v2.2.md) — Active shard (`v2.2.15` onward: danmaku settings UI polish, low-latency uncached timeline frame preview, multi-account UHDNow search disambiguation & resilience).
 - [changelog/v2.2.10-v2.2.14.md](changelog/v2.2.10-v2.2.14.md) — Archived shard (`v2.2.10`–`v2.2.14`: default line-URL privacy mask, timeline scrubber frame preview + VideoToolbox hardware acceleration, contiguous cache buffer bar, decoupled universal danmaku API & CoreText GPU renderer).
 - [changelog/v2.2.5-v2.2.9.md](changelog/v2.2.5-v2.2.9.md) — Archived shard (`v2.2.5`–`v2.2.9`: Trakt PKCE browser OAuth / Device OAuth / Scrobble / bidirectional sync, macOS 15 SDK fix, sidebar drag-to-reorder & pinning, DetailView-aligned Series Collection hero).
 - [changelog/v2.2.0-v2.2.4.md](changelog/v2.2.0-v2.2.4.md) — Archived shard (`v2.2.0`–`v2.2.4`: dynamic UHDNow line discovery & per-round delivery domain resolution, direct browser login, `async let` crash fix, hard disk cache budget & orphan pinned reconciliation, native Emby BoxSet + TMDB series collections).

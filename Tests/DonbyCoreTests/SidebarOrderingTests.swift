@@ -185,4 +185,32 @@ struct SidebarOrderingTests {
         #expect(defaults.stringArray(forKey: SidebarOrderingPolicy.sidebarTabOrderKey) == nil)
         #expect(defaults.stringArray(forKey: SidebarOrderingPolicy.pinnedSidebarTabsKey) == nil)
     }
+
+    @Test func serverDisambiguationDistinguishesMultipleUHDAccountsByUsername() {
+        let uhdA = EmbyServerConfig(name: "UHDNow", type: .uhdNative, host: "uhd.example.com", username: "alice")
+        let uhdB = EmbyServerConfig(name: "UHDNow", type: .uhdNative, host: "uhd.example.com", username: "bob")
+        let emby = EmbyServerConfig(name: "HomeEmby", type: .emby, host: "emby.example.com", username: "alice")
+        let servers = [uhdA, uhdB, emby]
+
+        #expect(uhdA.disambiguationSubtitle(in: servers) == "alice")
+        #expect(uhdB.disambiguationSubtitle(in: servers) == "bob")
+        #expect(emby.disambiguationSubtitle(in: servers) == nil)
+
+        #expect(uhdA.disambiguatedDisplayTitle(in: servers) == "UHDNow (alice)")
+        #expect(uhdB.disambiguatedDisplayTitle(in: servers) == "UHDNow (bob)")
+        #expect(emby.disambiguatedDisplayTitle(in: servers) == "HomeEmby")
+    }
+
+    @Test func serverDisambiguationHandlesMixedTypesAndIdenticalUsernames() {
+        let embyMedia = EmbyServerConfig(name: "Media", type: .emby, host: "a.example.com", username: "user")
+        let jellyfinMedia = EmbyServerConfig(name: "Media", type: .jellyfin, host: "b.example.com", username: "user")
+        let mixed = [embyMedia, jellyfinMedia]
+        #expect(embyMedia.disambiguatedDisplayTitle(in: mixed) == "Media (Emby)")
+        #expect(jellyfinMedia.disambiguatedDisplayTitle(in: mixed) == "Media (Jellyfin)")
+
+        let uhd1 = EmbyServerConfig(name: "UHDNow", type: .uhdNative, host: "uhd.example.com", username: "")
+        let uhd2 = EmbyServerConfig(name: "UHDNow", type: .uhdNative, host: "uhd.example.com", username: "")
+        let emptyUsers = [uhd1, uhd2]
+        #expect(uhd1.disambiguatedDisplayTitle(in: emptyUsers) != uhd2.disambiguatedDisplayTitle(in: emptyUsers))
+    }
 }
