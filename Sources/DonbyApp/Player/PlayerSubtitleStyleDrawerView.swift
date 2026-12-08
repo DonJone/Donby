@@ -17,7 +17,6 @@ private final class SubtitleDrawerSliderBox {
 struct PlayerSubtitleStyleDrawerView: View {
     @ObservedObject var appState: AppState
     @ObservedObject private var alignmentCoordinator = SubtitleAlignmentCoordinator.shared
-    @Binding var isAdjustingSubtitleLayout: Bool
     let hasActivePrimary: Bool
     let hasActiveSecondary: Bool
     let hasPlayerHandle: Bool
@@ -161,10 +160,7 @@ struct PlayerSubtitleStyleDrawerView: View {
         )
     }
 
-    private func handleSliderEditingChanged(_ editing: Bool, affectsLayout: Bool) {
-        if affectsLayout {
-            withAnimation(.easeInOut(duration: 0.15)) { isAdjustingSubtitleLayout = editing }
-        }
+    private func handleSliderEditingChanged(_ editing: Bool) {
         if editing {
             sliderBox.pendingCommitTask?.cancel()
             sliderBox.pendingCommitTask = nil
@@ -431,7 +427,7 @@ struct PlayerSubtitleStyleDrawerView: View {
                     isLightMode: false,
                     accentColor: accentTint,
                     onEditingChanged: { editing in
-                        handleSliderEditingChanged(editing, affectsLayout: true)
+                        handleSliderEditingChanged(editing)
                     }
                 )
             }
@@ -465,7 +461,7 @@ struct PlayerSubtitleStyleDrawerView: View {
                     isLightMode: false,
                     accentColor: accentTint,
                     onEditingChanged: { editing in
-                        handleSliderEditingChanged(editing, affectsLayout: true)
+                        handleSliderEditingChanged(editing)
                     }
                 )
             }
@@ -536,7 +532,7 @@ struct PlayerSubtitleStyleDrawerView: View {
                             isLightMode: false,
                             accentColor: accentTint,
                             onEditingChanged: { editing in
-                                handleSliderEditingChanged(editing, affectsLayout: true)
+                                handleSliderEditingChanged(editing)
                             }
                         )
                     }
@@ -551,7 +547,7 @@ struct PlayerSubtitleStyleDrawerView: View {
                             isLightMode: false,
                             accentColor: accentTint,
                             onEditingChanged: { editing in
-                                handleSliderEditingChanged(editing, affectsLayout: true)
+                                handleSliderEditingChanged(editing)
                             }
                         )
                     }
@@ -594,7 +590,7 @@ struct PlayerSubtitleStyleDrawerView: View {
                             isLightMode: false,
                             accentColor: accentTint,
                             onEditingChanged: { editing in
-                                handleSliderEditingChanged(editing, affectsLayout: false)
+                                handleSliderEditingChanged(editing)
                             }
                         )
                     }

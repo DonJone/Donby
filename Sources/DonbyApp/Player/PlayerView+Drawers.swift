@@ -59,37 +59,35 @@ extension PlayerView {
     }
 
     func rightDrawerPanel(tab: PlayerDrawerTab) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            // Top Liquid Glass Drawer Header
-            HStack(spacing: 8) {
-                drawerSegmentedPill(
-                    options: availableDrawerTabs,
+        VStack(alignment: .leading, spacing: 12) {
+            // Top Inspector Header: Full Active Title + Close Button + Primary Icon-Label Tab Strip
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    Text(tab.rawValue)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.95))
+                        .lineLimit(1)
+
+                    Spacer(minLength: 0)
+
+                    PlayerDrawerCloseButton {
+                        withAnimation(.easeInOut(duration: 0.18)) { activeDrawer = nil }
+                    }
+                }
+
+                PlayerDrawerPrimaryTabBar(
+                    tabs: availableDrawerTabs,
                     selection: tab,
-                    title: { $0.rawValue },
+                    isMonochromeTheme: appState.isMonochromeTheme,
+                    accentColor: appState.accentColor,
                     onSelect: { nextTab in
                         syncVisiblePlaybackStateFromBox()
-                        activeDrawer = nextTab
+                        withAnimation(.easeInOut(duration: 0.15)) {
+                            activeDrawer = nextTab
+                        }
                     }
                 )
-
-                Button {
-                    withAnimation(.easeInOut(duration: 0.18)) { activeDrawer = nil }
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.82))
-                        .frame(width: 28, height: 28)
-                        .background(Circle().fill(Color.white.opacity(0.09)))
-                        .overlay(Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.6))
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .help("关闭面板")
             }
-
-            Rectangle()
-                .fill(Color.white.opacity(0.10))
-                .frame(height: 0.6)
 
             ScrollViewReader { scrollProxy in
                 ScrollView(showsIndicators: false) {
@@ -321,7 +319,6 @@ extension PlayerView {
                         } else {
                             PlayerSubtitleStyleDrawerView(
                                 appState: appState,
-                                isAdjustingSubtitleLayout: $isAdjustingSubtitleLayout,
                                 hasActivePrimary: activeSubtitleSelection != .off,
                                 hasActiveSecondary: activeSecondarySubtitleSelection != .off,
                                 hasPlayerHandle: playerHandle != nil,
@@ -372,8 +369,8 @@ extension PlayerView {
                 }
             }
         }
-        .padding(16)
-        .frame(width: 324)
+        .padding(14)
+        .frame(width: 336)
         .frame(maxHeight: .infinity)
         .background(
             ZStack {
@@ -382,11 +379,9 @@ extension PlayerView {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.7)
             }
-            .opacity(isAdjustingSubtitleLayout ? 0.14 : 1.0)
         )
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .shadow(color: Color.black.opacity(isAdjustingSubtitleLayout ? 0.0 : 0.42), radius: 22, x: -4, y: 8)
-        .opacity(isAdjustingSubtitleLayout ? 0.42 : 1.0)
+        .shadow(color: Color.black.opacity(0.42), radius: 22, x: -4, y: 8)
         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .onTapGesture {}
         .padding(.top, showControls ? 68 : 14)
@@ -506,6 +501,112 @@ private struct PlayerMediaInfoDrawerContentView: View {
     }
 }
 
+struct PlayerDrawerCloseButton: View {
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(.white.opacity(isHovered ? 0.96 : 0.78))
+                .frame(width: 24, height: 24)
+                .background(Circle().fill(Color.white.opacity(isHovered ? 0.16 : 0.08)))
+                .overlay(Circle().strokeBorder(Color.white.opacity(isHovered ? 0.24 : 0.14), lineWidth: 0.6))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help("关闭面板")
+        .onHover { isHovered = $0 }
+    }
+}
+
+struct PlayerDrawerPrimaryTabBar: View {
+    let tabs: [PlayerDrawerTab]
+    let selection: PlayerDrawerTab
+    let isMonochromeTheme: Bool
+    let accentColor: Color
+    let onSelect: (PlayerDrawerTab) -> Void
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(tabs) { tab in
+                PlayerDrawerPrimaryTabItem(
+                    tab: tab,
+                    isSelected: tab == selection,
+                    isMonochromeTheme: isMonochromeTheme,
+                    accentColor: accentColor,
+                    onSelect: { onSelect(tab) }
+                )
+            }
+        }
+        .padding(3)
+        .background(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .fill(Color.white.opacity(0.055))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.09), lineWidth: 0.65)
+        )
+    }
+}
+
+private struct PlayerDrawerPrimaryTabItem: View {
+    let tab: PlayerDrawerTab
+    let isSelected: Bool
+    let isMonochromeTheme: Bool
+    let accentColor: Color
+    let onSelect: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        let iconColor: Color = {
+            if isSelected { return isMonochromeTheme ? .white : accentColor }
+            return isHovered ? .white.opacity(0.88) : .white.opacity(0.56)
+        }()
+        let labelColor: Color = {
+            if isSelected { return .white }
+            return isHovered ? .white.opacity(0.88) : .white.opacity(0.56)
+        }()
+        let fillColor: Color = {
+            if isSelected {
+                return isMonochromeTheme ? Color.white.opacity(0.18) : accentColor.opacity(0.22)
+            }
+            return isHovered ? Color.white.opacity(0.07) : .clear
+        }()
+        let strokeColor: Color = {
+            if isSelected {
+                return isMonochromeTheme ? Color.white.opacity(0.30) : accentColor.opacity(0.52)
+            }
+            return .clear
+        }()
+
+        Button(action: onSelect) {
+            VStack(spacing: 3) {
+                Image(systemName: isSelected ? tab.activeSystemImage : tab.systemImage)
+                    .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(iconColor)
+                    .frame(height: 14)
+
+                Text(tab.shortTitle)
+                    .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(labelColor)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+            .padding(.horizontal, 2)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(fillColor))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(strokeColor, lineWidth: 0.75))
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .help(tab.rawValue)
+        .onHover { isHovered = $0 }
+    }
+}
+
 struct PlayerDrawerSegmentedPill<T: Hashable & Identifiable>: View {
     let options: [T]
     let selection: T
@@ -527,7 +628,9 @@ struct PlayerDrawerSegmentedPill<T: Hashable & Identifiable>: View {
                         .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
                         .foregroundStyle(fgColor)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.9)
                         .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 6)
                         .padding(.vertical, 6)
                         .background(Capsule(style: .continuous).fill(fillColor))
                         .overlay(Capsule(style: .continuous).strokeBorder(strokeColor, lineWidth: 0.6))
