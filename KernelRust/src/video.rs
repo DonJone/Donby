@@ -579,6 +579,7 @@ impl DKPlayer {
             return ptr::null_mut();
         }
 
+        let present_window = 0.015 * (self.rate() as f64).max(1.0);
         while !vq.frames.is_empty() {
             let diff = vq.frames[0].pts - master_pts;
             if diff < -0.08 && vq.frames.len() > 1 {
@@ -586,7 +587,7 @@ impl DKPlayer {
                 self.video_frame_cv.notify_one();
                 continue;
             }
-            if diff <= 0.015 {
+            if diff <= present_window {
                 let front = vq.frames.pop_front().unwrap();
                 vq.last_pts = front.pts;
                 vq.last_color = front.color;

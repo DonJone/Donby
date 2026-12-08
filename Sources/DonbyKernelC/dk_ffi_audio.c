@@ -270,16 +270,19 @@ bool dk_shim_aq_create(
         return false;
     }
 
-    if (fabsf(rate - 1.0f) > 0.001f) {
-        UInt32 timePitch = 1;
-        AudioQueueSetProperty(aq, kAudioQueueProperty_EnableTimePitch, &timePitch, sizeof(timePitch));
-        AudioQueueSetParameter(aq, kAudioQueueParam_PlayRate, rate);
-    }
+    UInt32 timePitch = 1;
+    AudioQueueSetProperty(aq, kAudioQueueProperty_EnableTimePitch, &timePitch, sizeof(timePitch));
+    UInt32 timePitchAlgo = kAudioQueueTimePitchAlgorithm_Spectral;
+    AudioQueueSetProperty(aq, kAudioQueueProperty_TimePitchAlgorithm, &timePitchAlgo, sizeof(timePitchAlgo));
+    float clampedRate = fminf(fmaxf(rate, 0.5f), 2.0f);
+    UInt32 bypass = (fabsf(clampedRate - 1.0f) <= 0.001f) ? 1 : 0;
+    AudioQueueSetProperty(aq, kAudioQueueProperty_TimePitchBypass, &bypass, sizeof(bypass));
+    AudioQueueSetParameter(aq, kAudioQueueParam_PlayRate, clampedRate);
     AudioQueueSetParameter(aq, kAudioQueueParam_Volume, effective_vol);
 
     for (int i = 0; i < 4; i++) {
         AudioQueueBufferRef b = NULL;
-        AudioQueueAllocateBuffer(aq, 8192, &b);
+        AudioQueueAllocateBuffer(aq, 16384, &b);
         out_bufs[i] = b;
     }
     *out_aq = aq;
@@ -358,11 +361,10 @@ void dk_shim_aq_stop_dispose(void** aq_ptr, void** trampoline_ptr) {
 void dk_shim_aq_set_rate(void* aq_raw, float rate) {
     if (!aq_raw) return;
     AudioQueueRef aq = (AudioQueueRef)aq_raw;
-    if (fabsf(rate - 1.0f) > 0.001f) {
-        UInt32 timePitch = 1;
-        AudioQueueSetProperty(aq, kAudioQueueProperty_EnableTimePitch, &timePitch, sizeof(timePitch));
-    }
-    AudioQueueSetParameter(aq, kAudioQueueParam_PlayRate, rate);
+    float clampedRate = fminf(fmaxf(rate, 0.5f), 2.0f);
+    UInt32 bypass = (fabsf(clampedRate - 1.0f) <= 0.001f) ? 1 : 0;
+    AudioQueueSetProperty(aq, kAudioQueueProperty_TimePitchBypass, &bypass, sizeof(bypass));
+    AudioQueueSetParameter(aq, kAudioQueueParam_PlayRate, clampedRate);
 }
 
 void dk_shim_aq_set_volume(void* aq_raw, float vol) {

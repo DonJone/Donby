@@ -364,6 +364,7 @@ impl DKPlayer {
         }
 
         if self.get_state() == DKPlayerState::Playing && !self.is_seeking() {
+            unsafe { dk_shim_aq_set_rate(aq, self.rate()) };
             self.audio_queue_started.store(true, Ordering::Release);
             let status = unsafe { dk_shim_aq_prime_and_start(aq) };
             if status == 0 {
@@ -761,11 +762,10 @@ impl DKPlayer {
 
     pub(crate) unsafe fn set_rate(&self, rate: f32) {
         let cur = self.get_master_clock();
-        let clamped = rate.clamp(0.25, 4.0);
+        let clamped = rate.clamp(0.5, 2.0);
         self.rate_bits.store(clamped.to_bits(), Ordering::Release);
-        let aq = self.audio_queue_ptr.load(Ordering::Acquire);
-        if !aq.is_null() {
-            dk_shim_aq_set_rate(aq, clamped);
+        if !self.audio_queue_ptr.load(Ordering::Acquire).is_null() {
+            audio_control::enqueue_set_rate(self, clamped);
         }
         let now_ns = steady_now_ns();
         store_f64(&self.clock.ext_clock_base_pts_bits, cur);
