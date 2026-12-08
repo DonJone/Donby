@@ -780,5 +780,16 @@ struct HomeHeroCuratorTests {
         #expect(fallback.map(\.platform) == [.tmdb, .rottenTomatoesCritics])
         #expect(fallback.map(\.formattedValue) == ["5.4", "42%"])
         #expect(fallback[1].isPositive == false)
+
+        // Douban rating badge renders after Metacritic when available, and v2 entries request v3 upgrade
+        let withDouban = MultiPlatformRatings(tmdb: 8.5, imdb: 8.7, metacritic: 74, douban: 9.4)
+        let doubanBadges = MultiPlatformRatings.displayBadges(for: item, external: withDouban)
+        #expect(doubanBadges.last?.platform == .douban)
+        #expect(doubanBadges.last?.formattedValue == "9.4")
+        #expect(doubanBadges.last?.isPositive == true)
+        #expect(withDouban.needsEnrichmentUpgrade(hasMDBListKey: false) == true)
+
+        let v3Entry = MultiPlatformRatings(tmdb: 8.5, sourcesVersion: MultiPlatformRatings.currentSourcesVersion)
+        #expect(v3Entry.needsEnrichmentUpgrade(hasMDBListKey: false) == false)
     }
 }

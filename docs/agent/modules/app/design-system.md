@@ -1,12 +1,12 @@
 # App Sub-Map: Liquid Glass Design System, Theme Controls & Icons
 
-> Last synced: `v2.2.5`. Parent: [app/INDEX.md](INDEX.md). Covers 5 files under `Sources/DonbyApp/Components/`.
+> Last synced: `v2.2.18`. Parent: [app/INDEX.md](INDEX.md). Covers 5 files under `Sources/DonbyApp/Components/`.
 
 ## 1. File Inventory & Responsibilities
 - `Components/DonbyThemeControls.swift` — `DonbyGlassPalette` color tokens + 5 non-blue theme-faithful form controls replacing macOS system-blue controls: `DonbySegmentedControl`, `DonbyCheckboxToggleStyle`, `DonbySwitchToggleStyle`, `DonbySlider` (with VoiceOver `.accessibilityAdjustableAction`), `View.donbyFlatTextField(isLight:)` (with `@FocusState` focus ring), and macOS 13 availability shims (`donbyFocusEffectDisabled`, `donbyOnChange`).
 - `Components/LiquidGlassSystem.swift` — `DonbyVisualEffectView` (with `updateNSView` property-diff guards), `DonbyGlassContainer`, `View.donbyLiquidGlassCapsule` / `donbyLiquidGlassRect`, `DonbyLiquidGlassCapsuleSurface`, sculpted buttons (`LiquidGlassCapsuleButton` with `scaleEffect` replacing `GeometryReader`, `LiquidGlassCircleButton`, `LiquidGlassVectorCircleButton`), `DonbyMenuHoverBox` (reset on menu dismiss/disappear), detached-hover menus (`LiquidGlassCircleMenu`, `LiquidGlassSelectorCard`, `DonbyGlassMenuPicker`), and badges (`DonbyWatchedBadgeView`, `DonbyDownloadedBadgePill`).
 - `Components/BrandMarks.swift` — `ServerIconView` dispatcher, vector server marks (`EmbyVectorMark`, `JellyfinVectorMark`, `PlexVectorMark`, `FeiniuVectorMark`, `StorageVectorMark`), `DonbyAppLogoView`, and `UHDNowVectorLogo` (reads `AppState.sharedInstance?.appearanceMode` and bundled `uhdnow_day`/`uhdnow_night` PNGs).
-- `Components/RatingBadgesStripView.swift` — `HeroRatingBadgesRow` and reusable `TMDBStackedBadgeIcon` rendering the pure-vector 7-platform hero rating strip (TMDB, IMDb, Rotten Tomatoes Critics fresh/rotten, Rotten Tomatoes Audience fresh/spilled, Letterboxd, Trakt, Metacritic) with wrapping flow layout and dark/light surface contrast adaptation.
+- `Components/RatingBadgesStripView.swift` — `HeroRatingBadgesRow` and reusable `TMDBStackedBadgeIcon` rendering the pure-vector 8-platform hero rating strip (TMDB, IMDb, Rotten Tomatoes Critics fresh/rotten, Rotten Tomatoes Audience fresh/spilled, Letterboxd, Trakt, Metacritic, Douban) with wrapping flow layout and dark/light surface contrast adaptation.
 - `Components/ToolbarIconsAndControls.swift` — 13 `Canvas`-drawn vector action glyphs (`RouteSwitch`, `Refresh`, `MoreDots`, `Plus`, `Download` with nested `State`, `GridWall`, `Folder`, `FinderReveal`, `SortArrows`, `Play`, `Pause`, `Trash`, `Bookmark`) + `ToolbarVectorButton`, `DonbyToolbarCircleView`, `DonbySearchPillField`.
 
 ## 2. Critical Invariants (DO NOT BREAK)

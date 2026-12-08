@@ -556,4 +556,106 @@ struct NetworkPlaybackAndDownloadTests {
         #expect(EmbyServerConfig.resolvedDisplayName(customName: "", remoteServerName: nil, host: "api.example.test", type: .uhdNative) == "UHDNow")
         #expect(EmbyServerConfig.resolvedDisplayName(customName: "主号", remoteServerName: nil, host: "api.example.test", type: .uhdNative) == "主号")
     }
+
+    @Test func zeroKeyMultiPlatformRatingPipelineEnrichesAllSourcesOffline() async throws {
+        final class RatingMockProtocol: URLProtocol, @unchecked Sendable {
+            nonisolated(unsafe) static var handler: ((URLRequest) throws -> (HTTPURLResponse, Data))?
+            override class func canInit(with request: URLRequest) -> Bool { true }
+            override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+            override func startLoading() {
+                do {
+                    guard let handler = Self.handler else { throw URLError(.badURL) }
+                    let (resp, data) = try handler(request)
+                    client?.urlProtocol(self, didReceive: resp, cacheStoragePolicy: .notAllowed)
+                    client?.urlProtocol(self, didLoad: data)
+                    client?.urlProtocolDidFinishLoading(self)
+                } catch {
+                    client?.urlProtocol(self, didFailWithError: error)
+                }
+            }
+            override func stopLoading() {}
+        }
+
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.protocolClasses = [RatingMockProtocol.self]
+        let mockSession = URLSession(configuration: cfg)
+
+        let isolatedCacheURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("mp_ratings_mock_\(UUID().uuidString).json")
+        let service = MultiPlatformRatingService(
+            session: mockSession,
+            traktClientIdProvider: { "mock_trakt_client_id" },
+            tmdbAPIKeyProvider: { TMDBPublicConfig.defaultAPIKey },
+            cacheFileURL: isolatedCacheURL
+        )
+        await service.clearCache()
+        defer { try? FileManager.default.removeItem(at: isolatedCacheURL) }
+
+        RatingMockProtocol.handler = { req in
+            let url = try #require(req.url)
+            let host = url.host ?? ""
+            let path = url.path
+
+            func okJSON(_ str: String) -> (HTTPURLResponse, Data) {
+                (HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!, Data(str.utf8))
+            }
+            func okHTML(_ str: String) -> (HTTPURLResponse, Data) {
+                (HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "text/html"])!, Data(str.utf8))
+            }
+
+            if host == "api.themoviedb.org" && path == "/3/find/tt0816692" {
+                return okJSON(#"{"movie_results":[{"id":157336}],"tv_results":[]}"#)
+            }
+            if host == "api.themoviedb.org" && path == "/3/movie/157336" {
+                return okJSON(#"{"vote_average":8.49,"vote_count":42184,"production_countries":[{"name":"United States"}],"external_ids":{"imdb_id":"tt0816692","wikidata_id":"Q13417189"}}"#)
+            }
+            if host == "v3-cinemeta.strem.io" {
+                return okJSON(#"{"meta":{"imdbRating":"8.7","awards":"Won 1 Oscar. 45 wins total","country":"United States, United Kingdom"}}"#)
+            }
+            if host == "www.wikidata.org" {
+                return okJSON(#"{"entities":{"Q13417189":{"claims":{"P1258":[{"mainsnak":{"datavalue":{"value":"m/interstellar_2014"}}}],"P1712":[{"mainsnak":{"datavalue":{"value":"movie/interstellar"}}}],"P6127":[{"mainsnak":{"datavalue":{"value":"interstellar"}}}],"P4529":[{"mainsnak":{"datavalue":{"value":"1889243"}}}],"P444":[{"mainsnak":{"datavalue":{"value":"3.5/4"}},"qualifiers":{"P447":[{"datavalue":{"value":{"id":"Q30588211"}}}]}}]}}}}"#)
+            }
+            if host == "www.rottentomatoes.com" {
+                return okHTML(#"<script>"criticsScore":{"scorePercent":"73%"},"audienceScore":{"scorePercent":"87%"}</script>"#)
+            }
+            if host == "www.metacritic.com" {
+                return okHTML(#"<script type="application/ld+json">{"aggregateRating":{"ratingValue":74}}</script>"#)
+            }
+            if host == "letterboxd.com" {
+                return okHTML(#"<script type="application/ld+json">/* <![CDATA[ */{"aggregateRating":{"ratingValue":4.46}}/* ]]> */</script>"#)
+            }
+            if host == "movie.douban.com" {
+                return okJSON(#"{"r":0,"subject":{"rate":"9.4","region":"美国"}}"#)
+            }
+            if host == "api.trakt.tv" {
+                #expect(req.value(forHTTPHeaderField: "trakt-api-key") == "mock_trakt_client_id")
+                return okJSON(#"{"rating":8.64,"votes":62100}"#)
+            }
+            return (HTTPURLResponse(url: url, statusCode: 404, httpVersion: nil, headerFields: nil)!, Data())
+        }
+
+        // Item only has IMDb ID initially (TMDB /find + public key bridges TMDB + Wikidata + all other sources!)
+        let item = EmbyItem(
+            id: "emby_interstellar",
+            name: "星际穿越",
+            type: "Movie",
+            providerIds: ["Imdb": "tt0816692"]
+        )
+
+        let enriched = try #require(await service.enrichRating(for: item))
+        #expect(enriched.tmdb == 8.49)
+        #expect(enriched.tmdbVotes == 42184)
+        #expect(enriched.imdb == 8.7)
+        #expect(enriched.rottenTomatoesCritics == 73)
+        #expect(enriched.rottenTomatoesAudience == 87)
+        #expect(enriched.metacritic == 74)
+        #expect(enriched.letterboxd == 4.46)
+        #expect(enriched.rogerEbert == 3.5)
+        #expect(enriched.douban == 9.4)
+        #expect(enriched.trakt == 86)
+        #expect(enriched.traktVotes == 62100)
+        #expect(enriched.awardsSummary == "Won 1 Oscar. 45 wins total")
+        #expect(enriched.wikidataId == "Q13417189")
+        #expect(enriched.sourcesVersion == MultiPlatformRatings.currentSourcesVersion)
+    }
 }

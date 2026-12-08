@@ -31,12 +31,17 @@ public struct MultiPlatformRatings: Codable, Sendable, Equatable {
     public var metacritic: Int?              // 0...100
     public var letterboxd: Double?           // 0...5
     public var rogerEbert: Double?           // 0...4
+    public var douban: Double?               // 0...10
     public var mdblistScore: Int?            // 0...100
     public var imdbId: String?
+    public var wikidataId: String?
     public var awardsSummary: String?
     public var countries: [String]?
     public var mdblistFetched: Bool?
+    public var sourcesVersion: Int?
     public var fetchedAt: Date
+
+    public static let currentSourcesVersion: Int = 3
 
     public init(
         tmdb: Double? = nil,
@@ -50,11 +55,14 @@ public struct MultiPlatformRatings: Codable, Sendable, Equatable {
         metacritic: Int? = nil,
         letterboxd: Double? = nil,
         rogerEbert: Double? = nil,
+        douban: Double? = nil,
         mdblistScore: Int? = nil,
         imdbId: String? = nil,
+        wikidataId: String? = nil,
         awardsSummary: String? = nil,
         countries: [String]? = nil,
         mdblistFetched: Bool? = nil,
+        sourcesVersion: Int? = nil,
         fetchedAt: Date = Date()
     ) {
         self.tmdb = tmdb
@@ -68,12 +76,30 @@ public struct MultiPlatformRatings: Codable, Sendable, Equatable {
         self.metacritic = metacritic
         self.letterboxd = letterboxd
         self.rogerEbert = rogerEbert
+        self.douban = douban
         self.mdblistScore = mdblistScore
         self.imdbId = imdbId
+        self.wikidataId = wikidataId
         self.awardsSummary = awardsSummary
         self.countries = countries
         self.mdblistFetched = mdblistFetched
+        self.sourcesVersion = sourcesVersion
         self.fetchedAt = fetchedAt
+    }
+
+    public func needsEnrichmentUpgrade(hasMDBListKey: Bool) -> Bool {
+        if (sourcesVersion ?? 0) < Self.currentSourcesVersion {
+            return true
+        }
+        if hasMDBListKey && mdblistFetched != true
+            && rottenTomatoesCritics == nil
+            && rottenTomatoesAudience == nil
+            && metacritic == nil
+            && trakt == nil
+            && letterboxd == nil {
+            return true
+        }
+        return false
     }
 
     public struct Evaluation: Sendable, Equatable {
@@ -134,6 +160,7 @@ public struct MultiPlatformRatings: Codable, Sendable, Equatable {
         let rawMetacritic = (external?.metacritic).flatMap { ($0 > 0 && $0 <= 100) ? $0 : nil }
         let rawLetterboxd = (external?.letterboxd).flatMap { ($0 > 0 && $0 <= 5.0) ? $0 : nil }
         let rawRogerEbert = (external?.rogerEbert).flatMap { ($0 > 0 && $0 <= 4.0) ? $0 : nil }
+        let rawDouban = validTenScale(external?.douban)
 
         let imdbVotes = external?.imdbVotes ?? 0
         let tmdbVotes = external?.tmdbVotes ?? 0
@@ -149,6 +176,7 @@ public struct MultiPlatformRatings: Codable, Sendable, Equatable {
         if rawRogerEbert != nil { preAuthCount += 1; profCriticCount += 1 }
         if rawRTAudience != nil { preAuthCount += 1 }
         if rawTrakt != nil { preAuthCount += 1 }
+        if rawDouban != nil { preAuthCount += 1 }
 
         let hasStrongCriticEndorsement =
             (rawMetacritic ?? 0) >= 76
@@ -240,12 +268,14 @@ public struct MultiPlatformRatings: Codable, Sendable, Equatable {
         let effMetacritic = rawMetacritic.map { Double($0) / 10.0 }
         let effLetterboxd = rawLetterboxd.map { $0 * 2.0 }
         let effRogerEbert = rawRogerEbert.map { $0 * 2.5 }
+        var effDouban = rawDouban
 
         // Apply fandom-inflation deflation strictly to crowd/audience platforms (never to professional critics!).
         if crowdDeflation > 0 {
             if let v = effTMDB { effTMDB = max(1.0, v - crowdDeflation) }
             if let v = effTrakt { effTrakt = max(1.0, v - crowdDeflation) }
             if let v = effRTAudience { effRTAudience = max(1.0, v - crowdDeflation) }
+            if let v = effDouban { effDouban = max(1.0, v - crowdDeflation * 0.75) }
             if let v = effIMDb {
                 // Only truly massive global IMDb vote counts (>= 80k) escape regional fandom deflation.
                 let imdbFactor: Double = imdbVotes >= 80_000 ? 0.0 : (imdbVotes >= 25_000 ? 0.40 : (imdbVotes > 0 ? 0.75 : 0.90))
@@ -273,6 +303,7 @@ public struct MultiPlatformRatings: Codable, Sendable, Equatable {
         add(effLetterboxd, weight: 0.16, authoritative: true)
         add(effRogerEbert, weight: 0.08, authoritative: true)
         add(effIMDb, weight: 0.14, authoritative: true)
+        add(effDouban, weight: 0.06, authoritative: true)
         add(effTrakt, weight: 0.04, authoritative: true)
         add(effRTAudience, weight: 0.03, authoritative: true)
         add(effTMDB, weight: 0.03, authoritative: false)
@@ -476,6 +507,7 @@ public struct MultiPlatformRatings: Codable, Sendable, Equatable {
         case letterboxd
         case trakt
         case metacritic
+        case douban
 
         public var id: String { rawValue }
     }
@@ -592,6 +624,16 @@ public struct MultiPlatformRatings: Codable, Sendable, Equatable {
                 formattedValue: text,
                 isPositive: mc >= 61,
                 tooltip: "Metacritic \(mc)/100"
+            ))
+        }
+
+        if let douban = validTenScale(external?.douban) {
+            let text = String(format: "%.1f", douban)
+            badges.append(RatingBadgeItem(
+                platform: .douban,
+                formattedValue: text,
+                isPositive: douban >= 6.5,
+                tooltip: "豆瓣 \(text)"
             ))
         }
 
