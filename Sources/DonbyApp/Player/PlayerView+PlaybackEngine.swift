@@ -416,6 +416,7 @@ extension PlayerView {
             var initialSubCfg = Self.makeKernelSubtitleStyleConfig(styleSnap, anchorMode: initialAnchor)
             dk_player_set_subtitle_style(handle, &initialSubCfg)
             dk_player_set_buffer_limit_mb(handle, cachePoolMB)
+            dk_player_set_rate(handle, speed)
             if let turboHandle = preparedTurboHandle {
                 let handleAddr = UInt(bitPattern: handle)
                 turboHandle.setShouldYieldReadHandler {
