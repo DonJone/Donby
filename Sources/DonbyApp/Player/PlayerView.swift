@@ -58,7 +58,6 @@ public struct PlayerView: View {
     @State var finishedItemPendingCleanup: (itemId: String, mediaSourceId: String)? = nil
     @State var prefetchedNextEpisodeResource: (itemId: String, resource: ResolvedPlaybackResource)? = nil
     @State var prefetchedNextEpisodeInFlightId: String? = nil
-    @State var isAdjustingSubtitleLayout: Bool = false
     @State var tracksDrawerSection: TracksDrawerSection = .tracks
     @State var isAutoAligningSubtitle: Bool = false
     @State var lastAutoAlignSummary: String? = nil
@@ -145,8 +144,7 @@ public struct PlayerView: View {
     }
 
     private var effectiveSubtitleOcclusionHeight: CGFloat {
-        guard !isAdjustingSubtitleLayout,
-              activeDrawer == nil,
+        guard activeDrawer == nil,
               hasRenderedFirstFrame,
               !isOpeningMedia,
               openingErrorMessage == nil else {

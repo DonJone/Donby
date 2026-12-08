@@ -1,6 +1,6 @@
 # Module Map: Player Surface & Playback UI (`Sources/DonbyApp/Player/*`)
 
-> Last synced: `v2.2.16`. Load this index for any task inside `Sources/DonbyApp/Player/`, then load ONLY the relevant sub-doc below.
+> Last synced: `v2.2.19`. Load this index for any task inside `Sources/DonbyApp/Player/`, then load ONLY the relevant sub-doc below.
 
 ## 1. Sub-Doc Routing
 
@@ -22,7 +22,7 @@
 - `PlayerOverlays.swift` — stateless overlays: `PlayerLoadingOverlayView`, `PlayerBufferingOverlayView`, `PlayerErrorOverlayView`, `PlayerSkipBannerView`.
 - `PlayerView+HUD.swift` — `topBarTitleString`, `topOSDBar`, `cachedAudioOptions`/`cachedSubtitleOptions`, `bottomControlBar`, isolated `PlayerTimelineClockSectionView`, `PlayerTopSpeedView`, `PlayerSpecBadgeHostView`, and bottom circular dropdown menus (`audio`, `subtitle`, `decoder`, `speed`, `more`).
 - `PlayerDecoderMenuView.swift` — Extracted `PlayerDecoderCircleMenu` (`D` button) with accent-highlighted active state when `!colorPipelineState.isDefault`, media info summary, decode/line actions, and 4-stage `色彩管理` submenus (`动态范围`, `动态范围提升`, `色彩模式`, `画面纹理` + `纹理强度`, conditional `恢复默认色彩`).
-- `PlayerView+Drawers.swift` — `rightDrawerPanel(tab:)`, drawer chrome helpers, `PlayerDrawerSegmentedPill`, `.playlist`, `.tracks` (track-picker tab), `.mediaInfo` (including read-only `色彩管理` summary row), `.watchParty`, `osdInfoRow`.
+- `PlayerView+Drawers.swift` — `rightDrawerPanel(tab:)`, drawer chrome helpers, `PlayerDrawerCloseButton`, `PlayerDrawerPrimaryTabBar`, `PlayerDrawerSegmentedPill`, `.playlist`, `.tracks` (track-picker tab), `.mediaInfo` (including read-only `色彩管理` summary row), `.watchParty`, `osdInfoRow`.
 - `PlayerSubtitleStyleDrawerView.swift` — standalone `.tracks` -> `"样式与对齐"` view (owns `@State private var showMoreSubtitleOptions`, AI alignment buttons, delay steppers, style sliders).
 - `PlayerView+PlaybackEngine.swift` — file-private `dkTurbo*CB` C-ABI callbacks, `handleProgressTimerTick()` (live `TurboStreamByteHandle.currentWireSpeedMBs` refresh including `isWaitingForSeekOrBuffer` overlay without falling back to local AVIO cache read speed, plus post-first-frame `colorPipelineState.sanitized(...)` dynamic range fallback), `startNativeKernelPlayback` (resetting `telemetryBox.kernelStats` on new open), `releasePlaybackNetworkPriority`, `stopNativeKernel`, `togglePlayPause`, `seekRelative`, `seekTo`, `queryKernelChapters`, `cString(from:)`.
 - `PlayerView+TurboSetup.swift` — `resolvedTurboPrefetchChunks`, `prepareTurboPlaybackHandle` (wiring `TurboStreamByteHandle`, `DonbyDownloadManager.beginPlaybackNetworkPriority`, `NetworkRouteWarmStore` 302 lookup, and 403/404/410 redirect invalidation), `computePreOpenTrackHints`, `makeRedirectStoreHandler`, and `makeRedirectInvalidateHandler`.

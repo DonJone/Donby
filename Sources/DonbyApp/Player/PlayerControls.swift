@@ -11,6 +11,36 @@ public enum PlayerDrawerTab: String, CaseIterable, Identifiable {
     case mediaInfo = "流媒体信息"
     case watchParty = "同看房间"
     public var id: String { rawValue }
+
+    var shortTitle: String {
+        switch self {
+        case .playlist: return "列表"
+        case .tracks: return "轨道"
+        case .danmaku: return "弹幕"
+        case .mediaInfo: return "信息"
+        case .watchParty: return "同看"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .playlist: return "list.bullet"
+        case .tracks: return "slider.horizontal.3"
+        case .danmaku: return "text.bubble"
+        case .mediaInfo: return "info.circle"
+        case .watchParty: return "person.2"
+        }
+    }
+
+    var activeSystemImage: String {
+        switch self {
+        case .playlist: return "list.bullet"
+        case .tracks: return "slider.horizontal.3"
+        case .danmaku: return "text.bubble.fill"
+        case .mediaInfo: return "info.circle.fill"
+        case .watchParty: return "person.2.fill"
+        }
+    }
 }
 
 enum PlayerSubtitleSelection: Equatable {
@@ -503,7 +533,7 @@ final class OpeningPlayerBox: @unchecked Sendable {
 }
 
 enum TracksDrawerSection: String, CaseIterable, Identifiable {
-    case tracks = "轨道"
+    case tracks = "选择轨道"
     case style = "样式与对齐"
     var id: String { rawValue }
 }
