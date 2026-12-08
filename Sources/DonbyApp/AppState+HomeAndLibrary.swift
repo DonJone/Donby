@@ -480,7 +480,7 @@ extension AppState {
 
     /// Canonical home finalizer: curates `carouselItems` strictly from library shelves + top-rated pools
     /// via `HomeHeroCurator` (never from extension hot/promotional feeds), persists snapshot, and
-    /// asynchronously enriches top candidates with multi-platform ratings (MDBList / Cinemeta IMDb).
+    /// asynchronously enriches top candidates with multi-platform ratings (TMDB / IMDb / RT / Metacritic / Letterboxd / Douban / Trakt / Cinemeta).
     public func finalizeHomeContent(
         for serverId: UUID,
         libraryViews: [EmbyItem],
@@ -559,28 +559,14 @@ extension AppState {
             || !(ProcessInfo.processInfo.environment["DONBY_MDBLIST_API_KEY"]?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
 
         if let existing = multiPlatformRatingsByItemId[item.id] {
-            let needsUpgrade = hasKey
-                && existing.mdblistFetched != true
-                && existing.rottenTomatoesCritics == nil
-                && existing.rottenTomatoesAudience == nil
-                && existing.metacritic == nil
-                && existing.trakt == nil
-                && existing.letterboxd == nil
-            if !needsUpgrade {
+            if !existing.needsEnrichmentUpgrade(hasMDBListKey: hasKey) {
                 return existing
             }
         }
 
         if let cached = await MultiPlatformRatingService.shared.cachedRating(for: item) {
             self.multiPlatformRatingsByItemId[item.id] = cached
-            let needsUpgrade = hasKey
-                && cached.mdblistFetched != true
-                && cached.rottenTomatoesCritics == nil
-                && cached.rottenTomatoesAudience == nil
-                && cached.metacritic == nil
-                && cached.trakt == nil
-                && cached.letterboxd == nil
-            if !needsUpgrade {
+            if !cached.needsEnrichmentUpgrade(hasMDBListKey: hasKey) {
                 return cached
             }
         }

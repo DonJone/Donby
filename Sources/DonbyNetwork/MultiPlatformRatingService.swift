@@ -3,14 +3,19 @@ import DonbyCore
 
 /// Fetches and caches multi-platform ratings across professional critic and audience platforms
 /// (Metacritic, Rotten Tomatoes Critics/Audience, Letterboxd, RogerEbert, IMDb + exact votes,
-/// Trakt + votes, TMDB + votes, plus major awards & production countries) for home hero curation.
+/// Trakt + votes, TMDB + votes, Douban, plus major awards & production countries) for home hero
+/// curation and hero poster badges.
 ///
-/// - Primary mode: MDBList batch API (`POST https://api.mdblist.com/tmdb/{movie|show}/?apikey=...`)
-///   when an API key is configured in Settings or `DONBY_MDBLIST_API_KEY`.
-/// - Zero-key enrichment: IMDb official daily ratings dataset (`IMDbOfficialRatingsStore` for exact
-///   `imdb + imdbVotes`) + Stremio Cinemeta (`awards`, `country`, `imdbRating`) for all items with
-///   native or bridge-resolved `imdbId`.
-/// - All results are persisted to a `DONBY_HOME`-isolated disk cache (14-day TTL).
+/// Zero-key automatic pipeline (works out-of-the-box with no user configuration):
+/// 1. TMDB Public API (`TMDBPublicConfig.apiKey`, Emby/Kodi public key) for `tmdb`, `tmdbVotes`,
+///    `imdbId` bridging, `wikidataId`, and `production_countries` / `origin_country`.
+/// 2. IMDb official daily public dataset (`IMDbOfficialRatingsStore`) for exact `imdb` + `imdbVotes`.
+/// 3. Stremio Cinemeta (`v3-cinemeta.strem.io`) for `awardsSummary`, `countries`, and `imdb` fallback.
+/// 4. Wikidata batch API (`wbgetentities`) for `P444` review scores and verified slugs
+///    (`P1258` Rotten Tomatoes, `P1712` Metacritic, `P6127` Letterboxd, `P4529` Douban).
+/// 5. Direct verified platform fetches: Rotten Tomatoes (Tomatometer + Popcornmeter), Metacritic,
+///    Letterboxd, Douban, and Trakt API v2 (when Trakt is connected in `TraktCredentialStore`).
+/// 6. Optional MDBList batch override when `DONBY_MDBLIST_API_KEY` (or legacy key) is present.
 public actor MultiPlatformRatingService {
     public static let shared = MultiPlatformRatingService()
 
@@ -18,24 +23,51 @@ public actor MultiPlatformRatingService {
     private var memoryCache: [String: MultiPlatformRatings] = [:]
     private var didLoadDiskCache = false
 
-    private let session: URLSession = {
-        let cfg = URLSessionConfiguration.ephemeral
-        cfg.timeoutIntervalForRequest = 4.5
-        cfg.timeoutIntervalForResource = 9.0
-        cfg.waitsForConnectivity = false
-        return URLSession(configuration: cfg)
-    }()
+    let session: URLSession
+    private let imdbRatingsStore: IMDbOfficialRatingsStore
+    private let traktClientIdProvider: @Sendable () -> String?
+    private let tmdbAPIKeyProvider: @Sendable () -> String
+    private let customCacheFileURL: URL?
+
+    public init(
+        session: URLSession? = nil,
+        imdbRatingsStore: IMDbOfficialRatingsStore = .shared,
+        traktClientIdProvider: @escaping @Sendable () -> String? = {
+            let id = TraktCredentialStore.shared.load().clientId.trimmingCharacters(in: .whitespacesAndNewlines)
+            return id.isEmpty ? nil : id
+        },
+        tmdbAPIKeyProvider: @escaping @Sendable () -> String = { TMDBPublicConfig.apiKey },
+        cacheFileURL: URL? = nil
+    ) {
+        if let session {
+            self.session = session
+        } else {
+            let cfg = URLSessionConfiguration.ephemeral
+            cfg.timeoutIntervalForRequest = 4.5
+            cfg.timeoutIntervalForResource = 9.0
+            cfg.waitsForConnectivity = false
+            self.session = URLSession(configuration: cfg)
+        }
+        self.imdbRatingsStore = imdbRatingsStore
+        self.traktClientIdProvider = traktClientIdProvider
+        self.tmdbAPIKeyProvider = tmdbAPIKeyProvider
+        self.customCacheFileURL = cacheFileURL
+    }
 
     // MARK: - Cache Keys
 
     public nonisolated static func canonicalCacheKey(for item: EmbyItem, resolvedImdbId: String? = nil) -> String? {
-        if let tmdb = resolvedProviderId(in: item.providerIds, key: "tmdb") {
+        if let tmdb = resolvedProviderId(in: item.providerIds, key: "tmdb"), Int(tmdb) != nil {
             let kind = item.isSeries ? "show" : "movie"
             return "tmdb:\(kind):\(tmdb)"
         }
         if let imdb = resolvedImdbId ?? resolvedProviderId(in: item.providerIds, key: "imdb") {
             let clean = imdb.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             if clean.hasPrefix("tt") { return "imdb:\(clean)" }
+        }
+        if let douban = resolvedProviderId(in: item.providerIds, key: "douban") {
+            let clean = douban.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !clean.isEmpty { return "douban:\(clean)" }
         }
         return nil
     }
@@ -75,6 +107,12 @@ public actor MultiPlatformRatingService {
                let entry = memoryCache["imdb:\(imdb)"],
                now.timeIntervalSince(entry.fetchedAt) < Self.cacheTTL {
                 result[item.id] = entry
+                continue
+            }
+            if let douban = Self.resolvedProviderId(in: item.providerIds, key: "douban"),
+               let entry = memoryCache["douban:\(douban)"],
+               now.timeIntervalSince(entry.fetchedAt) < Self.cacheTTL {
+                result[item.id] = entry
             }
         }
         return result
@@ -96,7 +134,7 @@ public actor MultiPlatformRatingService {
     /// and returns its merged multi-platform ratings.
     public func enrichRating(
         for item: EmbyItem,
-        mdblistAPIKey: String?,
+        mdblistAPIKey: String? = nil,
         resolvedImdbId: String? = nil
     ) async -> MultiPlatformRatings? {
         let map = await enrichRatings(
@@ -108,21 +146,20 @@ public actor MultiPlatformRatingService {
         return map[item.id]
     }
 
-    /// Enriches uncached hero candidates with multi-platform ratings, exact IMDb vote counts,
-    /// awards, and production countries, returning the combined map keyed by `EmbyItem.id`.
+    /// Enriches uncached or legacy-v2 hero candidates across all zero-key sources,
+    /// returning the combined map keyed by `EmbyItem.id`.
     public func enrichRatings(
         for items: [EmbyItem],
-        mdblistAPIKey: String?,
+        mdblistAPIKey: String? = nil,
         resolvedImdbIds: [String: String] = [:],
         maxFetchCount: Int = 40
     ) async -> [String: MultiPlatformRatings] {
         loadDiskCacheIfNeeded()
         let now = Date()
         let resolvedKey = resolveAPIKey(mdblistAPIKey)
+        let tmdbAPIKey = tmdbAPIKeyProvider().trimmingCharacters(in: .whitespacesAndNewlines)
 
-        var uncachedMovies: [(item: EmbyItem, tmdbId: Int, cacheKey: String)] = []
-        var uncachedShows: [(item: EmbyItem, tmdbId: Int, cacheKey: String)] = []
-        var uncachedImdbOnly: [(item: EmbyItem, imdbId: String, cacheKey: String)] = []
+        var candidates: [EnrichmentCandidate] = []
         var seenKeys = Set<String>()
 
         func effectiveImdb(for item: EmbyItem) -> String? {
@@ -141,120 +178,258 @@ public actor MultiPlatformRatingService {
             let imdb = effectiveImdb(for: item)
             guard let key = Self.canonicalCacheKey(for: item, resolvedImdbId: imdb) else { continue }
             if let existing = memoryCache[key], now.timeIntervalSince(existing.fetchedAt) < Self.cacheTTL {
-                let needsMDBListUpgrade = resolvedKey != nil
-                    && existing.mdblistFetched != true
-                    && existing.rottenTomatoesCritics == nil
-                    && existing.rottenTomatoesAudience == nil
-                    && existing.metacritic == nil
-                    && existing.trakt == nil
-                    && existing.letterboxd == nil
-                if !needsMDBListUpgrade {
+                if !existing.needsEnrichmentUpgrade(hasMDBListKey: resolvedKey != nil) {
                     continue
                 }
             }
             guard seenKeys.insert(key).inserted else { continue }
-            if (uncachedMovies.count + uncachedShows.count + uncachedImdbOnly.count) >= maxFetchCount {
-                break
-            }
+            if candidates.count >= maxFetchCount { break }
 
-            if let tmdbStr = Self.resolvedProviderId(in: item.providerIds, key: "tmdb"),
-               let tmdbId = Int(tmdbStr) {
-                if item.isSeries {
-                    uncachedShows.append((item, tmdbId, key))
-                } else {
-                    uncachedMovies.append((item, tmdbId, key))
+            let tmdbId = Self.resolvedProviderId(in: item.providerIds, key: "tmdb").flatMap(Int.init)
+            let doubanId = Self.resolvedProviderId(in: item.providerIds, key: "douban")
+            let existing = memoryCache[key]
+            candidates.append(
+                EnrichmentCandidate(
+                    item: item,
+                    cacheKey: key,
+                    isSeries: item.isSeries,
+                    tmdbId: tmdbId,
+                    imdbId: imdb ?? existing?.imdbId?.lowercased(),
+                    wikidataId: existing?.wikidataId,
+                    doubanId: doubanId
+                )
+            )
+        }
+
+        guard !candidates.isEmpty else {
+            return cachedRatingsByItemId(for: items, resolvedImdbIds: resolvedImdbIds)
+        }
+
+        var workingByKey: [String: MultiPlatformRatings] = [:]
+        var verifiedKeys = Set<String>()
+        for c in candidates {
+            workingByKey[c.cacheKey] = memoryCache[c.cacheKey] ?? MultiPlatformRatings(
+                imdbId: c.imdbId,
+                wikidataId: c.wikidataId,
+                fetchedAt: now
+            )
+        }
+
+        // 1. Optional MDBList batch + TMDB `/find` for IMDb-only items (parallel)
+        let findTargets = candidates.filter { $0.tmdbId == nil && $0.imdbId != nil }
+        async let findResultsTask: [String: Int] = tmdbAPIKey.isEmpty || findTargets.isEmpty
+            ? [:]
+            : fetchTMDBFindIds(targets: findTargets, apiKey: tmdbAPIKey)
+
+        if let apiKey = resolvedKey {
+            let movieTmdbIds = candidates.compactMap { !$0.isSeries ? $0.tmdbId : nil }
+            let showTmdbIds = candidates.compactMap { $0.isSeries ? $0.tmdbId : nil }
+            let imdbOnlyIds = candidates.compactMap { $0.tmdbId == nil ? $0.imdbId : nil }
+            async let mTask = movieTmdbIds.isEmpty ? [:] : fetchMDBListBatch(mediaType: "movie", tmdbIds: movieTmdbIds, apiKey: apiKey)
+            async let sTask = showTmdbIds.isEmpty ? [:] : fetchMDBListBatch(mediaType: "show", tmdbIds: showTmdbIds, apiKey: apiKey)
+            async let iTask = imdbOnlyIds.isEmpty ? [:] : fetchMDBListImdbBatch(imdbIds: imdbOnlyIds, apiKey: apiKey)
+            let (mMap, sMap, iMap) = await (mTask, sTask, iTask)
+            for idx in candidates.indices {
+                let key = candidates[idx].cacheKey
+                if let tid = candidates[idx].tmdbId {
+                    let dto = candidates[idx].isSeries ? sMap[tid] : mMap[tid]
+                    if let dto {
+                        workingByKey[key] = mergeRatings(existing: workingByKey[key], incoming: dto, markMDBList: true, now: now)
+                        verifiedKeys.insert(key)
+                    }
+                } else if let iid = candidates[idx].imdbId, let dto = iMap[iid] {
+                    workingByKey[key] = mergeRatings(existing: workingByKey[key], incoming: dto, markMDBList: true, now: now)
+                    verifiedKeys.insert(key)
                 }
-            } else if let imdb {
-                uncachedImdbOnly.append((item, imdb, key))
             }
         }
+
+        let foundTmdbByKey = await findResultsTask
+        for idx in candidates.indices {
+            if candidates[idx].tmdbId == nil, let found = foundTmdbByKey[candidates[idx].cacheKey] {
+                candidates[idx].tmdbId = found
+            }
+        }
+
+        // 2. TMDB Public API (Emby public key): vote_average, vote_count, imdb_id, wikidata_id, countries
+        let tmdbTargets = candidates.filter { $0.tmdbId != nil }
+        if !tmdbAPIKey.isEmpty && !tmdbTargets.isEmpty {
+            let tmdbDetails = await fetchTMDBDetails(targets: tmdbTargets, apiKey: tmdbAPIKey)
+            for idx in candidates.indices {
+                let key = candidates[idx].cacheKey
+                guard let info = tmdbDetails[key] else { continue }
+                if candidates[idx].imdbId == nil, let discoveredImdb = info.imdbId {
+                    candidates[idx].imdbId = discoveredImdb
+                }
+                if candidates[idx].wikidataId == nil, let discoveredQid = info.wikidataId {
+                    candidates[idx].wikidataId = discoveredQid
+                }
+                var mp = workingByKey[key] ?? MultiPlatformRatings(fetchedAt: now)
+                if let score = info.voteAverage { mp.tmdb = score }
+                if let votes = info.voteCount { mp.tmdbVotes = votes }
+                if mp.imdbId == nil, let iid = info.imdbId { mp.imdbId = iid }
+                if mp.wikidataId == nil, let qid = info.wikidataId { mp.wikidataId = qid }
+                if (mp.countries?.isEmpty ?? true), let c = info.countries, !c.isEmpty { mp.countries = c }
+                mp.fetchedAt = now
+                workingByKey[key] = mp
+                verifiedKeys.insert(key)
+            }
+        }
+
+        // 3. IMDb Official Dataset + Cinemeta + Wikidata Batch API (parallel)
+        let imdbIdsToLookup = Array(Set(candidates.compactMap(\.imdbId)))
+        let cinemetaTargets: [(cacheKey: String, imdbId: String, isSeries: Bool)] = candidates.compactMap { c in
+            guard let imdb = c.imdbId else { return nil }
+            let cur = workingByKey[c.cacheKey]
+            let needsMeta = cur?.awardsSummary == nil || (cur?.countries?.isEmpty ?? true) || cur?.imdb == nil
+            return needsMeta ? (c.cacheKey, imdb, c.isSeries) : nil
+        }.prefix(min(24, maxFetchCount)).map { $0 }
+        let wikidataIds = Array(Set(candidates.compactMap(\.wikidataId)))
+
+        async let officialImdbTask = imdbIdsToLookup.isEmpty
+            ? [:]
+            : imdbRatingsStore.lookup(imdbIds: imdbIdsToLookup)
+        async let cinemetaTask = cinemetaTargets.isEmpty
+            ? [:]
+            : fetchCinemetaMetadata(targets: cinemetaTargets)
+        async let wikidataTask = wikidataIds.isEmpty
+            ? [:]
+            : fetchWikidataEntities(qids: wikidataIds)
+
+        let (officialMap, cinemetaMap, wikidataMap) = await (officialImdbTask, cinemetaTask, wikidataTask)
+
+        for idx in candidates.indices {
+            let key = candidates[idx].cacheKey
+            var mp = workingByKey[key] ?? MultiPlatformRatings(fetchedAt: now)
+            var updated = false
+
+            if let iid = candidates[idx].imdbId, let official = officialMap[iid] {
+                mp.imdb = official.rating
+                mp.imdbVotes = official.votes
+                mp.imdbId = iid
+                updated = true
+            }
+            if let meta = cinemetaMap[key] {
+                if mp.imdb == nil, let score = meta.imdb { mp.imdb = score }
+                if let awards = meta.awardsSummary, !awards.isEmpty { mp.awardsSummary = awards }
+                if (mp.countries?.isEmpty ?? true), let c = meta.countries, !c.isEmpty { mp.countries = c }
+                if mp.imdbId == nil { mp.imdbId = meta.imdbId }
+                updated = true
+            }
+            if let qid = candidates[idx].wikidataId, let wd = wikidataMap[qid] {
+                if mp.rottenTomatoesCritics == nil, let rt = wd.rtCriticsScore { mp.rottenTomatoesCritics = rt }
+                if mp.metacritic == nil, let mc = wd.metacriticScore { mp.metacritic = mc }
+                if mp.imdb == nil, let im = wd.imdbScore { mp.imdb = im }
+                if mp.letterboxd == nil, let lb = wd.letterboxdScore { mp.letterboxd = lb }
+                if mp.rogerEbert == nil, let re = wd.rogerEbertScore { mp.rogerEbert = re }
+                candidates[idx].rtSlug = wd.rtSlug
+                candidates[idx].mcSlug = wd.mcSlug
+                candidates[idx].lbSlug = wd.lbSlug
+                if candidates[idx].doubanId == nil { candidates[idx].doubanId = wd.doubanId }
+                updated = true
+            }
+
+            if updated {
+                mp.fetchedAt = now
+                workingByKey[key] = mp
+                verifiedKeys.insert(key)
+            }
+        }
+
+        // 4. Direct Verified Rating Platforms: RT (Critics + Audience), Metacritic, Letterboxd, Douban, Trakt
+        let directCap = maxFetchCount <= 1 ? 1 : min(16, maxFetchCount)
+        let rtTargets = candidates.compactMap { c -> (String, String)? in
+            guard let slug = c.rtSlug else { return nil }
+            let mp = workingByKey[c.cacheKey]
+            guard mp?.rottenTomatoesCritics == nil || mp?.rottenTomatoesAudience == nil else { return nil }
+            return (c.cacheKey, slug)
+        }.prefix(directCap).map { $0 }
+
+        let mcTargets = candidates.compactMap { c -> (String, String)? in
+            guard let slug = c.mcSlug, workingByKey[c.cacheKey]?.metacritic == nil else { return nil }
+            return (c.cacheKey, slug)
+        }.prefix(directCap).map { $0 }
+
+        let lbTargets = candidates.compactMap { c -> (String, String)? in
+            guard !c.isSeries, let slug = c.lbSlug, workingByKey[c.cacheKey]?.letterboxd == nil else { return nil }
+            return (c.cacheKey, slug)
+        }.prefix(directCap).map { $0 }
+
+        let doubanTargets = candidates.compactMap { c -> (String, String)? in
+            guard let did = c.doubanId, workingByKey[c.cacheKey]?.douban == nil else { return nil }
+            return (c.cacheKey, did)
+        }.prefix(directCap).map { $0 }
+
+        let traktClientId = traktClientIdProvider()?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let traktTargets: [(cacheKey: String, isSeries: Bool, lookupId: String)] = {
+            guard let traktClientId, !traktClientId.isEmpty else { return [] }
+            return candidates.compactMap { c in
+                guard workingByKey[c.cacheKey]?.trakt == nil else { return nil }
+                guard let lookup = c.imdbId ?? c.tmdbId.map(String.init) else { return nil }
+                return (c.cacheKey, c.isSeries, lookup)
+            }.prefix(directCap).map { $0 }
+        }()
+
+        async let rtTask = rtTargets.isEmpty ? [:] : fetchRottenTomatoesScores(targets: rtTargets)
+        async let mcTask = mcTargets.isEmpty ? [:] : fetchMetacriticScores(targets: mcTargets)
+        async let lbTask = lbTargets.isEmpty ? [:] : fetchLetterboxdScores(targets: lbTargets)
+        async let doubanTask = doubanTargets.isEmpty ? [:] : fetchDoubanScores(targets: doubanTargets)
+        async let traktTask = (traktTargets.isEmpty || traktClientId == nil)
+            ? [:]
+            : fetchTraktScores(targets: traktTargets, clientId: traktClientId!)
+
+        let (rtMap, mcMap, lbMap, doubanMap, traktMap) = await (rtTask, mcTask, lbTask, doubanTask, traktTask)
 
         var didMutate = false
+        for c in candidates {
+            let key = c.cacheKey
+            guard var mp = workingByKey[key] else { continue }
+            var hadDirectHit = false
 
-        // 1. Primary path: MDBList 8-platform batch API when API key is configured.
-        if let apiKey = resolvedKey {
-            if !uncachedMovies.isEmpty {
-                let fetched = await fetchMDBListBatch(mediaType: "movie", tmdbIds: uncachedMovies.map(\.tmdbId), apiKey: apiKey)
-                for (tmdbId, rating) in fetched {
-                    storeMergedMDBList(rating, keys: ["tmdb:movie:\(tmdbId)", rating.imdbId.map { "imdb:\($0.lowercased())" }])
-                    didMutate = true
+            if let rt = rtMap[key] {
+                if let cScore = rt.critics { mp.rottenTomatoesCritics = cScore }
+                if let aScore = rt.audience { mp.rottenTomatoesAudience = aScore }
+                hadDirectHit = true
+            }
+            if let mc = mcMap[key] {
+                mp.metacritic = mc
+                hadDirectHit = true
+            }
+            if let lb = lbMap[key] {
+                mp.letterboxd = lb
+                hadDirectHit = true
+            }
+            if let db = doubanMap[key] {
+                mp.douban = db.score
+                if (mp.countries?.isEmpty ?? true), let region = db.country, !region.isEmpty {
+                    mp.countries = [region]
                 }
+                hadDirectHit = true
             }
-            if !uncachedShows.isEmpty {
-                let fetched = await fetchMDBListBatch(mediaType: "show", tmdbIds: uncachedShows.map(\.tmdbId), apiKey: apiKey)
-                for (tmdbId, rating) in fetched {
-                    storeMergedMDBList(rating, keys: ["tmdb:show:\(tmdbId)", rating.imdbId.map { "imdb:\($0.lowercased())" }])
-                    didMutate = true
-                }
-            }
-            if !uncachedImdbOnly.isEmpty {
-                let fetched = await fetchMDBListImdbBatch(imdbIds: uncachedImdbOnly.map(\.imdbId), apiKey: apiKey)
-                for (imdbId, rating) in fetched {
-                    storeMergedMDBList(rating, keys: ["imdb:\(imdbId.lowercased())"])
-                    didMutate = true
-                }
-            }
-        }
-
-        // 2. Zero-key IMDb official vote-depth store + Cinemeta awards/country enrichment.
-        var imdbLookupIds: [String] = []
-        var imdbToCacheKeys: [String: [String]] = [:]
-        var cinemetaTargets: [(imdbId: String, isSeries: Bool, cacheKeys: [String])] = []
-
-        for item in items {
-            let bridged = effectiveImdb(for: item)
-            let primaryKey = Self.canonicalCacheKey(for: item, resolvedImdbId: bridged)
-            let existing = primaryKey.flatMap { memoryCache[$0] }
-            guard let imdb = bridged ?? existing?.imdbId?.lowercased(), imdb.hasPrefix("tt") else { continue }
-
-            var keys: [String] = []
-            if let primaryKey { keys.append(primaryKey) }
-            let imdbKey = "imdb:\(imdb)"
-            if !keys.contains(imdbKey) { keys.append(imdbKey) }
-            imdbToCacheKeys[imdb] = keys
-
-            let needsOfficialVotes = (existing?.imdbVotes ?? 0) == 0
-            if needsOfficialVotes && !imdbLookupIds.contains(imdb) {
-                imdbLookupIds.append(imdb)
+            if let tr = traktMap[key] {
+                mp.trakt = tr.percent
+                if let v = tr.votes, v > 0 { mp.traktVotes = v }
+                hadDirectHit = true
             }
 
-            let needsCinemetaMeta = existing == nil
-                || (existing?.awardsSummary == nil && existing?.countries == nil)
-            if needsCinemetaMeta && cinemetaTargets.count < min(20, maxFetchCount)
-                && !cinemetaTargets.contains(where: { $0.imdbId == imdb }) {
-                cinemetaTargets.append((imdb, item.isSeries, keys))
+            if hadDirectHit { verifiedKeys.insert(key) }
+            guard verifiedKeys.contains(key) else { continue }
+
+            mp.sourcesVersion = MultiPlatformRatings.currentSourcesVersion
+            mp.fetchedAt = now
+
+            var allKeys: [String] = [key]
+            if let tid = c.tmdbId {
+                let kind = c.isSeries ? "show" : "movie"
+                allKeys.append("tmdb:\(kind):\(tid)")
             }
-        }
-
-        let imdbLookupSnapshot = imdbLookupIds
-        let cinemetaSnapshot = cinemetaTargets
-        async let officialTask = IMDbOfficialRatingsStore.shared.lookup(imdbIds: imdbLookupSnapshot)
-        async let cinemetaTask = cinemetaSnapshot.isEmpty
-            ? []
-            : fetchCinemetaMetadata(targets: cinemetaSnapshot)
-
-        let officialMap = await officialTask
-        let cinemetaList = await cinemetaTask
-
-        for (imdbId, entry) in officialMap {
-            let keys = imdbToCacheKeys[imdbId] ?? ["imdb:\(imdbId)"]
-            var merged = keys.compactMap { memoryCache[$0] }.first ?? MultiPlatformRatings(imdbId: imdbId, fetchedAt: now)
-            merged.imdb = entry.rating
-            merged.imdbVotes = entry.votes
-            merged.imdbId = imdbId
-            merged.fetchedAt = now
-            store(merged, keys: keys.map(Optional.some))
-            didMutate = true
-        }
-
-        for (keys, meta) in cinemetaList {
-            var merged = keys.compactMap { memoryCache[$0] }.first ?? MultiPlatformRatings(imdbId: meta.imdbId, fetchedAt: now)
-            if merged.imdb == nil, let score = meta.imdb { merged.imdb = score }
-            if let awards = meta.awardsSummary, !awards.isEmpty { merged.awardsSummary = awards }
-            if let countries = meta.countries, !countries.isEmpty { merged.countries = countries }
-            if merged.imdbId == nil { merged.imdbId = meta.imdbId }
-            merged.fetchedAt = now
-            store(merged, keys: keys.map(Optional.some))
+            if let iid = c.imdbId ?? mp.imdbId?.lowercased(), iid.hasPrefix("tt") {
+                allKeys.append("imdb:\(iid)")
+            }
+            if let did = c.doubanId, !did.isEmpty {
+                allKeys.append("douban:\(did)")
+            }
+            store(mp, keys: allKeys.map(Optional.some))
             didMutate = true
         }
 
@@ -265,149 +440,42 @@ public actor MultiPlatformRatingService {
         return cachedRatingsByItemId(for: items, resolvedImdbIds: resolvedImdbIds)
     }
 
-    // MARK: - MDBList Batch Client
-
-    private func fetchMDBListBatch(mediaType: String, tmdbIds: [Int], apiKey: String) async -> [Int: MultiPlatformRatings] {
-        guard !tmdbIds.isEmpty,
-              let encodedKey = apiKey.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
-              let url = URL(string: "https://api.mdblist.com/tmdb/\(mediaType)/?apikey=\(encodedKey)") else {
-            return [:]
-        }
-
-        var req = URLRequest(url: url)
-        req.httpMethod = "POST"
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.httpBody = try? JSONSerialization.data(withJSONObject: ["ids": tmdbIds])
-
-        guard let (data, resp) = try? await session.data(for: req),
-              let http = resp as? HTTPURLResponse,
-              (200...299).contains(http.statusCode),
-              let entries = try? JSONDecoder().decode([MDBListEntryDTO].self, from: data) else {
-            return [:]
-        }
-
-        var map: [Int: MultiPlatformRatings] = [:]
-        for entry in entries {
-            guard let tid = entry.tmdbid ?? entry.ids?.tmdb else { continue }
-            map[tid] = entry.toMultiPlatformRatings()
-        }
-        return map
-    }
-
-    private func fetchMDBListImdbBatch(imdbIds: [String], apiKey: String) async -> [String: MultiPlatformRatings] {
-        guard !imdbIds.isEmpty,
-              let encodedKey = apiKey.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
-              let url = URL(string: "https://api.mdblist.com/imdb/?apikey=\(encodedKey)") else {
-            return [:]
-        }
-
-        var req = URLRequest(url: url)
-        req.httpMethod = "POST"
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.httpBody = try? JSONSerialization.data(withJSONObject: ["ids": imdbIds])
-
-        guard let (data, resp) = try? await session.data(for: req),
-              let http = resp as? HTTPURLResponse,
-              (200...299).contains(http.statusCode),
-              let entries = try? JSONDecoder().decode([MDBListEntryDTO].self, from: data) else {
-            return [:]
-        }
-
-        var map: [String: MultiPlatformRatings] = [:]
-        for entry in entries {
-            guard let iid = entry.imdbid ?? entry.ids?.imdb, !iid.isEmpty else { continue }
-            map[iid.lowercased()] = entry.toMultiPlatformRatings()
-        }
-        return map
-    }
-
-    // MARK: - Zero-Key Cinemeta Metadata (IMDb Rating + Major Awards + Production Country)
-
-    private func fetchCinemetaMetadata(
-        targets: [(imdbId: String, isSeries: Bool, cacheKeys: [String])]
-    ) async -> [([String], MultiPlatformRatings)] {
-        await withTaskGroup(of: ([String], MultiPlatformRatings)?.self) { group in
-            let maxConcurrent = 6
-            var nextIdx = 0
-            var results: [([String], MultiPlatformRatings)] = []
-
-            func enqueue(_ target: (imdbId: String, isSeries: Bool, cacheKeys: [String])) {
-                let sess = self.session
-                group.addTask {
-                    let kind = target.isSeries ? "series" : "movie"
-                    guard let url = URL(string: "https://v3-cinemeta.strem.io/meta/\(kind)/\(target.imdbId).json") else {
-                        return nil
-                    }
-                    var req = URLRequest(url: url)
-                    req.setValue("application/json", forHTTPHeaderField: "Accept")
-                    guard let (data, resp) = try? await sess.data(for: req),
-                          let http = resp as? HTTPURLResponse,
-                          (200...299).contains(http.statusCode),
-                          let parsed = try? JSONDecoder().decode(CinemetaMetaResponseDTO.self, from: data),
-                          let meta = parsed.meta else {
-                        return nil
-                    }
-                    let imdbScore = meta.imdbRating.flatMap(Double.init).flatMap { ($0 > 0 && $0 <= 10.0) ? $0 : nil }
-                    let awards = meta.awards?.trimmingCharacters(in: .whitespacesAndNewlines)
-                    let countries: [String]? = meta.country.map { raw in
-                        raw.split(separator: ",")
-                            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                            .filter { !$0.isEmpty }
-                    }
-                    guard imdbScore != nil || !(awards ?? "").isEmpty || !(countries ?? []).isEmpty else {
-                        return nil
-                    }
-                    let mp = MultiPlatformRatings(
-                        imdb: imdbScore,
-                        imdbId: target.imdbId,
-                        awardsSummary: (awards?.isEmpty == false) ? awards : nil,
-                        countries: (countries?.isEmpty == false) ? countries : nil,
-                        fetchedAt: Date()
-                    )
-                    return (target.cacheKeys, mp)
-                }
-            }
-
-            while nextIdx < min(maxConcurrent, targets.count) {
-                enqueue(targets[nextIdx])
-                nextIdx += 1
-            }
-
-            for await outcome in group {
-                if let outcome {
-                    results.append(outcome)
-                }
-                if nextIdx < targets.count {
-                    enqueue(targets[nextIdx])
-                    nextIdx += 1
-                }
-            }
-            return results
-        }
-    }
-
     // MARK: - Helpers & Disk Persistence
 
-    private func store(_ rating: MultiPlatformRatings, keys: [String?]) {
+    func store(_ rating: MultiPlatformRatings, keys: [String?]) {
         for case let key? in keys where !key.isEmpty {
             memoryCache[key] = rating
         }
     }
 
-    private func storeMergedMDBList(_ incoming: MultiPlatformRatings, keys: [String?]) {
-        let existing = keys.compactMap { $0 }.compactMap { memoryCache[$0] }.first
+    private func mergeRatings(
+        existing: MultiPlatformRatings?,
+        incoming: MultiPlatformRatings,
+        markMDBList: Bool,
+        now: Date
+    ) -> MultiPlatformRatings {
         var merged = incoming
         if let existing {
+            if merged.tmdb == nil { merged.tmdb = existing.tmdb }
+            if (merged.tmdbVotes ?? 0) == 0 { merged.tmdbVotes = existing.tmdbVotes }
             if merged.imdb == nil { merged.imdb = existing.imdb }
             if (merged.imdbVotes ?? 0) == 0 { merged.imdbVotes = existing.imdbVotes }
+            if merged.rottenTomatoesCritics == nil { merged.rottenTomatoesCritics = existing.rottenTomatoesCritics }
+            if merged.rottenTomatoesAudience == nil { merged.rottenTomatoesAudience = existing.rottenTomatoesAudience }
+            if merged.trakt == nil { merged.trakt = existing.trakt }
+            if (merged.traktVotes ?? 0) == 0 { merged.traktVotes = existing.traktVotes }
+            if merged.metacritic == nil { merged.metacritic = existing.metacritic }
+            if merged.letterboxd == nil { merged.letterboxd = existing.letterboxd }
+            if merged.rogerEbert == nil { merged.rogerEbert = existing.rogerEbert }
+            if merged.douban == nil { merged.douban = existing.douban }
             if merged.awardsSummary == nil { merged.awardsSummary = existing.awardsSummary }
             if merged.countries == nil { merged.countries = existing.countries }
             if merged.imdbId == nil { merged.imdbId = existing.imdbId }
+            if merged.wikidataId == nil { merged.wikidataId = existing.wikidataId }
         }
-        merged.mdblistFetched = true
-        store(merged, keys: keys)
+        if markMDBList { merged.mdblistFetched = true }
+        merged.fetchedAt = now
+        return merged
     }
 
     private func resolveAPIKey(_ configured: String?) -> String? {
@@ -422,7 +490,7 @@ public actor MultiPlatformRatingService {
     }
 
     private func cacheFileURL() -> URL {
-        DonbyStoragePaths.cachesDirectoryURL.appendingPathComponent("multi_platform_ratings_v2.json")
+        customCacheFileURL ?? DonbyStoragePaths.cachesDirectoryURL.appendingPathComponent("multi_platform_ratings_v2.json")
     }
 
     private func loadDiskCacheIfNeeded() {
@@ -478,87 +546,4 @@ public actor MultiPlatformRatingService {
             try? FileManager.default.removeItem(at: cacheFileURL())
         }
     }
-}
-
-// MARK: - DTOs
-
-private struct MDBListEntryDTO: Decodable {
-    struct IDsDTO: Decodable {
-        let imdb: String?
-        let tmdb: Int?
-    }
-
-    struct RatingItemDTO: Decodable {
-        let source: String
-        let value: Double?
-        let score: Int?
-        let votes: Int?
-    }
-
-    let imdbid: String?
-    let tmdbid: Int?
-    let ids: IDsDTO?
-    let score: Int?
-    let country: String?
-    let ratings: [RatingItemDTO]?
-
-    func toMultiPlatformRatings() -> MultiPlatformRatings {
-        let parsedCountries = country.map { raw in
-            raw.split(separator: ",")
-                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                .filter { !$0.isEmpty }
-        }
-        var result = MultiPlatformRatings(
-            mdblistScore: score,
-            imdbId: imdbid ?? ids?.imdb,
-            countries: (parsedCountries?.isEmpty == false) ? parsedCountries : nil,
-            mdblistFetched: true,
-            fetchedAt: Date()
-        )
-        for r in ratings ?? [] {
-            let src = r.source.lowercased()
-            switch src {
-            case "imdb":
-                if let v = r.value, v > 0 { result.imdb = v }
-                if let votes = r.votes, votes > 0 { result.imdbVotes = votes }
-            case "tmdb":
-                if let v = r.value, v > 0 {
-                    result.tmdb = v > 10 ? (v / 10.0) : v
-                } else if let s = r.score, s > 0 {
-                    result.tmdb = Double(s) / 10.0
-                }
-                if let votes = r.votes, votes > 0 { result.tmdbVotes = votes }
-            case "tomatoes", "rottentomatoes":
-                if let v = r.value, v > 0 { result.rottenTomatoesCritics = Int(v.rounded()) }
-                else if let s = r.score, s > 0 { result.rottenTomatoesCritics = s }
-            case "tomatoesaudience", "popcorn", "rottentomatoesaudience":
-                if let v = r.value, v > 0 { result.rottenTomatoesAudience = Int(v.rounded()) }
-                else if let s = r.score, s > 0 { result.rottenTomatoesAudience = s }
-            case "trakt":
-                if let v = r.value, v > 0 { result.trakt = Int(v.rounded()) }
-                else if let s = r.score, s > 0 { result.trakt = s }
-                if let votes = r.votes, votes > 0 { result.traktVotes = votes }
-            case "metacritic":
-                if let v = r.value, v > 0 { result.metacritic = Int(v.rounded()) }
-                else if let s = r.score, s > 0 { result.metacritic = s }
-            case "letterboxd":
-                if let v = r.value, v > 0 { result.letterboxd = v }
-                else if let s = r.score, s > 0 { result.letterboxd = Double(s) / 20.0 }
-            case "rogerebert":
-                if let v = r.value, v > 0 && v <= 4.0 { result.rogerEbert = v }
-            default:
-                break
-            }
-        }
-        return result
-    }
-}
-
-private struct CinemetaMetaResponseDTO: Decodable {
-    struct MetaDTO: Decodable {
-        let imdbRating: String?
-        let awards: String?
-        let country: String?
-    }
-    let meta: MetaDTO?
 }

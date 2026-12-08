@@ -2,8 +2,8 @@ import SwiftUI
 import DonbyCore
 
 /// Multi-platform rating badges strip displayed on Home (`MainCarouselView`) and Detail (`DetailView`) hero posters.
-/// Renders crisp pure-vector platform emblems paired with tabular score typography across up to 7 sources:
-/// TMDB, IMDb, Rotten Tomatoes Critics, Rotten Tomatoes Audience, Letterboxd, Trakt, and Metacritic.
+/// Renders crisp pure-vector platform emblems paired with tabular score typography across up to 8 sources:
+/// TMDB, IMDb, Rotten Tomatoes Critics, Rotten Tomatoes Audience, Letterboxd, Trakt, Metacritic, and Douban.
 public struct HeroRatingBadgesRow: View {
     public let item: EmbyItem
     public let ratings: MultiPlatformRatings?
@@ -142,6 +142,8 @@ private struct RatingPlatformEmblemView: View {
             TraktBadgeIcon(size: height + 1)
         case .metacritic:
             MetacriticBadgeIcon(size: height + 1)
+        case .douban:
+            DoubanBadgeIcon(size: height + 1)
         }
     }
 }
@@ -512,5 +514,23 @@ private struct MetacriticBadgeIcon: View {
         }
         .frame(width: size, height: size)
         .accessibilityLabel("Metacritic")
+    }
+}
+
+// MARK: - 8. Douban Emerald Rounded Emblem
+
+private struct DoubanBadgeIcon: View {
+    let size: CGFloat
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+                .fill(Color(red: 0.03, green: 0.67, blue: 0.30))
+            Text("豆")
+                .font(.system(size: size * 0.64, weight: .black))
+                .foregroundStyle(.white)
+        }
+        .frame(width: size, height: size)
+        .accessibilityLabel("Douban")
     }
 }
