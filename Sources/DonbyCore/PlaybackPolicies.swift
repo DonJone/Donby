@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(IOKit)
+import IOKit.pwr_mgt
+#endif
 
 // MARK: - Task B.1: Per-Season Intro/Outro Skip Preference & Chapter Detection
 
@@ -220,5 +223,141 @@ public enum PlaybackDiagnosticsRedactor {
             }
         }
         return out
+    }
+}
+
+// MARK: - Display Sleep & Screen Saver Inhibition
+
+/// Opaque handle representing an active macOS display-sleep / screen-saver inhibition grant.
+public final class DisplaySleepAssertionGrant {
+    public let hasIOPMAssertion: Bool
+    public let hasProcessActivity: Bool
+    fileprivate let iopmAssertionID: UInt32?
+    fileprivate let activityToken: NSObjectProtocol?
+
+    public init(hasIOPMAssertion: Bool = false, hasProcessActivity: Bool = false) {
+        self.hasIOPMAssertion = hasIOPMAssertion
+        self.hasProcessActivity = hasProcessActivity
+        self.iopmAssertionID = nil
+        self.activityToken = nil
+    }
+
+    fileprivate init(iopmAssertionID: UInt32?, activityToken: NSObjectProtocol?) {
+        self.hasIOPMAssertion = iopmAssertionID != nil
+        self.hasProcessActivity = activityToken != nil
+        self.iopmAssertionID = iopmAssertionID
+        self.activityToken = activityToken
+    }
+}
+
+/// Abstract power-management backend so playback sleep inhibition can be unit-tested deterministically.
+public protocol DisplaySleepAssertionBackend: AnyObject {
+    func acquire(reason: String) -> DisplaySleepAssertionGrant?
+    func release(_ grant: DisplaySleepAssertionGrant)
+}
+
+/// Default macOS power-management backend combining IOKit `PreventUserIdleDisplaySleep`
+/// (blocks Screen Saver and display sleep) with `ProcessInfo` `.userInitiated` activity
+/// (blocks App Nap and idle system sleep, falling back to `.idleDisplaySleepDisabled` if IOKit fails).
+public final class SystemDisplaySleepAssertionBackend: DisplaySleepAssertionBackend {
+    public init() {}
+
+    public func acquire(reason: String) -> DisplaySleepAssertionGrant? {
+        let trimmed = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        let safeReason = String((trimmed.isEmpty ? "Donby video playback" : trimmed).prefix(120))
+
+        var acquiredIOPM: UInt32? = nil
+        #if canImport(IOKit)
+        var assertionID: IOPMAssertionID = 0
+        let status = IOPMAssertionCreateWithName(
+            kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
+            IOPMAssertionLevel(kIOPMAssertionLevelOn),
+            safeReason as CFString,
+            &assertionID
+        )
+        if status == kIOReturnSuccess {
+            acquiredIOPM = assertionID
+        }
+        #endif
+
+        let activityOptions: ProcessInfo.ActivityOptions = (acquiredIOPM != nil)
+            ? [.userInitiated]
+            : [.idleDisplaySleepDisabled, .userInitiated]
+        let token = ProcessInfo.processInfo.beginActivity(
+            options: activityOptions,
+            reason: safeReason
+        )
+        return DisplaySleepAssertionGrant(iopmAssertionID: acquiredIOPM, activityToken: token)
+    }
+
+    public func release(_ grant: DisplaySleepAssertionGrant) {
+        #if canImport(IOKit)
+        if let assertionID = grant.iopmAssertionID {
+            IOPMAssertionRelease(assertionID)
+        }
+        #endif
+        if let token = grant.activityToken {
+            ProcessInfo.processInfo.endActivity(token)
+        }
+    }
+}
+
+/// Per-session idempotent controller that prevents macOS Screen Saver and display sleep
+/// during active playback (including buffering, reconnect, and auto-next episode handoff),
+/// and releases immediately on pause, playback completion, error, close, or deallocation.
+public final class PlaybackSleepInhibitor {
+    private let lock = NSLock()
+    private let backend: DisplaySleepAssertionBackend
+    private var activeGrant: DisplaySleepAssertionGrant?
+
+    public init(backend: DisplaySleepAssertionBackend = SystemDisplaySleepAssertionBackend()) {
+        self.backend = backend
+    }
+
+    deinit {
+        release()
+    }
+
+    public var isActive: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return activeGrant != nil
+    }
+
+    /// Pure policy determining whether display sleep and screen saver should be inhibited.
+    /// Keeps the assertion held continuously across episode handoffs, opening, and reconnects
+    /// so macOS does not immediately launch the screen saver in a brief gap after long playback.
+    public static func shouldInhibitDisplaySleep(
+        isPlaying: Bool,
+        isOpeningMedia: Bool,
+        isSwitchingEpisode: Bool,
+        didHandlePlaybackEnded: Bool,
+        hasError: Bool
+    ) -> Bool {
+        if hasError { return false }
+        if isSwitchingEpisode || isOpeningMedia { return true }
+        return isPlaying && !didHandlePlaybackEnded
+    }
+
+    /// Synchronizes the system assertion to `active`. Returns `true` when the held state changed.
+    @discardableResult
+    public func setActive(_ active: Bool, reason: String = "Donby video playback") -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+
+        if active {
+            guard activeGrant == nil else { return false }
+            activeGrant = backend.acquire(reason: reason)
+            return activeGrant != nil
+        } else {
+            guard let grant = activeGrant else { return false }
+            activeGrant = nil
+            backend.release(grant)
+            return true
+        }
+    }
+
+    public func release() {
+        _ = setActive(false)
     }
 }

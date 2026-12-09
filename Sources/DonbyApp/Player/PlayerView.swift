@@ -143,6 +143,29 @@ public struct PlayerView: View {
         showControls || isOpeningMedia || openingErrorMessage != nil
     }
 
+    var shouldPreventDisplaySleep: Bool {
+        PlaybackSleepInhibitor.shouldInhibitDisplaySleep(
+            isPlaying: isPlaying,
+            isOpeningMedia: isOpeningMedia,
+            isSwitchingEpisode: episodeSwitchTask != nil,
+            didHandlePlaybackEnded: didHandlePlaybackEnded,
+            hasError: openingErrorMessage != nil
+        )
+    }
+
+    func syncDisplaySleepInhibition(forceDisable: Bool = false) {
+        let shouldInhibit = !forceDisable && shouldPreventDisplaySleep
+        if autoHideBox.sleepInhibitor.setActive(shouldInhibit, reason: "Donby video playback") {
+            DonbyLogger.shared.log(
+                shouldInhibit
+                    ? "已启用防屏保/防息屏电源断言 (PreventUserIdleDisplaySleep)"
+                    : "已释放防屏保/防息屏电源断言",
+                level: .info,
+                subsystem: "Player"
+            )
+        }
+    }
+
     private var effectiveSubtitleOcclusionHeight: CGFloat {
         guard activeDrawer == nil,
               hasRenderedFirstFrame,
@@ -386,6 +409,7 @@ public struct PlayerView: View {
             }
             PlayerWindowController.shared.setTrafficLightsVisible(shouldShowWindowChrome, animated: false)
             startNativeKernelPlayback(startSeconds: session.startPositionSeconds)
+            syncDisplaySleepInhibition()
             showControlsAndResetTimer()
 
             // Setup global window monitors for mouse activity and keyboard shortcuts
@@ -473,7 +497,11 @@ public struct PlayerView: View {
             autoHideBox.autoHideTask?.cancel()
             if let mm = mouseMonitor { NSEvent.removeMonitor(mm); mouseMonitor = nil }
             if let km = keyMonitor { NSEvent.removeMonitor(km); keyMonitor = nil }
+            syncDisplaySleepInhibition(forceDisable: true)
             stopNativeKernel()
+        }
+        .donbyOnChange(of: shouldPreventDisplaySleep) { _ in
+            syncDisplaySleepInhibition()
         }
         .donbyOnChange(of: shouldShowWindowChrome) { visible in
             PlayerWindowController.shared.setTrafficLightsVisible(visible, animated: true)
@@ -529,6 +557,7 @@ public struct PlayerView: View {
         )
         .onReceive(progressTimer) { _ in
             handleProgressTimerTick()
+            syncDisplaySleepInhibition()
         }
         .donbyOnChange(of: appState.cachePoolSizeMB) { newValue in
             if let handle = playerHandle {
