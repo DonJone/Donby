@@ -215,6 +215,7 @@ final class PlayerAutoHideBox {
     var lastObservedPosUptime: TimeInterval = 0
     var lastRecordedPosition: Double = -10
     var healthPolicy = PlaybackHealthPolicy()
+    let sleepInhibitor = PlaybackSleepInhibitor()
     var isHoveringTopBar: Bool = false
     var isHoveringBottomBar: Bool = false
     var isHoveringSideBar: Bool = false

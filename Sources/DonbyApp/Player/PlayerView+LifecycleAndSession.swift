@@ -415,6 +415,7 @@ extension PlayerView {
             } catch {
                 guard !Task.isCancelled else { return }
                 episodeSwitchTask = nil
+                syncDisplaySleepInhibition()
                 appState.showToast("切换剧集失败: \(error.localizedDescription)", icon: "exclamationmark.triangle.fill", isError: true)
             }
         }
@@ -479,6 +480,7 @@ extension PlayerView {
     func toggleFullScreen() { (autoHideBox.hostWindow ?? NSApp.keyWindow)?.toggleFullScreen(nil) }
 
     func exitPlayer() {
+        syncDisplaySleepInhibition(forceDisable: true)
         PlayerWindowController.shared.onWindowCloseRequested = nil
         autoHideBox.autoHideTask?.cancel()
         autoHideBox.lineReloadTask?.cancel()
@@ -547,6 +549,7 @@ extension PlayerView {
                 guard let handle = playerHandle else { return autoHideBox.liveCurrentTime }
                 dk_player_pause(handle)
                 isPlaying = false
+                syncDisplaySleepInhibition()
                 let exactPos = dk_player_get_position(handle)
                 autoHideBox.liveCurrentTime = exactPos
                 telemetryBox.updateCurrentTime(exactPos, force: true, syncLegacy: activeDrawer == .mediaInfo)
@@ -559,12 +562,14 @@ extension PlayerView {
                     isWaitingForSeekOrBuffer = false
                     dk_player_play(handle)
                     isPlaying = true
+                    syncDisplaySleepInhibition()
                 }
             },
             pause: {
                 if let handle = playerHandle {
                     dk_player_pause(handle)
                     isPlaying = false
+                    syncDisplaySleepInhibition()
                 }
             },
             seekAccurate: { sec in
