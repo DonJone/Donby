@@ -178,6 +178,7 @@ jobs:
               check_x86_deps
               echo "Intel x86_64 media dependencies installed successfully."
             fi
+            echo "DONBY_DEPS_PREFIX=${DEPS_PREFIX}" >> "${GITHUB_ENV}"
           else
             brew install ffmpeg libass libbluray libudfread
           fi
@@ -204,8 +205,13 @@ jobs:
         env:
           DONBY_ARCH: ${{ matrix.arch }}
           DONBY_VERSION: ${{ steps.meta.outputs.version }}
-          DONBY_DEPS_PREFIX: ${{ matrix.arch == 'x86_64' && format('{0}/donby-deps-x86_64', env.HOME) || '' }}
         run: |
+          if [ "${{ matrix.arch }}" = "x86_64" ]; then
+            export DONBY_DEPS_PREFIX="${DONBY_DEPS_PREFIX:-${HOME}/donby-deps-x86_64}"
+            test -f "${DONBY_DEPS_PREFIX}/include/libavcodec/avcodec.h"
+            test -e "${DONBY_DEPS_PREFIX}/lib/libavcodec.dylib"
+            echo "Using x86_64 media deps prefix: ${DONBY_DEPS_PREFIX}"
+          fi
           chmod +x build_app.sh build_kernel.sh scripts/package_dmg.sh
           ./scripts/package_dmg.sh
 
