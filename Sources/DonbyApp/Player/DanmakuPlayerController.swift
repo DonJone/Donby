@@ -12,6 +12,7 @@ public final class DanmakuSettingsStore: ObservableObject {
 
     private static let sourcesStorageKey = "donby.danmakuSources.v1"
     private static let styleStorageKey = "donby.danmakuStyle.v1"
+    private static let priorityStorageKey = "donby.danmakuPriority.v1"
 
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
@@ -35,6 +36,16 @@ public final class DanmakuSettingsStore: ObservableObject {
         }
     }
 
+    /// Platform priority; decode and canonicalisation are owned by DonbyCore.
+    @Published public var priority: DanmakuPrioritySettings = .default {
+        didSet {
+            guard !isLoading else { return }
+            if let data = try? encoder.encode(priority) {
+                UserDefaults.standard.set(data, forKey: Self.priorityStorageKey)
+            }
+        }
+    }
+
     private init() {
         isLoading = true
         if let data = UserDefaults.standard.data(forKey: Self.sourcesStorageKey),
@@ -44,6 +55,10 @@ public final class DanmakuSettingsStore: ObservableObject {
         if let data = UserDefaults.standard.data(forKey: Self.styleStorageKey),
            let decoded = try? decoder.decode(DanmakuStyleSettings.self, from: data) {
             self.style = decoded
+        }
+        if let data = UserDefaults.standard.data(forKey: Self.priorityStorageKey),
+           let decoded = try? decoder.decode(DanmakuPrioritySettings.self, from: data) {
+            self.priority = decoded
         }
         isLoading = false
     }
@@ -80,6 +95,18 @@ public final class DanmakuSettingsStore: ObservableObject {
         style = .default
     }
 
+    public func setPriorityMode(_ mode: DanmakuSourcePriorityMode) { priority = priority.withMode(mode) }
+
+    public func movePlatform(_ platform: DanmakuPlatform, direction: Int) {
+        priority = priority.moving(platform, direction: direction)
+    }
+
+    public func setPlatformEnabled(_ platform: DanmakuPlatform, _ enabled: Bool) {
+        priority = priority.settingEnabled(platform, enabled)
+    }
+
+    public func resetPriority() { priority = .default }
+
     public func openSettings(appState: AppState) {
         appState.preferredSettingsTabRaw = SettingsSectionTab.danmaku.rawValue
         appState.selectedTab = .settings
@@ -100,12 +127,14 @@ public final class DanmakuPlayerController: ObservableObject {
     @Published public var track: DanmakuTrack? = nil
     @Published public var matchedTitle: String = ""
     @Published public var activeSourceName: String = ""
+    @Published public var activePlatform: DanmakuPlatform? = nil
     @Published public var isLoading: Bool = false
     @Published public var statusHint: String = ""
     @Published public var timeOffsetSeconds: Double = 0.0
     @Published public var showPickerSheet: Bool = false
 
     private var lastLoadedKey: String = ""
+    private var manualBinding: (seriesKey: String, sourceId: String)?
 
     public init() {}
 
@@ -123,8 +152,9 @@ public final class DanmakuPlayerController: ObservableObject {
     ) async {
         guard isEnabled, hasRenderedFirstFrame else { return }
         let sources = availableSources(for: server)
-        let sourceFingerprint = sources.map { "\($0.id):\($0.baseURL)" }.joined(separator: ",")
-        let loadKey = "\(item.id)|\(mediaSource.id)|\(sourceFingerprint)"
+        let priority = DanmakuSettingsStore.shared.priority
+        let sourcesFingerprint = DanmakuPriorityPolicy.sourcesFingerprint(sources)
+        let loadKey = "\(item.id)|\(mediaSource.id)|\(sourcesFingerprint)|\(priority.fingerprint)"
 
         if !force, loadKey == lastLoadedKey, track != nil {
             return
@@ -151,12 +181,14 @@ public final class DanmakuPlayerController: ObservableObject {
         if let loaded = await DanmakuClient.shared.autoLoadComments(
             sources: sources,
             item: item,
-            mediaSource: mediaSource
+            mediaSource: mediaSource,
+            priority: priority
         ) {
             guard !Task.isCancelled else { return }
             lastLoadedKey = loadKey
             matchedTitle = loaded.matchedTitle
             activeSourceName = loaded.source.name
+            activePlatform = loaded.platform
             statusHint = ""
             timeOffsetSeconds = 0.0
             track = DanmakuTrack(
@@ -167,10 +199,11 @@ public final class DanmakuPlayerController: ObservableObject {
             )
         } else {
             guard !Task.isCancelled else { return }
-            lastLoadedKey = loadKey
+            // lastLoadedKey is left unchanged so a failed load is retried on the next trigger.
             track = nil
             matchedTitle = ""
             activeSourceName = ""
+            activePlatform = nil
             statusHint = "未自动匹配到弹幕，可尝试手动搜索或导入 XML"
         }
     }
@@ -188,6 +221,7 @@ public final class DanmakuPlayerController: ObservableObject {
             .joined(separator: " · ")
         matchedTitle = label
         activeSourceName = source.name
+        activePlatform = selectedEpisode.platform
         statusHint = ""
         timeOffsetSeconds = 0.0
         track = DanmakuTrack(
@@ -198,6 +232,7 @@ public final class DanmakuPlayerController: ObservableObject {
         )
         let seriesKey = DanmakuClient.seriesBindingKey(for: item)
         if !seriesKey.isEmpty, !episodes.isEmpty {
+            manualBinding = (seriesKey, source.id)
             Task {
                 await DanmakuClient.shared.rememberManualSeriesMatch(
                     seriesKey: seriesKey,
@@ -228,6 +263,7 @@ public final class DanmakuPlayerController: ObservableObject {
         let fileTitle = url.deletingPathExtension().lastPathComponent
         matchedTitle = fileTitle
         activeSourceName = "本地 XML"
+        activePlatform = nil
         statusHint = ""
         timeOffsetSeconds = 0.0
         track = DanmakuTrack(
@@ -238,6 +274,13 @@ public final class DanmakuPlayerController: ObservableObject {
         )
         appState.enableDanmaku = true
         appState.showToast("已导入 \(parsed.count) 条本地弹幕", icon: "text.bubble.fill")
+    }
+
+    /// Picker default: the playing track's source, then this series' manual binding; nil means first chip.
+    public func pickerDefaultSourceId(for item: EmbyItem) -> String? {
+        if let id = track?.sourceId { return id }
+        guard let bound = manualBinding, bound.seriesKey == DanmakuClient.seriesBindingKey(for: item) else { return nil }
+        return bound.sourceId
     }
 
     public func adjustTimeOffset(delta: Double) {

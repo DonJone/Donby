@@ -23,6 +23,8 @@ private struct DanmakuAnimeSummaryDTO: Decodable {
     let animeId: Int?
     let animeTitle: String?
     let typeDescription: String?
+    /// Optional upstream source key; decodes to nil when the server omits it.
+    let source: String?
 }
 
 private struct DanmakuBangumiResponseDTO: Decodable {
@@ -38,6 +40,23 @@ private struct DanmakuBangumiDetailDTO: Decodable {
 private struct DanmakuEpisodeDTO: Decodable {
     let episodeId: Int?
     let episodeTitle: String?
+    /// Upstream sends a string ("1"..."n"); a numeric value is accepted too.
+    let episodeNumber: Int?
+
+    private enum CodingKeys: String, CodingKey { case episodeId, episodeTitle, episodeNumber }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        episodeId = try c.decodeIfPresent(Int.self, forKey: .episodeId)
+        episodeTitle = try c.decodeIfPresent(String.self, forKey: .episodeTitle)
+        if let number = try? c.decodeIfPresent(Int.self, forKey: .episodeNumber) {
+            episodeNumber = number
+        } else if let text = try? c.decodeIfPresent(String.self, forKey: .episodeNumber) {
+            episodeNumber = Int(text.trimmingCharacters(in: .whitespaces))
+        } else {
+            episodeNumber = nil
+        }
+    }
 }
 
 private struct DanmakuCommentsResponseDTO: Decodable {
@@ -57,17 +76,21 @@ public struct DanmakuAutoLoadResult: Sendable {
     public let matchedTitle: String
     public let episodeId: Int
     public let comments: [DanmakuComment]
+    /// Episode-level platform when known (episode tag first, then anime title / source).
+    public let platform: DanmakuPlatform?
 
     public init(
         source: DanmakuSourceConfig,
         matchedTitle: String,
         episodeId: Int,
-        comments: [DanmakuComment]
+        comments: [DanmakuComment],
+        platform: DanmakuPlatform? = nil
     ) {
         self.source = source
         self.matchedTitle = matchedTitle
         self.episodeId = episodeId
         self.comments = comments
+        self.platform = platform
     }
 }
 
@@ -87,12 +110,14 @@ public struct DanmakuConnectionTestResult: Sendable {
 
 // MARK: - Session Cache & Manual Match Memory
 
-private actor DanmakuSessionCache {
+actor DanmakuSessionCache {
     static let shared = DanmakuSessionCache()
 
     struct CachedBangumi {
         let animeTitle: String
-        let episodes: [DanmakuEpisodeOption]
+        let platform: DanmakuPlatform?
+        let episodes: [DanmakuBangumiEpisode]
+        let priorityFingerprint: String
     }
 
     struct ManualSeriesBinding {
@@ -106,23 +131,20 @@ private actor DanmakuSessionCache {
     private var recentCommentKeys: [String] = []
     private var manualSeriesBindings: [String: ManualSeriesBinding] = [:]
 
-    private func bangumiKey(sourceId: String, keyword: String) -> String {
-        "\(sourceId)|\(keyword.lowercased())"
-    }
-
     private func commentKey(sourceId: String, episodeId: Int) -> String {
         "\(sourceId)|\(episodeId)"
     }
 
-    func cachedBangumi(sourceId: String, keyword: String) -> CachedBangumi? {
-        bangumiByKey[bangumiKey(sourceId: sourceId, keyword: keyword)]
+    /// A hit is only returned when it was chosen under the same priority settings.
+    func cachedBangumi(sourceId: String, keyword: String, season: Int?, priorityFingerprint: String) -> CachedBangumi? {
+        let key = DanmakuClient.bangumiCacheKey(sourceId: sourceId, keyword: keyword, season: season)
+        guard let hit = bangumiByKey[key], hit.priorityFingerprint == priorityFingerprint else { return nil }
+        return hit
     }
 
-    func storeBangumi(sourceId: String, keyword: String, animeTitle: String, episodes: [DanmakuEpisodeOption]) {
-        bangumiByKey[bangumiKey(sourceId: sourceId, keyword: keyword)] = CachedBangumi(
-            animeTitle: animeTitle,
-            episodes: episodes
-        )
+    func storeBangumi(sourceId: String, keyword: String, season: Int?, value: CachedBangumi) {
+        guard !value.episodes.isEmpty else { return }
+        bangumiByKey[DanmakuClient.bangumiCacheKey(sourceId: sourceId, keyword: keyword, season: season)] = value
     }
 
     func cachedComments(sourceId: String, episodeId: Int) -> [DanmakuComment]? {
@@ -165,12 +187,24 @@ private actor DanmakuSessionCache {
 // MARK: - Unified DandanPlay v2 Danmaku Client
 
 /// Universal DandanPlay v2 compatible danmaku API client for all servers (Emby, Jellyfin, UHDNow, local media).
+/// Auto-load orchestration lives in DanmakuAutoLoader.swift.
 public final class DanmakuClient: Sendable {
     public static let shared = DanmakuClient()
     private let session: URLSession
 
     private init() {
         self.session = DonbyNetworkSession.sharedURLSession
+    }
+
+    /// Bangumi cache key `sourceId|keyword|S<n>`; `S-` when the item has no season, so movies never
+    /// share an entry with real Season 0 specials. The keyword is lowercased exactly as before.
+    static func bangumiCacheKey(sourceId: String, keyword: String, season: Int?) -> String {
+        "\(sourceId)|\(keyword.lowercased())|S\(season.map(String.init) ?? "-")"
+    }
+
+    /// Empty comment results are never cached, so a later retry can still find comments.
+    static func shouldCacheComments(_ comments: [DanmakuComment]) -> Bool {
+        !comments.isEmpty
     }
 
     private func makeRequest(
@@ -246,7 +280,8 @@ public final class DanmakuClient: Sendable {
                 animeTitle: title,
                 episodeId: m.episodeId,
                 episodeTitle: m.episodeTitle,
-                typeDescription: m.typeDescription
+                typeDescription: m.typeDescription,
+                platform: DanmakuSourceTagExtractor.extract(title).platform
             )
         }
     }
@@ -270,7 +305,8 @@ public final class DanmakuClient: Sendable {
             return DanmakuAnimeMatch(
                 animeId: aid,
                 animeTitle: title,
-                typeDescription: a.typeDescription
+                typeDescription: a.typeDescription,
+                platform: DanmakuSourceTagExtractor.extract(title, explicitSource: a.source).platform
             )
         }
     }
@@ -279,12 +315,33 @@ public final class DanmakuClient: Sendable {
         source: DanmakuSourceConfig,
         animeId: Int
     ) async throws -> [DanmakuEpisodeOption] {
+        try await fetchBangumiDetailed(source: source, animeId: animeId).map(\.option)
+    }
+
+    /// Bangumi episodes with their server episode number. Each episode's platform comes from its own
+    /// title tag first, then the bangumi anime title, then `fallbackPlatform`.
+    func fetchBangumiDetailed(
+        source: DanmakuSourceConfig,
+        animeId: Int,
+        fallbackPlatform: DanmakuPlatform? = nil
+    ) async throws -> [DanmakuBangumiEpisode] {
         let req = try makeRequest(source: source, v2Path: "bangumi/\(animeId)", timeout: 12)
         let data = try await performData(request: req)
         let dto = try JSONDecoder().decode(DanmakuBangumiResponseDTO.self, from: data)
+        let animeTitle = dto.bangumi?.animeTitle
         return (dto.bangumi?.episodes ?? []).compactMap { ep in
             guard let eid = ep.episodeId else { return nil }
-            return DanmakuEpisodeOption(episodeId: eid, episodeTitle: ep.episodeTitle ?? "第 \(eid) 集")
+            let platform = DanmakuSourceTagExtractor.resolvePlatform(
+                episodeTitle: ep.episodeTitle,
+                animeTitle: animeTitle,
+                explicitSource: nil
+            ) ?? fallbackPlatform
+            let option = DanmakuEpisodeOption(
+                episodeId: eid,
+                episodeTitle: ep.episodeTitle ?? "第 \(eid) 集",
+                platform: platform
+            )
+            return DanmakuBangumiEpisode(option: option, number: ep.episodeNumber)
         }
     }
 
@@ -309,7 +366,9 @@ public final class DanmakuClient: Sendable {
             let dto = try JSONDecoder().decode(DanmakuCommentsResponseDTO.self, from: data)
             return Self.parseComments(dto.comments ?? [])
         }.value
-        await DanmakuSessionCache.shared.storeComments(parsed, sourceId: source.id, episodeId: commentId)
+        if Self.shouldCacheComments(parsed) {
+            await DanmakuSessionCache.shared.storeComments(parsed, sourceId: source.id, episodeId: commentId)
+        }
         return parsed
     }
 
@@ -356,142 +415,6 @@ public final class DanmakuClient: Sendable {
         await DanmakuSessionCache.shared.clearAll()
     }
 
-    /// Auto-matches a movie or episode across an ordered list of enabled danmaku sources with automatic fallback.
-    public func autoLoadComments(
-        sources: [DanmakuSourceConfig],
-        item: EmbyItem,
-        mediaSource: MediaSourceInfo?
-    ) async -> DanmakuAutoLoadResult? {
-        let enabledSources = sources.filter { $0.isEnabled && $0.normalizedBaseURL != nil }
-        guard !enabledSources.isEmpty else { return nil }
-
-        let seriesKey = Self.seriesBindingKey(for: item)
-
-        // 0. Check manual series binding first so switching episodes preserves the user's chosen anime
-        if item.isEpisode,
-           !seriesKey.isEmpty,
-           let binding = await DanmakuSessionCache.shared.manualBinding(for: seriesKey),
-           let source = enabledSources.first(where: { $0.id == binding.sourceId }) {
-            let chosen = Self.pickEpisode(from: binding.episodes, for: item)
-            if let comments = try? await fetchComments(source: source, commentId: chosen.episodeId), !comments.isEmpty {
-                return DanmakuAutoLoadResult(
-                    source: source,
-                    matchedTitle: "\(binding.animeTitle) · \(chosen.episodeTitle)",
-                    episodeId: chosen.episodeId,
-                    comments: comments
-                )
-            }
-        }
-
-        for source in enabledSources {
-            if Task.isCancelled { return nil }
-            if let result = try? await autoLoadFromSingleSource(source: source, item: item, mediaSource: mediaSource),
-               !result.comments.isEmpty {
-                return result
-            }
-        }
-        return nil
-    }
-
-    private func autoLoadFromSingleSource(
-        source: DanmakuSourceConfig,
-        item: EmbyItem,
-        mediaSource: MediaSourceInfo?
-    ) async throws -> DanmakuAutoLoadResult? {
-        let keyword = (item.isEpisode ? (item.seriesName ?? item.name) : item.name)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-
-        // 1. Fast path: hit in-memory series bangumi episode map (0ms lookup when switching episodes)
-        if !keyword.isEmpty,
-           let cached = await DanmakuSessionCache.shared.cachedBangumi(sourceId: source.id, keyword: keyword),
-           !cached.episodes.isEmpty {
-            let chosen = Self.pickEpisode(from: cached.episodes, for: item)
-            let comments = try await fetchComments(source: source, commentId: chosen.episodeId)
-            return DanmakuAutoLoadResult(
-                source: source,
-                matchedTitle: "\(cached.animeTitle) · \(chosen.episodeTitle)",
-                episodeId: chosen.episodeId,
-                comments: comments
-            )
-        }
-
-        // 2. For series episodes with a clean series title & episode index, go straight to keyword search + bangumi
-        if item.isEpisode, !keyword.isEmpty {
-            if let searchResults = try? await searchAnime(source: source, keyword: keyword),
-               let firstAnime = Self.pickBestAnime(from: searchResults, for: item),
-               let episodes = try? await fetchBangumiEpisodes(source: source, animeId: firstAnime.animeId),
-               !episodes.isEmpty {
-                await DanmakuSessionCache.shared.storeBangumi(
-                    sourceId: source.id,
-                    keyword: keyword,
-                    animeTitle: firstAnime.animeTitle,
-                    episodes: episodes
-                )
-                let chosen = Self.pickEpisode(from: episodes, for: item)
-                let comments = try await fetchComments(source: source, commentId: chosen.episodeId)
-                return DanmakuAutoLoadResult(
-                    source: source,
-                    matchedTitle: "\(firstAnime.animeTitle) · \(chosen.episodeTitle)",
-                    episodeId: chosen.episodeId,
-                    comments: comments
-                )
-            }
-        }
-
-        // 3. Fallback: fileName match -> keyword search
-        let queryName: String = {
-            if item.isEpisode, let series = item.seriesName, !series.isEmpty {
-                let epStr = item.episodeCodeString ?? (item.indexNumber.map { "E\($0)" } ?? "")
-                return "\(series) \(epStr)".trimmingCharacters(in: .whitespaces)
-            }
-            if let srcName = mediaSource?.name, !srcName.isEmpty, srcName.count >= 4 {
-                return "\(item.name) \(srcName)"
-            }
-            return item.name
-        }()
-
-        let matches = (try? await match(
-            source: source,
-            fileName: queryName,
-            fileSize: mediaSource?.size ?? 0,
-            videoDurationSeconds: Int(item.durationSeconds)
-        )) ?? []
-
-        if let best = matches.first, let epId = best.episodeId {
-            let comments = try await fetchComments(source: source, commentId: epId)
-            let label = [best.animeTitle, best.episodeTitle]
-                .compactMap { $0 }
-                .filter { !$0.isEmpty }
-                .joined(separator: " · ")
-            return DanmakuAutoLoadResult(
-                source: source,
-                matchedTitle: label.isEmpty ? item.name : label,
-                episodeId: epId,
-                comments: comments
-            )
-        }
-
-        guard !keyword.isEmpty else { return nil }
-        let searchResults = try await searchAnime(source: source, keyword: keyword)
-        guard let firstAnime = Self.pickBestAnime(from: searchResults, for: item) else { return nil }
-        let episodes = try await fetchBangumiEpisodes(source: source, animeId: firstAnime.animeId)
-        guard !episodes.isEmpty else { return nil }
-        await DanmakuSessionCache.shared.storeBangumi(
-            sourceId: source.id,
-            keyword: keyword,
-            animeTitle: firstAnime.animeTitle,
-            episodes: episodes
-        )
-        let chosen = Self.pickEpisode(from: episodes, for: item)
-        let comments = try await fetchComments(source: source, commentId: chosen.episodeId)
-        return DanmakuAutoLoadResult(
-            source: source,
-            matchedTitle: "\(firstAnime.animeTitle) · \(chosen.episodeTitle)",
-            episodeId: chosen.episodeId,
-            comments: comments
-        )
-    }
-
     public static func seriesBindingKey(for item: EmbyItem) -> String {
         if let sid = item.seriesId, !sid.isEmpty {
             let season = item.parentIndexNumber.map { "S\($0)" } ?? ""
@@ -502,28 +425,6 @@ public final class DanmakuClient: Sendable {
             return "\(item.serverId ?? "")|\(sName.lowercased())|\(season)"
         }
         return ""
-    }
-
-    private static func pickBestAnime(from results: [DanmakuAnimeMatch], for item: EmbyItem) -> DanmakuAnimeMatch? {
-        guard !results.isEmpty else { return nil }
-        if item.isEpisode, let season = item.parentIndexNumber, season > 1 {
-            let seasonHints = ["第\(season)季", "第 \(season) 季", "Season \(season)", "S\(season)", " \(season)"]
-            if let seasonMatch = results.first(where: { match in
-                seasonHints.contains(where: { match.animeTitle.localizedCaseInsensitiveContains($0) })
-            }) {
-                return seasonMatch
-            }
-        }
-        return results.first
-    }
-
-    private static func pickEpisode(from episodes: [DanmakuEpisodeOption], for item: EmbyItem) -> DanmakuEpisodeOption {
-        if item.isEpisode, let epNum = item.indexNumber, epNum >= 1 {
-            if epNum <= episodes.count {
-                return episodes[epNum - 1]
-            }
-        }
-        return episodes[0]
     }
 
     private static func parseComments(_ raw: [DanmakuRawCommentDTO]) -> [DanmakuComment] {

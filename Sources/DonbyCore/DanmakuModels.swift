@@ -38,19 +38,22 @@ public struct DanmakuAnimeMatch: Identifiable, Equatable, Sendable {
     public let episodeId: Int?
     public let episodeTitle: String?
     public let typeDescription: String?
+    public let platform: DanmakuPlatform?
 
     public init(
         animeId: Int,
         animeTitle: String,
         episodeId: Int? = nil,
         episodeTitle: String? = nil,
-        typeDescription: String? = nil
+        typeDescription: String? = nil,
+        platform: DanmakuPlatform? = nil
     ) {
         self.animeId = animeId
         self.animeTitle = animeTitle
         self.episodeId = episodeId
         self.episodeTitle = episodeTitle
         self.typeDescription = typeDescription
+        self.platform = platform
     }
 }
 
@@ -58,10 +61,12 @@ public struct DanmakuEpisodeOption: Identifiable, Equatable, Sendable {
     public var id: Int { episodeId }
     public let episodeId: Int
     public let episodeTitle: String
+    public let platform: DanmakuPlatform?
 
-    public init(episodeId: Int, episodeTitle: String) {
+    public init(episodeId: Int, episodeTitle: String, platform: DanmakuPlatform? = nil) {
         self.episodeId = episodeId
         self.episodeTitle = episodeTitle
+        self.platform = platform
     }
 }
 
@@ -526,7 +531,9 @@ public final class DonbyDanmakuSourceRegistry: @unchecked Sendable {
         lock.lock()
         let snapshot = Array(providers.values)
         lock.unlock()
-        return snapshot.compactMap { $0.builtInDanmakuSource(for: server) }
+        return snapshot
+            .sorted { $0.providerId < $1.providerId }
+            .compactMap { $0.builtInDanmakuSource(for: server) }
     }
 
     /// Resolves effective ordered danmaku sources for a playback server:

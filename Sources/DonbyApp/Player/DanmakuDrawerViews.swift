@@ -53,7 +53,7 @@ public struct DanmakuPlayerDrawerView: View {
                             .foregroundStyle(.white.opacity(0.90))
                             .lineLimit(2)
                         if !controller.activeSourceName.isEmpty {
-                            Text("来源：\(controller.activeSourceName)")
+                            Text(Self.sourceLabel(controller.activeSourceName, controller.activePlatform))
                                 .font(.system(size: 10.5))
                                 .foregroundStyle(.white.opacity(0.56))
                         }
@@ -297,12 +297,13 @@ public struct DanmakuPickerSheet: View {
     public init(
         sources: [DanmakuSourceConfig],
         initialKeyword: String,
+        initialSourceId: String? = nil,
         onSelectEpisode: @escaping (DanmakuSourceConfig, String, [DanmakuEpisodeOption], DanmakuEpisodeOption, [DanmakuComment]) -> Void
     ) {
         self.sources = sources
         self.initialKeyword = initialKeyword
         self.onSelectEpisode = onSelectEpisode
-        self._selectedSourceId = State(initialValue: sources.first?.id ?? "")
+        self._selectedSourceId = State(initialValue: sources.first(where: { $0.id == initialSourceId })?.id ?? sources.first?.id ?? "")
         self._keyword = State(initialValue: initialKeyword)
     }
 
@@ -514,5 +515,13 @@ public struct DanmakuPickerSheet: View {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+}
+
+extension DanmakuPlayerDrawerView {
+    /// Source name plus the episode-level platform when it is a named one (not .other or unknown).
+    static func sourceLabel(_ sourceName: String, _ platform: DanmakuPlatform?) -> String {
+        guard let platform, platform != .other else { return "来源：\(sourceName)" }
+        return "来源：\(sourceName) · \(platform.displayName)"
     }
 }

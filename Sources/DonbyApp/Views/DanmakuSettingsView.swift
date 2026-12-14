@@ -17,7 +17,7 @@ public struct DanmakuSettingsView: View {
     public init() {}
 
     private var subtleFill: Color {
-        appState.isLightMode ? Color.black.opacity(0.05) : Color.white.opacity(0.06)
+        DanmakuSettingsChrome.subtleFill(isLight: appState.isLightMode)
     }
 
     private var detectedBuiltInSources: [(serverName: String, source: DanmakuSourceConfig)] {
@@ -40,6 +40,7 @@ public struct DanmakuSettingsView: View {
 
             generalToggleCard
             apiSourcesCard
+            DanmakuPrioritySettingsCard()
             styleCard
         }
         .sheet(isPresented: $isCreatingSource) {
@@ -103,7 +104,7 @@ public struct DanmakuSettingsView: View {
                     Text("弹幕源")
                         .font(.system(size: 13.5, weight: .bold))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                    Text("支持弹弹play v2 接口，按顺序自动匹配")
+                    Text("弹幕源接口按列表顺序请求")
                         .font(.system(size: 11.5))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 }
@@ -285,18 +286,7 @@ public struct DanmakuSettingsView: View {
         disabled: Bool = false,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
-                .frame(width: 26, height: 26)
-                .background(Circle().fill(subtleFill))
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .disabled(disabled)
-        .opacity(disabled ? 0.35 : 1)
-        .help(help)
+        DanmakuIconActionButton(symbol, help: help, disabled: disabled, action: action)
     }
 
     private func scopeLabel(for scope: DanmakuSourceScope) -> String {
@@ -471,17 +461,7 @@ public struct DanmakuSettingsView: View {
     }
 
     private func cardContainer<Content: View>(spacing: CGFloat = 12, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: spacing) {
-            content()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(18)
-        .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(DonbyGlassPalette.separator(isLight: appState.isLightMode), lineWidth: 0.6)
-        )
+        DanmakuSettingsCardContainer(spacing: spacing, content: content)
     }
 }
 
