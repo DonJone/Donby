@@ -262,6 +262,9 @@ pub struct DKPlayer {
     pub(crate) initial_open_seek_pending: AtomicBool,
     pub(crate) latest_seek_seq: AtomicU64,
     pub(crate) executing_seek_seq: AtomicU64,
+    /// One-shot: set when a real seek executes, cleared on the next successful AudioQueueStart
+    /// or rebuffer. Gates the shortened post-seek audio preroll.
+    pub(crate) seek_preroll_window: AtomicBool,
     pub(crate) seek_executing: AtomicBool,
     pub(crate) seek_target_bits: AtomicU64,
     pub(crate) seek_accurate: AtomicBool,
@@ -372,6 +375,7 @@ impl DKPlayer {
             initial_open_seek_pending: AtomicBool::new(false),
             latest_seek_seq: AtomicU64::new(0),
             executing_seek_seq: AtomicU64::new(0),
+            seek_preroll_window: AtomicBool::new(false),
             seek_executing: AtomicBool::new(false),
             seek_target_bits: AtomicU64::new(0.0f64.to_bits()),
             seek_accurate: AtomicBool::new(false),

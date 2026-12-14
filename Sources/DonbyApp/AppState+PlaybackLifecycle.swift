@@ -2,6 +2,7 @@ import Foundation
 import AppKit
 import DonbyCore
 import DonbyNetwork
+import DonbyMetalRenderer
 
 extension AppState {
     public func cancelPendingPlaybackStart() {
@@ -78,6 +79,8 @@ extension AppState {
 
         playbackStartGeneration &+= 1
         let currentStartGen = playbackStartGeneration
+        // Cached/idempotent: guarantees deep-link opens never compile shaders on the CVDisplayLink thread.
+        Task.detached(priority: .userInitiated) { DKMetalLayerView.prewarmPipelines() }
         pendingPlaybackKey = startKey
         pendingPlaybackTimestamp = nowUptime
         if !server.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -243,7 +246,7 @@ extension AppState {
                 } else if let s = sName, !s.isEmpty {
                     cachedSeriesNames[targetItem.id] = s
                     if let sid = targetItem.seriesId { cachedSeriesNames[sid] = s }
-                    saveCachedSeriesNamesToDisk()
+                    Task { @MainActor [weak self] in self?.saveCachedSeriesNamesToDisk() }
                 }
                 let meta = formattedWatchRecordMetadata(for: targetItem, resolvedSeriesName: sName)
                 recTitle = meta.title
@@ -254,20 +257,6 @@ extension AppState {
                 recSubtitle = meta.subtitle
             }
 
-            recordWatch(
-                title: recTitle,
-                subtitle: recSubtitle,
-                posterKey: nil,
-                posterURL: remotePoster,
-                position: startSec,
-                duration: targetItem.durationSeconds > 0 ? targetItem.durationSeconds : 7200,
-                sourceType: "Emby",
-                embyItemId: targetItem.id,
-                resolutionTag: targetItem.resolutionBadge ?? "4K UHD",
-                mediaType: targetItem.type,
-                seriesId: targetItem.seriesId,
-                serverId: server.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : server.id
-            )
             DonbyLogger.shared.log("媒体流解析成功: \(PlaybackDiagnosticsRedactor.redact(resource.streamURL.absoluteString)) [\(resource.diagnosticSummary)]", level: .info, subsystem: "Playback")
             lastCompletedPlaybackKey = startKey
             lastCompletedPlaybackTimestamp = ProcessInfo.processInfo.systemUptime
@@ -281,6 +270,23 @@ extension AppState {
                 selectedSubtitleIndex: subtitleStreamIndex,
                 subtitleExplicitlyOff: subtitleExplicitlyOff
             )
+            // Non-critical watch-history write deferred until after activePlayback is published.
+            Task { @MainActor [weak self] in
+                self?.recordWatch(
+                    title: recTitle,
+                    subtitle: recSubtitle,
+                    posterKey: nil,
+                    posterURL: remotePoster,
+                    position: startSec,
+                    duration: targetItem.durationSeconds > 0 ? targetItem.durationSeconds : 7200,
+                    sourceType: "Emby",
+                    embyItemId: targetItem.id,
+                    resolutionTag: targetItem.resolutionBadge ?? "4K UHD",
+                    mediaType: targetItem.type,
+                    seriesId: targetItem.seriesId,
+                    serverId: server.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : server.id
+                )
+            }
         } catch {
             guard currentStartGen == playbackStartGeneration else { return }
             DonbyLogger.shared.log("获取播放流失败: \(error.localizedDescription)", level: .error, subsystem: "Playback")
@@ -358,17 +364,7 @@ extension AppState {
             $0.id == targetRecId || $0.streamURLString == targetStreamKey
         }
         let preservedDuration = (existingRecord?.durationSeconds ?? 0) > 0 ? existingRecord!.durationSeconds : 3600
-        addRecentMedia(name: resolvedTitle, urlString: targetStreamKey, isLocal: isLocal)
-        recordWatch(
-            title: resolvedTitle,
-            subtitle: resolvedSubtitle,
-            posterKey: existingRecord?.posterKey,
-            position: startSeconds,
-            duration: preservedDuration,
-            sourceType: isLocal ? "本地文件" : "网络直链",
-            streamURLString: targetStreamKey,
-            resolutionTag: isLocal ? "本地 4K" : "在线原画"
-        )
+        let preservedPosterKey = existingRecord?.posterKey
         self.activePlayback = ActivePlaybackSession(
             server: server,
             item: dummyItem,
@@ -378,6 +374,20 @@ extension AppState {
             selectedAudioIndex: nil,
             selectedSubtitleIndex: nil
         )
+        // Non-critical recents/watch-history writes deferred until after activePlayback is published.
+        Task { @MainActor [weak self] in
+            self?.addRecentMedia(name: resolvedTitle, urlString: targetStreamKey, isLocal: isLocal)
+            self?.recordWatch(
+                title: resolvedTitle,
+                subtitle: resolvedSubtitle,
+                posterKey: preservedPosterKey,
+                position: startSeconds,
+                duration: preservedDuration,
+                sourceType: isLocal ? "本地文件" : "网络直链",
+                streamURLString: targetStreamKey,
+                resolutionTag: isLocal ? "本地 4K" : "在线原画"
+            )
+        }
     }
 
     public func copyStreamDirectURL(
@@ -455,21 +465,6 @@ extension AppState {
         let meta = formattedWatchRecordMetadata(for: targetItem, resolvedSeriesName: resolvedSeriesName)
         let posterURL = targetItem.uhdPosterURL ?? EmbyClient.shared.imageURL(server: server, item: targetItem, kind: .primary, maxWidth: 320)?.absoluteString
 
-        recordWatch(
-            title: meta.title,
-            subtitle: meta.subtitle,
-            posterKey: nil,
-            posterURL: posterURL,
-            position: startSec,
-            duration: targetItem.durationSeconds > 0 ? targetItem.durationSeconds : 7200,
-            sourceType: "Emby",
-            embyItemId: targetItem.id,
-            resolutionTag: targetItem.resolutionBadge ?? "4K UHD",
-            mediaType: targetItem.type,
-            seriesId: targetItem.seriesId,
-            serverId: server.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : server.id
-        )
-
         lastCompletedPlaybackKey = startKey
         lastCompletedPlaybackTimestamp = nowUptime
         self.activePlayback = ActivePlaybackSession(
@@ -481,6 +476,23 @@ extension AppState {
             selectedAudioIndex: nil,
             selectedSubtitleIndex: nil
         )
+        // Non-critical watch-history write deferred until after activePlayback is published.
+        Task { @MainActor [weak self] in
+            self?.recordWatch(
+                title: meta.title,
+                subtitle: meta.subtitle,
+                posterKey: nil,
+                posterURL: posterURL,
+                position: startSec,
+                duration: targetItem.durationSeconds > 0 ? targetItem.durationSeconds : 7200,
+                sourceType: "Emby",
+                embyItemId: targetItem.id,
+                resolutionTag: targetItem.resolutionBadge ?? "4K UHD",
+                mediaType: targetItem.type,
+                seriesId: targetItem.seriesId,
+                serverId: server.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : server.id
+            )
+        }
     }
 
     public func playOfflineDownload(_ entry: DownloadEntry, fromBeginning: Bool = false) {

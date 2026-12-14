@@ -117,7 +117,7 @@ struct NetworkPlaybackAndDownloadTests {
         let hasTailInFlight = handleFast.directInFlightStarts[tailStartExpected] != nil
         let hasHeadRunwayInFlight = handleFast.inFlightChunks.contains(2)
         let estChunk = Int((eightGiB / 2) / Int64(storeFast.currentMeta().chunkSize))
-        let hasResumeAnchorInFlight = handleFast.inFlightChunks.contains(estChunk - 2)
+        let hasResumeAnchorInFlight = handleFast.inFlightChunks.contains(estChunk - 1)
         handleFast.condition.unlock()
 
         #expect(triggeredHeadRunway)

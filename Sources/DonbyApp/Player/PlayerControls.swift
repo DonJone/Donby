@@ -483,9 +483,8 @@ struct PlayerTimelineScrubberView: View {
                         scrubTime = target
                         isScrubbing = false
                         onScrubbingChanged(false)
-                        if !isHovered {
-                            previewEngine.clearHoverPreview()
-                        }
+                        // Cancel in-flight preview Range fetches so they never compete with the seek target for H2 lanes.
+                        previewEngine.clearHoverPreview()
                         onCommitSeek(target)
                     }
             )

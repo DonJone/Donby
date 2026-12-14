@@ -18,16 +18,9 @@ extension TurboStreamByteHandle {
         condition.lock()
         let now = ProcessInfo.processInfo.systemUptime
         let currentChunk = Int(max(0, cursorOffset) / Int64(store.currentMeta().chunkSize))
-        let nearbyStream = activeAttempts.values.first {
-            $0.covers(chunkIndex, offsetInChunk: offsetInChunk) && (chunkIndex - $0.currentChunkIndex <= 3)
-        }
+        let nearbyStream = arrivingCoveringStreamLocked(targetChunk: chunkIndex, offsetInChunk: offsetInChunk, now: now)
         if nearbyStream == nil && !isAborted && !isClosed && (failedCount[chunkIndex] ?? 0) < maxFailureRetriesLocked(for: chunkIndex) && canSpawnUrgentWith429CheckLocked(now: now) {
-            if prepareUrgentSlotLocked(targetChunk: chunkIndex, currentChunk: currentChunk, cap: dynamicConcurrencyCap, tasksToCancel: &evictedTasks) {
-                let desiredSkip = computeInitialByteSkipLocked(chunkIndex: chunkIndex, offsetInChunk: offsetInChunk)
-                inFlightChunks.insert(chunkIndex)
-                chunkStartTime[chunkIndex] = now
-                spawnChunkFetchLocked(index: chunkIndex, isUrgent: true, isRescue: false, initialByteSkip: desiredSkip)
-            }
+            _ = spawnUrgentExactOffsetLocked(targetChunk: chunkIndex, offsetInChunk: offsetInChunk, currentChunk: currentChunk, now: now, tasksToCancel: &evictedTasks)
         } else if let nearbyStream, let task = nearbyStream.task {
             task.priority = URLSessionTask.highPriority
         }
@@ -122,25 +115,8 @@ extension TurboStreamByteHandle {
             return bufCount > 0 || rec.currentChunkIndex > rec.startChunkIndex
         }()
 
-        let isRapidScrubStreak = recentSeekStreakCount >= 3 && lastSeekUptime > 0 && (now - lastSeekUptime) < 0.35
-        let inInitialScrubGate = isRapidScrubStreak && !playheadReceivingBytes && leadCachedChunks == 0
-        let effectiveCap: Int
-        if inOpenProbePhase {
-            effectiveCap = (redirectResolved || chunk0HeadersReceived) ? min(2, dynamicConcurrencyCap) : 0
-        } else if inInitialScrubGate {
-            // 0.35s 2-stream gate activates ONLY on rapid consecutive scrub streaks (>= 2 seeks within 450ms)
-            // to prevent HTTP/2 RST_STREAM storms while letting single-click seeks immediately use warm lanes.
-            effectiveCap = min(2, dynamicConcurrencyCap)
-        } else if isMultiplexedProtocol {
-            let bitrateBps = max(12_000_000.0, Double(store.currentMeta().estimatedBitrateBps))
-            let wireBps = measuredWireSpeedMBs * 8_388_608.0
-            let needsMoreLanes = leadCachedChunks < 24 && (measuredWireSpeedMBs < 0.1 || wireBps < bitrateBps * 1.35)
-            let targetLanes = needsMoreLanes ? min(TurboStreamingSessionHub.maxStreamLaneCount, max(4, dynamicConcurrencyCap)) : 4
-            effectiveCap = min(targetLanes, dynamicConcurrencyCap)
-        } else {
-            let inPostSeekRamp = (lastSeekUptime > 0) && ((now - lastSeekUptime) < 3.5) && (leadCachedChunks < 6)
-            effectiveCap = inPostSeekRamp ? min(4, dynamicConcurrencyCap) : dynamicConcurrencyCap
-        }
+        let effectiveCap = effectiveStreamCapLocked(now: now, leadCachedChunks: leadCachedChunks, playheadReceivingBytes: playheadReceivingBytes)
+        let attemptCeiling = attemptCeilingLocked(effectiveCap: effectiveCap)
 
         // Dynamically promote HTTP/2 stream priority well ahead of playhead consumption
         for rec in activeAttempts.values where rec.currentChunkIndex >= 0 && rec.currentChunkIndex < rec.endChunkExclusive {
@@ -210,7 +186,6 @@ extension TurboStreamByteHandle {
         }
         let adaptiveColdRescue: TimeInterval = max(2.2, min(4.5, smoothedResponseTTFB * 2.5))
         let crawlFloorBps: Double = measuredWireSpeedMBs >= 1.5 ? 480_000.0 : 360_000.0
-        let activeHost = (effectiveStreamURL ?? streamURL).host
         for rec in activeAttempts.values where rec.currentChunkIndex >= currentChunk && rec.currentChunkIndex <= currentChunk + 2 && rec.currentChunkIndex < rec.endChunkExclusive {
             let idx = rec.currentChunkIndex
             if !rescueChunks.contains(idx) {
@@ -223,24 +198,7 @@ extension TurboStreamByteHandle {
                 let chunkElapsed = now - rec.chunkStartTimestamp
                 let rateBps = Double(partialBytes) / max(0.05, chunkElapsed)
 
-                var shouldHedgeOrRescue = false
-                if isReaderBlockedHere && dynamicConcurrencyCap > 1 {
-                    if hasReceivedAny && waitElapsed >= 0.30 {
-                        let expectedLen = store.expectedChunkLength(for: idx)
-                        let skip = (idx == rec.startChunkIndex) ? rec.initialByteSkip : 0
-                        let remBytes = max(0, expectedLen - skip - partialBytes)
-                        let predictedRem = Double(remBytes) / max(1.0, rateBps)
-                        if (chunkElapsed >= 0.45 && partialBytes > 0 && predictedRem > 0.75) || byteIdle > 1.0 {
-                            shouldHedgeOrRescue = true
-                        }
-                    } else if !hasReceivedAny {
-                        let hasFastAlt = TurboStreamingSessionHub.shared.hasVerifiedFastAlternateLane(forHost: activeHost, excludingLane: rec.laneIndex)
-                        let coldThreshold = hasFastAlt ? max(0.95, smoothedResponseTTFB * 1.4) : adaptiveColdRescue
-                        if waitElapsed > coldThreshold || byteIdle > coldThreshold {
-                            shouldHedgeOrRescue = true
-                        }
-                    }
-                }
+                var shouldHedgeOrRescue = isReaderBlockedHere && shouldMicroHedgeBlockedReaderLocked(rec: rec, chunk: idx, partialBytes: partialBytes, blockedWait: waitElapsed, byteIdle: byteIdle, now: now)
                 if !shouldHedgeOrRescue {
                     let threshold: TimeInterval = hasReceivedAny ? (isImmediatePlayhead ? 1.1 : 1.6) : adaptiveColdRescue
                     let isSlowPlayheadCrawl = (dynamicConcurrencyCap > 1) && hasReceivedAny && isImmediatePlayhead && chunkElapsed > 1.2 && (rateBps < crawlFloorBps)
@@ -262,14 +220,12 @@ extension TurboStreamByteHandle {
                             }
                         }
                     } else {
-                        if activeAttempts.count >= effectiveCap + 1 {
-                            _ = evictFarthestNonUrgentAttemptLocked(excludingChunk: idx, currentChunk: currentChunk, minDistance: 5, tasksToCancel: &stalledTasksToCancel)
-                        }
-                        guard activeAttempts.count < effectiveCap + 1 else { continue }
-                        trimSlowAttemptTailLocked(attemptId: rec.attemptId)
+                        guard freeStallRescueSlotLocked(chunk: idx, currentChunk: currentChunk, ceiling: attemptCeiling, byteIdle: isReaderBlockedHere ? byteIdle : 0, tasksToCancel: &stalledTasksToCancel) else { continue }
+                        if !isReaderBlockedHere || byteIdle >= 1.0 { trimSlowAttemptTailLocked(attemptId: rec.attemptId) }  // keep progressing lookahead
                     }
                     rescueChunks.insert(idx)
                     chunkStartTime[idx] = now
+                    if isReaderBlockedHere { microHedgedChunks.insert(idx) }
                     if byteIdle > 1.5 || !isReaderBlockedHere {
                         stalledLanesToReport.append(rec.laneIndex)
                     }
@@ -425,26 +381,23 @@ extension TurboStreamByteHandle {
         let cursorChunk = Int(max(0, cursorOffset) / Int64(chunkSize))
         let aheadFromCursor = max(0, index - cursorChunk)
         let singleStreamMode = !inOpenProbePhase && dynamicConcurrencyCap <= 1
-        let inSingleClickSeekSprint = !singleStreamMode
-            && recentSeekStreakCount <= 1
-            && lastSeekUptime > 0
-            && (now - lastSeekUptime) < 1.2
-            && aheadFromCursor < 8
+        let inSingleClickSeekSprint = !singleStreamMode && aheadFromCursor < 8 && isSingleClickSeekSprintLocked(now: now)
         let maxSpanChunks: Int = {
             if singleChunkMicroHedge { return 1 }                             // 512 KiB exact blocked-reader micro-hedge
             if index == 0 && !chunk0HeadersReceived { return 2 }              // 1 MiB Chunk 0..1 head probe (commits Chunk 0 progressively at 512 KiB)
             if inOpenProbePhase && (index == 1 || index == 2) { return 2 }    // 1 MiB Chunk 2..3 parallel open head runway
-            if inOpenProbePhase && index == resumeAnchorStartChunk { return 3 } // 1.5 MiB speculative resume/intro-skip anchor
+            if inOpenProbePhase && index == resumeAnchorStartChunk { return 4 } // 2 MiB speculative resume window [estChunk - 1, estChunk + 2]
             if isRescue { return 2 }                                          // 1 MiB fast rescue span
             if singleStreamMode && index > 0 {
                 let singleDesired = measuredWireSpeedMBs >= 5.0 ? 48 : (measuredWireSpeedMBs >= 2.0 ? 32 : 16)
                 return min(singleDesired, min(64, max(2, prefetchAheadChunks)))
             }
             if inSingleClickSeekSprint {
-                if aheadFromCursor == 0 {
-                    return (smoothedResponseTTFB >= 0.45 || safeSkip >= 262_144) ? 4 : 3
-                }
-                return aheadFromCursor >= 6 ? 6 : 4
+                // Stream 1: 2-chunk (1 MiB) playhead sprint; idx+2.. striped 2 chunks wide across warm/EWMA-verified lanes.
+                if aheadFromCursor == 0 { return 2 }
+                if aheadFromCursor >= 6 { return 6 }
+                let verifiedStripe = TurboStreamingSessionHub.shared.hasVerifiedFastAlternateLane(forHost: (effectiveStreamURL ?? streamURL).host, excludingLane: nil)
+                return verifiedStripe ? 2 : 4
             }
             let shallowPlayhead = !(0..<4).allSatisfy { store.hasChunk(cursorChunk + $0) }
             var leadProbe = 0
@@ -547,7 +500,7 @@ extension TurboStreamByteHandle {
     }
 
     /// Launches parallel 1-RTT open fan-out across warm lanes once the direct/302 edge URL is known:
-    /// Lane 1 -> Chunk 1..2 (1 MiB head runway), Lane 2 -> Exact EOF 512 KiB Cues, Lane 3 -> Resume Anchor (1.5 MiB).
+    /// Lane 1 -> Chunk 1..2 (1 MiB head runway), Lane 2 -> Exact EOF 512 KiB Cues, Lane 3 -> Resume Anchor (2 MiB).
     func launchOpenParallelFanOutLocked() {
         maybePrefetchOpenHeadRunwayLocked()
         maybePrefetchOpenProbeTailLocked()
@@ -630,7 +583,7 @@ extension TurboStreamByteHandle {
         let estChunk = Int(Int64(initialStartFraction * Double(meta.totalSize)) / Int64(chunkSize))
         let tailGuard = Self.tailProbeChunkCount(for: meta.totalSize)
         guard estChunk > 6, estChunk < totalChunks - tailGuard else { return }
-        let anchorChunk = max(4, estChunk - 2)
+        let anchorChunk = max(4, estChunk - 1)  // window [estChunk - 1, estChunk + 2]; span clamped to totalChunks
         didTriggerResumeAnchorPrefetch = true
         resumeAnchorStartChunk = anchorChunk
         if store.hasChunk(anchorChunk) || inFlightChunks.contains(anchorChunk) {
@@ -730,5 +683,117 @@ extension TurboStreamByteHandle {
         if index == 0 {
             _ = stepBulkPrefetchSchedule()
         }
+    }
+}
+
+extension TurboStreamByteHandle {  // MARK: Shared Seek-Streak, Cap & Hedge Helpers (ADR-004)
+    /// Rapid scrub: >= 2 consecutive seeks (each within 450ms) and the last one < 0.35s ago.
+    func isRapidScrubStreakLocked(now: TimeInterval) -> Bool {
+        recentSeekStreakCount >= 2 && lastSeekUptime > 0 && (now - lastSeekUptime) < 0.35
+    }
+
+    /// Single-click uncached seek (streak <= 1, < 1.2s ago): 2-chunk playhead sprint + striped lookahead.
+    func isSingleClickSeekSprintLocked(now: TimeInterval) -> Bool {
+        recentSeekStreakCount <= 1 && lastSeekUptime > 0 && (now - lastSeekUptime) < 1.2
+    }
+
+    /// Single cap source for coordinator lookahead, read() micro-hedge and urgent spawns.
+    func effectiveStreamCapLocked(now: TimeInterval, leadCachedChunks: Int, playheadReceivingBytes: Bool) -> Int {
+        if inOpenProbePhase {
+            return (redirectResolved || chunk0HeadersReceived) ? min(2, dynamicConcurrencyCap) : 0
+        }
+        if isRapidScrubStreakLocked(now: now) && !playheadReceivingBytes && leadCachedChunks == 0 {
+            return min(2, dynamicConcurrencyCap)  // scrub burst gate: avoids h2 RST_STREAM storms
+        }
+        if isMultiplexedProtocol {
+            let bitrateBps = max(12_000_000.0, Double(store.currentMeta().estimatedBitrateBps))
+            let wireBps = measuredWireSpeedMBs * 8_388_608.0
+            let needsMoreLanes = leadCachedChunks < 24 && (measuredWireSpeedMBs < 0.1 || wireBps < bitrateBps * 1.35)
+            // targetLanes >= 4 keeps seek-sprint stripes on >= 2 streams on shaped h2 edges.
+            let targetLanes = needsMoreLanes ? min(TurboStreamingSessionHub.maxStreamLaneCount, max(4, dynamicConcurrencyCap)) : 4
+            return min(targetLanes, dynamicConcurrencyCap)
+        }
+        let inPostSeekRamp = lastSeekUptime > 0 && (now - lastSeekUptime) < 3.5 && leadCachedChunks < 6
+        return inPostSeekRamp ? min(4, dynamicConcurrencyCap) : dynamicConcurrencyCap
+    }
+
+    /// `effectiveCap + 1` ceiling (floored at min(2, cap) so the open-probe gate never blocks one exact hedge).
+    func attemptCeilingLocked(effectiveCap: Int) -> Int {
+        max(min(2, dynamicConcurrencyCap), effectiveCap) + 1
+    }
+
+    func readerAttemptCeilingLocked(now: TimeInterval, currentChunk: Int) -> Int {
+        var lead = 0
+        while lead < 6 && store.hasChunk(currentChunk + lead) { lead += 1 }
+        let receiving = lead > 0 || activeAttempts.values.contains {
+            $0.currentChunkIndex >= 0 && $0.covers(currentChunk) && (currentChunk - $0.currentChunkIndex <= 3)
+                && (attemptBufferedCount($0.attemptId) > 0 || $0.currentChunkIndex > $0.startChunkIndex)
+        }
+        return attemptCeilingLocked(effectiveCap: effectiveStreamCapLocked(now: now, leadCachedChunks: lead, playheadReceivingBytes: receiving))
+    }
+
+    /// Shared blocked-reader micro-hedge. Pre-header: cold rescue; body: 1/chunk if rem > max(0.75s, per-stream fresh ETA) after 0.45s.
+    func shouldMicroHedgeBlockedReaderLocked(rec: ActiveAttemptRecord, chunk: Int, partialBytes: Int, blockedWait: TimeInterval, byteIdle: TimeInterval, now: TimeInterval) -> Bool {
+        guard dynamicConcurrencyCap > 1 else { return false }
+        let hasReceivedAny = rec.responseHeadersReceived || partialBytes > 0 || rec.currentChunkIndex > rec.startChunkIndex
+        if !hasReceivedAny {
+            let host = (effectiveStreamURL ?? streamURL).host
+            let hasFastAlt = TurboStreamingSessionHub.shared.hasVerifiedFastAlternateLane(forHost: host, excludingLane: rec.laneIndex)
+            let coldThreshold = hasFastAlt ? max(0.95, smoothedResponseTTFB * 1.4) : max(2.2, min(4.5, smoothedResponseTTFB * 2.5))
+            return blockedWait > coldThreshold || byteIdle > coldThreshold
+        }
+        guard !microHedgedChunks.contains(chunk), rec.currentChunkIndex == chunk, blockedWait >= 0.45 else { return false }
+        if byteIdle > 1.25 { return true }
+        let elapsed = now - rec.chunkStartTimestamp
+        guard elapsed >= 0.45, partialBytes > 0 else { return false }
+        let remBytes = max(0, store.expectedChunkLength(for: chunk) - (chunk == rec.startChunkIndex ? rec.initialByteSkip : 0) - partialBytes)
+        let freshFetchSec = smoothedResponseTTFB + Double(store.currentMeta().chunkSize) / max(0.5 * TurboStreamingSessionHub.shared.fastestHealthyLaneSpeedBps(), 256_000)
+        return Double(remBytes) / max(1.0, Double(partialBytes) / elapsed) > max(0.75, freshFetchSec)
+    }
+
+    /// Estimated seconds for an existing covering stream to deliver byte (targetChunk, offsetInChunk).
+    func estimatedArrivalSecLocked(_ rec: ActiveAttemptRecord, targetChunk: Int, offsetInChunk: Int, now: TimeInterval, fastestBps: Double) -> TimeInterval {
+        let chunkSize = Int64(store.currentMeta().chunkSize)
+        let partial = Int64(attemptBufferedCount(rec.attemptId))
+        let streamPos = Int64(rec.currentChunkIndex) * chunkSize + Int64(rec.currentChunkIndex == rec.startChunkIndex ? rec.initialByteSkip : 0) + partial
+        let bytesToTarget = Double(max(0, Int64(targetChunk) * chunkSize + Int64(offsetInChunk) - streamPos))
+        let elapsed = now - rec.chunkStartTimestamp
+        guard rec.responseHeadersReceived || partial > 0 || rec.currentChunkIndex > rec.startChunkIndex else {
+            if elapsed > max(0.95, smoothedResponseTTFB * 1.4) { return .infinity }
+            return max(0, smoothedResponseTTFB - elapsed) + bytesToTarget / fastestBps
+        }
+        if now - max(rec.lastByteTimestamp, rec.chunkStartTimestamp) > 1.5 { return .infinity }
+        let observedBps = Double(partial) / max(0.05, elapsed)
+        return bytesToTarget / max(1.0, elapsed >= 0.15 ? observedBps : max(observedBps, fastestBps * 0.5))
+    }
+
+    /// Covering stream progressing <= 3 chunks behind, or ETA < 1.3 * per-stream fresh fetch or < 0.35s; nil => urgent.
+    func arrivingCoveringStreamLocked(targetChunk: Int, offsetInChunk: Int, now: TimeInterval) -> ActiveAttemptRecord? {
+        let covering = activeAttempts.values.filter { $0.covers(targetChunk, offsetInChunk: offsetInChunk) }
+        guard !covering.isEmpty else { return nil }
+        if let sameChunk = covering.first(where: { $0.currentChunkIndex == targetChunk }) { return sameChunk }
+        let fastestBps = max(262_144.0, TurboStreamingSessionHub.shared.fastestHealthyLaneSpeedBps())
+        let freshBound = 1.3 * (smoothedResponseTTFB + Double(store.currentMeta().chunkSize) / max(262_144.0, 0.5 * fastestBps))
+        return covering.first {
+            if targetChunk - $0.currentChunkIndex <= 3 && isProgressingStreamLocked($0, now: now) { return true }
+            let eta = estimatedArrivalSecLocked($0, targetChunk: targetChunk, offsetInChunk: offsetInChunk, now: now, fastestBps: fastestBps)
+            return eta < 0.35 || eta < freshBound
+        }
+    }
+
+    func isProgressingStreamLocked(_ r: ActiveAttemptRecord, now: TimeInterval) -> Bool {  // headered, last byte < 1.0s ago, >= 360 KB/s
+        let partial = attemptBufferedCount(r.attemptId), elapsed = now - r.chunkStartTimestamp
+        return (r.responseHeadersReceived || partial > 0 || r.currentChunkIndex > r.startChunkIndex) && now - r.lastByteTimestamp < 1.0 && (elapsed < 0.3 || Double(partial) / elapsed >= 360_000)
+    }
+
+    /// Urgent exact-offset fetch within `effectiveCap + 1`; trims only stalled/crawling lagging covering streams. False if no slot.
+    func spawnUrgentExactOffsetLocked(targetChunk: Int, offsetInChunk: Int, currentChunk: Int, now: TimeInterval, tasksToCancel: inout [URLSessionDataTask]) -> Bool {
+        let ceiling = readerAttemptCeilingLocked(now: now, currentChunk: currentChunk)
+        guard prepareUrgentSlotLocked(targetChunk: targetChunk, currentChunk: currentChunk, cap: ceiling - 1, tasksToCancel: &tasksToCancel) else { return false }
+        for slow in activeAttempts.values where slow.covers(targetChunk) && slow.currentChunkIndex < targetChunk && !isProgressingStreamLocked(slow, now: now) { trimSlowAttemptTailLocked(attemptId: slow.attemptId) }
+        inFlightChunks.insert(targetChunk)
+        chunkStartTime[targetChunk] = now
+        spawnChunkFetchLocked(index: targetChunk, isUrgent: true, isRescue: false, initialByteSkip: computeInitialByteSkipLocked(chunkIndex: targetChunk, offsetInChunk: offsetInChunk))
+        return true
     }
 }

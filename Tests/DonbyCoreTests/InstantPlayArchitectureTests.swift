@@ -205,7 +205,7 @@ struct InstantPlayArchitectureTests {
     @Test func early302RedirectFansOutHeadTailAndResumeBeforeChunk0206Arrives() async throws {
         let eightGiB: Int64 = 8_589_934_592
         let estChunk = Int((eightGiB / 2) / 524_288)
-        let expectedResumeStart = Int64(estChunk - 2) * 524_288
+        let expectedResumeStart = Int64(estChunk - 1) * 524_288
         let expectedTailStart = eightGiB - 524_288
 
         final class FanOutRecorder: @unchecked Sendable {
@@ -446,10 +446,10 @@ struct InstantPlayArchitectureTests {
 
         #expect(singleStreak == 1)
         #expect(singleAttempts.count >= 3)
-        #expect(playheadSpan == 3 || playheadSpan == 4)
-        #expect(!trailingSpans.isEmpty && trailingSpans.allSatisfy { $0 >= 4 && $0 <= 6 })
+        #expect(playheadSpan == 2)
+        #expect(!trailingSpans.isEmpty && trailingSpans.allSatisfy { [2, 4, 6].contains($0) })
 
-        // Case B: Rapid scrub (3 jumps within <100ms) gates active lookahead to <= 2 streams
+        // Case B: Rapid scrub (back-to-back jumps within <0.35s)
         let keyScrub = "test_v3_scrub_seek_\(UUID().uuidString)"
         let storeScrub = DonbyTurboCacheEngine.shared.store(for: keyScrub, persistDisk: false)
         storeScrub.storeChunk(index: 0, data: Data(repeating: 0, count: chunkSize))
@@ -472,9 +472,12 @@ struct InstantPlayArchitectureTests {
         _ = handleScrub.seek(offset: Int64(60 * chunkSize), whence: SEEK_SET)
         handleScrub.requestUrgentChunk(60)
         handleScrub.condition.lock()
+        let twoSeekStreak = handleScrub.recentSeekStreakCount
         let twoSeekActive = handleScrub.activeAttempts.values.filter { $0.currentChunkIndex >= 60 && !$0.trimmedEarly && !$0.isRescue }.count
         handleScrub.condition.unlock()
-        #expect(twoSeekActive >= 3)
+        // Rapid scrub gate engages at streak >= 2: effectiveCap = min(2, cap), attempt ceiling = effectiveCap + 1 = 3
+        #expect(twoSeekStreak == 2)
+        #expect(twoSeekActive >= 1 && twoSeekActive <= 3)
 
         _ = handleScrub.seek(offset: Int64(120 * chunkSize), whence: SEEK_SET)
         handleScrub.requestUrgentChunk(120)

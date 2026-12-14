@@ -395,6 +395,7 @@ impl DKPlayer {
                     }
                     self.seek_preview_pending.store(false, Ordering::Release);
                     self.video_frame_cv.notify_one();
+                    self.note_seek_first_vframe(pts);
                     if !self.audio_queue_started.load(Ordering::Relaxed) {
                         self.try_start_audio_queue_if_ready();
                     }
@@ -501,9 +502,11 @@ impl DKPlayer {
                 && !self.demux_eof.load(Ordering::Relaxed);
             let silent_fallback = vq.frames.len() >= self.max_video_frames()
                 && self.buffered_audio_samples.load(Ordering::Relaxed) <= 0;
-            if audio_expected && !silent_fallback {
-                return ptr::null_mut();
-            }
+            // Instant first frame: present now even while AudioQueue is still prerolling/starting.
+            // The master clock stays frozen (get_audio_clock returns the base PTS until AQ starts and
+            // fallback_audio_clock is NOT advanced here); later frames are held below until audio
+            // starts, so A/V cannot drift.
+            let hold_clock = audio_expected && !silent_fallback;
             self.force_present_next_frame.store(false, Ordering::Release);
             let front = vq.frames.pop_front().unwrap();
             let ret_pb = front.pixbuf.retain_raw();
@@ -522,12 +525,16 @@ impl DKPlayer {
             if !out_color.is_null() {
                 *out_color = vq.last_color;
             }
+            if hold_clock {
+                self.audio_decode_cv.notify_one();
+            }
             emit_log(
                 0,
                 &format!(
-                    "DKEngine: First video frame presented smoothly (PTS: {:.3}s, audio_started={})",
+                    "DKEngine: First video frame presented smoothly (PTS: {:.3}s, audio_started={}, clock_held={})",
                     vq.last_pts,
-                    i32::from(self.audio_queue_started.load(Ordering::Relaxed))
+                    i32::from(self.audio_queue_started.load(Ordering::Relaxed)),
+                    i32::from(hold_clock)
                 ),
             );
             return ret_pb;

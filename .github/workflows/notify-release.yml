@@ -1,0 +1,262 @@
+name: Notify Telegram Release
+
+# Posts a formatted release announcement (HTML parse mode) to Telegram.
+# Secrets required: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID (GITHUB_TOKEN is automatic).
+# Local dry-run: extract the embedded Python and run it with
+#   DRY_RUN_RELEASE_JSON=<file from `gh release view <tag> --json tagName,isPrerelease,body,assets,url`>
+# which prints the rendered message and never contacts Telegram.
+
+on:
+  release:
+    types: [published, prereleased]
+  workflow_run:
+    workflows: ["Build macOS DMG"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to announce, e.g. v2.2.22 (empty = latest release)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: notify-release-${{ github.event.release.tag_name || (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch) || inputs.tag || 'latest' }}
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    name: Send Telegram release notification
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Publishing a pre-release fires BOTH `published` and `prereleased`, so skip `prereleased`.
+    # When CI builds DMGs (Build macOS DMG on a v* tag), `workflow_run` fires once both
+    # arm64 and x86_64 DMGs are uploaded to the release.
+    if: >-
+      (github.event_name == 'release' && github.event.action == 'published') ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))
+    steps:
+      - name: Format and send release message
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch) || inputs.tag }}
+          DMG_POLL_ATTEMPTS: "3"
+          DMG_POLL_INTERVAL: "10"
+        run: |
+          python3 - <<'PY'
+          import html
+          import json
+          import os
+          import re
+          import sys
+          import time
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          API = "https://api.github.com"
+          MAX_LEN = 3500
+          ARCHS = (
+              ("arm64", "Apple Silicon (arm64)"),
+              ("x86_64", "Intel (x86_64)"),
+              ("universal", "Universal"),
+          )
+          INLINE_CODE = re.compile(r"`([^`]+)`")
+
+
+          def gh_get(path):
+              req = urllib.request.Request(API + path, headers={
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": "Bearer " + os.environ.get("GITHUB_TOKEN", ""),
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "User-Agent": "donby-release-notifier",
+              })
+              with urllib.request.urlopen(req, timeout=15) as resp:
+                  return json.load(resp)
+
+
+          def fetch_release(repo, tag):
+              if tag:
+                  return gh_get(f"/repos/{repo}/releases/tags/{urllib.parse.quote(tag, safe='')}")
+              for rel in gh_get(f"/repos/{repo}/releases?per_page=10"):
+                  if not rel.get("draft"):
+                      return rel
+              raise RuntimeError("no published release found")
+
+
+          def normalize(rel):
+              # Accepts both the REST API shape and `gh release view --json` shape.
+              assets = []
+              for a in rel.get("assets") or []:
+                  if a.get("state", "uploaded") != "uploaded":
+                      continue
+                  url = a.get("browser_download_url") or a.get("url") or ""
+                  assets.append({"name": a.get("name") or "", "url": url})
+              return {
+                  "tag": rel.get("tag_name") or rel.get("tagName") or "",
+                  "pre": bool(rel.get("prerelease", rel.get("isPrerelease", False))),
+                  "body": rel.get("body") or "",
+                  "page": rel.get("html_url") or rel.get("url") or "",
+                  "assets": assets,
+              }
+
+
+          def arch_of(name):
+              stem = name[:-4]
+              low = stem.lower()
+              for rank, (key, label) in enumerate(ARCHS):
+                  if re.search(r"(^|[-_.])" + re.escape(key) + r"($|[-_.])", low):
+                      return rank, label
+              return len(ARCHS), stem
+
+
+          def dmg_links(rel):
+              items = []
+              for a in rel["assets"]:
+                  if a["name"].lower().endswith(".dmg") and a["url"]:
+                      rank, label = arch_of(a["name"])
+                      items.append((rank, a["name"], a["url"], label))
+              items.sort()
+              tag = html.escape(rel["tag"])
+              return [f'<a href="{html.escape(u, quote=True)}">{tag} {html.escape(lbl)}</a>' for _, _, u, lbl in items]
+
+
+          def md_line(raw):
+              s = raw.rstrip()
+              m = re.match(r"^\s{0,3}#{1,6}\s+(.*)$", s)
+              if m:
+                  s = m.group(1)
+              s = s.replace("**", "").replace("__", "")
+              parts = INLINE_CODE.split(s)
+              out = "".join(f"<code>{html.escape(p)}</code>" if i % 2 else html.escape(p) for i, p in enumerate(parts))
+              return f"<b>{out}</b>" if m and out.strip() else out
+
+
+          def notes_lines(body):
+              lines, in_code, blank = [], False, False
+              for raw in body.replace("\r\n", "\n").split("\n"):
+                  if raw.strip().startswith("```"):
+                      in_code = not in_code
+                      continue
+                  if not raw.strip():
+                      if lines and not blank:
+                          lines.append("")
+                          blank = True
+                      continue
+                  if in_code:
+                      indent = raw[: len(raw) - len(raw.lstrip())]
+                      lines.append(f"{indent}<code>{html.escape(raw.strip())}</code>")
+                  else:
+                      lines.append(md_line(raw))
+                  blank = False
+              while lines and lines[-1] == "":
+                  lines.pop()
+              return lines
+
+
+          def compose(rel, links):
+              kind = "Pre-release" if rel["pre"] else "Stable"
+              head = f'<b>Donby {html.escape(rel["tag"])} [{kind}]</b>'
+              dl = "<b>下载</b>\n" + "\n".join(links)
+              notes_head = "<b>更新内容</b>\n"
+              more = "..."
+              if rel["page"]:
+                  more = f'... <a href="{html.escape(rel["page"], quote=True)}">完整说明</a>'
+              budget = MAX_LEN - len(head) - len(dl) - len(notes_head) - 4 - len(more) - 1
+              kept, used, truncated = [], 0, False
+              for ln in notes_lines(rel["body"]):
+                  if used + len(ln) + 1 > budget:
+                      truncated = True
+                      break
+                  kept.append(ln)
+                  used += len(ln) + 1
+              while kept and kept[-1] == "":
+                  kept.pop()
+              if truncated:
+                  kept.append(more)
+              parts = [head]
+              if kept:
+                  parts.append(notes_head + "\n".join(kept))
+              parts.append(dl)
+              return "\n\n".join(parts)
+
+
+          def send(text):
+              token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+              chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+              if not token or not chat:
+                  print("::error::TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID secrets are not configured")
+                  sys.exit(1)
+              payload = json.dumps({
+                  "chat_id": chat,
+                  "text": text,
+                  "parse_mode": "HTML",
+                  "disable_web_page_preview": True,
+              }).encode("utf-8")
+              req = urllib.request.Request(
+                  f"https://api.telegram.org/bot{token}/sendMessage",
+                  data=payload,
+                  headers={"Content-Type": "application/json"},
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=15) as resp:
+                      res = json.load(resp)
+              except urllib.error.HTTPError as e:
+                  print(f"::error::Telegram API HTTP {e.code}: {e.read().decode('utf-8', 'replace')[:500]}")
+                  sys.exit(1)
+              except urllib.error.URLError as e:
+                  print(f"::error::Telegram API unreachable: {e.reason}")
+                  sys.exit(1)
+              if not res.get("ok"):
+                  print(f"::error::Telegram API rejected message: {res.get('description')}")
+                  sys.exit(1)
+              print("Telegram message sent.")
+
+
+          def main():
+              dry = os.environ.get("DRY_RUN_RELEASE_JSON", "").strip()
+              if dry:
+                  with open(dry, encoding="utf-8") as f:
+                      rel = normalize(json.load(f))
+                  links = dmg_links(rel)
+              else:
+                  repo = os.environ["GITHUB_REPOSITORY"]
+                  tag = os.environ.get("RELEASE_TAG", "").strip()
+                  attempts = int(os.environ.get("DMG_POLL_ATTEMPTS", "6"))
+                  interval = int(os.environ.get("DMG_POLL_INTERVAL", "10"))
+                  rel, links = None, []
+                  for i in range(attempts + 1):
+                      try:
+                          rel = normalize(fetch_release(repo, tag))
+                          tag = rel["tag"]
+                          links = dmg_links(rel)
+                      except (urllib.error.URLError, RuntimeError, ValueError) as e:
+                          print(f"::warning::GitHub API fetch failed: {e}")
+                      if links or i == attempts:
+                          break
+                      print(f"No .dmg assets yet for {tag or 'latest'}; retry {i + 1}/{attempts} in {interval}s")
+                      time.sleep(interval)
+                  if rel is None:
+                      print("::error::Could not fetch release from GitHub API")
+                      sys.exit(1)
+              if not links:
+                  print(f"No .dmg assets attached to {rel['tag']}; skipping Telegram notification.")
+                  return
+              text = compose(rel, links)
+              print(f"----- message preview ({len(text)} chars) -----")
+              print(text)
+              print("----- end preview -----")
+              if dry:
+                  print("DRY RUN: not sent to Telegram.")
+                  return
+              send(text)
+
+
+          main()
+          PY

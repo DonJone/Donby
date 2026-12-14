@@ -13,6 +13,11 @@ extension EmbyClient {
         public let toScheme: String
         public let crossHost: Bool
         public let transportErrorSummary: String?
+        public let retryAfterSeconds: Double?
+
+        public var isRateLimited: Bool {
+            statusCode == 429 || (statusCode == 503 && retryAfterSeconds != nil)
+        }
 
         public var isServerError5xx: Bool {
             (500...599).contains(statusCode)
@@ -32,7 +37,8 @@ extension EmbyClient {
             fromScheme: String = "",
             toScheme: String = "",
             crossHost: Bool = false,
-            transportErrorSummary: String? = nil
+            transportErrorSummary: String? = nil,
+            retryAfterSeconds: Double? = nil
         ) {
             self.finalURL = finalURL
             self.redirectedURL = redirectedURL
@@ -44,7 +50,18 @@ extension EmbyClient {
             self.toScheme = toScheme
             self.crossHost = crossHost
             self.transportErrorSummary = transportErrorSummary
+            self.retryAfterSeconds = retryAfterSeconds
         }
+    }
+
+    /// Upper bound for a single HEAD probe so a slow origin never stalls click-to-play.
+    static let headProbeTimeout: TimeInterval = 1.5
+    static let maxParallelFallbackProbes = 2
+
+    static func parseRetryAfter(_ http: HTTPURLResponse) -> Double? {
+        guard let raw = http.value(forHTTPHeaderField: "Retry-After")?.trimmingCharacters(in: .whitespaces),
+              let secs = Double(raw), secs >= 0 else { return nil }
+        return secs
     }
 
     public struct PromotedFallbackRoute: Sendable, Equatable {
@@ -62,7 +79,8 @@ extension EmbyClient {
         primaryStatusCode: Int,
         fallbackCandidates: [PlaybackStreamCandidate],
         headers: [String: String],
-        probe: (URL, [String: String]) async -> PlaybackProbeResult
+        maxParallelProbes: Int = EmbyClient.maxParallelFallbackProbes,
+        probe: @escaping @Sendable (URL, [String: String]) async -> PlaybackProbeResult
     ) async -> PromotedFallbackRoute? {
         guard (500...599).contains(primaryStatusCode), !fallbackCandidates.isEmpty else {
             return nil
@@ -72,13 +90,59 @@ extension EmbyClient {
             level: .warning,
             subsystem: "Network"
         )
-        for (idx, candidate) in fallbackCandidates.enumerated() {
-            let candidateHeaders = ResolvedPlaybackResource.sanitizedHeaders(
-                headers,
-                forTargetURL: candidate.url,
-                originURL: primaryURL
-            )
-            let candProbe = await probe(candidate.url, candidateHeaders)
+        // Probe up to `maxParallelProbes` candidates concurrently; the first 2xx/3xx wins and the loser is
+        // cancelled. Hosts answering 429 (or 503 + Retry-After) are not probed again this round.
+        var throttledHosts = Set<String>()
+        var cursor = 0
+        while cursor < fallbackCandidates.count {
+            var batch: [(idx: Int, headers: [String: String])] = []
+            while cursor < fallbackCandidates.count && batch.count < max(1, maxParallelProbes) {
+                let idx = cursor
+                cursor += 1
+                let cand = fallbackCandidates[idx]
+                if let h = cand.url.host?.lowercased(), throttledHosts.contains(h) {
+                    DonbyLogger.shared.log(
+                        "Emby 回退候选所在主机限流中，跳过: route=\(PlaybackDiagnosticsRedactor.redact(cand.routeNote))",
+                        level: .warning,
+                        subsystem: "Network"
+                    )
+                    continue
+                }
+                let candHeaders = ResolvedPlaybackResource.sanitizedHeaders(headers, forTargetURL: cand.url, originURL: primaryURL)
+                batch.append((idx, candHeaders))
+            }
+            if batch.isEmpty { break }
+            let jobs = batch.map { (idx: $0.idx, url: fallbackCandidates[$0.idx].url, headers: $0.headers) }
+            let outcome = await withTaskGroup(of: (Int, PlaybackProbeResult).self) { group -> (winner: (Int, PlaybackProbeResult)?, failures: [(Int, PlaybackProbeResult)]) in
+                for job in jobs {
+                    group.addTask { (job.idx, await probe(job.url, job.headers)) }
+                }
+                var failures: [(Int, PlaybackProbeResult)] = []
+                for await (idx, res) in group {
+                    if res.isReachableSuccess {
+                        group.cancelAll()
+                        return ((idx, res), failures)
+                    }
+                    failures.append((idx, res))
+                }
+                return (nil, failures)
+            }
+            for (fIdx, fRes) in outcome.failures.sorted(by: { $0.0 < $1.0 }) {
+                let fCand = fallbackCandidates[fIdx]
+                if fRes.isRateLimited, let h = fCand.url.host?.lowercased() {
+                    throttledHosts.insert(h)
+                }
+                var reason = fRes.transportErrorSummary ?? "HTTP \(fRes.statusCode)"
+                if let ra = fRes.retryAfterSeconds { reason += ", retryAfter=\(ra)s" }
+                DonbyLogger.shared.log(
+                    "Emby 回退候选探测不可用，跳过: route=\(PlaybackDiagnosticsRedactor.redact(fCand.routeNote)), reason=\(reason)",
+                    level: .warning,
+                    subsystem: "Network"
+                )
+            }
+            guard let (idx, candProbe) = outcome.winner else { continue }
+            let candidate = fallbackCandidates[idx]
+            let candidateHeaders = batch.first(where: { $0.idx == idx })?.headers ?? headers
             if candProbe.isReachableSuccess {
                 let targetURL = candProbe.redirectedURL ?? candidate.url
                 var promotedNote = candidate.routeNote
@@ -108,12 +172,6 @@ extension EmbyClient {
                     promotedFromStatusCode: primaryStatusCode
                 )
             }
-            let reason = candProbe.transportErrorSummary ?? "HTTP \(candProbe.statusCode)"
-            DonbyLogger.shared.log(
-                "Emby 回退候选探测不可用，跳过: route=\(PlaybackDiagnosticsRedactor.redact(candidate.routeNote)), reason=\(reason)",
-                level: .warning,
-                subsystem: "Network"
-            )
         }
         return nil
     }
@@ -122,6 +180,7 @@ extension EmbyClient {
         func makeProbeRequest(target: URL, method: String, rangeHeader: String? = nil) -> URLRequest {
             var req = URLRequest(url: target)
             req.httpMethod = method
+            if method == "HEAD" { req.timeoutInterval = EmbyClient.headProbeTimeout }
             if let rangeHeader { req.setValue(rangeHeader, forHTTPHeaderField: "Range") }
             let sanitized = ResolvedPlaybackResource.sanitizedHeaders(headers, forTargetURL: target, originURL: url)
             for (k, v) in sanitized {
@@ -259,7 +318,7 @@ extension EmbyClient {
                         hopCount: hop,
                         fromScheme: initialScheme,
                         toScheme: currentURL.scheme?.lowercased() ?? lastToScheme,
-                        crossHost: everCrossHost
+                        crossHost: everCrossHost, retryAfterSeconds: EmbyClient.parseRetryAfter(getHttp)
                     )
                 } catch {
                     let nsErr = error as NSError
@@ -301,7 +360,7 @@ extension EmbyClient {
                 hopCount: hop,
                 fromScheme: initialScheme,
                 toScheme: currentURL.scheme?.lowercased() ?? lastToScheme,
-                crossHost: everCrossHost
+                crossHost: everCrossHost, retryAfterSeconds: EmbyClient.parseRetryAfter(http)
             )
         }
 
