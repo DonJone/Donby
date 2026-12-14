@@ -1,6 +1,6 @@
 # Module Map: Optional UHDNow Streaming Integration (`DonbyUHDModule` & `Modules/UHD`)
 
-> Last synced: `v2.2.17`. Load this doc for UHDNow REST/WebSocket protocol behavior, 3-tier dynamic domain routing (`UHD_BASE` -> `API_BASE` -> `MEDIA_BASE`), dual-mode artwork resolution, single-episode detail hydration, CDN line selection/speed test, Watch Party, and GPU Danmu.
+> Last synced: `v2.2.22`. Load this doc for UHDNow REST/WebSocket protocol behavior, 3-tier dynamic domain routing (`UHD_BASE` -> `API_BASE` -> `MEDIA_BASE`), dual-mode artwork resolution, single-episode detail hydration, CDN line selection/speed test, Watch Party, and GPU Danmu.
 
 ## 1. File Inventory (Target Split: `<= 800L` per file)
 - **`Sources/DonbyUHDModule/`** (Optional SwiftPM target; excluded cleanly when `DONBY_PURE=1`):

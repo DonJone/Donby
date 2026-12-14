@@ -190,6 +190,14 @@ internal final class TurboStreamingSessionHub: NSObject, URLSessionDataDelegate,
         var generation: UInt64 = 1
         var telemetry = StreamLaneTelemetry()
         var pendingRecycleWhenIdle: Bool = false
+        /// Uptime of the last intentional cancel (RST_STREAM) on this lane; urgent picks avoid draining lanes.
+        var lastCancelUptime: TimeInterval = 0
+        /// Uptime of the last out-of-band `warmStreamSession` lease (detail/micro-stage range fetch).
+        var warmLeaseUptime: TimeInterval = 0
+        /// Uptime of the last post-recycle re-warm HEAD (rate-limited per lane, survives recycles).
+        var lastRewarmUptime: TimeInterval = 0
+        /// Last media origin root (`scheme://host:port/`) served by this lane, used for post-recycle re-warm.
+        var lastOriginRoot: URL?
     }
 
     let lock = NSLock()
@@ -244,6 +252,8 @@ internal final class TurboStreamingSessionHub: NSObject, URLSessionDataDelegate,
         lock.lock()
         defer { lock.unlock() }
         let safeIdx = ((index % lanes.count) + lanes.count) % lanes.count
+        // Score the lease as a short-lived virtual active task so chunk picks and prewarm HEADs avoid blind collision.
+        lanes[safeIdx].warmLeaseUptime = ProcessInfo.processInfo.systemUptime
         return lanes[safeIdx].session
     }
 
@@ -266,6 +276,7 @@ internal final class TurboStreamingSessionHub: NSObject, URLSessionDataDelegate,
         isUrgent: Bool,
         excludeLane: Int?,
         activeLaneCap: Int = TurboStreamingSessionHub.streamLaneCount,
+        hostMultiplexed: Bool = false,
         now: TimeInterval
     ) -> Int {
         var bestIdx = 0
@@ -274,6 +285,12 @@ internal final class TurboStreamingSessionHub: NSObject, URLSessionDataDelegate,
         let allPrimaryBusy = (0..<primaryCount).allSatisfy { lanes[$0].activeTasks > 0 }
         let count = allPrimaryBusy ? min(lanes.count, primaryCount + 2) : primaryCount
         let normHost = host?.lowercased()
+        let coldLanePenaltyActive = isUrgent && hostMultiplexed
+            && hasWarmCandidateLaneLocked(host: normHost, count: count, excludeLane: excludeLane, now: now)
+        var minActiveTasks = Int.max
+        for idx in 0..<count where !(excludeLane == idx && count > 1) {
+            minActiveTasks = min(minActiveTasks, lanes[idx].activeTasks)
+        }
         for offset in 0..<count {
             let idx = (roundRobinCursor + offset) % count
             if let excludeLane, count > 1, idx == excludeLane {
@@ -285,7 +302,12 @@ internal final class TurboStreamingSessionHub: NSObject, URLSessionDataDelegate,
                 : 0.0
             let recyclePenalty: Double = lane.pendingRecycleWhenIdle ? 180.0 : 0.0
             var score = Double(lane.activeTasks) * 100.0 + stallPenalty + recyclePenalty
+                + warmLeasePenaltyLocked(lane, now: now)
             if isUrgent {
+                // Cold penalty is a tie-break only: never stack a second h2 stream on a busy warm socket while an
+                // idle lane exists, and never apply it to overflow lanes (they are never prewarmed).
+                let applyCold = coldLanePenaltyActive && idx < primaryCount && lane.activeTasks == minActiveTasks
+                score += urgentLanePenaltyLocked(lane, host: normHost, coldLanePenaltyActive: applyCold, now: now)
                 if let normHost, lane.telemetry.warmHosts.contains(normHost) {
                     score -= 18.0
                 }
@@ -340,14 +362,18 @@ internal final class TurboStreamingSessionHub: NSObject, URLSessionDataDelegate,
         let now = ProcessInfo.processInfo.systemUptime
         let targetHost = request.url?.host?.lowercased()
         let urgentSelect = context.isUrgent || context.isRescue || context.isDirectRange || context.chunkIndex == 0
+        let hostMultiplexed = urgentSelect ? isHostKnownMultiplexed(request.url) : false
+        let originRoot = request.url.flatMap { Self.originRoot(of: $0) }
         lock.lock()
         let chosenIdx = selectLaneLocked(
             forHost: targetHost,
             isUrgent: urgentSelect,
             excludeLane: excludeLane,
             activeLaneCap: activeLaneCap,
+            hostMultiplexed: hostMultiplexed,
             now: now
         )
+        if let originRoot { lanes[chosenIdx].lastOriginRoot = originRoot }
         let session = lanes[chosenIdx].session
         let generation = lanes[chosenIdx].generation
         lanes[chosenIdx].activeTasks += 1
@@ -432,11 +458,13 @@ internal final class TurboStreamingSessionHub: NSObject, URLSessionDataDelegate,
         lock.lock()
         if let ctx = contexts[ObjectIdentifier(task)], intentional {
             ctx.cancelledIntentionally = true
-            if !ctx.activeTaskReleased,
-               lanes.indices.contains(ctx.laneIndex),
+            if lanes.indices.contains(ctx.laneIndex),
                lanes[ctx.laneIndex].generation == ctx.laneGeneration {
-                lanes[ctx.laneIndex].activeTasks = max(0, lanes[ctx.laneIndex].activeTasks - 1)
-                ctx.activeTaskReleased = true
+                lanes[ctx.laneIndex].lastCancelUptime = ProcessInfo.processInfo.systemUptime
+                if !ctx.activeTaskReleased {
+                    lanes[ctx.laneIndex].activeTasks = max(0, lanes[ctx.laneIndex].activeTasks - 1)
+                    ctx.activeTaskReleased = true
+                }
             }
         }
         lock.unlock()
@@ -482,6 +510,7 @@ internal final class TurboStreamingSessionHub: NSObject, URLSessionDataDelegate,
                 laneIndex: ctx.laneIndex,
                 laneGeneration: ctx.laneGeneration,
                 host: http?.url?.host ?? ctx.requestOriginURL.host,
+                requestHost: dataTask.originalRequest?.url?.host,
                 dispatchUptime: ctx.dispatchUptime,
                 headerUptime: headerNow
             )
@@ -549,6 +578,7 @@ internal final class TurboStreamingSessionHub: NSObject, URLSessionDataDelegate,
             let remaining = max(0, ctx.chunkSize - ctx.bytesReceived)
             if remaining <= 0 {
                 ctx.reached200Cap = true
+                noteLaneCancelLocked(laneIndex: ctx.laneIndex, laneGeneration: ctx.laneGeneration, now: ProcessInfo.processInfo.systemUptime)
                 lock.unlock()
                 dataTask.cancel()
                 return
@@ -558,6 +588,7 @@ internal final class TurboStreamingSessionHub: NSObject, URLSessionDataDelegate,
             if ctx.bytesReceived >= ctx.chunkSize {
                 ctx.reached200Cap = true
                 shouldCancelAfter200Cap = true
+                noteLaneCancelLocked(laneIndex: ctx.laneIndex, laneGeneration: ctx.laneGeneration, now: ProcessInfo.processInfo.systemUptime)
             }
         } else {
             appendData = data

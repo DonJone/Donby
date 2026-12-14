@@ -5,7 +5,7 @@ use std::fs::{File};
 use std::os::unix::fs::FileExt;
 use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::thread;
 
@@ -35,10 +35,14 @@ pub(crate) struct StoreMetaState {
     pub(crate) removed_tombstone: bool,
     pub(crate) completed_words: Vec<u64>,
     pub(crate) completed_count: usize,
+    /// Bits proven on disk (open-time extent reconcile or a probed pread this session). Subset of
+    /// `completed_words`; cleared together with it in `clear_bit`.
+    pub(crate) verified_words: Vec<u64>,
     pub(crate) bitmap_dirty: bool,
     pub(crate) pending_disk: HashMap<i32, Arc<PendingWriteData>>,
     pub(crate) in_flight_write: Option<(i32, Arc<PendingWriteData>)>,
-    pub(crate) read_file: Option<File>,
+    /// Reusable shared read fd (pread is positionless): cloned as an `Arc`, never `dup`ed per read.
+    pub(crate) read_file: Option<Arc<File>>,
     pub(crate) write_file: Option<File>,
 }
 
@@ -69,27 +73,34 @@ impl StoreMetaState {
             return;
         }
         let idx = index as usize;
-        let w = idx / 64;
-        let b = idx % 64;
-        if w < self.completed_words.len() {
-            let mask = 1u64 << b;
-            if (self.completed_words[w] & mask) != 0 {
-                self.completed_words[w] &= !mask;
-                self.completed_count = self.completed_count.saturating_sub(1);
-            }
+        let (w, mask) = (idx / 64, 1u64 << (idx % 64));
+        if let Some(v) = self.verified_words.get_mut(w) {
+            *v &= !mask;
+        }
+        if w < self.completed_words.len() && (self.completed_words[w] & mask) != 0 {
+            self.completed_words[w] &= !mask;
+            self.completed_count = self.completed_count.saturating_sub(1);
         }
     }
 
+    #[inline]
+    fn word_bit(words: &[u64], index: i32) -> bool {
+        index >= 0 && words.get(index as usize / 64).is_some_and(|&v| (v & (1u64 << (index as usize % 64))) != 0)
+    }
+
     pub(crate) fn get_bit(&self, index: i32) -> bool {
-        if index < 0 {
-            return false;
+        Self::word_bit(&self.completed_words, index)
+    }
+
+    pub(crate) fn get_verified(&self, index: i32) -> bool {
+        Self::word_bit(&self.verified_words, index)
+    }
+
+    pub(crate) fn set_verified(&mut self, index: i32) {
+        if self.get_bit(index) {
+            let mut scratch = 0usize;
+            Self::set_bit_in(&mut self.verified_words, &mut scratch, index);
         }
-        let idx = index as usize;
-        let w = idx / 64;
-        let b = idx % 64;
-        self.completed_words
-            .get(w)
-            .is_some_and(|&v| (v & (1u64 << b)) != 0)
     }
 }
 
@@ -100,6 +111,9 @@ pub struct DKChunkStore {
     pub(crate) bitmap_path: PathBuf,
     max_memory_bytes: Mutex<usize>,
     active_readers: AtomicI32,
+    /// Lock-free mirrors of `StoreMetaState::{total_size, chunk_size}` (written under `meta_mtx`).
+    total_size_atomic: AtomicU64,
+    chunk_size_atomic: AtomicUsize,
     pub(crate) removed_flag: AtomicBool,
     pub(crate) meta_mtx: Mutex<StoreMetaState>,
     pub(crate) flush_cv: Condvar,
@@ -170,6 +184,7 @@ impl DKChunkStore {
             removed_tombstone: false,
             completed_words: Vec::new(),
             completed_count: 0,
+            verified_words: Vec::new(),
             bitmap_dirty: false,
             pending_disk: HashMap::new(),
             in_flight_write: None,
@@ -183,6 +198,8 @@ impl DKChunkStore {
             bitmap_path,
             max_memory_bytes: Mutex::new(crate::net::detect_system_slab_budget_bytes()),
             active_readers: AtomicI32::new(0),
+            total_size_atomic: AtomicU64::new(total_size.max(0) as u64),
+            chunk_size_atomic: AtomicUsize::new(norm_chunk_size),
             removed_flag: AtomicBool::new(false),
             meta_mtx: Mutex::new(state),
             flush_cv: Condvar::new(),
@@ -191,6 +208,10 @@ impl DKChunkStore {
             pool.set_store_total_chunks(store_id, store.total_chunks());
         }
         store.reconcile_on_open(legacy_seed);
+        // Bits that survived reconcile were checked against media.bin extents: trust them on L2 hits.
+        if let Ok(mut st) = store.meta_mtx.lock() {
+            st.verified_words = st.completed_words.clone();
+        }
         store
     }
 
@@ -237,6 +258,7 @@ impl DKChunkStore {
                 return;
             }
             st.total_size = total_size;
+            self.total_size_atomic.store(total_size as u64, Ordering::Release);
             total_chunks = Self::calc_total_chunks(st.total_size, st.chunk_size);
             if (st.persist_disk || st.pinned) && !st.closed_for_disk && st.completed_count > 0 {
                 st.bitmap_dirty = true;
@@ -269,28 +291,19 @@ impl DKChunkStore {
     }
 
     pub fn total_size(&self) -> i64 {
-        self.meta_mtx.lock().map(|s| s.total_size).unwrap_or(0)
+        self.total_size_atomic.load(Ordering::Acquire) as i64
     }
 
     pub fn chunk_size(&self) -> usize {
-        self.meta_mtx
-            .lock()
-            .map(|s| s.chunk_size)
-            .unwrap_or(crate::net::CHUNK_SIZE_DEFAULT)
+        self.chunk_size_atomic.load(Ordering::Acquire)
     }
 
     pub fn total_chunks(&self) -> i32 {
-        self.meta_mtx
-            .lock()
-            .map(|s| Self::calc_total_chunks(s.total_size, s.chunk_size))
-            .unwrap_or(0)
+        Self::calc_total_chunks(self.total_size(), self.chunk_size())
     }
 
     pub fn expected_chunk_len(&self, index: i32) -> usize {
-        self.meta_mtx
-            .lock()
-            .map(|s| Self::expected_len_locked(&s, index))
-            .unwrap_or(0)
+        Self::expected_len_for(self.total_size(), self.chunk_size(), index)
     }
 
     pub fn has_chunk(&self, index: i32) -> bool {
@@ -505,145 +518,93 @@ impl DKChunkStore {
         }
     }
 
+    #[inline]
+    fn copy_out(bytes: &[u8], offset_in_chunk: usize, dst: &mut [u8]) -> i32 {
+        if offset_in_chunk >= bytes.len() {
+            return 0;
+        }
+        let n = dst.len().min(bytes.len() - offset_in_chunk);
+        dst[..n].copy_from_slice(&bytes[offset_in_chunk..offset_in_chunk + n]);
+        n as i32
+    }
+
+    /// L1 slab -> pending/in-flight write -> L2 `media.bin` pread. One `meta_mtx` acquisition resolves
+    /// pending data, the bitmap bit and the shared read fd. Verified bits skip the per-read `fstat` +
+    /// `SEEK_DATA`/`SEEK_HOLE` probes; any short/failed pread clears the bit and reports a miss.
     pub fn read_bytes(&self, index: i32, offset_in_chunk: usize, dst: &mut [u8]) -> i32 {
         if index < 0 || dst.is_empty() || self.removed_flag.load(Ordering::Acquire) {
             return -1;
         }
         if let Ok(pool) = global_slab_pool().lock() {
             if let Some(entry) = pool.get_chunk(self.store_id, index) {
-                let bytes = entry.payload.as_bytes();
-                if offset_in_chunk >= bytes.len() {
-                    return 0;
-                }
-                let n = dst.len().min(bytes.len() - offset_in_chunk);
-                dst[..n].copy_from_slice(&bytes[offset_in_chunk..offset_in_chunk + n]);
-                return n as i32;
+                return Self::copy_out(entry.payload.as_bytes(), offset_in_chunk, dst);
             }
         }
-
-        let (expected_len, has_known_total, chunk_size, pending_arc) = {
-            let Ok(st) = self.meta_mtx.lock() else {
+        let (expected_len, has_known_total, trusted, file_offset, read_file) = {
+            let Ok(mut st) = self.meta_mtx.lock() else {
                 return -1;
             };
             if st.removed_tombstone {
                 return -1;
             }
-            if let Some(p) = st.pending_disk.get(&index).cloned().or_else(|| {
+            let pending = st.pending_disk.get(&index).cloned().or_else(|| {
                 st.in_flight_write
                     .as_ref()
                     .and_then(|(i, p)| if *i == index { Some(Arc::clone(p)) } else { None })
-            }) {
-                (0, false, st.chunk_size, Some(p))
-            } else {
-                if !st.get_bit(index) {
-                    return -1;
-                }
-                let exp = Self::expected_len_locked(&st, index);
-                if exp == 0 {
-                    return -1;
-                }
-                (exp, st.total_size > 0, st.chunk_size, None)
-            }
-        };
-
-        if let Some(p) = pending_arc {
-            let bytes = p.as_bytes();
-            if offset_in_chunk >= bytes.len() {
-                return 0;
-            }
-            let n = dst.len().min(bytes.len() - offset_in_chunk);
-            dst[..n].copy_from_slice(&bytes[offset_in_chunk..offset_in_chunk + n]);
-            return n as i32;
-        }
-
-        let file_offset = (index as u64) * (chunk_size as u64);
-        let read_file_clone = {
-            let mut st = match self.meta_mtx.lock() {
-                Ok(g) => g,
-                Err(_) => return -1,
-            };
-            if st.removed_tombstone {
-                return -1;
-            }
-            if let Some(p) = st.pending_disk.get(&index).cloned().or_else(|| {
-                st.in_flight_write
-                    .as_ref()
-                    .and_then(|(i, p)| if *i == index { Some(Arc::clone(p)) } else { None })
-            }) {
+            });
+            if let Some(p) = pending {
                 drop(st);
-                let bytes = p.as_bytes();
-                if offset_in_chunk >= bytes.len() {
-                    return 0;
-                }
-                let n = dst.len().min(bytes.len() - offset_in_chunk);
-                dst[..n].copy_from_slice(&bytes[offset_in_chunk..offset_in_chunk + n]);
-                return n as i32;
+                return Self::copy_out(p.as_bytes(), offset_in_chunk, dst);
+            }
+            if !st.get_bit(index) {
+                return -1;
+            }
+            let exp = Self::expected_len_locked(&st, index);
+            if exp == 0 {
+                return -1;
             }
             if st.read_file.is_none() && self.media_bin_path.exists() {
-                st.read_file = File::open(&self.media_bin_path).ok();
+                st.read_file = File::open(&self.media_bin_path).ok().map(Arc::new);
             }
-            st.read_file.as_ref().and_then(|f| f.try_clone().ok())
+            let known = st.total_size > 0;
+            let off = (index as u64) * (st.chunk_size as u64);
+            (exp, known, known && st.get_verified(index), off, st.read_file.clone())
         };
 
-        let mut loaded_valid = false;
-        let mut copy_len = 0usize;
-        let mut promote_buf: Option<Vec<u8>> = None;
-
-        if let Some(rf) = read_file_clone {
-            let file_size = rf.metadata().map(|m| m.len()).unwrap_or(0);
-            let req_len = if has_known_total {
+        let mut loaded: Option<(usize, Option<Vec<u8>>)> = None;
+        if let Some(rf) = read_file {
+            let req_len = if trusted {
                 expected_len as u64
             } else {
-                (expected_len as u64).min(file_size.saturating_sub(file_offset))
+                let file_size = rf.metadata().map(|m| m.len()).unwrap_or(0);
+                let req = if has_known_total {
+                    expected_len as u64
+                } else {
+                    (expected_len as u64).min(file_size.saturating_sub(file_offset))
+                };
+                let ok = req > 0 && is_byte_range_allocated(rf.as_raw_fd(), file_size, file_offset, req);
+                if ok { req } else { 0 }
             };
-            if req_len > 0
-                && is_byte_range_allocated(rf.as_raw_fd(), file_size, file_offset, req_len)
-            {
+            if req_len > 0 {
                 let exact_len = req_len as usize;
                 if offset_in_chunk >= exact_len {
                     return 0;
                 }
-                if self.active_readers() > 0 && exact_len <= SLAB_PAGE_CAPACITY {
-                    let mut buf = vec![0u8; exact_len];
-                    if rf.read_exact_at(&mut buf, file_offset).is_ok() {
-                        copy_len = dst.len().min(exact_len - offset_in_chunk);
-                        dst[..copy_len]
-                            .copy_from_slice(&buf[offset_in_chunk..offset_in_chunk + copy_len]);
-                        promote_buf = Some(buf);
-                        loaded_valid = true;
-                    }
-                } else {
-                    let max_read = dst.len().min(exact_len - offset_in_chunk);
-                    if rf
-                        .read_exact_at(&mut dst[..max_read], file_offset + (offset_in_chunk as u64))
-                        .is_ok()
-                    {
-                        copy_len = max_read;
-                        loaded_valid = true;
-                    }
-                }
+                loaded = self.pread_chunk(&rf, file_offset, exact_len, offset_in_chunk, dst);
             }
         }
 
-        if !loaded_valid {
-            let mut snap: Option<Vec<u8>> = None;
-            if let Ok(mut st) = self.meta_mtx.lock() {
-                let is_pending = st.pending_disk.contains_key(&index)
-                    || st.in_flight_write.as_ref().is_some_and(|(i, _)| *i == index);
-                if !st.removed_tombstone && !is_pending && st.get_bit(index) {
-                    st.clear_bit(index);
-                    st.bitmap_dirty = true;
-                    if (st.persist_disk || st.pinned) && !st.closed_for_disk {
-                        snap = Some(self.snapshot_bitmap_locked(&st));
-                    }
-                }
-            }
-            if let Some(bytes) = snap {
-                self.write_bitmap_file(&bytes);
-            }
+        let Some((copy_len, promote_buf)) = loaded else {
+            self.drop_unreadable_bit(index);
             return -1;
+        };
+        if has_known_total && !trusted {
+            if let Ok(mut st) = self.meta_mtx.lock() {
+                if !st.removed_tombstone {
+                    st.set_verified(index);
+                }
+            }
         }
-
         if let Some(buf) = promote_buf {
             let store_cap = *self.max_memory_bytes.lock().unwrap_or_else(|e| e.into_inner());
             if let Ok(mut pool) = global_slab_pool().lock() {
@@ -651,6 +612,44 @@ impl DKChunkStore {
             }
         }
         copy_len as i32
+    }
+
+    fn pread_chunk(
+        &self,
+        rf: &File,
+        file_offset: u64,
+        exact_len: usize,
+        offset_in_chunk: usize,
+        dst: &mut [u8],
+    ) -> Option<(usize, Option<Vec<u8>>)> {
+        let n = dst.len().min(exact_len - offset_in_chunk);
+        if self.active_readers() > 0 && exact_len <= SLAB_PAGE_CAPACITY {
+            let mut buf = vec![0u8; exact_len];
+            rf.read_exact_at(&mut buf, file_offset).ok()?;
+            dst[..n].copy_from_slice(&buf[offset_in_chunk..offset_in_chunk + n]);
+            return Some((n, Some(buf)));
+        }
+        rf.read_exact_at(&mut dst[..n], file_offset + (offset_in_chunk as u64)).ok()?;
+        Some((n, None))
+    }
+
+    /// Unreadable L2 chunk: clear its bit (never while pending/in-flight or after tombstone).
+    fn drop_unreadable_bit(&self, index: i32) {
+        let mut snap: Option<Vec<u8>> = None;
+        if let Ok(mut st) = self.meta_mtx.lock() {
+            let is_pending = st.pending_disk.contains_key(&index)
+                || st.in_flight_write.as_ref().is_some_and(|(i, _)| *i == index);
+            if !st.removed_tombstone && !is_pending && st.get_bit(index) {
+                st.clear_bit(index);
+                st.bitmap_dirty = true;
+                if (st.persist_disk || st.pinned) && !st.closed_for_disk {
+                    snap = Some(self.snapshot_bitmap_locked(&st));
+                }
+            }
+        }
+        if let Some(bytes) = snap {
+            self.write_bitmap_file(&bytes);
+        }
     }
 
     pub fn read_full_chunk(&self, index: i32) -> Option<Vec<u8>> {
@@ -717,22 +716,29 @@ impl DKChunkStore {
     }
 
     pub(crate) fn expected_len_locked(st: &StoreMetaState, index: i32) -> usize {
+        Self::expected_len_for(st.total_size, st.chunk_size, index)
+    }
+
+    fn expected_len_for(total_size: i64, chunk_size: usize, index: i32) -> usize {
         if index < 0 {
             return 0;
         }
-        if st.total_size <= 0 {
-            return st.chunk_size;
+        if total_size <= 0 {
+            return chunk_size;
         }
-        let start = (index as i64) * (st.chunk_size as i64);
-        if start >= st.total_size {
+        let start = (index as i64) * (chunk_size as i64);
+        if start >= total_size {
             return 0;
         }
-        (st.chunk_size as i64).min(st.total_size - start) as usize
+        (chunk_size as i64).min(total_size - start) as usize
     }
 }
 
 impl Drop for DKChunkStore {
     fn drop(&mut self) {
+        if let Ok(st) = self.meta_mtx.get_mut() {
+            st.read_file = None;
+        }
         if let Ok(mut pool) = global_slab_pool().lock() {
             pool.remove_store(self.store_id);
         }
@@ -760,6 +766,14 @@ mod tests {
         let n = store.read_bytes(0, 512, &mut out);
         assert_eq!(n, 128);
         assert!(out.iter().all(|&b| b == 0x3C));
+        assert!(store.meta_mtx.lock().unwrap().get_verified(0));
+        assert_eq!(store.read_bytes(0, 0, &mut out), 128);
+        // Truncated media.bin: trusted pread comes back short, bit is cleared, read reports a miss.
+        std::fs::OpenOptions::new().write(true).open(&store.media_bin_path).unwrap().set_len(0).unwrap();
+        assert_eq!(store.read_bytes(0, 0, &mut out), -1);
+        assert!(!store.has_chunk(0));
+        store.write_slice(0, &data, false);
+        store.drain_pending_disk();
 
         // Verify unpinned store does not block when pending_disk is saturated
         {

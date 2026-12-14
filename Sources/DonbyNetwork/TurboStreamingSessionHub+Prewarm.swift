@@ -6,31 +6,58 @@ import DonbyCore
 extension TurboStreamingSessionHub {
     func recycleLaneLocked(index: Int) -> URLSession? {
         guard lanes.indices.contains(index) else { return nil }
-        let oldSession = lanes[index].session
-        let nextGen = lanes[index].generation &+ 1
-        lanes[index] = StreamLane(
-            session: makeStreamLaneSession(index: index),
+        let old = lanes[index]
+        let nextGen = old.generation &+ 1
+        let freshSession = makeStreamLaneSession(index: index)
+        var fresh = StreamLane(
+            session: freshSession,
             activeTasks: 0,
             consecutiveStalls: 0,
             lastStallUptime: 0,
             generation: nextGen
         )
-        return oldSession
+        fresh.lastOriginRoot = old.lastOriginRoot
+        fresh.lastRewarmUptime = old.lastRewarmUptime
+        // Single rate-limited re-warm per lane (bypasses the global 45s host dedup) so the replacement
+        // socket is TLS/H2-ready before the next urgent fetch lands on it.
+        let now = ProcessInfo.processInfo.systemUptime
+        let rewarmRoot = old.lastOriginRoot
+        let rewarmDue = rewarmRoot != nil && !Self.isLoopbackHost(rewarmRoot?.host)
+            && (old.lastRewarmUptime <= 0 || (now - old.lastRewarmUptime) >= Self.laneRewarmMinInterval)
+        if rewarmDue { fresh.lastRewarmUptime = now }
+        lanes[index] = fresh
+        if rewarmDue, let rewarmRoot {
+            firePrewarmHead(
+                rootURL: rewarmRoot,
+                headers: [:],
+                requestHost: rewarmRoot.host,
+                laneIndex: index,
+                laneGeneration: nextGen,
+                session: freshSession
+            )
+        }
+        return old.session
     }
 
     func recordLaneHeaderArrivalLocked(
         laneIndex: Int,
         laneGeneration: UInt64,
         host: String?,
+        requestHost: String? = nil,
+        updatesTTFB: Bool = true,
         dispatchUptime: TimeInterval,
         headerUptime: TimeInterval
     ) {
         guard lanes.indices.contains(laneIndex),
               lanes[laneIndex].generation == laneGeneration else { return }
-        if let normHost = host?.lowercased(), !normHost.isEmpty {
-            lanes[laneIndex].telemetry.warmHosts.insert(normHost)
+        // Record both the final (redirected) host and the original request host as warm.
+        for raw in [host, requestHost] {
+            if let normHost = raw?.lowercased(), !normHost.isEmpty {
+                lanes[laneIndex].telemetry.warmHosts.insert(normHost)
+            }
         }
-        if dispatchUptime > 0 {
+        // Prewarm HEADs measure handshake/root latency, not media TTFB; keep them out of the EWMA.
+        if updatesTTFB && dispatchUptime > 0 {
             let ttfb = headerUptime - dispatchUptime
             if ttfb >= 0.005 && ttfb < 8.0 {
                 let prev = lanes[laneIndex].telemetry.ewmaTTFB
@@ -149,7 +176,9 @@ extension TurboStreamingSessionHub {
         }
         lastOriginPrewarmUptime[originKey] = now
         for idx in 0..<min(clampedLanes, lanes.count) {
-            if lanes[idx].activeTasks == 0 {
+            let leaseBusy = lanes[idx].warmLeaseUptime > 0 && (now - lanes[idx].warmLeaseUptime) < Self.warmLeaseWindow
+            if lanes[idx].activeTasks == 0 && !leaseBusy {
+                lanes[idx].lastOriginRoot = rootURL
                 targetSessions.append((idx, lanes[idx].generation, lanes[idx].session))
             }
         }
@@ -158,36 +187,84 @@ extension TurboStreamingSessionHub {
         guard !targetSessions.isEmpty else { return }
 
         for entry in targetSessions {
-            Task.detached(priority: .utility) { [weak self] in
-                var req = URLRequest(url: rootURL, timeoutInterval: 3.5)
-                req.httpMethod = "HEAD"
-                req.cachePolicy = .reloadIgnoringLocalCacheData
-                for (k, v) in headers where k.lowercased() != "range" {
-                    req.setValue(v, forHTTPHeaderField: k)
-                }
-                if req.value(forHTTPHeaderField: "User-Agent") == nil {
-                    req.setValue("Donby/\(DonbyAppInfo.version) (macOS)", forHTTPHeaderField: "User-Agent")
-                }
-                let t0 = ProcessInfo.processInfo.systemUptime
-                guard let (_, resp) = try? await entry.session.data(for: req),
-                      let http = resp as? HTTPURLResponse,
-                      http.statusCode > 0 else { return }
-                let t1 = ProcessInfo.processInfo.systemUptime
-                self?.recordPrewarmHeaderArrival(
-                    laneIndex: entry.index,
-                    laneGeneration: entry.generation,
-                    host: http.url?.host ?? host,
-                    dispatchUptime: t0,
-                    headerUptime: t1
-                )
-            }
+            firePrewarmHead(
+                rootURL: rootURL,
+                headers: headers,
+                requestHost: host,
+                laneIndex: entry.index,
+                laneGeneration: entry.generation,
+                session: entry.session
+            )
         }
+    }
+
+    /// Fires a zero-payload HEAD on `session` to establish TCP/TLS/H2. Records warm hosts (original + final)
+    /// but never feeds the lane EWMA TTFB. Safe to call while holding `lock` (work is detached).
+    func firePrewarmHead(
+        rootURL: URL,
+        headers: [String: String],
+        requestHost: String?,
+        laneIndex: Int,
+        laneGeneration: UInt64,
+        session: URLSession
+    ) {
+        var req = URLRequest(url: rootURL, timeoutInterval: 3.5)
+        req.httpMethod = "HEAD"
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        for (k, v) in headers where k.lowercased() != "range" {
+            req.setValue(v, forHTTPHeaderField: k)
+        }
+        if req.value(forHTTPHeaderField: "User-Agent") == nil {
+            req.setValue("Donby/\(DonbyAppInfo.version) (macOS)", forHTTPHeaderField: "User-Agent")
+        }
+        let request = req
+        // Hop off the caller (it may hold `lock`), then create the task under `lock` only if the lane still owns
+        // `session`. Recycle swaps the session under `lock` and invalidates the old one after unlocking, so this
+        // can never create a task on an invalidated session (URLSession API-misuse abort).
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            self?.startPrewarmHeadIfLaneCurrent(
+                request: request,
+                requestHost: requestHost,
+                laneIndex: laneIndex,
+                laneGeneration: laneGeneration,
+                session: session
+            )
+        }
+    }
+
+    private func startPrewarmHeadIfLaneCurrent(
+        request: URLRequest,
+        requestHost: String?,
+        laneIndex: Int,
+        laneGeneration: UInt64,
+        session: URLSession
+    ) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard lanes.indices.contains(laneIndex),
+              lanes[laneIndex].generation == laneGeneration,
+              lanes[laneIndex].session === session else { return }
+        let t0 = ProcessInfo.processInfo.systemUptime
+        let task = session.dataTask(with: request) { [weak self] _, resp, _ in
+            guard let http = resp as? HTTPURLResponse, http.statusCode > 0 else { return }
+            let t1 = ProcessInfo.processInfo.systemUptime
+            self?.recordPrewarmHeaderArrival(
+                laneIndex: laneIndex,
+                laneGeneration: laneGeneration,
+                host: http.url?.host ?? requestHost,
+                requestHost: requestHost,
+                dispatchUptime: t0,
+                headerUptime: t1
+            )
+        }
+        task.resume()
     }
 
     private func recordPrewarmHeaderArrival(
         laneIndex: Int,
         laneGeneration: UInt64,
         host: String?,
+        requestHost: String?,
         dispatchUptime: TimeInterval,
         headerUptime: TimeInterval
     ) {
@@ -196,10 +273,99 @@ extension TurboStreamingSessionHub {
             laneIndex: laneIndex,
             laneGeneration: laneGeneration,
             host: host,
+            requestHost: requestHost,
+            updatesTTFB: false,
             dispatchUptime: dispatchUptime,
             headerUptime: headerUptime
         )
         lock.unlock()
+    }
+
+    // MARK: - Urgent Lane Penalties (post-seek RST_STREAM drain & cold-lane avoidance)
+
+    /// Window during which a `warmStreamSession` lease is scored as a virtual active task.
+    static let warmLeaseWindow: TimeInterval = 1.5
+    /// Minimum spacing between post-recycle re-warm HEADs on the same lane.
+    static let laneRewarmMinInterval: TimeInterval = 15.0
+    static let cancelDrainPenalty: Double = 60.0
+    /// Must stay well below one active task (100): it only breaks ties among equally loaded primary lanes.
+    static let coldLanePenalty: Double = 30.0
+
+    /// Loopback has no handshake RTT worth re-warming (and local test listeners count every accept).
+    static func isLoopbackHost(_ raw: String?) -> Bool {
+        guard let host = raw?.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]")) else { return false }
+        return host == "localhost" || host == "::1" || host.hasPrefix("127.")
+    }
+
+    /// True when `url`'s origin had lane prewarm HEADs dispatched within `window` seconds.
+    func isOriginRecentlyPrewarmed(_ url: URL, within window: TimeInterval = 45.0) -> Bool {
+        guard let root = Self.originRoot(of: url) else { return false }
+        let key = String(root.absoluteString.dropLast())
+        let now = ProcessInfo.processInfo.systemUptime
+        lock.lock()
+        defer { lock.unlock() }
+        guard let prev = lastOriginPrewarmUptime[key] else { return false }
+        return (now - prev) < window
+    }
+
+    static func originRoot(of url: URL) -> URL? {
+        guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              let host = url.host?.lowercased(), !host.isEmpty else { return nil }
+        let port = url.port ?? (scheme == "http" ? 80 : 443)
+        guard port != 1 else { return nil }
+        return URL(string: "\(scheme)://\(host):\(port)/")
+    }
+
+    func noteLaneCancelLocked(laneIndex: Int, laneGeneration: UInt64, now: TimeInterval) {
+        guard lanes.indices.contains(laneIndex), lanes[laneIndex].generation == laneGeneration else { return }
+        lanes[laneIndex].lastCancelUptime = now
+    }
+
+    /// Linearly decaying virtual-task penalty for lanes recently leased via `warmStreamSession`.
+    func warmLeasePenaltyLocked(_ lane: StreamLane, now: TimeInterval) -> Double {
+        guard lane.warmLeaseUptime > 0 else { return 0 }
+        let age = now - lane.warmLeaseUptime
+        guard age >= 0, age < Self.warmLeaseWindow else { return 0 }
+        return 60.0 * (1.0 - age / Self.warmLeaseWindow)
+    }
+
+    func isLaneWarmLocked(_ lane: StreamLane, host: String?, now: TimeInterval) -> Bool {
+        guard let host, lane.telemetry.warmHosts.contains(host) else { return false }
+        guard lane.consecutiveStalls == 0, !lane.pendingRecycleWhenIdle else { return false }
+        return lane.telemetry.lastHealthyUptime > 0 && (now - lane.telemetry.lastHealthyUptime) < 120.0
+    }
+
+    func hasWarmCandidateLaneLocked(host: String?, count: Int, excludeLane: Int?, now: TimeInterval) -> Bool {
+        guard let host, !host.isEmpty else { return false }
+        for idx in 0..<min(count, lanes.count) {
+            if let excludeLane, count > 1, idx == excludeLane { continue }
+            if isLaneWarmLocked(lanes[idx], host: host, now: now) { return true }
+        }
+        return false
+    }
+
+    /// Urgent-only penalties: `+60` decaying over `max(0.4, 2 * ewmaTTFB)` after an intentional cancel
+    /// (lane still draining RST_STREAM), and `+30` for cold lanes on known h2/h3 hosts when a warm lane exists
+    /// (applied by `selectLaneLocked` only among primary lanes tied at the minimum active-task count).
+    /// Selection-only: never alters the active lane count `N`.
+    func urgentLanePenaltyLocked(
+        _ lane: StreamLane,
+        host: String?,
+        coldLanePenaltyActive: Bool,
+        now: TimeInterval
+    ) -> Double {
+        var penalty = 0.0
+        if lane.lastCancelUptime > 0 {
+            let window = max(0.4, 2.0 * lane.telemetry.ewmaTTFB)
+            let age = now - lane.lastCancelUptime
+            if age >= 0 && age < window {
+                penalty += Self.cancelDrainPenalty * (1.0 - age / window)
+            }
+        }
+        if coldLanePenaltyActive && !isLaneWarmLocked(lane, host: host, now: now) {
+            penalty += Self.coldLanePenalty
+        }
+        return penalty
     }
 
     struct Chunk0FailureDetail: Sendable, Equatable {

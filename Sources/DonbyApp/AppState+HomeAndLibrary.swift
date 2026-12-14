@@ -251,7 +251,7 @@ extension AppState {
             Task { await syncExtDomains(for: server.id, showFeedback: false) }
         }
         Task { await refreshServerCapabilities(for: server) }
-        Task.detached(priority: .utility) { DKMetalLayerView.prewarmPipelines() }
+        Task.detached(priority: .userInitiated) { DKMetalLayerView.prewarmPipelines() }
         if let extProvider = DonbyMediaServiceRegistry.shared.provider(for: server.type) {
             Task { await extProvider.prewarmPlayback(server: server, item: nil) }
         } else {

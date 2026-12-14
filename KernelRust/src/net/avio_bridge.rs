@@ -26,6 +26,22 @@ struct BridgePartialsState {
     in_open_probe: bool,
 }
 
+/// Exact-offset slices that ended this far behind the read cursor are pruned on insert.
+const DIRECT_SLICE_KEEP_BEHIND: i64 = 24 * 1024 * 1024;
+
+impl BridgePartialsState {
+    fn insert_direct_slice(&mut self, off: i64, data: Vec<u8>, cursor: i64) {
+        self.direct_slices.insert(off, data);
+        let cutoff = cursor - DIRECT_SLICE_KEEP_BEHIND;
+        while let Some((&start, v)) = self.direct_slices.first_key_value() {
+            if start == off || start + (v.len() as i64) >= cutoff {
+                break;
+            }
+            self.direct_slices.pop_first();
+        }
+    }
+}
+
 pub struct DKStreamBridge {
     pub store: Arc<DKChunkStore>,
     cursor_offset: AtomicI64,
@@ -206,8 +222,9 @@ impl DKStreamBridge {
             }
         }
         if let Some((off, vec_data)) = commit_direct {
+            let cursor = self.cursor_offset();
             if let Ok(mut st) = self.partials_mtx.lock() {
-                st.direct_slices.insert(off, vec_data);
+                st.insert_direct_slice(off, vec_data, cursor);
             }
             return None;
         }
@@ -218,107 +235,97 @@ impl DKStreamBridge {
         None
     }
 
-    /// Appends network bytes directly into a `SlabPage` and promotes completed chunks into `DKChunkStore`
-    /// without intermediate `Data` copies. Returns the number of completed chunk indices written into `out_completed`.
-    pub fn ingest_partial(
-        &self,
-        attempt_id: u64,
-        bytes: &[u8],
-        out_completed: &mut [i32],
-    ) -> usize {
+    /// Appends network bytes into `SlabPage`s and promotes completed chunks into `DKChunkStore`.
+    /// Fresh pages are acquired and pre-filled OUTSIDE `partials_mtx` (no reader can see a page before
+    /// it is installed); only appends to an already-visible partial page copy under the lock. Lock order
+    /// stays `partials -> pool -> meta`; a `skip > 0` chunk never marks the store complete.
+    pub fn ingest_partial(&self, attempt_id: u64, bytes: &[u8], out_completed: &mut [i32]) -> usize {
         if bytes.is_empty() || self.aborted.load(Ordering::Acquire) || self.closed.load(Ordering::Acquire) {
             return 0;
         }
         let chunk_size = self.store.chunk_size().min(SLAB_PAGE_CAPACITY);
         let mut completed_count = 0usize;
-        let mut pending_commits: Vec<(i32, Option<SlabPage>, Vec<u8>, usize)> = Vec::new();
-        let mut direct_commits: Vec<(i64, Vec<u8>)> = Vec::new();
+        let mut slab_commits: Vec<(i32, SlabPage, usize)> = Vec::new();
+        let mut direct_commits: Vec<(i64, SlabPage, usize)> = Vec::new();
+        let mut recycle: Vec<SlabPage> = Vec::new();
+        let mut staged: Option<(i32, SlabPage, usize)> = None;
+        let mut input_off = 0usize;
 
-        {
-            let Ok(mut st) = self.partials_mtx.lock() else {
-                return 0;
-            };
-            if !st.attempts.contains_key(&attempt_id) {
-                return 0;
+        while input_off < bytes.len() || staged.is_some() {
+            let Ok(mut st) = self.partials_mtx.lock() else { break };
+            let Some(att) = st.attempts.get_mut(&attempt_id) else { break };
+            if att.current_chunk >= att.end_chunk_exclusive {
+                break;
             }
-
-            let mut input_off = 0usize;
-            while input_off < bytes.len() {
-                let (cur_idx, skip, cur_buf_len, need_page) = {
-                    let Some(att) = st.attempts.get(&attempt_id) else {
-                        break;
-                    };
-                    if att.current_chunk >= att.end_chunk_exclusive {
-                        break;
-                    }
-                    let skip = if att.current_chunk == att.start_chunk {
-                        att.initial_byte_skip
-                    } else {
-                        0
-                    };
-                    (att.current_chunk, skip, att.buf_len, att.page.is_none())
-                };
-                let expected = self.store.expected_chunk_len(cur_idx).min(chunk_size);
-                if expected <= skip {
-                    break;
-                }
-                let needed = expected - skip;
-                if need_page {
-                    let Ok(mut pool) = global_slab_pool().lock() else {
-                        break;
-                    };
-                    let page = pool.acquire_page();
-                    if let Some(att) = st.attempts.get_mut(&attempt_id) {
-                        if att.page.is_none() {
-                            att.page = Some(page);
-                        } else {
-                            pool.recycle_page(page);
-                        }
-                    } else {
-                        pool.recycle_page(page);
-                        break;
-                    }
-                }
-
-                let Some(att) = st.attempts.get_mut(&attempt_id) else {
-                    break;
-                };
-                let space = needed.saturating_sub(cur_buf_len);
-                let take = space.min(bytes.len() - input_off);
-                if take > 0 {
-                    if let Some(ref mut page) = att.page {
-                        page.as_mut_slice()[att.buf_len..att.buf_len + take]
-                            .copy_from_slice(&bytes[input_off..input_off + take]);
-                        att.buf_len += take;
-                    }
-                    input_off += take;
-                }
-
-                if att.buf_len >= needed {
-                    let filled_page = att.page.take();
-                    att.buf_len = 0;
-                    att.current_chunk += 1;
-                    let _ = att.is_rescue;
-                    if let Some(p) = filled_page {
-                        if skip == 0 {
-                            pending_commits.push((cur_idx, Some(p), Vec::new(), needed));
-                        } else {
-                            let slice_off = (cur_idx as i64) * (chunk_size as i64) + (skip as i64);
-                            direct_commits.push((slice_off, p.as_slice()[..needed].to_vec()));
-                            if let Ok(mut pool) = global_slab_pool().lock() {
-                                pool.recycle_page(p);
-                            }
-                        }
-                    }
-                    if completed_count < out_completed.len() {
-                        out_completed[completed_count] = cur_idx;
-                        completed_count += 1;
-                    }
+            let cur_idx = att.current_chunk;
+            let skip = if cur_idx == att.start_chunk { att.initial_byte_skip } else { 0 };
+            let expected = self.store.expected_chunk_len(cur_idx).min(chunk_size);
+            if expected <= skip {
+                break;
+            }
+            let needed = expected - skip;
+            if let Some((s_idx, page, filled)) = staged.take() {
+                if s_idx == cur_idx && att.page.is_none() && att.buf_len == 0 {
+                    att.page = Some(page);
+                    att.buf_len = filled;
                 } else {
-                    break;
+                    // Attempt state moved while we copied: replay these bytes against the new state.
+                    input_off -= filled;
+                    recycle.push(page);
                 }
             }
+            if att.page.is_none() {
+                drop(st);
+                let Ok(mut pool) = global_slab_pool().lock() else { break };
+                let mut page = pool.acquire_page();
+                drop(pool);
+                let take = needed.min(bytes.len() - input_off);
+                page.as_mut_slice()[..take].copy_from_slice(&bytes[input_off..input_off + take]);
+                input_off += take;
+                staged = Some((cur_idx, page, take));
+                continue;
+            }
+            let take = needed.saturating_sub(att.buf_len).min(bytes.len() - input_off);
+            if take > 0 {
+                if let Some(ref mut page) = att.page {
+                    page.as_mut_slice()[att.buf_len..att.buf_len + take]
+                        .copy_from_slice(&bytes[input_off..input_off + take]);
+                    att.buf_len += take;
+                }
+                input_off += take;
+            }
+            if att.buf_len < needed {
+                break;
+            }
+            let Some(filled) = att.page.take() else { break };
+            att.buf_len = 0;
+            att.current_chunk += 1;
+            let _ = att.is_rescue;
+            if skip == 0 {
+                slab_commits.push((cur_idx, filled, needed));
+            } else {
+                let slice_off = (cur_idx as i64) * (chunk_size as i64) + (skip as i64);
+                direct_commits.push((slice_off, filled, needed));
+            }
+            if completed_count < out_completed.len() {
+                out_completed[completed_count] = cur_idx;
+                completed_count += 1;
+            }
+        }
+        if let Some((_, page, _)) = staged.take() {
+            recycle.push(page);
+        }
 
+        let mut direct_ready: Vec<(i64, Vec<u8>)> = Vec::with_capacity(direct_commits.len());
+        for (off, page, len) in direct_commits {
+            direct_ready.push((off, page.as_slice()[..len].to_vec()));
+            recycle.push(page);
+        }
+        if let Ok(mut st) = self.partials_mtx.lock() {
+            let cursor = self.cursor_offset();
+            for (off, data) in direct_ready {
+                st.insert_direct_slice(off, data, cursor);
+            }
             if let Some(att) = st.attempts.get(&attempt_id) {
                 if att.current_chunk < att.end_chunk_exclusive {
                     let cur_idx = att.current_chunk;
@@ -336,18 +343,15 @@ impl DKStreamBridge {
                 }
             }
         }
-
-        if !direct_commits.is_empty() {
-            if let Ok(mut st) = self.partials_mtx.lock() {
-                for (off, vec_data) in direct_commits {
-                    st.direct_slices.insert(off, vec_data);
+        if !recycle.is_empty() {
+            if let Ok(mut pool) = global_slab_pool().lock() {
+                for p in recycle {
+                    pool.recycle_page(p);
                 }
             }
         }
-        for (idx, page_opt, _fallback, len) in pending_commits {
-            if let Some(page) = page_opt {
-                self.store.commit_slab_page(idx, page, len, true);
-            }
+        for (idx, page, len) in slab_commits {
+            self.store.commit_slab_page(idx, page, len, true);
         }
         completed_count
     }
@@ -356,8 +360,9 @@ impl DKStreamBridge {
         if bytes.is_empty() || self.aborted.load(Ordering::Acquire) || self.closed.load(Ordering::Acquire) {
             return;
         }
+        let cursor = self.cursor_offset();
         if let Ok(mut st) = self.partials_mtx.lock() {
-            st.direct_slices.insert(start_offset, bytes.to_vec());
+            st.insert_direct_slice(start_offset, bytes.to_vec(), cursor);
         }
     }
 
@@ -506,10 +511,10 @@ impl DKStreamBridge {
                 }
             }
         }
-        for (&slice_start, slice_data) in &st.direct_slices {
-            let slice_end = slice_start + (slice_data.len() as i64);
-            if current_offset >= slice_start && current_offset < slice_end {
-                let rel = (current_offset - slice_start) as usize;
+        // Ordered lookup: nearest slices starting at or before the cursor (bounded probe, no full scan).
+        for (&slice_start, slice_data) in st.direct_slices.range(..=current_offset).rev() {
+            let rel = (current_offset - slice_start) as usize;
+            if rel < slice_data.len() {
                 let n = dst.len().min(slice_data.len() - rel);
                 dst[..n].copy_from_slice(&slice_data[rel..rel + n]);
                 return Some(n);

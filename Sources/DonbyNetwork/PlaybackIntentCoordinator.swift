@@ -18,6 +18,11 @@ public final class PlaybackIntentCoordinator: @unchecked Sendable {
     private var shelfWarmTask: Task<Void, Never>?
     private var candidateStageTask: Task<Void, Never>?
     private var candidateStageSignature: String?
+    /// Single-flight resolves keyed by fast-cache key (plus track overrides when present), so a click that lands
+    /// while shelf/stage prewarm is resolving joins it (awaiting escalates its priority) instead of a duplicate POST.
+    private var inFlightResolves: [String: (token: UUID, task: Task<ResolvedPlaybackResource, Error>)] = [:]
+    private var lastServerWarmUptime: [String: TimeInterval] = [:]
+    private static let serverWarmDedupWindow: TimeInterval = 45.0
 
     private init() {}
 
@@ -131,6 +136,8 @@ public final class PlaybackIntentCoordinator: @unchecked Sendable {
         let prefix = "\(serverId.uuidString)|"
         lock.lock()
         fastCache = fastCache.filter { !$0.key.hasPrefix(prefix) }
+        inFlightResolves = inFlightResolves.filter { !$0.key.hasPrefix(prefix) }
+        lastServerWarmUptime = lastServerWarmUptime.filter { !$0.key.hasPrefix(prefix) }
         let sTask = shelfWarmTask
         let cTask = candidateStageTask
         shelfWarmTask = nil
@@ -154,18 +161,98 @@ public final class PlaybackIntentCoordinator: @unchecked Sendable {
         enable302Cache: Bool = true,
         defer302ProbeWhenTurbo: Bool = true
     ) async throws -> ResolvedPlaybackResource {
-        if audioStreamIndex == nil && subtitleStreamIndex == nil,
-           let cached = cachedResolvedResource(
+        let hasTrackOverride = audioStreamIndex != nil || subtitleStreamIndex != nil
+        // Direct-stream resources select audio/subtitle tracks client-side, so overrides never invalidate them.
+        if let cached = cachedResolvedResource(
                server: server,
                itemId: item.id,
                preferredSourceId: preferredSourceId,
                preferredPreset: preferredPreset,
                enable302Cache: enable302Cache
-           ) {
+           ), !hasTrackOverride || cached.isDirectStream {
             DonbyNetworkSession.prewarmEdgeOrigin(cached.streamURL, laneCount: 4)
             return cached
         }
 
+        let baseKey = Self.makeFastCacheKey(
+            server: server,
+            itemId: item.id,
+            preferredSourceId: preferredSourceId,
+            preferredPreset: preferredPreset
+        )
+        if hasTrackOverride, let shared = inFlightTask(forKey: baseKey),
+           let joined = try? await shared.value, joined.isDirectStream {
+            DonbyNetworkSession.prewarmEdgeOrigin(joined.streamURL, laneCount: 4)
+            return joined
+        }
+        let flightKey = hasTrackOverride
+            ? "\(baseKey)|a\(audioStreamIndex ?? -1)|s\(subtitleStreamIndex ?? -1)"
+            : baseKey
+
+        let token = UUID()
+        let priority = Task.currentPriority
+        // Unstructured so cancelling a shelf/stage prewarm never cancels a resolve a click has joined.
+        let (flight, joinedExisting) = joinOrStartFlight(key: flightKey, token: token) {
+            Task<ResolvedPlaybackResource, Error>.detached(priority: priority) { [self] in
+            defer { self.clearInFlight(key: flightKey, token: token) }
+            return try await self.performResolve(
+                server: server,
+                item: item,
+                preferredSourceId: preferredSourceId,
+                preferredPreset: preferredPreset,
+                audioStreamIndex: audioStreamIndex,
+                subtitleStreamIndex: subtitleStreamIndex,
+                enable302Cache: enable302Cache,
+                defer302ProbeWhenTurbo: defer302ProbeWhenTurbo
+            )
+            }
+        }
+        let value = try await flight.value
+        if joinedExisting {
+            DonbyNetworkSession.prewarmEdgeOrigin(value.streamURL, laneCount: 4)
+        }
+        return value
+    }
+
+    private func joinOrStartFlight(
+        key: String,
+        token: UUID,
+        make: () -> Task<ResolvedPlaybackResource, Error>
+    ) -> (task: Task<ResolvedPlaybackResource, Error>, joined: Bool) {
+        lock.lock()
+        defer { lock.unlock() }
+        if let existing = inFlightResolves[key] {
+            return (existing.task, true)
+        }
+        let task = make()
+        inFlightResolves[key] = (token, task)
+        return (task, false)
+    }
+
+    private func inFlightTask(forKey key: String) -> Task<ResolvedPlaybackResource, Error>? {
+        lock.lock()
+        defer { lock.unlock() }
+        return inFlightResolves[key]?.task
+    }
+
+    private func clearInFlight(key: String, token: UUID) {
+        lock.lock()
+        if inFlightResolves[key]?.token == token {
+            inFlightResolves.removeValue(forKey: key)
+        }
+        lock.unlock()
+    }
+
+    private func performResolve(
+        server: EmbyServerConfig,
+        item: EmbyItem,
+        preferredSourceId: String?,
+        preferredPreset: PreferredVersionPreset,
+        audioStreamIndex: Int?,
+        subtitleStreamIndex: Int?,
+        enable302Cache: Bool,
+        defer302ProbeWhenTurbo: Bool
+    ) async throws -> ResolvedPlaybackResource {
         let resolved: ResolvedPlaybackResource
         if let ext = DonbyMediaServiceRegistry.shared.provider(for: server.type) {
             resolved = try await ext.resolvePlaybackResource(
@@ -206,7 +293,23 @@ public final class PlaybackIntentCoordinator: @unchecked Sendable {
     public func warmServerOnConnectOrLaunch(server: EmbyServerConfig) {
         guard !server.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         let lineKey = server.selectedLineId?.uuidString ?? "main"
-        if let cachedEdge = NetworkRouteWarmStore.shared.cachedEdgeOrigin(serverId: server.id, lineKey: lineKey) {
+        let cachedEdge = NetworkRouteWarmStore.shared.cachedEdgeOrigin(serverId: server.id, lineKey: lineKey)
+        // Click-time re-entry: skip the control-plane round trip when this server/line and its edge lanes
+        // were warmed within the last 45s (`lastOriginPrewarmUptime`).
+        let warmKey = "\(server.id.uuidString)|\(lineKey)"
+        let now = ProcessInfo.processInfo.systemUptime
+        lock.lock()
+        let lastWarm = lastServerWarmUptime[warmKey]
+        lock.unlock()
+        if let lastWarm, (now - lastWarm) < Self.serverWarmDedupWindow,
+           let probeURL = cachedEdge ?? URL(string: server.activeBaseURL),
+           TurboStreamingSessionHub.shared.isOriginRecentlyPrewarmed(probeURL, within: Self.serverWarmDedupWindow) {
+            return
+        }
+        lock.lock()
+        lastServerWarmUptime[warmKey] = now
+        lock.unlock()
+        if let cachedEdge {
             DonbyNetworkSession.prewarmEdgeOrigin(cachedEdge, laneCount: 4)
         }
         Task.detached(priority: .utility) {

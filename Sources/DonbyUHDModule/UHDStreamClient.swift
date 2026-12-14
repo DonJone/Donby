@@ -165,6 +165,38 @@ actor UHDAssetResponseCache {
     }
 }
 
+/// In-memory single-flight for `/resolve` (keyed `serverId|domainId`) and `/assets` (keyed
+/// `serverId|itemType|itemId`). Entries live only while the request is in flight and are cleared on
+/// completion; nothing is persisted, so `MEDIA_BASE` stays `no-store`.
+actor UHDControlPlaneFlights {
+    static let shared = UHDControlPlaneFlights()
+    private var resolveFlights: [String: Task<URL, Error>] = [:]
+    private var assetFlights: [String: Task<UHDAssetResponseDTO, Error>] = [:]
+
+    func resolve(key: String, _ operation: @escaping @Sendable () async throws -> URL) async throws -> URL {
+        if let existing = resolveFlights[key] {
+            return try await existing.value
+        }
+        let task = Task<URL, Error> { try await operation() }
+        resolveFlights[key] = task
+        defer { resolveFlights[key] = nil }
+        return try await task.value
+    }
+
+    func assets(
+        key: String,
+        _ operation: @escaping @Sendable () async throws -> UHDAssetResponseDTO
+    ) async throws -> UHDAssetResponseDTO {
+        if let existing = assetFlights[key] {
+            return try await existing.value
+        }
+        let task = Task<UHDAssetResponseDTO, Error> { try await operation() }
+        assetFlights[key] = task
+        defer { assetFlights[key] = nil }
+        return try await task.value
+    }
+}
+
 // MARK: - UHDStreamClient
 
 public final class UHDStreamClient: Sendable {
@@ -322,6 +354,31 @@ public final class UHDStreamClient: Sendable {
             if !data.isEmpty, let okOnly = try? JSONDecoder().decode(UHDOkOnly.self, from: data), !okOnly.ok {
                 throw EmbyClientError.httpStatus(500, okOnly.msg ?? errorContext ?? "UHD 接口返回异常")
             }
+        }
+    }
+}
+
+// MARK: - Single-Flight Control-Plane Fetches
+
+extension UHDStreamClient {
+    /// Single-flight `/assets` fetch: shelf warm, detail prefetch and click-time resolve share one GET.
+    func fetchAssetsSingleFlight(
+        server: EmbyServerConfig,
+        itemKind: String,
+        itemId: String,
+        request: URLRequest,
+        playbackPriority: Bool
+    ) async throws -> UHDAssetResponseDTO {
+        let key = "\(server.id.uuidString)|\(itemKind)|\(itemId)"
+        let serverId = server.id
+        return try await UHDControlPlaneFlights.shared.assets(key: key) { [self] in
+            let dto = try await self.performRequest(
+                UHDAssetResponseDTO.self,
+                request: request,
+                priority: playbackPriority ? .playback : .normal
+            )
+            await UHDAssetResponseCache.shared.set(dto, serverId: serverId, itemType: itemKind, itemId: itemId)
+            return dto
         }
     }
 }

@@ -1,6 +1,6 @@
 # Module Map: Build, Packaging & Release Pipeline
 
-> Last synced: `v2.2.0`. Load this doc for compiling Swift/Rust/C11 (`arm64`, `x86_64`, `universal`), `DONBY_PURE=1` pure builds, bundling dylibs, signing `/Applications/Donby.app`, DMG/ZIP packaging, channel-aware local GitHub Releases, agent doc-sync gates, and dual-arch CI.
+> Last synced: `v2.2.22`. Load this doc for compiling Swift/Rust/C11 (`arm64`, `x86_64`, `universal`), `DONBY_PURE=1` pure builds, bundling dylibs, signing `/Applications/Donby.app`, DMG/ZIP packaging, channel-aware local GitHub Releases, agent doc-sync gates, and dual-arch CI.
 
 ## 1. File Inventory
 - `Package.swift` — SwiftPM manifest compiling pure-C11 `DonbyKernelC` (`dk_ffi_shim*.c`, `dk_ffi_disc*.c`), linking `build_kernel/libdonby_kernel.a` (`KernelRust`), FFmpeg, `libass`, `libbluray`, and `libudfread` into `DonbyKernelC` and `DonbyNetwork`, optional `DonbyUHDModule` (omitted alongside `Modules/UHD` when `DONBY_PURE=1` sets `-DDONBY_PURE_BUILD`), and `DonbyCoreTests`.
@@ -15,6 +15,7 @@
 - `.githooks/pre-commit` & `.githooks/commit-msg` — Tracked Git hooks invoking `scripts/check_agent_docs.py --staged` and `--commit-msg`.
 - `.github/workflows/build-dmg.yml` — GitHub Actions CI triggered on tag push `v*` (runs `scripts/check_agent_docs.py`, inspects existing release assets to build missing `arm64` on `macos-15` and `x86_64` on `macos-15-intel`, and merges multi-arch `SHA256SUMS.txt` + `latest.json` into the Release).
 - `.github/workflows/deploy-pages.yml` — GitHub Actions workflow deploying the static landing site under `site/` to GitHub Pages (`actions/configure-pages@v5` -> `upload-pages-artifact@v3` -> `deploy-pages@v4`) on `main` pushes touching `site/**` or the workflow itself, plus `workflow_dispatch`.
+- `.github/workflows/notify-release.yml` — GitHub Actions workflow posting a Telegram release announcement (`parse_mode: HTML`) on `release` `published`/`prereleased` (duplicate `prereleased` run skipped) and `workflow_dispatch` (optional `tag`, empty = latest release): stdlib-only Python polls the Releases API up to 6x10s for `.dmg` assets, lists ONLY `.dmg` links (`arm64` before `x86_64`), HTML-escapes and truncates notes to <= 3500 chars, exits 0 without sending when no `.dmg` exists, and reads only `secrets.TELEGRAM_BOT_TOKEN` / `secrets.TELEGRAM_CHAT_ID` / `secrets.GITHUB_TOKEN` (local preview via `DRY_RUN_RELEASE_JSON`).
 
 ## 2. macOS CLT SDK & Swift 6.4 Build System Workaround (IMPORTANT)
 - On macOS with CommandLineTools (`xcode-select -p` == `/Library/Developer/CommandLineTools`), the default SDK may reference `SwiftUIMacros` without `libSwiftUIMacros.dylib`, and Swift 6.4's default `swiftbuild` engine invalidates explicit SDK module caches on every run (~54s no-op).

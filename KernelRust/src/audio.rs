@@ -210,7 +210,7 @@ impl DKPlayer {
 
     pub(crate) fn required_audio_preroll_samples(&self) -> i64 {
         let is_local = self.is_local_file.load(Ordering::Relaxed) && !self.has_custom_io.load(Ordering::Relaxed);
-        Self::compute_required_audio_preroll_samples(
+        let base = Self::compute_required_audio_preroll_samples(
             is_local,
             self.audio_rebuffer_count.load(Ordering::Relaxed),
             load_f64(&self.clock.current_pos_bits),
@@ -218,7 +218,10 @@ impl DKPlayer {
             self.video_pkt_count.load(Ordering::Relaxed),
             self.audio_pkt_count.load(Ordering::Relaxed),
             self.queued_pkt_bytes.load(Ordering::Relaxed),
-        )
+        );
+        // Post-seek only (one-shot window): 500ms -> 250ms preroll when the packet queues hold
+        // >= 1.5s ahead. Every other AudioQueue start keeps the conservative 24_000 samples.
+        if base == 24_000 && self.post_seek_runway_ready() { 12_000 } else { base }
     }
 
     pub(crate) fn try_start_audio_queue_if_ready(&self) {
@@ -377,6 +380,7 @@ impl DKPlayer {
                     return;
                 }
                 self.audio_start_fail_count.store(0, Ordering::Relaxed);
+                self.seek_preroll_window.store(false, Ordering::Release);
                 let started_ns = steady_now_ns();
                 self.audio_steady_start_ns.store(started_ns, Ordering::Relaxed);
                 if self.audio_rebuffer_count.load(Ordering::Relaxed) == 0
@@ -448,6 +452,7 @@ impl DKPlayer {
                 self.audio_rebuffer_count.store(3, Ordering::Relaxed);
             }
             unsafe { self.stop_reset_audio_queue() };
+            self.seek_preroll_window.store(false, Ordering::Release);
             self.clock.audio_consecutive_underrun_samples.store(0, Ordering::Relaxed);
         }
     }

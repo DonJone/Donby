@@ -13,7 +13,7 @@ use crate::player::{
 };
 use std::ffi::c_void;
 use std::ptr;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, AtomicUsize, Ordering};
 use std::thread;
 use std::time::Duration;
 
@@ -23,12 +23,42 @@ enum SeekOutcome {
     Aborted,
 }
 
+/// FFERRTAG('E','X','I','T'): returned when the interrupt callback aborts a blocking call.
+const AVERROR_EXIT: i32 = -0x5449_5845;
+
+/// Lock-free per-player seek timing side table (diagnostics only; slot collisions just overwrite).
+struct SeekTimingSlot {
+    owner: AtomicUsize,
+    seq: AtomicU64,
+    t0_ns: AtomicI64,
+    vframe_pending: AtomicBool,
+}
+
+impl SeekTimingSlot {
+    const fn new() -> Self {
+        Self {
+            owner: AtomicUsize::new(0),
+            seq: AtomicU64::new(0),
+            t0_ns: AtomicI64::new(0),
+            vframe_pending: AtomicBool::new(false),
+        }
+    }
+}
+
+static SEEK_TIMING: [SeekTimingSlot; 16] = [const { SeekTimingSlot::new() }; 16];
+
+#[inline]
+fn elapsed_ms(t0_ns: i64) -> i64 {
+    (steady_now_ns() - t0_ns).max(0) / 1_000_000
+}
+
 impl DKPlayer {
-    unsafe fn execute_pending_seek(&self, fmt: *mut c_void, my_seek_seq: u64) -> SeekOutcome {
+    unsafe fn execute_pending_seek(&self, fmt: *mut c_void, my_seek_seq: u64, observed_ns: i64) -> SeekOutcome {
         let target_sec = load_f64(&self.seek_target_bits);
         let accurate = self.seek_accurate.load(Ordering::Acquire);
 
         self.executing_seek_seq.store(my_seek_seq, Ordering::Release);
+        self.seek_preroll_window.store(true, Ordering::Release);
         self.seek_executing.store(true, Ordering::Release);
         self.seek_requested.store(false, Ordering::Release);
         let _seek_guard = SeekScopeGuard(&self.seek_executing);
@@ -36,13 +66,18 @@ impl DKPlayer {
         self.stop_reset_audio_queue();
 
         let disc = self.disc_ctx.load(Ordering::Acquire);
+        let av_seek_start_ns = steady_now_ns();
         let mut seek_ret = dk_shim_seek_format(fmt, disc, target_sec, false);
+        // EOF / interrupt-exit / abort are terminal: a fallback re-seek would only repeat the failure.
         if seek_ret < 0
+            && !dk_shim_is_eof(seek_ret)
+            && seek_ret != AVERROR_EXIT
             && !self.abort_requested.load(Ordering::Acquire)
             && self.latest_seek_seq.load(Ordering::Acquire) == my_seek_seq
         {
             seek_ret = dk_shim_seek_format(fmt, disc, target_sec, true);
         }
+        let av_seek_ms = elapsed_ms(av_seek_start_ns);
         if self.abort_requested.load(Ordering::Acquire) {
             return SeekOutcome::Aborted;
         }
@@ -130,6 +165,17 @@ impl DKPlayer {
                 i32::from(accurate)
             ),
         );
+        emit_log(
+            0,
+            &format!(
+                "[SeekTiming] seq={} target={:.2}s seek_req_ms={} av_seek_ms={} ret={}",
+                my_seek_seq,
+                target_sec,
+                (av_seek_start_ns - observed_ns).max(0) / 1_000_000,
+                av_seek_ms,
+                seek_ret
+            ),
+        );
         let cur_st = self.get_state();
         let was_paused = matches!(cur_st, DKPlayerState::Paused | DKPlayerState::Ended);
         if cur_st == DKPlayerState::Ended {
@@ -137,6 +183,11 @@ impl DKPlayer {
         }
         self.seek_preview_pending.store(was_paused, Ordering::Release);
         self.force_present_next_frame.store(true, Ordering::Release);
+        let slot = self.seek_timing_slot();
+        slot.owner.store(self as *const Self as usize, Ordering::Relaxed);
+        slot.seq.store(my_seek_seq, Ordering::Relaxed);
+        slot.t0_ns.store(observed_ns, Ordering::Relaxed);
+        slot.vframe_pending.store(true, Ordering::Release);
         drop(_seek_guard);
         self.video_decode_cv.notify_all();
         self.audio_decode_cv.notify_all();
@@ -144,22 +195,65 @@ impl DKPlayer {
         SeekOutcome::Completed
     }
 
+    #[inline]
+    fn seek_timing_slot(&self) -> &'static SeekTimingSlot {
+        &SEEK_TIMING[((self as *const Self as usize) >> 6) % SEEK_TIMING.len()]
+    }
+
+    /// Video decode worker hook after a frame is queued: atomics only, logs once per seek.
+    pub(crate) fn note_seek_first_vframe(&self, pts: f64) {
+        let slot = self.seek_timing_slot();
+        if !slot.vframe_pending.load(Ordering::Relaxed) || slot.owner.load(Ordering::Relaxed) != self as *const Self as usize {
+            return;
+        }
+        if slot.vframe_pending.swap(false, Ordering::AcqRel) {
+            emit_log(
+                0,
+                &format!(
+                    "[SeekTiming] seq={} first_vframe_ms={} pts={:.3}",
+                    slot.seq.load(Ordering::Relaxed),
+                    elapsed_ms(slot.t0_ns.load(Ordering::Relaxed)),
+                    pts
+                ),
+            );
+        }
+    }
+
+    /// Non-blocking runway check used to shorten audio preroll. Only true inside the one-shot
+    /// post-seek window (cleared on the next AudioQueueStart or rebuffer) AND when the demuxed
+    /// packet queues already hold >= 1.5s ahead of the playhead. Bridge chunk presence is not
+    /// counted: it is the demux read head, not real decoded runway.
+    pub(crate) fn post_seek_runway_ready(&self) -> bool {
+        if !self.seek_preroll_window.load(Ordering::Acquire) {
+            return false;
+        }
+        let cur = load_f64(&self.clock.current_pos_bits).max(0.0);
+        let ahead = (load_f64(&self.last_demuxed_pts_bits) - cur).max(0.0);
+        ahead >= 1.5
+            && self.audio_pkt_count.load(Ordering::Relaxed) >= 12
+            && (self.video_pkt_count.load(Ordering::Relaxed) >= 12
+                || self.queued_pkt_bytes.load(Ordering::Relaxed) >= 786_432)
+    }
+
     pub(crate) fn demux_worker(&self) {
         let Some(mut pkt) = AvPacket::alloc() else { return };
         let mut consecutive_io_errors = 0;
         let mut dovi_probe_packets = 0;
+        let mut seek_vpkt_t0: Option<(u64, i64)> = None;
 
         while !self.abort_requested.load(Ordering::Acquire) {
             if self.initial_open_seek_pending.swap(false, Ordering::AcqRel) {
                 if !self.seek_requested.load(Ordering::Acquire) {
+                    let observed_ns = steady_now_ns();
                     let _demux_lk = self.demux_mtx.lock();
                     let my_seek_seq = self.latest_seek_seq.load(Ordering::Acquire);
                     let fmt = self.format_ctx.load(Ordering::Acquire);
-                    let outcome = unsafe { self.execute_pending_seek(fmt, my_seek_seq) };
+                    let outcome = unsafe { self.execute_pending_seek(fmt, my_seek_seq, observed_ns) };
                     match outcome {
                         SeekOutcome::Aborted => break,
                         SeekOutcome::Superseded => continue,
                         SeekOutcome::Completed => {
+                            seek_vpkt_t0 = Some((my_seek_seq, observed_ns));
                             consecutive_io_errors = 0;
                             pkt.unref();
                             continue;
@@ -169,14 +263,16 @@ impl DKPlayer {
             }
 
             if self.seek_requested.load(Ordering::Acquire) {
+                let observed_ns = steady_now_ns();
                 let _demux_lk = self.demux_mtx.lock();
                 let my_seek_seq = self.latest_seek_seq.load(Ordering::Acquire);
                 let fmt = self.format_ctx.load(Ordering::Acquire);
-                let outcome = unsafe { self.execute_pending_seek(fmt, my_seek_seq) };
+                let outcome = unsafe { self.execute_pending_seek(fmt, my_seek_seq, observed_ns) };
                 match outcome {
                     SeekOutcome::Aborted => break,
                     SeekOutcome::Superseded => continue,
                     SeekOutcome::Completed => {
+                        seek_vpkt_t0 = Some((my_seek_seq, observed_ns));
                         consecutive_io_errors = 0;
                         pkt.unref();
                         continue;
@@ -345,6 +441,9 @@ impl DKPlayer {
                 }
                 if let Some(moved) = pkt.move_out() {
                     let sz = moved.size() as i64;
+                    if let Some((seq, t0)) = seek_vpkt_t0.take() {
+                        emit_log(0, &format!("[SeekTiming] seq={} first_vpkt_ms={} pts={:.3}", seq, elapsed_ms(t0), pkt_sec));
+                    }
                     if self.startup_timing.first_vpkt_ms.load(Ordering::Relaxed) < 0 {
                         let base = self.startup_timing.workers_start_ns.load(Ordering::Acquire);
                         if base > 0 {

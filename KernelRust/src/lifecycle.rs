@@ -342,7 +342,8 @@ impl DKPlayer {
             *st = DKRuntimeStats::default();
         }
 
-        let is_mpeg_ts = normalized_url.contains(".ts") || normalized_url.contains(".m2ts");
+        let url_path = normalized_url.split(['?', '#']).next().unwrap_or("").to_ascii_lowercase();
+        let is_mpeg_ts = url_path.ends_with(".ts") || url_path.ends_with(".m2ts");
         let (mut fmt_ctx, mut custom_avio, mut disc_ctx) = (ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
         let (mut open_ms, mut probe_ms) = (-1.0f64, -1.0f64);
         let mut disc_err_buf = [0 as c_char; 256];

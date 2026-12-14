@@ -207,8 +207,8 @@ int dk_shim_open_format(
     }
 
     AVDictionary* opts = NULL;
-    const char* probe_bytes = is_mpeg_ts ? "4194304" : "1048576";
-    const char* analyze_us = is_mpeg_ts ? "2000000" : (has_start_seek ? "500000" : "600000");
+    const char* probe_bytes = is_mpeg_ts ? "1572864" : "1048576";
+    const char* analyze_us = is_mpeg_ts ? "1000000" : (has_start_seek ? "500000" : "600000");
 
     if (is_local_file || (use_custom_io && custom_avio)) {
         av_dict_set(&opts, "probesize", probe_bytes, 0);
