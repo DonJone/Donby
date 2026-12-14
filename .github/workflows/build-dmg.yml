@@ -122,7 +122,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/donby-deps-x86_64
-          key: deps-x86_64-conda-ffmpeg-libass-bluray150-udfread120-v1
+          key: deps-x86_64-conda-ffmpeg-libass-bluray150-udfread120-v2
 
       - name: Install FFmpeg, libass, libbluray, libudfread & Rust toolchain
         env:
@@ -139,6 +139,9 @@ jobs:
               for l in avformat avcodec avutil swresample swscale ass bluray udfread; do
                 test -e "${DEPS_PREFIX}/lib/lib${l}.dylib" || return 1
               done
+              if otool -L "${DEPS_PREFIX}/lib/libbluray.dylib" "${DEPS_PREFIX}/lib/libudfread.dylib" | grep -qE "(/usr/local|/opt/homebrew)"; then
+                return 1
+              fi
             }
             if check_x86_deps; then
               echo "Intel x86_64 media dependencies cache hit: all required headers and dylibs are present."
@@ -171,7 +174,8 @@ jobs:
               tar -xf "${SRC_WORK}/libbluray.tar.xz" -C "${SRC_WORK}"
               meson setup "${SRC_WORK}/libbluray-1.5.0/build" "${SRC_WORK}/libbluray-1.5.0" \
                 --prefix="${DEPS_PREFIX}" --libdir=lib --buildtype=release -Ddefault_library=shared \
-                -Denable_tools=false -Denable_examples=false -Denable_docs=false -Dbdj_jar=disabled -Dembed_udfread=false
+                -Denable_tools=false -Denable_examples=false -Denable_docs=false -Dbdj_jar=disabled \
+                -Dembed_udfread=false -Dfreetype=disabled -Dfontconfig=disabled -Dlibxml2=disabled
               meson compile -C "${SRC_WORK}/libbluray-1.5.0/build"
               meson install -C "${SRC_WORK}/libbluray-1.5.0/build"
 
