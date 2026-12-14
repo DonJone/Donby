@@ -29,8 +29,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: build-dmg-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+  group: build-dmg-${{ github.event_name == 'workflow_dispatch' && format('dispatch-{0}-{1}', inputs.version || 'latest', inputs.arch || 'all') || github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') && github.event_name != 'workflow_dispatch' }}
 
 jobs:
   preflight:
