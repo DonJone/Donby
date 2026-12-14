@@ -15,6 +15,15 @@ on:
         description: "自定义版本号（留空则自动读取 Tag 或默认版本）"
         required: false
         type: string
+      arch:
+        description: "目标架构（all / arm64 / x86_64）"
+        required: false
+        default: "all"
+        type: choice
+        options:
+          - all
+          - arm64
+          - x86_64
 
 permissions:
   contents: write
@@ -38,7 +47,14 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.event_name }}" = "pull_request" ]; then
             echo "should_build=true" >> "$GITHUB_OUTPUT"
-            echo 'matrix=[{"arch":"arm64","os":"macos-15"},{"arch":"x86_64","os":"macos-15-intel"}]' >> "$GITHUB_OUTPUT"
+            TARGET_ARCH="${{ inputs.arch || 'all' }}"
+            if [ "$TARGET_ARCH" = "arm64" ]; then
+              echo 'matrix=[{"arch":"arm64","os":"macos-15"}]' >> "$GITHUB_OUTPUT"
+            elif [ "$TARGET_ARCH" = "x86_64" ]; then
+              echo 'matrix=[{"arch":"x86_64","os":"macos-15-intel"}]' >> "$GITHUB_OUTPUT"
+            else
+              echo 'matrix=[{"arch":"arm64","os":"macos-15"},{"arch":"x86_64","os":"macos-15-intel"}]' >> "$GITHUB_OUTPUT"
+            fi
             exit 0
           fi
 
@@ -91,7 +107,9 @@ jobs:
       matrix:
         include: ${{ fromJson(needs.preflight.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    # Homebrew dropped Intel x86_64 bottles (Sept 2026), so the macos-15-intel leg
+    # compiles ffmpeg/libass and their dependencies from source and needs a longer budget.
+    timeout-minutes: ${{ matrix.arch == 'x86_64' && 180 || 30 }}
 
     steps:
       - name: Checkout repository
@@ -100,12 +118,34 @@ jobs:
       - name: Verify agent docs & source size gate
         run: python3 ./scripts/check_agent_docs.py
 
+      - name: Cache Intel Homebrew Cellar (avoids 1-2h Tier-3 source rebuilds)
+        if: matrix.arch == 'x86_64'
+        id: brew-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/Cellar
+            /usr/local/opt
+            /usr/local/lib/pkgconfig
+            /usr/local/include
+            /usr/local/Frameworks
+            /usr/local/var/homebrew/linked
+          key: brew-x86_64-macos15-ffmpeg-libass-libbluray-libudfread-v1
+
       - name: Install FFmpeg, libass, libbluray, libudfread & Rust toolchain
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
+          # Do not upgrade already-installed requested formulae, and skip rebuilding
+          # dependents of upgraded kegs (both are source builds on Intel).
+          HOMEBREW_NO_INSTALL_UPGRADE: "1"
+          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
         run: |
-          brew install ffmpeg libass libbluray libudfread
+          if [ "${{ matrix.arch }}" = "x86_64" ] && PKG_CONFIG_PATH="/usr/local/lib/pkgconfig:/usr/local/opt/ffmpeg/lib/pkgconfig:/usr/local/opt/libass/lib/pkgconfig:/usr/local/opt/libbluray/lib/pkgconfig:/usr/local/opt/libudfread/lib/pkgconfig" pkg-config --exists libavformat libavcodec libavutil libswresample libswscale libass libbluray libudfread 2>/dev/null; then
+            echo "Intel Homebrew cache hit: all required media libraries are already present."
+          else
+            brew install ffmpeg libass libbluray libudfread
+          fi
           command -v cargo >/dev/null 2>&1 || brew install rust
 
       - name: Resolve build version
@@ -157,7 +197,9 @@ jobs:
   publish-release:
     name: Merge Multi-Arch Assets & Publish GitHub Release
     needs: [preflight, build-macos-dmg]
-    if: startsWith(github.ref, 'refs/tags/v') && needs.preflight.outputs.should_build == 'true'
+    # always(): publish whichever architectures succeeded, so a slow/failed Intel leg
+    # no longer blocks the arm64 assets from reaching the release.
+    if: always() && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.version != '')) && needs.preflight.result == 'success' && needs.preflight.outputs.should_build == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Download built architecture artifacts
@@ -169,8 +211,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          VER="${TAG#v}"
+          if [ -n "${{ inputs.version }}" ]; then
+            VER="${{ inputs.version }}"
+            VER="${VER#v}"
+            TAG="v${VER}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            VER="${TAG#v}"
+          fi
           mkdir -p merged existing
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
             RELEASE_EXISTS=1
@@ -242,6 +290,11 @@ jobs:
               json.dump(out_manifest, f, ensure_ascii=False, indent=2)
               f.write("\n")
           PY
+
+          if ! ls merged/*.dmg >/dev/null 2>&1; then
+            echo "ERROR: No architecture artifacts were built; nothing to publish." >&2
+            exit 1
+          fi
 
           if [ "$RELEASE_EXISTS" = "1" ]; then
             gh release upload "$TAG" merged/* --repo "${{ github.repository }}" --clobber
