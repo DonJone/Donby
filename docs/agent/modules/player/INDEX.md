@@ -1,6 +1,6 @@
 # Module Map: Player Surface & Playback UI (`Sources/DonbyApp/Player/*`)
 
-> Last synced: `v2.2.20`. Load this index for any task inside `Sources/DonbyApp/Player/`, then load ONLY the relevant sub-doc below.
+> Last synced: `v2.2.21`. Load this index for any task inside `Sources/DonbyApp/Player/`, then load ONLY the relevant sub-doc below.
 
 ## 1. Sub-Doc Routing
 
@@ -12,8 +12,8 @@
 
 ## 2. File Inventory (`Sources/DonbyApp/Player/`, 18 files)
 - `DanmakuOverlayView.swift` — `DanmakuGlyphRenderer` (explicit CJK PostScript font resolution defaulting to `PingFangSC-Medium`, two-pass CoreText pure outer stroke + crisp fill with subpixel smoothing disabled on transparent layers), `DanmakuLiveOverlayView`, `DanmakuSpriteHostView` (120Hz WindowServer GPU `CABasicAnimation` + physics-aware lane collision avoidance), and `DanmakuStylePreviewCanvas`.
-- `DanmakuPlayerController.swift` — `DanmakuSettingsStore` (`donby.danmakuSources.v1` / `donby.danmakuStyle.v1` persistence + effective source resolution), `DanmakuPlayerController` (universal auto-load, manual match memory, local XML import, time offset), and `PlayerTopDanmakuPill`.
-- `DanmakuDrawerViews.swift` — `DanmakuPlayerDrawerView` (`.danmaku` drawer tab with toggle, source status, time offset steppers, and live style controls) and multi-source `DanmakuPickerSheet`.
+- `DanmakuPlayerController.swift` — `DanmakuSettingsStore` (`donby.danmakuSources.v1` / `donby.danmakuStyle.v1` / `donby.danmakuPriority.v1` persistence, effective source resolution, and the platform priority API), `DanmakuPlayerController` (universal auto-load, manual match memory, local XML import, time offset), and `PlayerTopDanmakuPill`.
+- `DanmakuDrawerViews.swift` — `DanmakuPlayerDrawerView` (`.danmaku` drawer tab with toggle, source status plus episode-level platform label, time offset steppers, and live style controls) and multi-source `DanmakuPickerSheet`.
 - `PlayerWindowController.swift` — `DonbyPlayerWindow` (standalone frameless-look dark `NSWindow` with transparent full-size titlebar, traffic-light auto-hide, always-on-top pinning), `PlayerWindowController` lifecycle manager decoupled from `MainWindowView`, `PlayerDarkCinemaBlurView`, and `PlayerNonDraggableBackdrop`.
 - `PlayerView.swift` — `PlayerView` stored properties (`autoHideBox`, `telemetryBox` non-observable containers, `isWindowPinned`, session-only `colorPipelineState` mapped to `DKVideoColorOverride`), `init(session:)`, `body` shell, right-edge floating glass pill, gesture/`NSEvent` monitor wiring, traffic-light chrome sync, `shouldPreventDisplaySleep` / `syncDisplaySleepInhibition(forceDisable:)` macOS screen-saver & display-sleep inhibition sync, `showControlsAndResetTimer()`, `syncVisiblePlaybackStateFromBox()`, `adjustVolume()`.
 - `PlayerControls.swift` — `PlayerDrawerTab`, `TracksDrawerSection`, `SubtitleAlignUndoState`, `PlayerSubtitleSelection`, track option models, `PlayerAutoHideBox` (holding `healthPolicy`, per-session `sleepInhibitor`, & `lastRecordedPosition`), `OpeningPlayerBox`, `MiniVolumeSlider`, `PlayerConsoleIconButton`, `PlayerCircleMenu`, `PlayerTimelineScrubberView` (hover/scrub video frame & timestamp preview via `PlayerTimelinePreviewEngine`).

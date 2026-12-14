@@ -1,6 +1,6 @@
 # App Sub-Map: Server, Files, Settings, Downloads & Utility Views
 
-> Last synced: `v2.2.18`. Parent: [app/INDEX.md](INDEX.md). Covers 18 files (`ServerViews.swift`, `ServerConfigSheet.swift`, and 16 files under `Sources/DonbyApp/Views/`).
+> Last synced: `v2.2.21`. Parent: [app/INDEX.md](INDEX.md). Covers 20 files (`ServerViews.swift`, `ServerConfigSheet.swift`, and 18 files under `Sources/DonbyApp/Views/`).
 
 ## 1. File Inventory & Responsibilities
 - **Servers & Line Switching**:
@@ -13,6 +13,8 @@
 - **Settings & Software Updates**:
   - `Views/SettingsView.swift` — `SettingsSectionTab` (including `.danmaku` and `.trakt`), sidebar + `generalSettingsTab` (hosts `DonbyExtensionSettingsCard()` without manual rating API key prompts), `playerSettingsTab` (including persisted `showRemainingTime` toggle), `networkSettingsTab` (unified image+metadata cache size display, budget slider wired to `ImageMetadataCacheCoordinator.shared.updateDiskLimitMB`, `turboDiskCacheMB` picker immediately syncing `DonbyTurboCacheEngine.shared.setDiskBudget`, and unified `clearAllAsync()`), `settingsCard`, `settingsHeader`, `SettingsTabRowButton`.
   - `Views/DanmakuSettingsView.swift` — `DanmakuSettingsView` and `DanmakuSourceEditorSheet` for managing universal DandanPlay v2 danmaku API sources (global or per-server scope, priority reorder, live connectivity test, built-in source detection) and live CoreText style preview/controls.
+  - `Views/DanmakuSettingsChrome.swift` — shared danmaku settings chrome: `DanmakuSettingsChrome.subtleFill(isLight:)`, `DanmakuSettingsCardContainer` (glass card, padding 18, radius 12, 0.6pt separator stroke) and `DanmakuIconActionButton` (26pt round icon button with tooltip, 0.35 opacity when disabled).
+  - `Views/DanmakuPrioritySettingsCard.swift` — `DanmakuPrioritySettingsCard`, hosted by `DanmakuSettingsView` between the sources and style cards: `DanmakuSourcePriorityMode` segmented picker with hint, per-platform enable toggle (last enabled platform cannot be turned off) and up/down reorder, reset to default. Mutates only via `DanmakuSettingsStore.setPriorityMode` / `movePlatform` / `setPlatformEnabled` / `resetPriority`; persistence (`donby.danmakuPriority.v1`) is owned by the store.
   - `Views/SettingsView+About.swift` — `aboutSettingsTab`, `shortcutRow`, `softwareUpdateCard`, `updateStateBanner`, `updateDateFormatter` (`AppUpdateManager.shared`).
   - `Views/TraktSettingsView.swift` — `TraktSettingsView` Liquid Glass settings tab featuring default one-click browser OAuth login (via the thin OAuth proxy) in the account status card, collapsible advanced custom `Client ID`/`Client Secret` + 8-digit Device OAuth fallback section, sync behavior toggles, and cloud sync stats + manual sync button.
 - **Downloads & Offline Library**:

@@ -514,7 +514,7 @@ public struct PlayerView: View {
         .onAppear {
             configureAndBindCompanionIfNeeded()
         }
-        .task(id: "\(currentItem.id)|\(appState.enableDanmaku)|\(hasRenderedFirstFrame)|\(danmakuStore.customSources.map { "\($0.id):\($0.isEnabled):\($0.baseURL)" }.joined(separator: ","))") {
+        .task(id: "\(currentItem.id)|\(appState.enableDanmaku)|\(hasRenderedFirstFrame)|\(DanmakuPriorityPolicy.sourcesFingerprint(danmakuStore.effectiveSources(for: resolvedServer)))|\(danmakuStore.priority.fingerprint)") {
             configureAndBindCompanionIfNeeded()
             await danmakuController.loadIfNeeded(
                 server: resolvedServer,
@@ -532,8 +532,9 @@ public struct PlayerView: View {
         }
         .sheet(isPresented: $danmakuController.showPickerSheet) {
             DanmakuPickerSheet(
-                sources: danmakuController.availableSources(for: resolvedServer),
+                sources: DanmakuPriorityPolicy.resolveSources(danmakuController.availableSources(for: resolvedServer)),
                 initialKeyword: currentItem.isEpisode ? (currentItem.seriesName ?? currentItem.name) : currentItem.name,
+                initialSourceId: danmakuController.pickerDefaultSourceId(for: currentItem),
                 onSelectEpisode: { source, animeTitle, allEpisodes, chosenEpisode, comments in
                     danmakuController.applyManualSelection(
                         source: source,
