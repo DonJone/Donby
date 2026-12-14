@@ -107,9 +107,7 @@ jobs:
       matrix:
         include: ${{ fromJson(needs.preflight.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
-    # Homebrew dropped Intel x86_64 bottles (Sept 2026), so the macos-15-intel leg
-    # compiles ffmpeg/libass and their dependencies from source and needs a longer budget.
-    timeout-minutes: ${{ matrix.arch == 'x86_64' && 180 || 30 }}
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
@@ -118,35 +116,66 @@ jobs:
       - name: Verify agent docs & source size gate
         run: python3 ./scripts/check_agent_docs.py
 
-      - name: Cache Intel Homebrew Cellar (avoids 1-2h Tier-3 source rebuilds)
+      - name: Cache Intel x86_64 media dependencies (conda-forge + libbluray/libudfread)
         if: matrix.arch == 'x86_64'
-        id: brew-cache
+        id: deps-cache
         uses: actions/cache@v4
         with:
-          path: |
-            /usr/local/Cellar
-            /usr/local/opt
-            /usr/local/lib/pkgconfig
-            /usr/local/include
-            /usr/local/Frameworks
-            /usr/local/var/homebrew/linked
-          key: brew-x86_64-macos15-ffmpeg-libass-libbluray-libudfread-v1
+          path: ~/donby-deps-x86_64
+          key: deps-x86_64-conda-ffmpeg-libass-bluray150-udfread120-v1
 
       - name: Install FFmpeg, libass, libbluray, libudfread & Rust toolchain
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
-          # Do not upgrade already-installed requested formulae, and skip rebuilding
-          # dependents of upgraded kegs (both are source builds on Intel).
-          HOMEBREW_NO_INSTALL_UPGRADE: "1"
-          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
         run: |
-          if [ "${{ matrix.arch }}" = "x86_64" ] && PKG_CONFIG_PATH="/usr/local/lib/pkgconfig:/usr/local/opt/ffmpeg/lib/pkgconfig:/usr/local/opt/libass/lib/pkgconfig:/usr/local/opt/libbluray/lib/pkgconfig:/usr/local/opt/libudfread/lib/pkgconfig" pkg-config --exists libavformat libavcodec libavutil libswresample libswscale libass libbluray libudfread 2>/dev/null; then
-            echo "Intel Homebrew cache hit: all required media libraries are already present."
+          if [ "${{ matrix.arch }}" = "x86_64" ]; then
+            DEPS_PREFIX="${HOME}/donby-deps-x86_64"
+            export PKG_CONFIG_PATH="${DEPS_PREFIX}/lib/pkgconfig"
+            if pkg-config --exists libavformat libavcodec libavutil libswresample libswscale libass libbluray libudfread 2>/dev/null; then
+              echo "Intel x86_64 media dependencies cache hit: all required libraries are present."
+            else
+              echo "==> Installing prebuilt x86_64 FFmpeg & libass via conda-forge (micromamba)..."
+              MAMBA_BIN="${RUNNER_TEMP}/micromamba"
+              curl -fsSL "https://micro.mamba.pm/api/micromamba/osx-64/latest" | tar -xj -C "${RUNNER_TEMP}" bin/micromamba
+              mv "${RUNNER_TEMP}/bin/micromamba" "${MAMBA_BIN}"
+              "${MAMBA_BIN}" create -y -p "${DEPS_PREFIX}" -c conda-forge \
+                ffmpeg libass pkg-config meson ninja
+
+              echo "==> Building libudfread 1.2.0 & libbluray 1.5.0 into ${DEPS_PREFIX}..."
+              SRC_WORK="${RUNNER_TEMP}/videolan-src"
+              mkdir -p "${SRC_WORK}"
+              export PATH="${DEPS_PREFIX}/bin:${PATH}"
+              export CC="/usr/bin/clang"
+              export CXX="/usr/bin/clang++"
+              export MACOSX_DEPLOYMENT_TARGET="13.0"
+              export CFLAGS="-arch x86_64 -mmacosx-version-min=13.0"
+              export LDFLAGS="-arch x86_64 -mmacosx-version-min=13.0 -Wl,-headerpad_max_install_names"
+
+              curl -fsSL "https://code.videolan.org/videolan/libudfread/-/archive/1.2.0/libudfread-1.2.0.tar.gz" -o "${SRC_WORK}/libudfread.tar.gz"
+              tar -xzf "${SRC_WORK}/libudfread.tar.gz" -C "${SRC_WORK}"
+              meson setup "${SRC_WORK}/libudfread-1.2.0/build" "${SRC_WORK}/libudfread-1.2.0" \
+                --prefix="${DEPS_PREFIX}" --libdir=lib --buildtype=release -Ddefault_library=shared
+              meson compile -C "${SRC_WORK}/libudfread-1.2.0/build"
+              meson install -C "${SRC_WORK}/libudfread-1.2.0/build"
+
+              curl -fsSL "https://download.videolan.org/pub/videolan/libbluray/1.5.0/libbluray-1.5.0.tar.xz" -o "${SRC_WORK}/libbluray.tar.xz"
+              tar -xf "${SRC_WORK}/libbluray.tar.xz" -C "${SRC_WORK}"
+              meson setup "${SRC_WORK}/libbluray-1.5.0/build" "${SRC_WORK}/libbluray-1.5.0" \
+                --prefix="${DEPS_PREFIX}" --libdir=lib --buildtype=release -Ddefault_library=shared \
+                -Denable_tools=false -Denable_examples=false -Denable_docs=false -Dbdj_jar=disabled -Dembed_udfread=false
+              meson compile -C "${SRC_WORK}/libbluray-1.5.0/build"
+              meson install -C "${SRC_WORK}/libbluray-1.5.0/build"
+
+              pkg-config --exists libavformat libavcodec libavutil libswresample libswscale libass libbluray libudfread
+            fi
           else
             brew install ffmpeg libass libbluray libudfread
           fi
-          command -v cargo >/dev/null 2>&1 || brew install rust
+          if ! command -v cargo >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+            echo "${HOME}/.cargo/bin" >> "${GITHUB_PATH}"
+          fi
 
       - name: Resolve build version
         id: meta
@@ -166,6 +195,7 @@ jobs:
         env:
           DONBY_ARCH: ${{ matrix.arch }}
           DONBY_VERSION: ${{ steps.meta.outputs.version }}
+          DONBY_DEPS_PREFIX: ${{ matrix.arch == 'x86_64' && format('{0}/donby-deps-x86_64', env.HOME) || '' }}
         run: |
           chmod +x build_app.sh build_kernel.sh scripts/package_dmg.sh
           ./scripts/package_dmg.sh
@@ -176,7 +206,7 @@ jobs:
           lipo -archs Donby.app/Contents/MacOS/Donby | grep -q "${{ matrix.arch }}"
           echo "=== Main Executable Dynamic Links ==="
           otool -L Donby.app/Contents/MacOS/Donby
-          if otool -L Donby.app/Contents/MacOS/Donby Donby.app/Contents/Frameworks/*.dylib | grep -E "(/opt/homebrew|/usr/local|/usr/lib/libhvf\.dylib)"; then
+          if otool -L Donby.app/Contents/MacOS/Donby Donby.app/Contents/Frameworks/*.dylib | grep -E "(/opt/homebrew|/usr/local|${HOME}/donby-deps|/usr/lib/libhvf\.dylib)"; then
             echo "ERROR: Found unbundled external Homebrew or incompatible macOS 26+ dylib paths!" >&2
             exit 1
           fi
