@@ -178,7 +178,20 @@ jobs:
               check_x86_deps
               echo "Intel x86_64 media dependencies installed successfully."
             fi
-            echo "DONBY_DEPS_PREFIX=${DEPS_PREFIX}" >> "${GITHUB_ENV}"
+            # Expose only the 8 media header/library families to SwiftPM so conda-forge's
+            # ncurses/iconv/zlib headers (e.g. unctrl.h) never shadow macOS SDK Darwin modules.
+            SWIFT_PREFIX="${DEPS_PREFIX}/donby-prefix"
+            rm -rf "${SWIFT_PREFIX}"
+            mkdir -p "${SWIFT_PREFIX}/include" "${SWIFT_PREFIX}/lib"
+            for d in libavformat libavcodec libavutil libswresample libswscale ass libbluray udfread; do
+              ln -s "${DEPS_PREFIX}/include/${d}" "${SWIFT_PREFIX}/include/${d}"
+            done
+            for l in avformat avcodec avutil swresample swscale ass bluray udfread; do
+              for f in "${DEPS_PREFIX}/lib/lib${l}"*.dylib; do
+                test -e "${f}" && ln -s "${f}" "${SWIFT_PREFIX}/lib/$(basename "${f}")"
+              done
+            done
+            echo "DONBY_DEPS_PREFIX=${SWIFT_PREFIX}" >> "${GITHUB_ENV}"
           else
             brew install ffmpeg libass libbluray libudfread
           fi
@@ -207,7 +220,7 @@ jobs:
           DONBY_VERSION: ${{ steps.meta.outputs.version }}
         run: |
           if [ "${{ matrix.arch }}" = "x86_64" ]; then
-            export DONBY_DEPS_PREFIX="${DONBY_DEPS_PREFIX:-${HOME}/donby-deps-x86_64}"
+            export DONBY_DEPS_PREFIX="${DONBY_DEPS_PREFIX:-${HOME}/donby-deps-x86_64/donby-prefix}"
             test -f "${DONBY_DEPS_PREFIX}/include/libavcodec/avcodec.h"
             test -e "${DONBY_DEPS_PREFIX}/lib/libavcodec.dylib"
             echo "Using x86_64 media deps prefix: ${DONBY_DEPS_PREFIX}"
