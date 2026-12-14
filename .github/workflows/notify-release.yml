@@ -19,6 +19,11 @@ on:
         required: false
         default: ""
         type: string
+      require_both_arches:
+        description: "Wait for both arm64 and x86_64 DMGs before sending"
+        required: false
+        default: true
+        type: boolean
 
 permissions:
   contents: read
@@ -38,14 +43,15 @@ jobs:
     if: >-
       (github.event_name == 'release' && github.event.action == 'published') ||
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && (startsWith(github.event.workflow_run.head_branch, 'v') || github.event.workflow_run.event == 'workflow_dispatch'))
     steps:
       - name: Format and send release message
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          RELEASE_TAG: ${{ github.event.release.tag_name || (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch) || inputs.tag }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || (github.event_name == 'workflow_run' && startsWith(github.event.workflow_run.head_branch, 'v') && github.event.workflow_run.head_branch) || inputs.tag }}
+          REQUIRE_BOTH_ARCHES: ${{ github.event_name == 'workflow_dispatch' && inputs.require_both_arches || 'true' }}
           DMG_POLL_ATTEMPTS: "3"
           DMG_POLL_INTERVAL: "10"
         run: |
@@ -61,7 +67,7 @@ jobs:
           import urllib.request
 
           API = "https://api.github.com"
-          MAX_LEN = 3500
+          MAX_LEN = 1200
           ARCHS = (
               ("arm64", "Apple Silicon (arm64)"),
               ("x86_64", "Intel (x86_64)"),
@@ -219,8 +225,22 @@ jobs:
               print("Telegram message sent.")
 
 
+          def has_required_dmgs(rel, links, require_both):
+              if not links:
+                  return False
+              if not require_both:
+                  return True
+              names = [a["name"].lower() for a in rel["assets"] if a["name"].lower().endswith(".dmg")]
+              if any("universal" in n for n in names):
+                  return True
+              has_arm = any("arm64" in n for n in names)
+              has_x64 = any("x86_64" in n for n in names)
+              return has_arm and has_x64
+
+
           def main():
               dry = os.environ.get("DRY_RUN_RELEASE_JSON", "").strip()
+              require_both = os.environ.get("REQUIRE_BOTH_ARCHES", "true").strip().lower() != "false"
               if dry:
                   with open(dry, encoding="utf-8") as f:
                       rel = normalize(json.load(f))
@@ -228,7 +248,7 @@ jobs:
               else:
                   repo = os.environ["GITHUB_REPOSITORY"]
                   tag = os.environ.get("RELEASE_TAG", "").strip()
-                  attempts = int(os.environ.get("DMG_POLL_ATTEMPTS", "6"))
+                  attempts = int(os.environ.get("DMG_POLL_ATTEMPTS", "3"))
                   interval = int(os.environ.get("DMG_POLL_INTERVAL", "10"))
                   rel, links = None, []
                   for i in range(attempts + 1):
@@ -238,15 +258,15 @@ jobs:
                           links = dmg_links(rel)
                       except (urllib.error.URLError, RuntimeError, ValueError) as e:
                           print(f"::warning::GitHub API fetch failed: {e}")
-                      if links or i == attempts:
+                      if has_required_dmgs(rel or {"assets": []}, links, require_both) or i == attempts:
                           break
-                      print(f"No .dmg assets yet for {tag or 'latest'}; retry {i + 1}/{attempts} in {interval}s")
+                      print(f"Waiting for required .dmg assets on {tag or 'latest'}; retry {i + 1}/{attempts} in {interval}s")
                       time.sleep(interval)
                   if rel is None:
                       print("::error::Could not fetch release from GitHub API")
                       sys.exit(1)
-              if not links:
-                  print(f"No .dmg assets attached to {rel['tag']}; skipping Telegram notification.")
+              if not has_required_dmgs(rel, links, require_both):
+                  print(f"Release {rel['tag']} does not have all required .dmg assets yet (found {len(links)}); skipping Telegram notification until both arm64 and x86_64 are uploaded.")
                   return
               text = compose(rel, links)
               print(f"----- message preview ({len(text)} chars) -----")
