@@ -44,6 +44,9 @@ var packageTargets: [Target] = [
     .target(
         name: "DonbyCore",
         path: "Sources/DonbyCore",
+        resources: [
+            .copy("Resources/Localizations")
+        ],
         linkerSettings: [
             .linkedFramework("Accelerate"),
             .linkedFramework("IOKit"),

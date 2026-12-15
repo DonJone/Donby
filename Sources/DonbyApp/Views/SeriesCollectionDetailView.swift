@@ -147,7 +147,7 @@ public struct SeriesCollectionDetailView: View {
                 HStack(spacing: 10) {
                     ProgressView()
                         .controlSize(.small)
-                    Text("正在加载合集影片...")
+                    Text(L10n.t("collection.label.001", "正在加载合集影片..."))
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 }
@@ -159,7 +159,7 @@ public struct SeriesCollectionDetailView: View {
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.orange)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("合集加载失败")
+                        Text(L10n.t("collection.label.002", "合集加载失败"))
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                         Text(err)
@@ -170,7 +170,7 @@ public struct SeriesCollectionDetailView: View {
                     Button {
                         refreshToken &+= 1
                     } label: {
-                        Text("重试")
+                        Text(L10n.t("common.retry", "重试"))
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(appState.accentTextColor)
                             .padding(.horizontal, 12)
@@ -192,7 +192,7 @@ public struct SeriesCollectionDetailView: View {
                 .padding(.horizontal, 28)
             } else if let c = collection {
                 if c.parts.isEmpty {
-                    emptyStateView(message: "该合集暂无影片")
+                    emptyStateView(message: L10n.t("collection.message.003", "该合集暂无影片"))
                 } else {
                     LazyVGrid(
                         columns: [GridItem(.adaptive(minimum: 148, maximum: 172), spacing: 18)],
@@ -249,7 +249,7 @@ public struct SeriesCollectionDetailView: View {
                         Button {
                             appState.openDetail(for: alt.item, serverId: alt.serverId)
                         } label: {
-                            Label("在 \(alt.serverName) 中打开", systemImage: "server.rack")
+                            Label(L10n.f("collection.label.004", "在 %@ 中打开", "\(alt.serverName)"), systemImage: "server.rack")
                         }
                     }
                 }
@@ -269,7 +269,7 @@ public struct SeriesCollectionDetailView: View {
         )
 
         return Button {
-            appState.showToast("当前已登录服务器未收录《\(part.displayTitle)》", icon: "film")
+            appState.showToast(L10n.f("collection.toast.005", "当前已登录服务器未收录《%@》", "\(part.displayTitle)"), icon: "film")
         } label: {
             VStack(alignment: .leading, spacing: 7) {
                 ZStack {
@@ -290,7 +290,7 @@ public struct SeriesCollectionDetailView: View {
                         Spacer()
                         HStack(alignment: .bottom, spacing: 4) {
                             Spacer()
-                            smokedGlassPill("未收录", weight: .semibold, fillOpacity: 0.64)
+                            smokedGlassPill(L10n.t("collection.text.006", "未收录"), weight: .semibold, fillOpacity: 0.64)
                         }
                         .padding(7)
                     }
@@ -308,7 +308,7 @@ public struct SeriesCollectionDetailView: View {
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                         .lineLimit(1)
 
-                    Text(part.displayYear.map(String.init) ?? "电影")
+                    Text(part.displayYear.map(String.init) ?? L10n.t("collection.text.007", "电影"))
                         .font(.system(size: 11))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                         .lineLimit(1)
@@ -451,7 +451,7 @@ public struct SeriesCollectionDetailView: View {
             collection = resolved
             appState.storeSeriesCollection(resolved, forItemId: initialItem.id)
         } else if collection == nil {
-            loadError = "未能获取该合集的影片列表"
+            loadError = L10n.t("collection.text.008", "未能获取该合集的影片列表")
         }
     }
 }

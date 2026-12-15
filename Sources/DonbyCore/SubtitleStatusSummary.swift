@@ -70,15 +70,15 @@ public enum ActiveSubtitleStatus: Equatable, Sendable {
     public var modeBadgeText: String {
         switch self {
         case .off:
-            return "已关闭"
+            return L10n.t("subtitle.mode.off", "已关闭")
         case .single:
-            return "单字幕"
+            return L10n.t("subtitle.mode.single", "单字幕")
         case .singleBilingual:
-            return "单轨双语"
+            return L10n.t("subtitle.mode.bilingualTrack", "单轨双语")
         case .dualSynthesized:
-            return "双字幕合成"
+            return L10n.t("subtitle.mode.dualComposite", "双字幕合成")
         case .secondaryOnly:
-            return "仅副字幕"
+            return L10n.t("subtitle.mode.secondaryOnly", "仅副字幕")
         }
     }
 
@@ -87,30 +87,30 @@ public enum ActiveSubtitleStatus: Equatable, Sendable {
             return nil
         }
         if dualLayoutMode == 1 {
-            return "由主字幕（底部）与副字幕（顶部）实时合成"
+            return L10n.t("subtitle.mode.dual.detailBottomTop", "由主字幕（底部）与副字幕（顶部）实时合成")
         }
         return primaryOnTop
-            ? "由主字幕（上）与副字幕（下）实时合成"
-            : "由副字幕（上）与主字幕（下）实时合成"
+            ? L10n.t("subtitle.mode.dual.detailPrimaryTop", "由主字幕（上）与副字幕（下）实时合成")
+            : L10n.t("subtitle.mode.dual.detailSecondaryTop", "由副字幕（上）与主字幕（下）实时合成")
     }
 
     /// Lines rendered inside the bottom HUD subtitle menu status section.
     public var menuStatusLines: [String] {
         switch self {
         case .off:
-            return ["已关闭字幕"]
+            return [L10n.t("subtitle.summary.off", "已关闭字幕")]
         case .single(let track):
-            return ["单字幕: \(track.displayTitle)"]
+            return [L10n.f("subtitle.summary.single", "单字幕: %@", String(describing: track.displayTitle))]
         case .singleBilingual(let track):
-            return ["单轨双语: \(track.displayTitle)"]
+            return [L10n.f("subtitle.summary.bilingual", "单轨双语: %@", String(describing: track.displayTitle))]
         case .dualSynthesized(let pri, let sec, _, _):
             return [
-                "双字幕合成 (主 + 副)",
-                "主: \(pri.displayTitle)",
-                "副: \(sec.displayTitle)"
+                L10n.t("subtitle.summary.dualHeader", "双字幕合成 (主 + 副)"),
+                L10n.f("subtitle.summary.primary", "主: %@", String(describing: pri.displayTitle)),
+                L10n.f("subtitle.summary.secondary", "副: %@", String(describing: sec.displayTitle))
             ]
         case .secondaryOnly(let sec):
-            return ["仅副字幕: \(sec.displayTitle)"]
+            return [L10n.f("subtitle.summary.secondaryOnly", "仅副字幕: %@", String(describing: sec.displayTitle))]
         }
     }
 
@@ -118,15 +118,15 @@ public enum ActiveSubtitleStatus: Equatable, Sendable {
     public var hudTooltipText: String {
         switch self {
         case .off:
-            return "字幕选择 · 已关闭"
+            return L10n.t("subtitle.picker.off", "字幕选择 · 已关闭")
         case .single(let track):
-            return "字幕选择 · \(track.label)"
+            return L10n.f("subtitle.picker.single", "字幕选择 · %@", String(describing: track.label))
         case .singleBilingual(let track):
-            return "字幕选择 · 单轨双语: \(track.label)"
+            return L10n.f("subtitle.picker.bilingual", "字幕选择 · 单轨双语: %@", String(describing: track.label))
         case .dualSynthesized(let pri, let sec, _, _):
-            return "字幕选择 · 双字幕合成: \(pri.label) + \(sec.label)"
+            return L10n.f("subtitle.picker.dual", "字幕选择 · 双字幕合成: %1$@ + %2$@", String(describing: pri.label), String(describing: sec.label))
         case .secondaryOnly(let sec):
-            return "字幕选择 · 仅副字幕: \(sec.label)"
+            return L10n.f("subtitle.picker.secondaryOnly", "字幕选择 · 仅副字幕: %@", String(describing: sec.label))
         }
     }
 }

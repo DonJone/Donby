@@ -25,7 +25,7 @@ extension AppState {
         urlMediaItems.removeAll { $0.urlString == urlString }
         let newItem = LocalOrURLMediaItem(name: name, urlString: urlString, isLocalFile: isLocal, addedAt: Date())
         urlMediaItems.insert(newItem, at: 0)
-        showToast("已加入播放列表: \(name)", icon: isLocal ? "film" : "link")
+        showToast(L10n.f("home.app.toast.001", "已加入播放列表: %@", "\(name)"), icon: isLocal ? "film" : "link")
     }
 
     public func deleteRecentMedia(id: UUID) {
@@ -34,9 +34,9 @@ extension AppState {
 
     public func addIPTVChannel(name: String, group: String, urlString: String) {
         let cleanGroup = group.trimmingCharacters(in: .whitespacesAndNewlines)
-        let newChannel = IPTVChannelItem(name: name, group: cleanGroup.isEmpty ? "自定义" : cleanGroup, urlString: urlString)
+        let newChannel = IPTVChannelItem(name: name, group: cleanGroup.isEmpty ? L10n.t("home.app.text.002", "自定义") : cleanGroup, urlString: urlString)
         iptvChannels.append(newChannel)
-        showToast("已添加频道: \(name)", icon: "sparkles.tv")
+        showToast(L10n.f("home.app.toast.003", "已添加频道: %@", "\(name)"), icon: "sparkles.tv")
     }
 
     public func deleteIPTVChannel(id: UUID) {
@@ -48,7 +48,7 @@ extension AppState {
         var existingURLs = Set(iptvChannels.map(\.urlString))
         var newChannels: [IPTVChannelItem] = []
         var currentName: String? = nil
-        var currentGroup = "导入频道"
+        var currentGroup = L10n.t("home.app.text.004", "导入频道")
 
         for rawLine in lines {
             let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -69,7 +69,7 @@ extension AppState {
                 }
             } else if !line.hasPrefix("#") {
                 // This is stream URL
-                let name = currentName ?? "未知频道 \(newChannels.count + 1)"
+                let name = currentName ?? L10n.f("home.app.text.005", "未知频道 %@", "\(newChannels.count + 1)")
                 if existingURLs.insert(line).inserted {
                     newChannels.append(IPTVChannelItem(name: name, group: currentGroup, urlString: line))
                 }
@@ -79,9 +79,9 @@ extension AppState {
 
         if !newChannels.isEmpty {
             iptvChannels.append(contentsOf: newChannels)
-            showToast("成功导入 \(newChannels.count) 个 IPTV 频道", icon: "sparkles.tv")
+            showToast(L10n.f("home.app.toast.006", "成功导入 %@ 个 IPTV 频道", "\(newChannels.count)"), icon: "sparkles.tv")
         } else {
-            showToast("未检测到有效 M3U 频道，请检查文件格式", icon: "exclamationmark.triangle", isError: true)
+            showToast(L10n.t("home.app.toast.007", "未检测到有效 M3U 频道，请检查文件格式"), icon: "exclamationmark.triangle", isError: true)
         }
     }
 
@@ -109,7 +109,7 @@ extension AppState {
     public func addLocalFolder(url: URL) {
         let path = url.path
         if localFolders.contains(where: { $0.path == path }) {
-            showToast("该文件夹已在列表中", icon: "folder")
+            showToast(L10n.t("home.app.toast.008", "该文件夹已在列表中"), icon: "folder")
             return
         }
         let bookmark = try? url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
@@ -120,7 +120,7 @@ extension AppState {
         if isFirst && defaultFilesFolderId.isEmpty {
             defaultFilesFolderId = folder.id.uuidString
         }
-        showToast("已添加本地文件夹: \(name)", icon: "folder.badge.plus")
+        showToast(L10n.f("home.app.toast.009", "已添加本地文件夹: %@", "\(name)"), icon: "folder.badge.plus")
     }
 
     public func removeLocalFolder(id: UUID) {
@@ -131,21 +131,21 @@ extension AppState {
             defaultFilesFolderId = ""
         }
         localFolders.removeAll { $0.id == id }
-        showToast("已移除该文件夹", icon: "trash")
+        showToast(L10n.t("home.app.toast.010", "已移除该文件夹"), icon: "trash")
     }
 
     public func relocateLocalFolder(id: UUID, newURL: URL) {
         let path = newURL.path
         guard !localFolders.contains(where: { $0.id != id && $0.path == path }),
               let idx = localFolders.firstIndex(where: { $0.id == id }) else {
-            showToast("该路径已在文件夹列表中", icon: "folder")
+            showToast(L10n.t("home.app.toast.011", "该路径已在文件夹列表中"), icon: "folder")
             return
         }
         localFolders[idx].name = newURL.lastPathComponent
         localFolders[idx].path = path
         localFolders[idx].bookmarkData = try? newURL.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
         if browsingFolder?.id == id { browsingFolder = localFolders[idx] }
-        showToast("已重新定位文件夹: \(localFolders[idx].name)", icon: "folder")
+        showToast(L10n.f("home.app.toast.012", "已重新定位文件夹: %@", "\(localFolders[idx].name)"), icon: "folder")
     }
 
     public func setPresetDefaultFolder(id: UUID) {
@@ -154,13 +154,13 @@ extension AppState {
             for i in 0..<localFolders.count {
                 localFolders[i].isPresetDefault = false
             }
-            showToast("已取消默认打开文件夹", icon: "folder")
+            showToast(L10n.t("home.app.toast.013", "已取消默认打开文件夹"), icon: "folder")
         } else {
             defaultFilesFolderId = id.uuidString
             for i in 0..<localFolders.count {
                 localFolders[i].isPresetDefault = (localFolders[i].id == id)
             }
-            showToast("已设为默认打开文件夹", icon: "star.fill")
+            showToast(L10n.t("home.app.toast.014", "已设为默认打开文件夹"), icon: "star.fill")
         }
     }
 
@@ -458,7 +458,7 @@ extension AppState {
             let hasAnyShelfItems = !resumes.isEmpty || !nextUps.isEmpty || !favs.isEmpty
                 || latestMap.values.contains(where: { !$0.isEmpty }) || !topMovies.isEmpty || !topSeries.isEmpty
             if !hasAnyShelfItems, failedLatestCount > 0, let firstLatestError {
-                self.homeErrorMessage = "媒体库数据加载失败：\(firstLatestError)"; self.isLoadingHome = false; return
+                self.homeErrorMessage = L10n.f("home.app.text.015", "媒体库数据加载失败：%@", "\(firstLatestError)"); self.isLoadingHome = false; return
             }
             finalizeHomeContent(
                 for: server.id,

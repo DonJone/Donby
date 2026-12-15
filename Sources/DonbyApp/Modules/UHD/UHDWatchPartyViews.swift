@@ -23,15 +23,15 @@ public struct UHDWatchPartyJoinSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("加入同看")
+                    Text(L10n.t("uhd.watch_party.join.title", "加入同看"))
                         .font(.system(size: 16.5, weight: .bold))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                    Text("输入 8 位邀请码或粘贴分享链接")
+                    Text(L10n.t("uhd.watch_party.join.subtitle", "输入 8 位邀请码或粘贴分享链接"))
                         .font(.system(size: 11.5))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 }
                 Spacer()
-                ToolbarVectorButton(tooltip: "关闭", action: { dismiss() }) { hovered in
+                ToolbarVectorButton(tooltip: L10n.t("uhd.common.close", "关闭"), action: { dismiss() }) { hovered in
                     let col = appState.isLightMode ? (hovered ? Color.black : Color(white: 0.35)) : (hovered ? .white : Color(white: 0.72))
                     Image(systemName: "xmark")
                         .font(.system(size: 12, weight: .bold))
@@ -50,7 +50,7 @@ public struct UHDWatchPartyJoinSheet: View {
             }
 
             HStack(spacing: 8) {
-                TextField("8 位邀请码或链接", text: $rawInvite)
+                TextField(L10n.t("uhd.watch_party.join.placeholder", "8 位邀请码或链接"), text: $rawInvite)
                     .font(.system(size: 13.5, weight: .medium, design: .monospaced))
                     .donbyFlatTextField(isLight: appState.isLightMode)
                     .onSubmit { Task { await joinNow() } }
@@ -60,7 +60,7 @@ public struct UHDWatchPartyJoinSheet: View {
                         rawInvite = str.trimmingCharacters(in: .whitespacesAndNewlines)
                     }
                 } label: {
-                    Text("粘贴")
+                    Text(L10n.t("uhd.common.paste", "粘贴"))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                         .padding(.horizontal, 13)
@@ -76,7 +76,7 @@ public struct UHDWatchPartyJoinSheet: View {
                 Button {
                     dismiss()
                 } label: {
-                    Text("取消")
+                    Text(L10n.t("uhd.common.cancel", "取消"))
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                         .padding(.horizontal, 16)
@@ -92,7 +92,7 @@ public struct UHDWatchPartyJoinSheet: View {
                 } label: {
                     HStack(spacing: 6) {
                         if isJoining { ProgressView().controlSize(.small) }
-                        Text("加入")
+                        Text(L10n.t("uhd.watch_party.join.button", "加入"))
                     }
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(appState.accentTextColor)
@@ -152,7 +152,7 @@ public struct UHDWatchPartyCreateSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("创建同看")
+                    Text(L10n.t("uhd.watch_party.create.title", "创建同看"))
                         .font(.system(size: 16.5, weight: .bold))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                     Text(item.name)
@@ -161,7 +161,7 @@ public struct UHDWatchPartyCreateSheet: View {
                         .lineLimit(1)
                 }
                 Spacer()
-                ToolbarVectorButton(tooltip: "关闭", action: { dismiss() }) { hovered in
+                ToolbarVectorButton(tooltip: L10n.t("uhd.common.close", "关闭"), action: { dismiss() }) { hovered in
                     let col = appState.isLightMode ? (hovered ? Color.black : Color(white: 0.35)) : (hovered ? .white : Color(white: 0.72))
                     Image(systemName: "xmark")
                         .font(.system(size: 12, weight: .bold))
@@ -180,7 +180,7 @@ public struct UHDWatchPartyCreateSheet: View {
             }
 
             HStack {
-                Text("人数上限")
+                Text(L10n.t("uhd.watch_party.create.max_members", "人数上限"))
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                 Spacer()
@@ -198,7 +198,7 @@ public struct UHDWatchPartyCreateSheet: View {
                     .buttonStyle(.plain)
                     .disabled(maxMembers <= 2)
 
-                    Text("\(maxMembers) 人")
+                    Text(L10n.f("uhd.watch_party.member_count", "%lld 人", Int(maxMembers)))
                         .font(.system(size: 13, weight: .semibold, design: .monospaced))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                         .frame(minWidth: 42)
@@ -231,7 +231,7 @@ public struct UHDWatchPartyCreateSheet: View {
                 Button {
                     dismiss()
                 } label: {
-                    Text("取消")
+                    Text(L10n.t("uhd.common.cancel", "取消"))
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                         .padding(.horizontal, 16)
@@ -247,7 +247,7 @@ public struct UHDWatchPartyCreateSheet: View {
                 } label: {
                     HStack(spacing: 6) {
                         if isCreating { ProgressView().controlSize(.small) }
-                        Text("创建房间")
+                        Text(L10n.t("uhd.watch_party.create.button", "创建房间"))
                     }
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(appState.accentTextColor)
@@ -307,7 +307,7 @@ public struct WatchPartyTopStatusPill: View {
                 Circle()
                     .fill(session.connectionState == .connected ? Color.green : Color.orange)
                     .frame(width: 6.5, height: 6.5)
-                Text("同看 \(session.snapshot?.members.count ?? 1)/\(session.snapshot?.maxMembers ?? 4)")
+                Text(L10n.f("uhd.watch_party.badge", "同看 %1$lld/%2$lld", Int(session.snapshot?.members.count ?? 1), Int(session.snapshot?.maxMembers ?? 4)))
                     .font(.system(size: 11.5, weight: .semibold))
                 if let inv = session.inviteCode, !inv.isEmpty {
                     Text(UHDLoginCodeNormalizer.formattedDisplay(inv))
@@ -326,7 +326,7 @@ public struct WatchPartyTopStatusPill: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .help("同看房间")
+        .help(L10n.t("uhd.watch_party.room", "同看房间"))
     }
 }
 
@@ -360,12 +360,12 @@ public struct WatchPartyActiveRoomDrawerView: View {
                         Circle()
                             .fill(session.connectionState == .connected ? Color.green : Color.orange)
                             .frame(width: 7, height: 7)
-                        Text(snap?.localizedPhase ?? "连接中...")
+                        Text(snap?.localizedPhase ?? L10n.t("uhd.watch_party.connecting", "连接中..."))
                             .font(.system(size: 12.5, weight: .bold))
                             .foregroundStyle(.white)
                     }
                     Spacer()
-                    Text(session.isHost ? "房主" : "成员")
+                    Text(session.isHost ? L10n.t("uhd.watch_party.role.host", "房主") : L10n.t("uhd.watch_party.role.member", "成员"))
                         .font(.system(size: 10.5, weight: .semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 7)
@@ -382,9 +382,9 @@ public struct WatchPartyActiveRoomDrawerView: View {
                         Button {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(invite, forType: .string)
-                            onCopyToast("已复制邀请码 \(invite)", "doc.on.doc.fill")
+                            onCopyToast(L10n.f("uhd.watch_party.toast.code_copied", "已复制邀请码 %@", String(describing: invite)), "doc.on.doc.fill")
                         } label: {
-                            Text("复制邀请码")
+                            Text(L10n.t("uhd.watch_party.copy_invite_code", "复制邀请码"))
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 9)
@@ -398,9 +398,9 @@ public struct WatchPartyActiveRoomDrawerView: View {
                             let link = "\(session.server.activeBaseURL)/stream/play?invite=\(invite)"
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(link, forType: .string)
-                            onCopyToast("已复制邀请链接", "link")
+                            onCopyToast(L10n.t("uhd.watch_party.toast.link_copied", "已复制邀请链接"), "link")
                         } label: {
-                            Text("复制链接")
+                            Text(L10n.t("uhd.watch_party.copy_link", "复制链接"))
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 9)
@@ -415,7 +415,7 @@ public struct WatchPartyActiveRoomDrawerView: View {
                 if session.isHost, let snap {
                     Divider().opacity(0.20)
                     HStack {
-                        Text(snap.locked ? "已锁定" : "开放加入")
+                        Text(snap.locked ? L10n.t("uhd.watch_party.state.locked", "已锁定") : L10n.t("uhd.watch_party.state.open", "开放加入"))
                             .font(.system(size: 11.5))
                             .foregroundStyle(.white.opacity(0.78))
                         Spacer()
@@ -425,7 +425,7 @@ public struct WatchPartyActiveRoomDrawerView: View {
                                 try? await UHDWatchPartyClient.shared.setLocked(server: session.server, roomId: session.roomId, locked: targetLock)
                             }
                         } label: {
-                            Text(snap.locked ? "解锁" : "锁定")
+                            Text(snap.locked ? L10n.t("uhd.watch_party.action.unlock", "解锁") : L10n.t("uhd.watch_party.action.lock", "锁定"))
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 10)
@@ -440,7 +440,7 @@ public struct WatchPartyActiveRoomDrawerView: View {
 
             if let members = snap?.members {
                 card {
-                    Text("成员 (\(members.count)/\(snap?.maxMembers ?? 10))")
+                    Text(L10n.f("uhd.watch_party.members_header", "成员 (%1$lld/%2$lld)", Int(members.count), Int(snap?.maxMembers ?? 10)))
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.68))
 
@@ -466,10 +466,10 @@ public struct WatchPartyActiveRoomDrawerView: View {
 
                             if session.isHost && !memberIsHost {
                                 Menu {
-                                    Button("移交房主") {
+                                    Button(L10n.t("uhd.watch_party.action.transfer_host", "移交房主")) {
                                         Task { try? await UHDWatchPartyClient.shared.transferHost(server: session.server, roomId: session.roomId, userId: m.userId) }
                                     }
-                                    Button("移出房间", role: .destructive) {
+                                    Button(L10n.t("uhd.watch_party.action.kick", "移出房间"), role: .destructive) {
                                         Task { try? await UHDWatchPartyClient.shared.kickMember(server: session.server, roomId: session.roomId, userId: m.userId) }
                                     }
                                 } label: {
@@ -491,7 +491,7 @@ public struct WatchPartyActiveRoomDrawerView: View {
 
             HStack(spacing: 8) {
                 Button(action: onLeave) {
-                    Text("退出房间")
+                    Text(L10n.t("uhd.watch_party.action.leave", "退出房间"))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
@@ -503,7 +503,7 @@ public struct WatchPartyActiveRoomDrawerView: View {
 
                 if session.isHost {
                     Button(action: onEnd) {
-                        Text("结束房间")
+                        Text(L10n.t("uhd.watch_party.action.end", "结束房间"))
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(.red)
                             .frame(maxWidth: .infinity)

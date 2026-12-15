@@ -1,6 +1,6 @@
 # App Sub-Map: Server, Files, Settings, Downloads & Utility Views
 
-> Last synced: `v2.2.21`. Parent: [app/INDEX.md](INDEX.md). Covers 20 files (`ServerViews.swift`, `ServerConfigSheet.swift`, and 18 files under `Sources/DonbyApp/Views/`).
+> Last synced: `v2.2.23`. Parent: [app/INDEX.md](INDEX.md). Covers 20 files (`ServerViews.swift`, `ServerConfigSheet.swift`, and 18 files under `Sources/DonbyApp/Views/`).
 
 ## 1. File Inventory & Responsibilities
 - **Servers & Line Switching**:
@@ -16,6 +16,7 @@
   - `Views/DanmakuSettingsChrome.swift` — shared danmaku settings chrome: `DanmakuSettingsChrome.subtleFill(isLight:)`, `DanmakuSettingsCardContainer` (glass card, padding 18, radius 12, 0.6pt separator stroke) and `DanmakuIconActionButton` (26pt round icon button with tooltip, 0.35 opacity when disabled).
   - `Views/DanmakuPrioritySettingsCard.swift` — `DanmakuPrioritySettingsCard`, hosted by `DanmakuSettingsView` between the sources and style cards: `DanmakuSourcePriorityMode` segmented picker with hint, per-platform enable toggle (last enabled platform cannot be turned off) and up/down reorder, reset to default. Mutates only via `DanmakuSettingsStore.setPriorityMode` / `movePlatform` / `setPlatformEnabled` / `resetPriority`; persistence (`donby.danmakuPriority.v1`) is owned by the store.
   - `Views/SettingsView+About.swift` — `aboutSettingsTab`, `shortcutRow`, `softwareUpdateCard`, `updateStateBanner`, `updateDateFormatter` (`AppUpdateManager.shared`).
+  - `Views/SettingsView+Language.swift` — `DonbyInterfaceLanguageRow` General-settings picker bound to `DonbyLocaleManager.shared.selectedLanguage` (`DonbyLanguage.allCases` autonyms; switching updates UI text immediately via `revision`).
   - `Views/TraktSettingsView.swift` — `TraktSettingsView` Liquid Glass settings tab featuring default one-click browser OAuth login (via the thin OAuth proxy) in the account status card, collapsible advanced custom `Client ID`/`Client Secret` + 8-digit Device OAuth fallback section, sync behavior toggles, and cloud sync stats + manual sync button.
 - **Downloads & Offline Library**:
   - `Views/DownloadsView.swift` — 3-scope Downloads hub (`已下载 | 传输队列 | 播放缓存`), 54pt header bar, offline library poster grid, series-grouped transfer queue with batch controls & confirmation alerts, streaming cache management, structural snapshot diffing, and token-guarded async reconciliation/disk scan (`scheduleRefreshDiskUsage`).

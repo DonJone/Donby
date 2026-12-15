@@ -195,7 +195,7 @@ final class UHDPlayerCompanionController: ObservableObject, DonbyPlayerCompanion
                 wp.sendPlayback(state: "paused", positionSeconds: exactPos, rate: Double(snap.playbackSpeed))
                 if lastHostAlignToastRevision != room.revision {
                     lastHostAlignToastRevision = room.revision
-                    appState?.showToast("新成员加入，已暂停等待对齐", icon: "person.2.wave.2")
+                    appState?.showToast(L10n.t("uhd.watch_party.toast.member_joined_paused", "新成员加入，已暂停等待对齐"), icon: "person.2.wave.2")
                 }
             } else if room.phase == "preparing" && snap.hasRenderedFirstFrame && !snap.isOpeningMedia {
                 wp.sendPlayback(
@@ -217,7 +217,7 @@ final class UHDPlayerCompanionController: ObservableObject, DonbyPlayerCompanion
                 let isEp = room.media.itemType.lowercased() == "episode"
                 let stub = EmbyItem(
                     id: room.media.itemId,
-                    name: "同看影片",
+                    name: L10n.t("uhd.watch_party.placeholder_item_name", "同看影片"),
                     serverId: srv.serverId,
                     type: isEp ? "Episode" : "Movie",
                     uhdMediaType: isEp ? "episode" : "movie"
@@ -320,7 +320,7 @@ private struct UHDPlayerContextMenuItemsView: View {
 
     var body: some View {
         if uhd.isActive(for: controller.server) {
-            Button(uhd.activeWatchPartySession != nil ? "打开同看面板" : "同看房间...") {
+            Button(uhd.activeWatchPartySession != nil ? L10n.t("uhd.watch_party.open_panel", "打开同看面板") : L10n.t("uhd.watch_party.room_menu", "同看房间...")) {
                 withAnimation(.easeInOut(duration: 0.18)) { activeDrawer = .watchParty }
             }
         }
@@ -342,19 +342,19 @@ private struct UHDPlayerDrawerContentView: View {
                     onCopyToast: { msg, icon in appState.showToast(msg, icon: icon) },
                     onLeave: {
                         uhd.leaveOrEndActiveWatchParty(endRoom: false)
-                        appState.showToast("已退出同看房间", icon: "rectangle.portrait.and.arrow.right")
+                        appState.showToast(L10n.t("uhd.watch_party.toast.left", "已退出同看房间"), icon: "rectangle.portrait.and.arrow.right")
                     },
                     onEnd: {
                         uhd.leaveOrEndActiveWatchParty(endRoom: true)
-                        appState.showToast("已结束同看房间", icon: "xmark.circle.fill")
+                        appState.showToast(L10n.t("uhd.watch_party.toast.ended", "已结束同看房间"), icon: "xmark.circle.fill")
                     }
                 )
             } else {
                 PlayerDrawerGlassCard {
-                    Text("同看房间")
+                    Text(L10n.t("uhd.watch_party.room", "同看房间"))
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(.white)
-                    Text("邀请好友同步进度观影")
+                    Text(L10n.t("uhd.watch_party.invite_hint", "邀请好友同步进度观影"))
                         .font(.system(size: 11.5))
                         .foregroundStyle(.white.opacity(0.68))
 
@@ -363,7 +363,7 @@ private struct UHDPlayerDrawerContentView: View {
                     } label: {
                         HStack {
                             Image(systemName: "person.2.wave.2.fill")
-                            Text("创建同看房间")
+                            Text(L10n.t("uhd.watch_party.create_room", "创建同看房间"))
                         }
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(appState.isMonochromeTheme ? .black : .white)

@@ -172,7 +172,7 @@ public struct PersonDetailSheet: View {
                     HStack(spacing: 5) {
                         Image(systemName: fav.isFavorite ? "heart.fill" : "heart")
                             .foregroundStyle(fav.isFavorite ? appState.accentColor : DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                        Text(fav.isFavorite ? "已收藏" : "收藏")
+                        Text(fav.isFavorite ? L10n.t("person.text.002", "已收藏") : L10n.t("person.text.001", "收藏"))
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                     }
@@ -184,7 +184,7 @@ public struct PersonDetailSheet: View {
                 .buttonStyle(.plain)
             }
 
-            ToolbarVectorButton(tooltip: "关闭", action: { dismiss() }) { hovered in
+            ToolbarVectorButton(tooltip: L10n.t("common.close", "关闭"), action: { dismiss() }) { hovered in
                 let col = appState.isLightMode ? (hovered ? Color.black : Color(white: 0.35)) : (hovered ? .white : Color(white: 0.72))
                 Image(systemName: "xmark")
                     .font(.system(size: 12, weight: .bold))
@@ -199,12 +199,12 @@ public struct PersonDetailSheet: View {
         if let imdb = mergedImdbId { parts.append("IMDb \(imdb)") }
         let matchedServerCount = nonEmptyServerResults.count
         if orderedServers.count > 1 && matchedServerCount > 0 {
-            parts.append("命中 \(matchedServerCount)/\(orderedServers.count) 个服务器")
+            parts.append(L10n.f("person.text.003", "命中 %1$@/%2$@ 个服务器", "\(matchedServerCount)", "\(orderedServers.count)"))
         }
         if isLoading && totalDisplayedItems == 0 {
-            parts.append("正在聚合已登录服务器资源...")
+            parts.append(L10n.t("person.text.004", "正在聚合已登录服务器资源..."))
         } else {
-            parts.append("共 \(totalDisplayedItems)\(hasAnyMore ? "+" : "") 部作品")
+            parts.append(L10n.f("person.text.005", "共 %1$@%2$@ 部作品", "\(totalDisplayedItems)", "\(hasAnyMore ? "+" : "")"))
         }
         return parts.joined(separator: " · ")
     }
@@ -220,7 +220,7 @@ public struct PersonDetailSheet: View {
                 Button {
                     withAnimation(.easeInOut(duration: 0.16)) { isBioExpanded.toggle() }
                 } label: {
-                    Text(isBioExpanded ? "收起简介" : "展开简介")
+                    Text(isBioExpanded ? L10n.t("person.text.007", "收起简介") : L10n.t("person.text.006", "展开简介"))
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(appState.accentColor)
                 }
@@ -242,9 +242,9 @@ public struct PersonDetailSheet: View {
                 verticalPadding: 5,
                 title: { key in
                     switch key {
-                    case "movie": return "电影"
-                    case "tv": return "剧集"
-                    default: return "全部"
+                    case "movie": return L10n.t("person.text.008", "电影")
+                    case "tv": return L10n.t("person.text.009", "剧集")
+                    default: return L10n.t("common.all", "全部")
                     }
                 }
             )
@@ -259,12 +259,12 @@ public struct PersonDetailSheet: View {
                     accentColor: appState.accentColor,
                     width: 168
                 ) { key in
-                    if key == "all" { return "全部服务器 (\(orderedServers.count))" }
+                    if key == "all" { return L10n.f("person.text.010", "全部服务器 (%@)", "\(orderedServers.count)") }
                     if let srv = orderedServers.first(where: { $0.id.uuidString == key }) {
                         let count = resultsByServerId[srv.id]?.items.count ?? 0
                         return count > 0 ? "\(srv.sidebarDisplayTitle) (\(count))" : srv.sidebarDisplayTitle
                     }
-                    return "全部服务器"
+                    return L10n.t("person.text.011", "全部服务器")
                 }
             }
 
@@ -276,10 +276,10 @@ public struct PersonDetailSheet: View {
                 width: 132
             ) { key in
                 switch key {
-                case "rating": return "评分"
-                case "date_added": return "最新入库"
-                case "title": return "名称"
-                default: return "发行日期"
+                case "rating": return L10n.t("person.text.012", "评分")
+                case "date_added": return L10n.t("person.text.013", "最新入库")
+                case "title": return L10n.t("person.text.014", "名称")
+                default: return L10n.t("person.text.015", "发行日期")
                 }
             }
         }
@@ -291,7 +291,7 @@ public struct PersonDetailSheet: View {
             VStack(spacing: 10) {
                 Spacer()
                 ProgressView()
-                Text("正在从 \(orderedServers.count) 个已登录服务器加载作品...")
+                Text(L10n.f("person.label.016", "正在从 %@ 个已登录服务器加载作品...", "\(orderedServers.count)"))
                     .font(.system(size: 12))
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 Spacer()
@@ -300,7 +300,7 @@ public struct PersonDetailSheet: View {
         } else if displayedServerResults.isEmpty {
             VStack(spacing: 8) {
                 Spacer()
-                Text(orderedServers.isEmpty ? "当前没有已登录的服务器" : "暂无相关作品")
+                Text(orderedServers.isEmpty ? L10n.t("person.text.018", "当前没有已登录的服务器") : L10n.t("person.text.017", "暂无相关作品"))
                     .font(.system(size: 13))
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 Spacer()
@@ -335,7 +335,7 @@ public struct PersonDetailSheet: View {
                 Text(group.server.sidebarDisplayTitle)
                     .font(.system(size: 13.5, weight: .bold))
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                Text("\(group.items.count)\(group.hasMore ? "+" : "") 部")
+                Text(L10n.f("person.label.019", "%1$@%2$@ 部", "\(group.items.count)", "\(group.hasMore ? "+" : "")"))
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                     .padding(.horizontal, 7)
@@ -382,7 +382,7 @@ public struct PersonDetailSheet: View {
                     } label: {
                         HStack(spacing: 6) {
                             if isLoadingMore { ProgressView().controlSize(.small) }
-                            Text("加载更多")
+                            Text(L10n.t("person.label.020", "加载更多"))
                         }
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
@@ -496,7 +496,7 @@ public struct PersonDetailSheet: View {
             )
             resultsByServerId[fav.server.id] = res
             appState.showToast(
-                nextFav ? "已收藏 \(target.person.name)" : "已取消收藏",
+                nextFav ? L10n.f("person.text.022", "已收藏 %@", "\(target.person.name)") : L10n.t("person.text.021", "已取消收藏"),
                 icon: nextFav ? "heart.fill" : "heart.slash"
             )
         }

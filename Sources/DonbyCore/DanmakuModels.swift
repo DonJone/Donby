@@ -162,7 +162,7 @@ public struct DanmakuSourceConfig: Identifiable, Codable, Equatable, Hashable, S
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try c.decodeIfPresent(String.self, forKey: .id) ?? UUID().uuidString
-        self.name = try c.decodeIfPresent(String.self, forKey: .name) ?? "自定义弹幕 API"
+        self.name = try c.decodeIfPresent(String.self, forKey: .name) ?? L10n.t("danmaku.source.customDefaultName", "自定义弹幕 API")
         self.baseURL = try c.decodeIfPresent(String.self, forKey: .baseURL) ?? ""
         self.authToken = try c.decodeIfPresent(String.self, forKey: .authToken) ?? ""
         self.authHeaderName = try c.decodeIfPresent(String.self, forKey: .authHeaderName) ?? ""
@@ -192,10 +192,10 @@ public enum DanmakuFontFamily: String, CaseIterable, Codable, Identifiable, Send
 
     public var title: String {
         switch self {
-        case .pingFang: return "苹方-简"
-        case .yuanTi: return "圆体-简"
-        case .heiTi: return "黑体-简"
-        case .system: return "系统默认"
+        case .pingFang: return L10n.t("danmaku.font.pingFang", "苹方-简")
+        case .yuanTi: return L10n.t("danmaku.font.yuanTi", "圆体-简")
+        case .heiTi: return L10n.t("danmaku.font.heiTi", "黑体-简")
+        case .system: return L10n.t("danmaku.font.system", "系统默认")
         }
     }
 }
@@ -210,10 +210,10 @@ public enum DanmakuFontWeight: String, CaseIterable, Codable, Identifiable, Send
 
     public var title: String {
         switch self {
-        case .regular: return "常规"
-        case .medium: return "中等"
-        case .semibold: return "半粗"
-        case .bold: return "粗体"
+        case .regular: return L10n.t("danmaku.weight.regular", "常规")
+        case .medium: return L10n.t("danmaku.weight.medium", "中等")
+        case .semibold: return L10n.t("danmaku.weight.semibold", "半粗")
+        case .bold: return L10n.t("danmaku.weight.bold", "粗体")
         }
     }
 }
@@ -228,10 +228,10 @@ public enum DanmakuDisplayArea: String, CaseIterable, Codable, Identifiable, Sen
 
     public var title: String {
         switch self {
-        case .quarter: return "1/4 屏"
-        case .half: return "半屏"
-        case .threeQuarters: return "3/4 屏"
-        case .full: return "全屏"
+        case .quarter: return L10n.t("danmaku.area.quarter", "1/4 屏")
+        case .half: return L10n.t("danmaku.area.half", "半屏")
+        case .threeQuarters: return L10n.t("danmaku.area.threeQuarters", "3/4 屏")
+        case .full: return L10n.t("danmaku.area.full", "全屏")
         }
     }
 

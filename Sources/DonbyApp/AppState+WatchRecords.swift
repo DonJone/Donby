@@ -328,7 +328,7 @@ extension AppState {
     public func clearWatchHistory() {
         watchHistory.removeAll()
         flushWatchHistory()
-        showToast("已清空全部观看记录", icon: "trash.fill")
+        showToast(L10n.t("records.app.toast.001", "已清空全部观看记录"), icon: "trash.fill")
     }
 
     public func deleteWatchRecord(id: String) {

@@ -23,7 +23,7 @@ public struct DanmakuPlayerDrawerView: View {
             // 1. Toggle & Source Status Card
             PlayerDrawerGlassCard {
                 HStack {
-                    Text("弹幕开关")
+                    Text(L10n.t("danmaku.player.drawer.toggle", "弹幕开关"))
                         .font(.system(size: 12.5, weight: .bold))
                         .foregroundStyle(.white)
                     Spacer()
@@ -42,13 +42,13 @@ public struct DanmakuPlayerDrawerView: View {
                 if controller.isLoading {
                     HStack(spacing: 6) {
                         ProgressView().controlSize(.mini)
-                        Text("正在从弹幕 API 匹配...")
+                        Text(L10n.t("danmaku.player.drawer.matching", "正在从弹幕 API 匹配..."))
                             .font(.system(size: 11))
                             .foregroundStyle(.white.opacity(0.72))
                     }
                 } else if !controller.matchedTitle.isEmpty {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("\(controller.matchedTitle)（\(controller.track?.comments.count ?? 0) 条）")
+                        Text(L10n.f("danmaku.player.drawer.matched_summary", "%1$@（%2$lld 条）", String(describing: controller.matchedTitle), Int(controller.track?.comments.count ?? 0)))
                             .font(.system(size: 11.5, weight: .medium))
                             .foregroundStyle(.white.opacity(0.90))
                             .lineLimit(2)
@@ -59,7 +59,7 @@ public struct DanmakuPlayerDrawerView: View {
                         }
                     }
                 } else if availableSources.isEmpty {
-                    Text("尚未配置弹幕源，前往设置添加即可使用。")
+                    Text(L10n.t("danmaku.player.drawer.no_source_hint", "尚未配置弹幕源，前往设置添加即可使用。"))
                         .font(.system(size: 11))
                         .foregroundStyle(.white.opacity(0.68))
                         .fixedSize(horizontal: false, vertical: true)
@@ -70,19 +70,19 @@ public struct DanmakuPlayerDrawerView: View {
                 }
 
                 HStack(spacing: 6) {
-                    drawerActionButton(title: "手动匹配", icon: "magnifyingglass") {
+                    drawerActionButton(title: L10n.t("danmaku.player.drawer.manual_match", "手动匹配"), icon: "magnifyingglass") {
                         controller.showPickerSheet = true
                     }
                     .disabled(availableSources.isEmpty)
                     .opacity(availableSources.isEmpty ? 0.45 : 1)
 
-                    drawerActionButton(title: "本地 XML", icon: "doc.badge.plus") {
+                    drawerActionButton(title: L10n.t("danmaku.player.source.local_xml", "本地 XML"), icon: "doc.badge.plus") {
                         controller.importLocalXML(appState: appState)
                     }
                 }
 
                 drawerActionButton(
-                    title: availableSources.isEmpty ? "配置弹幕源..." : "管理弹幕源 (\(availableSources.count))",
+                    title: availableSources.isEmpty ? L10n.t("danmaku.player.drawer.configure_sources", "配置弹幕源...") : L10n.f("danmaku.player.drawer.manage_sources", "管理弹幕源 (%lld)", Int(availableSources.count)),
                     icon: "slider.horizontal.3"
                 ) {
                     store.openSettings(appState: appState)
@@ -92,7 +92,7 @@ public struct DanmakuPlayerDrawerView: View {
             // 2. Time Offset Sync Card
             PlayerDrawerGlassCard {
                 HStack {
-                    Text("时间偏移")
+                    Text(L10n.t("danmaku.player.drawer.time_offset", "时间偏移"))
                         .font(.system(size: 12, weight: .bold))
                         .foregroundStyle(.white)
                     Spacer()
@@ -104,7 +104,7 @@ public struct DanmakuPlayerDrawerView: View {
                 HStack(spacing: 5) {
                     offsetPill("-1s") { controller.adjustTimeOffset(delta: -1.0) }
                     offsetPill("-0.5s") { controller.adjustTimeOffset(delta: -0.5) }
-                    offsetPill("重置") { controller.resetTimeOffset() }
+                    offsetPill(L10n.t("player.common.reset", "重置")) { controller.resetTimeOffset() }
                     offsetPill("+0.5s") { controller.adjustTimeOffset(delta: 0.5) }
                     offsetPill("+1s") { controller.adjustTimeOffset(delta: 1.0) }
                 }
@@ -113,12 +113,12 @@ public struct DanmakuPlayerDrawerView: View {
             // 3. Appearance & Density Card
             PlayerDrawerGlassCard {
                 HStack {
-                    Text("显示样式")
+                    Text(L10n.t("danmaku.player.drawer.display_style", "显示样式"))
                         .font(.system(size: 12, weight: .bold))
                         .foregroundStyle(.white)
                     Spacer()
                     if !store.style.isDefault {
-                        Button("恢复默认") {
+                        Button(L10n.t("player.common.restore_defaults", "恢复默认")) {
                             store.resetStyle()
                         }
                         .font(.system(size: 10.5, weight: .semibold))
@@ -129,7 +129,7 @@ public struct DanmakuPlayerDrawerView: View {
 
                 // Font family
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("字体")
+                    Text(L10n.t("danmaku.player.drawer.font", "字体"))
                         .font(.system(size: 11))
                         .foregroundStyle(.white.opacity(0.66))
                     PlayerDrawerSegmentedPill(
@@ -142,7 +142,7 @@ public struct DanmakuPlayerDrawerView: View {
 
                 // Display area
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("显示区域")
+                    Text(L10n.t("danmaku.player.drawer.display_area", "显示区域"))
                         .font(.system(size: 11))
                         .foregroundStyle(.white.opacity(0.66))
                     PlayerDrawerSegmentedPill(
@@ -154,7 +154,7 @@ public struct DanmakuPlayerDrawerView: View {
                 }
 
                 sliderRow(
-                    title: "字号",
+                    title: L10n.t("danmaku.player.drawer.font_size", "字号"),
                     valueText: "\(Int(store.style.fontSize)) pt",
                     value: $store.style.fontSize,
                     range: 14...34,
@@ -162,7 +162,7 @@ public struct DanmakuPlayerDrawerView: View {
                 )
 
                 sliderRow(
-                    title: "不透明度",
+                    title: L10n.t("danmaku.player.drawer.opacity", "不透明度"),
                     valueText: "\(Int(round(store.style.opacity * 100)))%",
                     value: $store.style.opacity,
                     range: 0.25...1.0,
@@ -170,7 +170,7 @@ public struct DanmakuPlayerDrawerView: View {
                 )
 
                 sliderRow(
-                    title: "滚动速度",
+                    title: L10n.t("danmaku.player.drawer.scroll_speed", "滚动速度"),
                     valueText: String(format: "%.1fx", store.style.speed),
                     value: $store.style.speed,
                     range: 0.6...1.8,
@@ -178,17 +178,17 @@ public struct DanmakuPlayerDrawerView: View {
                 )
 
                 sliderRow(
-                    title: "外描边",
-                    valueText: store.style.strokeStrength < 0.05 ? "关闭" : String(format: "%.1fx", store.style.strokeStrength),
+                    title: L10n.t("danmaku.player.drawer.stroke", "外描边"),
+                    valueText: store.style.strokeStrength < 0.05 ? L10n.t("player.common.off", "关闭") : String(format: "%.1fx", store.style.strokeStrength),
                     value: $store.style.strokeStrength,
                     range: 0.0...2.0,
                     step: 0.1
                 )
 
                 HStack(spacing: 8) {
-                    compactFilterChip("顶部", isOn: $store.style.showTop)
-                    compactFilterChip("底部", isOn: $store.style.showBottom)
-                    compactFilterChip("彩色", isOn: $store.style.showColor)
+                    compactFilterChip(L10n.t("danmaku.player.filter.top", "顶部"), isOn: $store.style.showTop)
+                    compactFilterChip(L10n.t("danmaku.player.filter.bottom", "底部"), isOn: $store.style.showBottom)
+                    compactFilterChip(L10n.t("danmaku.player.filter.color", "彩色"), isOn: $store.style.showColor)
                 }
             }
         }
@@ -314,7 +314,7 @@ public struct DanmakuPickerSheet: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("手动匹配弹幕")
+                Text(L10n.t("danmaku.player.search.title", "手动匹配弹幕"))
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(.white)
                 Spacer()
@@ -331,7 +331,7 @@ public struct DanmakuPickerSheet: View {
 
             if sources.count > 1 {
                 HStack(spacing: 8) {
-                    Text("弹幕源")
+                    Text(L10n.t("danmaku.player.search.source", "弹幕源"))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white.opacity(0.72))
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -358,7 +358,7 @@ public struct DanmakuPickerSheet: View {
             }
 
             HStack(spacing: 8) {
-                TextField("输入片名或番剧名搜索", text: $keyword)
+                TextField(L10n.t("danmaku.player.search.placeholder", "输入片名或番剧名搜索"), text: $keyword)
                     .font(.system(size: 13))
                     .foregroundStyle(.white)
                     .donbyFlatTextField(isLight: false)
@@ -366,7 +366,7 @@ public struct DanmakuPickerSheet: View {
                 Button {
                     Task { await runSearch() }
                 } label: {
-                    Text("搜索")
+                    Text(L10n.t("danmaku.player.search.button", "搜索"))
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(.black)
                         .padding(.horizontal, 16)
@@ -387,7 +387,7 @@ public struct DanmakuPickerSheet: View {
 
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("剧目 (\(animes.count))")
+                    Text(L10n.f("danmaku.player.search.animes_header", "剧目 (%lld)", Int(animes.count)))
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.65))
                     ScrollView {
@@ -417,7 +417,7 @@ public struct DanmakuPickerSheet: View {
                 .frame(maxWidth: .infinity)
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("分集 (\(episodes.count))")
+                    Text(L10n.f("danmaku.player.search.episodes_header", "分集 (%lld)", Int(episodes.count)))
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.65))
                     ScrollView {
@@ -521,7 +521,7 @@ public struct DanmakuPickerSheet: View {
 extension DanmakuPlayerDrawerView {
     /// Source name plus the episode-level platform when it is a named one (not .other or unknown).
     static func sourceLabel(_ sourceName: String, _ platform: DanmakuPlatform?) -> String {
-        guard let platform, platform != .other else { return "来源：\(sourceName)" }
-        return "来源：\(sourceName) · \(platform.displayName)"
+        guard let platform, platform != .other else { return L10n.f("danmaku.player.source.label", "来源：%@", String(describing: sourceName)) }
+        return L10n.f("danmaku.player.source.label_with_platform", "来源：%1$@ · %2$@", String(describing: sourceName), String(describing: platform.displayName))
     }
 }

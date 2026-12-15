@@ -287,7 +287,7 @@ public struct PosterCardView: View, Equatable {
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appearance.isLightMode))
                     .lineLimit(1)
 
-                Text(item.displaySubtitle.isEmpty ? (item.isSeries ? "剧集" : "电影") : item.displaySubtitle)
+                Text(item.displaySubtitle.isEmpty ? (item.isSeries ? L10n.t("home.card.text.002", "剧集") : L10n.t("home.card.text.001", "电影")) : item.displaySubtitle)
                     .font(.system(size: 11))
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appearance.isLightMode))
                     .lineLimit(1)
@@ -426,7 +426,7 @@ public struct LandscapeCardView: View, Equatable {
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .help("查看作品详情")
+                .help(L10n.t("home.card.help.003", "查看作品详情"))
             }
             .frame(width: width)
         }

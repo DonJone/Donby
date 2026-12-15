@@ -11,17 +11,20 @@ enum FilesOverviewScope: String, CaseIterable, Hashable {
     case folders = "本地文件夹"
     case recentFiles = "最近文件"
     case directURLs = "网络直链"
+    var localizedTitle: String { L10n.t("files.scope.\(self)", rawValue) }
 }
 
 enum FilesSortField: String, CaseIterable, Hashable {
     case name = "名称"
     case modifiedDate = "修改日期"
     case fileSize = "文件大小"
+    var localizedTitle: String { L10n.t("files.sort.\(self)", rawValue) }
 }
 
 enum FilesBrowserLayout: String, CaseIterable, Hashable {
     case grid = "网格"
     case list = "列表"
+    var localizedTitle: String { L10n.t("files.layout.\(self)", rawValue) }
 }
 
 struct FolderCountTaskKey: Equatable {
@@ -293,7 +296,7 @@ public struct FilesModuleView: View {
                 .padding(.leading, appState.collapsedSidebarLeadingPadding)
             }
 
-            Text("文件")
+            Text(L10n.t("files.label.001", "文件"))
                 .font(.system(size: 16, weight: .bold))
                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                 .fixedSize()
@@ -307,13 +310,13 @@ public struct FilesModuleView: View {
                 fontSize: 11.5,
                 horizontalPadding: 7.5,
                 verticalPadding: 5,
-                title: { $0.rawValue }
+                title: { $0.localizedTitle }
             )
             .fixedSize()
 
             Spacer(minLength: 4)
 
-            DonbySearchPillField(placeholder: "搜索", text: $searchQuery, width: 155)
+            DonbySearchPillField(placeholder: L10n.t("common.search", "搜索"), text: $searchQuery, width: 155)
 
             FilesAddMenuButton(
                 accentColor: appState.accentColor,
@@ -328,7 +331,7 @@ public struct FilesModuleView: View {
                 }
             )
 
-            ToolbarVectorButton(tooltip: "刷新目录与文件状态") {
+            ToolbarVectorButton(tooltip: L10n.t("files.text.002", "刷新目录与文件状态")) {
                 refreshNonce &+= 1
             } icon: { hovered in
                 RefreshVectorIcon(
@@ -359,11 +362,11 @@ public struct FilesModuleView: View {
                 } else {
                     if !filteredFolders.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
-                            sectionHeader(title: "本地文件夹", count: filteredFolders.count) {
+                            sectionHeader(title: L10n.t("files.title.003", "本地文件夹"), count: filteredFolders.count) {
                                 Button {
                                     openAddFolderDialog()
                                 } label: {
-                                    Text("添加")
+                                    Text(L10n.t("common.add", "添加"))
                                         .font(.system(size: 12, weight: .medium))
                                         .foregroundStyle(appState.accentColor)
                                         .padding(.horizontal, 6)
@@ -383,12 +386,12 @@ public struct FilesModuleView: View {
 
                     if !filteredRecentFiles.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
-                            sectionHeader(title: "最近文件", count: filteredRecentFiles.count) {
+                            sectionHeader(title: L10n.t("files.title.004", "最近文件"), count: filteredRecentFiles.count) {
                                 if missingRecentFilesCount > 0 {
                                     Button {
                                         clearMissingRecentFiles()
                                     } label: {
-                                        Text("清理失效记录 (\(missingRecentFilesCount))")
+                                        Text(L10n.f("files.label.005", "清理失效记录 (%@)", "\(missingRecentFilesCount)"))
                                             .font(.system(size: 11.5, weight: .medium))
                                             .monospacedDigit()
                                             .foregroundStyle(Color(red: 0.92, green: 0.28, blue: 0.28))
@@ -412,14 +415,14 @@ public struct FilesModuleView: View {
 
                     if !filteredDirectURLs.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
-                            sectionHeader(title: "网络直链", count: filteredDirectURLs.count) {
+                            sectionHeader(title: L10n.t("files.title.006", "网络直链"), count: filteredDirectURLs.count) {
                                 Button {
                                     directURLInput = ""
                                     directNameInput = ""
                                     directURLValidationError = nil
                                     showDirectURLSheet = true
                                 } label: {
-                                    Text("添加")
+                                    Text(L10n.t("common.add", "添加"))
                                         .font(.system(size: 12, weight: .medium))
                                         .foregroundStyle(appState.accentColor)
                                         .padding(.horizontal, 6)
@@ -522,7 +525,7 @@ public struct FilesModuleView: View {
         let url = AppState.resolveMediaURL(from: media.urlString)
         if media.isLocalFile {
             if localFileExistsByPath[url.path] == false {
-                appState.showToast("本地文件已移动或删除", icon: "exclamationmark.triangle", isError: true)
+                appState.showToast(L10n.t("files.toast.007", "本地文件已移动或删除"), icon: "exclamationmark.triangle", isError: true)
                 return
             }
             playLocalVideo(url: url, title: media.name, fromBeginning: fromBeginning)
@@ -550,14 +553,14 @@ public struct FilesModuleView: View {
         for id in missingIds {
             appState.deleteRecentMedia(id: id)
         }
-        appState.showToast("已清理 \(missingIds.count) 条失效记录", icon: "trash")
+        appState.showToast(L10n.f("files.toast.008", "已清理 %@ 条失效记录", "\(missingIds.count)"), icon: "trash")
     }
 
     // MARK: - File Panels & Drag-Drop
 
     func openLocalFileDialog() {
         let panel = NSOpenPanel()
-        panel.title = "选择本地视频文件"
+        panel.title = L10n.t("files.text.009", "选择本地视频文件")
         panel.allowedContentTypes = supportedTypes
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
@@ -569,11 +572,11 @@ public struct FilesModuleView: View {
 
     func openAddFolderDialog() {
         let panel = NSOpenPanel()
-        panel.title = "添加媒体文件夹"
+        panel.title = L10n.t("files.text.010", "添加媒体文件夹")
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = true
-        panel.prompt = "添加"
+        panel.prompt = L10n.t("common.add", "添加")
         if panel.runModal() == .OK {
             for url in panel.urls {
                 appState.addLocalFolder(url: url)
@@ -583,11 +586,11 @@ public struct FilesModuleView: View {
 
     func openRelocateFolderDialog(for folder: LocalMediaFolder) {
         let panel = NSOpenPanel()
-        panel.title = "重新指定文件夹位置"
+        panel.title = L10n.t("files.text.011", "重新指定文件夹位置")
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
-        panel.prompt = "选择"
+        panel.prompt = L10n.t("files.text.012", "选择")
         if panel.runModal() == .OK, let url = panel.url {
             appState.relocateLocalFolder(id: folder.id, newURL: url)
             refreshNonce &+= 1
@@ -666,7 +669,7 @@ public struct FilesModuleView: View {
         }
         for (idx, videoURL) in sortedVideos.enumerated() {
             let rawTitle = videoURL.deletingPathExtension().lastPathComponent
-            let title = rawTitle.isEmpty ? "本地视频" : rawTitle
+            let title = rawTitle.isEmpty ? L10n.t("files.text.013", "本地视频") : rawTitle
             if idx == 0 {
                 if videoURL.isFileURL || videoURL.scheme == "file" {
                     playLocalVideo(url: videoURL, title: title, fromBeginning: false)
@@ -681,7 +684,7 @@ public struct FilesModuleView: View {
         }
 
         if folders.isEmpty && sortedVideos.isEmpty && unsupportedCount > 0 {
-            appState.showToast("不支持的文件格式", icon: "exclamationmark.triangle", isError: true)
+            appState.showToast(L10n.t("files.toast.014", "不支持的文件格式"), icon: "exclamationmark.triangle", isError: true)
         }
     }
 
@@ -715,7 +718,7 @@ private struct FilesAddMenuButton: View {
     var body: some View {
         HStack(spacing: 5) {
             PlusVectorIcon(size: 10.5, color: accentTextColor)
-            Text("添加")
+            Text(L10n.t("common.add", "添加"))
                 .font(.system(size: 12, weight: .semibold))
             Image(systemName: "chevron.down")
                 .font(.system(size: 8.5, weight: .bold))
@@ -742,13 +745,13 @@ private struct FilesAddMenuButton: View {
         .overlay {
             Menu {
                 Button(action: onAddFolder) {
-                    Label("添加本地文件夹...", systemImage: "folder.badge.plus")
+                    Label(L10n.t("files.label.015", "添加本地文件夹..."), systemImage: "folder.badge.plus")
                 }
                 Button(action: onOpenFile) {
-                    Label("打开本地视频文件...", systemImage: "film")
+                    Label(L10n.t("files.label.016", "打开本地视频文件..."), systemImage: "film")
                 }
                 Button(action: onOpenDirectURL) {
-                    Label("打开网络直链...", systemImage: "link")
+                    Label(L10n.t("files.label.017", "打开网络直链..."), systemImage: "link")
                 }
             } label: {
                 Color.clear
@@ -767,6 +770,6 @@ private struct FilesAddMenuButton: View {
             }
         }
         .fixedSize()
-        .help("添加本地文件夹、打开视频或网络直链")
+        .help(L10n.t("files.help.018", "添加本地文件夹、打开视频或网络直链"))
     }
 }

@@ -1,7 +1,7 @@
 import Foundation
 
 public enum DonbyAppInfo {
-    public static let fallbackVersion = "2.2.22"
+    public static let fallbackVersion = "2.2.23"
     public static var version: String {
         (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? fallbackVersion
     }
@@ -115,15 +115,15 @@ public enum AppUpdateChannel: String, CaseIterable, Codable, Identifiable, Senda
 
     public var displayTitle: String {
         switch self {
-        case .stable: return "正式版 (Stable)"
-        case .prerelease: return "预览版 (Pre-release)"
+        case .stable: return L10n.t("update.channel.stable.title", "正式版 (Stable)")
+        case .prerelease: return L10n.t("update.channel.prerelease.title", "预览版 (Pre-release)")
         }
     }
 
     public var summaryDescription: String {
         switch self {
-        case .stable: return "仅接收稳定正式版更新"
-        case .prerelease: return "接收抢先体验与最新修复版本（含正式版）"
+        case .stable: return L10n.t("update.channel.stable.detail", "仅接收稳定正式版更新")
+        case .prerelease: return L10n.t("update.channel.prerelease.detail", "接收抢先体验与最新修复版本（含正式版）")
         }
     }
 }
@@ -191,9 +191,9 @@ public enum AppUpdateParseError: LocalizedError, Sendable {
     public var errorDescription: String? {
         switch self {
         case .invalidPayload:
-            return "无法解析 GitHub Release 元数据"
+            return L10n.t("update.error.invalidMetadata", "无法解析 GitHub Release 元数据")
         case .missingDownloadAsset:
-            return "该版本未附带 macOS DMG 安装包"
+            return L10n.t("update.error.missingDMG", "该版本未附带 macOS DMG 安装包")
         }
     }
 }

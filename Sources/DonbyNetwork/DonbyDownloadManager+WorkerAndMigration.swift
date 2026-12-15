@@ -255,7 +255,7 @@ private actor DownloadBatchCoordinator {
                 let hardCount = (batchHardRetries[resumeFromChunk] ?? 0) + 1
                 batchHardRetries[resumeFromChunk] = hardCount
                 if hardCount >= 8, failedError == nil {
-                    failedError = "分片 #\(resumeFromChunk) 多次下载超时卡顿"
+                    failedError = L10n.f("download.error.chunkTimeout", "分片 #%@ 多次下载超时卡顿", String(describing: resumeFromChunk))
                 }
             }
             return
@@ -291,7 +291,7 @@ private actor DownloadBatchCoordinator {
                 }
             }
             if r >= 12, failedError == nil {
-                failedError = "分片 #\(resumeFromChunk) 触发服务器持续限流 (429)"
+                failedError = L10n.f("download.error.chunkRateLimited", "分片 #%@ 触发服务器持续限流 (429)", String(describing: resumeFromChunk))
             }
             return
         }
@@ -310,8 +310,8 @@ private actor DownloadBatchCoordinator {
         batchHardRetries[resumeFromChunk] = hardCount
         if hardCount >= 5 {
             if failedError == nil {
-                let codeDesc = statusCode > 0 ? "HTTP \(statusCode)" : "网络错误"
-                failedError = "分片 #\(resumeFromChunk) 多次拉取失败 (\(codeDesc))"
+                let codeDesc = statusCode > 0 ? "HTTP \(statusCode)" : L10n.t("download.error.network", "网络错误")
+                failedError = L10n.f("download.error.chunkFailed", "分片 #%1$@ 多次拉取失败 (%2$@)", String(describing: resumeFromChunk), String(describing: codeDesc))
             }
         } else {
             backoffUntil = max(backoffUntil, now + min(2.0, 0.35 * Double(hardCount)))
@@ -428,7 +428,7 @@ extension DonbyDownloadManager {
                 await MainActor.run {
                     let mgr = DonbyDownloadManager.shared
                     guard mgr.isCurrentWorkerEpoch(assetKey: assetKey, epoch: workerEpoch) else { return }
-                    mgr.markFailed(assetKey: assetKey, message: "无效的下载 URL")
+                    mgr.markFailed(assetKey: assetKey, message: L10n.t("download.error.invalidURL", "无效的下载 URL"))
                 }
                 return
             }
@@ -457,7 +457,7 @@ extension DonbyDownloadManager {
                     await MainActor.run {
                         let mgr = DonbyDownloadManager.shared
                         guard mgr.isCurrentWorkerEpoch(assetKey: assetKey, epoch: workerEpoch) else { return }
-                        mgr.markFailed(assetKey: assetKey, message: "连接下载源失败或无下载权限")
+                        mgr.markFailed(assetKey: assetKey, message: L10n.t("download.error.connectFailed", "连接下载源失败或无下载权限"))
                     }
                     return
                 }
@@ -480,7 +480,7 @@ extension DonbyDownloadManager {
                 await MainActor.run {
                     let mgr = DonbyDownloadManager.shared
                     guard mgr.isCurrentWorkerEpoch(assetKey: assetKey, epoch: workerEpoch) else { return }
-                    mgr.markFailed(assetKey: assetKey, message: "无法解析媒体文件总大小 (需支持 HTTP Range)")
+                    mgr.markFailed(assetKey: assetKey, message: L10n.t("download.error.noContentLength", "无法解析媒体文件总大小 (需支持 HTTP Range)"))
                 }
                 return
             }
@@ -502,7 +502,7 @@ extension DonbyDownloadManager {
                     if materialized {
                         mgr.markCompleted(assetKey: assetKey, totalBytes: meta.totalSize)
                     } else {
-                        mgr.markFailed(assetKey: assetKey, message: "离线文件写入失败，请检查磁盘空间或权限")
+                        mgr.markFailed(assetKey: assetKey, message: L10n.t("download.error.writeFailed", "离线文件写入失败，请检查磁盘空间或权限"))
                     }
                 }
                 return
@@ -713,14 +713,14 @@ extension DonbyDownloadManager {
                     if materialized {
                         mgr.markCompleted(assetKey: assetKey, totalBytes: finalTotal)
                     } else {
-                        mgr.markFailed(assetKey: assetKey, message: "离线文件写入失败，请检查磁盘空间或权限")
+                        mgr.markFailed(assetKey: assetKey, message: L10n.t("download.error.writeFailed", "离线文件写入失败，请检查磁盘空间或权限"))
                     }
                 }
             } else {
                 await MainActor.run {
                     let mgr = DonbyDownloadManager.shared
                     guard mgr.isCurrentWorkerEpoch(assetKey: assetKey, epoch: workerEpoch) else { return }
-                    mgr.markFailed(assetKey: assetKey, message: "下载未完成，部分分片拉取异常")
+                    mgr.markFailed(assetKey: assetKey, message: L10n.t("download.error.incomplete", "下载未完成，部分分片拉取异常"))
                 }
             }
         }

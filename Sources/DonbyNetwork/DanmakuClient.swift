@@ -242,15 +242,15 @@ public final class DanmakuClient: Sendable {
         if let http = resp as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
             if http.statusCode == 429 {
                 let retryAfter = http.value(forHTTPHeaderField: "Retry-After") ?? "6"
-                throw EmbyClientError.httpStatus(429, "弹幕请求过于频繁，请 \(retryAfter) 秒后重试")
+                throw EmbyClientError.httpStatus(429, L10n.f("danmaku.error.rateLimited", "弹幕请求过于频繁，请 %@ 秒后重试", String(describing: retryAfter)))
             }
             if http.statusCode == 401 || http.statusCode == 403 {
-                throw EmbyClientError.httpStatus(http.statusCode, "弹幕接口鉴权失败（HTTP \(http.statusCode)），请检查地址中的 Token 或鉴权头")
+                throw EmbyClientError.httpStatus(http.statusCode, L10n.f("danmaku.error.authFailed", "弹幕接口鉴权失败（HTTP %@），请检查地址中的 Token 或鉴权头", String(describing: http.statusCode)))
             }
             if http.statusCode == 404 {
-                throw EmbyClientError.httpStatus(404, "弹幕接口路径不存在（HTTP 404），请检查 API 地址是否为标准弹弹play v2 接口")
+                throw EmbyClientError.httpStatus(404, L10n.t("danmaku.error.pathNotFound", "弹幕接口路径不存在（HTTP 404），请检查 API 地址是否为标准弹弹play v2 接口"))
             }
-            throw EmbyClientError.httpStatus(http.statusCode, "弹幕服务返回 HTTP \(http.statusCode)")
+            throw EmbyClientError.httpStatus(http.statusCode, L10n.f("danmaku.error.httpStatus", "弹幕服务返回 HTTP %@", String(describing: http.statusCode)))
         }
         return data
     }
@@ -338,7 +338,7 @@ public final class DanmakuClient: Sendable {
             ) ?? fallbackPlatform
             let option = DanmakuEpisodeOption(
                 episodeId: eid,
-                episodeTitle: ep.episodeTitle ?? "第 \(eid) 集",
+                episodeTitle: ep.episodeTitle ?? L10n.f("media.episode.numbered", "第 %@ 集", String(describing: eid)),
                 platform: platform
             )
             return DanmakuBangumiEpisode(option: option, number: ep.episodeNumber)
@@ -374,7 +374,7 @@ public final class DanmakuClient: Sendable {
 
     public func testConnection(source: DanmakuSourceConfig) async -> DanmakuConnectionTestResult {
         guard source.normalizedBaseURL != nil else {
-            return DanmakuConnectionTestResult(ok: false, latencyMs: 0, matchCount: 0, message: "请输入有效的 http(s) 弹幕 API 地址")
+            return DanmakuConnectionTestResult(ok: false, latencyMs: 0, matchCount: 0, message: L10n.t("danmaku.test.invalidURL", "请输入有效的 http(s) 弹幕 API 地址"))
         }
         let start = ProcessInfo.processInfo.systemUptime
         do {
@@ -384,7 +384,7 @@ public final class DanmakuClient: Sendable {
                 ok: true,
                 latencyMs: ms,
                 matchCount: found.count,
-                message: "连接成功（\(ms) ms，返回 \(found.count) 条剧目）"
+                message: L10n.f("danmaku.test.success", "连接成功（%1$@ ms，返回 %2$@ 条剧目）", String(describing: ms), String(describing: found.count))
             )
         } catch {
             let ms = max(1, Int((ProcessInfo.processInfo.systemUptime - start) * 1000))

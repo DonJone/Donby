@@ -422,7 +422,7 @@ public final class DonbyUHDDanmakuBuiltInSourceProvider: DonbyDanmakuBuiltInSour
         let encodedToken = server.accessToken.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? server.accessToken
         return DanmakuSourceConfig(
             id: "builtin-uhd-\(server.serverId)",
-            name: "UHDNow 内置弹幕",
+            name: L10n.t("uhd.danmaku.builtinSourceName", "UHDNow 内置弹幕"),
             baseURL: "\(cleanOrigin)/api/v1/danmu/\(encodedToken)",
             authToken: "",
             authHeaderName: "",

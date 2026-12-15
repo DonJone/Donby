@@ -35,9 +35,9 @@ struct OfflineLibraryGroupCard: View, Equatable {
     private var subtitleText: String {
         let sizeText = group.totalSizeBytes > 0 ? DownloadRowByteFormatter.string(from: group.totalSizeBytes) : nil
         if group.isSeries {
-            return sizeText.map { "剧集 · \(group.downloadedEpisodeCount) 集 · \($0)" } ?? "剧集 · \(group.downloadedEpisodeCount) 集"
+            return sizeText.map { L10n.f("downloads.series.text.002", "剧集 · %1$@ 集 · %2$@", "\(group.downloadedEpisodeCount)", "\($0)") } ?? L10n.f("downloads.series.text.001", "剧集 · %@ 集", "\(group.downloadedEpisodeCount)")
         }
-        return sizeText.map { "电影 · \($0)" } ?? "电影"
+        return sizeText.map { L10n.f("downloads.series.text.004", "电影 · %@", "\($0)") } ?? L10n.t("downloads.series.text.003", "电影")
     }
 
     var body: some View {
@@ -72,8 +72,8 @@ struct OfflineLibraryGroupCard: View, Equatable {
                     VStack(alignment: .leading, spacing: 5) {
                         HStack(spacing: 4) {
                             let badgeText = group.isSeries
-                                ? "\(group.downloadedEpisodeCount) 集"
-                                : (group.displayItem.resolutionBadge ?? "已下载")
+                                ? L10n.f("downloads.series.text.005", "%@ 集", "\(group.downloadedEpisodeCount)")
+                                : (group.displayItem.resolutionBadge ?? L10n.t("downloads.series.text.006", "已下载"))
                             DonbyDownloadedBadgePill(
                                 text: badgeText,
                                 isCompleted: true,
@@ -139,16 +139,16 @@ struct OfflineLibraryGroupCard: View, Equatable {
         }
         .onTapGesture { onOpen() }
         .contextMenu {
-            Button(group.isSeries ? "继续播放" : "离线播放") { onPlay() }
+            Button(group.isSeries ? L10n.t("downloads.series.text.008", "继续播放") : L10n.t("downloads.series.text.007", "离线播放")) { onPlay() }
             if group.isSeries {
-                Button("浏览剧集") { onOpen() }
+                Button(L10n.t("downloads.series.action.009", "浏览剧集")) { onOpen() }
             } else {
-                Button("从头播放") { onPlayFromBeginning() }
+                Button(L10n.t("downloads.series.action.010", "从头播放")) { onPlayFromBeginning() }
             }
-            Button("查看在线详情") { onOpenDetail() }
-            Button("在访达中显示") { onRevealInFinder() }
+            Button(L10n.t("downloads.series.action.011", "查看在线详情")) { onOpenDetail() }
+            Button(L10n.t("downloads.series.action.012", "在访达中显示")) { onRevealInFinder() }
             Divider()
-            Button("删除离线文件", role: .destructive) { onDelete() }
+            Button(L10n.t("downloads.series.action.013", "删除离线文件"), role: .destructive) { onDelete() }
         }
     }
 }
@@ -185,7 +185,7 @@ struct DownloadsSeriesBreadcrumbHeader: View {
                 HStack(spacing: 5) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 12, weight: .semibold))
-                    Text("已下载")
+                    Text(L10n.t("downloads.series.text.006", "已下载"))
                         .font(.system(size: 13.5, weight: .medium))
                 }
                 .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
@@ -211,7 +211,7 @@ struct DownloadsSeriesBreadcrumbHeader: View {
                 .truncationMode(.tail)
 
             let sizeText = group.totalSizeBytes > 0 ? " · \(DownloadRowByteFormatter.string(from: group.totalSizeBytes))" : ""
-            Text("\(group.downloadedEpisodeCount) 集\(sizeText)")
+            Text(L10n.f("downloads.series.label.014", "%1$@ 集%2$@", "\(group.downloadedEpisodeCount)", "\(sizeText)"))
                 .font(.system(size: 12))
                 .monospacedDigit()
                 .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
@@ -220,10 +220,10 @@ struct DownloadsSeriesBreadcrumbHeader: View {
 
             Spacer(minLength: 4)
 
-            DonbySearchPillField(placeholder: "筛选剧集", text: $searchQuery, width: 150)
+            DonbySearchPillField(placeholder: L10n.t("downloads.series.placeholder.015", "筛选剧集"), text: $searchQuery, width: 150)
 
             Button(action: onOpenDetail) {
-                Text("查看详情")
+                Text(L10n.t("downloads.series.label.016", "查看详情"))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                     .padding(.horizontal, 12)
@@ -234,15 +234,15 @@ struct DownloadsSeriesBreadcrumbHeader: View {
             }
             .buttonStyle(.plain)
             .fixedSize()
-            .help("查看在线详情")
+            .help(L10n.t("downloads.series.action.011", "查看在线详情"))
 
             HStack(spacing: 6) {
-                ToolbarVectorButton(tooltip: "在访达中显示剧集目录", action: onRevealInFinder) { hovered in
+                ToolbarVectorButton(tooltip: L10n.t("downloads.series.text.017", "在访达中显示剧集目录"), action: onRevealInFinder) { hovered in
                     let iconColor = appState.isLightMode ? (hovered ? Color.black : Color(white: 0.32)) : (hovered ? .white : Color(white: 0.88))
                     FinderRevealVectorIcon(size: 14.5, color: iconColor)
                 }
 
-                ToolbarVectorButton(tooltip: "刷新离线媒体库", action: onRefresh) { hovered in
+                ToolbarVectorButton(tooltip: L10n.t("downloads.series.text.018", "刷新离线媒体库"), action: onRefresh) { hovered in
                     let iconColor = appState.isLightMode ? (hovered ? Color.black : Color(white: 0.32)) : (hovered ? .white : Color(white: 0.88))
                     RefreshVectorIcon(size: 14.5, color: iconColor, isSpinning: isRefreshing)
                 }
@@ -337,7 +337,7 @@ struct DownloadsSeriesDetailView: View {
                         fontSize: 12,
                         horizontalPadding: 12,
                         verticalPadding: 5,
-                        title: { $0 == 0 ? "特别篇" : "第 \($0) 季" }
+                        title: { $0 == 0 ? L10n.t("downloads.series.text.020", "特别篇") : L10n.f("downloads.series.text.019", "第 %@ 季", "\($0)") }
                     )
                     .monospacedDigit()
                 }
@@ -345,14 +345,14 @@ struct DownloadsSeriesDetailView: View {
                 if sortedEpisodesInActiveSeason.isEmpty {
                     let hasQuery = !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     VStack(spacing: 10) {
-                        Text("当前筛选无匹配剧集")
+                        Text(L10n.t("downloads.series.label.021", "当前筛选无匹配剧集"))
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                         if hasQuery {
                             Button {
                                 searchQuery = ""
                             } label: {
-                                Text("清空筛选")
+                                Text(L10n.t("downloads.series.label.022", "清空筛选"))
                                     .font(.system(size: 12, weight: .semibold))
                                     .foregroundStyle(appState.accentTextColor)
                                     .padding(.horizontal, 14)
@@ -453,7 +453,7 @@ struct DownloadsSeriesDetailView: View {
                     } label: {
                         HStack(spacing: 6) {
                             PlayVectorIcon(size: 11.5, color: appState.accentTextColor)
-                            Text(hasResume ? "继续 \(code)" : (code.isEmpty ? "播放" : "播放 \(code)"))
+                            Text(hasResume ? L10n.f("downloads.series.text.024", "继续 %@", "\(code)") : (code.isEmpty ? L10n.t("common.play", "播放") : L10n.f("downloads.series.text.023", "播放 %@", "\(code)")))
                                 .font(.system(size: 12.5, weight: .semibold))
                         }
                         .foregroundStyle(appState.accentTextColor)
@@ -467,7 +467,7 @@ struct DownloadsSeriesDetailView: View {
                     .buttonStyle(.plain)
                 }
 
-                ToolbarVectorButton(tooltip: "删除整部剧集离线文件", action: onDeleteSeries) { hovered in
+                ToolbarVectorButton(tooltip: L10n.t("downloads.series.text.025", "删除整部剧集离线文件"), action: onDeleteSeries) { hovered in
                     TrashVectorIcon(
                         size: 14,
                         color: hovered ? DownloadSemanticColor.errorRed : DownloadSemanticColor.errorRed.opacity(0.82)
@@ -515,7 +515,7 @@ private struct OfflineEpisodeRowCard: View, Equatable {
         if let size = episode.mediaSources?.first?.size, size > 0 {
             parts.append(DownloadRowByteFormatter.string(from: size))
         }
-        if subtitleCount > 0 { parts.append("\(subtitleCount) 份字幕") }
+        if subtitleCount > 0 { parts.append(L10n.f("downloads.series.text.026", "%@ 份字幕", "\(subtitleCount)")) }
         return parts.joined(separator: " · ")
     }
 
@@ -611,7 +611,7 @@ private struct OfflineEpisodeRowCard: View, Equatable {
             Spacer(minLength: 10)
 
             HStack(spacing: 8) {
-                ToolbarVectorButton(tooltip: "在访达中显示", action: onRevealInFinder) { hovered in
+                ToolbarVectorButton(tooltip: L10n.t("downloads.series.action.012", "在访达中显示"), action: onRevealInFinder) { hovered in
                     let col = isLightMode ? (hovered ? Color.black : Color(white: 0.34)) : (hovered ? .white : Color(white: 0.85))
                     FinderRevealVectorIcon(size: 13.5, color: col)
                 }
@@ -619,7 +619,7 @@ private struct OfflineEpisodeRowCard: View, Equatable {
                 Button(action: onPlay) {
                     HStack(spacing: 5) {
                         PlayVectorIcon(size: 11, color: accentTextColor)
-                        Text(progressFraction > 0.02 && !isWatched ? "继续" : "播放")
+                        Text(progressFraction > 0.02 && !isWatched ? L10n.t("downloads.series.text.027", "继续") : L10n.t("common.play", "播放"))
                             .font(.system(size: 12, weight: .semibold))
                     }
                     .foregroundStyle(accentTextColor)
@@ -632,7 +632,7 @@ private struct OfflineEpisodeRowCard: View, Equatable {
                 }
                 .buttonStyle(.plain)
 
-                ToolbarVectorButton(tooltip: "删除此集离线文件", action: onDelete) { hovered in
+                ToolbarVectorButton(tooltip: L10n.t("downloads.series.text.028", "删除此集离线文件"), action: onDelete) { hovered in
                     TrashVectorIcon(
                         size: 13.5,
                         color: hovered ? DownloadSemanticColor.errorRed : DownloadSemanticColor.errorRed.opacity(0.82)
@@ -655,12 +655,12 @@ private struct OfflineEpisodeRowCard: View, Equatable {
         .onHover { isHovered = $0 }
         .onTapGesture { onPlay() }
         .contextMenu {
-            Button("离线播放") { onPlay() }
-            Button("从头播放") { onPlayFromBeginning() }
-            Button("查看在线详情") { onOpenDetail() }
-            Button("在访达中显示") { onRevealInFinder() }
+            Button(L10n.t("downloads.series.text.007", "离线播放")) { onPlay() }
+            Button(L10n.t("downloads.series.action.010", "从头播放")) { onPlayFromBeginning() }
+            Button(L10n.t("downloads.series.action.011", "查看在线详情")) { onOpenDetail() }
+            Button(L10n.t("downloads.series.action.012", "在访达中显示")) { onRevealInFinder() }
             Divider()
-            Button("删除此集离线文件", role: .destructive) { onDelete() }
+            Button(L10n.t("downloads.series.text.028", "删除此集离线文件"), role: .destructive) { onDelete() }
         }
     }
 }
@@ -673,6 +673,7 @@ enum DownloadsQueueFilter: String, CaseIterable, Hashable {
     case paused = "已暂停"
     case completed = "已完成"
     case failed = "失败"
+    var localizedTitle: String { L10n.t("downloads.queue_filter.\(self)", rawValue) }
 }
 
 enum DownloadsQueueDisplayItem: Identifiable {

@@ -1,4 +1,5 @@
 import SwiftUI
+import DonbyCore
 
 // MARK: - Modern Polished Toolbar Action Buttons (Fixes Broken Native Menu Bezel & Chevrons)
 /// Custom vector icon for "切换线路" (dual-route directional node switch)
@@ -594,7 +595,7 @@ public struct DonbySearchPillField: View {
     public var onSubmit: (() -> Void)? = nil
 
     public init(
-        placeholder: String = "搜索",
+        placeholder: String = L10n.t("common.search", "搜索"),
         text: Binding<String>,
         width: CGFloat = 260,
         onSubmit: (() -> Void)? = nil

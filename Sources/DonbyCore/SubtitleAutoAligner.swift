@@ -152,8 +152,8 @@ public enum SubtitleAutoAligner {
                     res.currentDelayCorrelation, res.alreadyAligned ? "1" : "0"
                 )
                 let msg = res.alreadyAligned
-                    ? String(format: "字音已对齐 (当前 %+.2fs，无需调整)", res.suggestedPrimaryDelaySeconds)
-                    : String(format: "字音已对齐 %+.2fs · 置信度 %d%%", res.suggestedPrimaryDelaySeconds, Int((res.confidence * 100).rounded()))
+                    ? L10n.f("align.audio.alignedNoChange", "字音已对齐 (当前 %+.2fs，无需调整)", res.suggestedPrimaryDelaySeconds)
+                    : L10n.f("align.audio.alignedWithConfidence", "字音已对齐 %+.2fs · 置信度 %d%%", res.suggestedPrimaryDelaySeconds, Int((res.confidence * 100).rounded()))
                 return .applied(UnifiedSubtitleAlignmentPlan(
                     primaryDelaySeconds: res.suggestedPrimaryDelaySeconds,
                     secondaryDelaySeconds: currentSecondaryDelay,
@@ -225,11 +225,11 @@ public enum SubtitleAutoAligner {
             let already = !priMoved && !secMoved
             let msg: String
             if already {
-                msg = String(format: "双字幕均已与音轨对齐 (主 %+.2fs / 副 %+.2fs)", targetPri, targetSec)
+                msg = L10n.f("align.audioDual.bothAligned", "双字幕均已与音轨对齐 (主 %+.2fs / 副 %+.2fs)", targetPri, targetSec)
             } else if drifted {
-                msg = String(format: "字音已对齐(主副同步): 主 %+.2fs · 副 %+.2fs (速率 %.4fx)", targetPri, targetSec, targetScale)
+                msg = L10n.f("align.audioDual.syncedWithRate", "字音已对齐(主副同步): 主 %+.2fs · 副 %+.2fs (速率 %.4fx)", targetPri, targetSec, targetScale)
             } else {
-                msg = String(format: "字音已对齐(主副同步): 主 %+.2fs · 副 %+.2fs", targetPri, targetSec)
+                msg = L10n.f("align.audioDual.synced", "字音已对齐(主副同步): 主 %+.2fs · 副 %+.2fs", targetPri, targetSec)
             }
             let diag = String(
                 format: "mode=audio-dual(priAnchor) win=[%.1f..%.1f] pri=%.2f->%.2f(r=%.3f,z=%.2f,h=%.2f/%.2f) sec=%.2f->%.2f via=%@",
@@ -253,7 +253,7 @@ public enum SubtitleAutoAligner {
         if case .aligned(let secRes) = secAudio, case .aligned(let dualRes) = dual, !dualRes.detectedFrameRateDrift {
             let targetSec = secRes.suggestedPrimaryDelaySeconds
             let targetPri = roundCenti(targetSec - dualRes.rawOffsetSeconds)
-            let msg = String(format: "字音已对齐(副轨校准): 主 %+.2fs · 副 %+.2fs", targetPri, targetSec)
+            let msg = L10n.f("align.audioDual.secondaryCalibrated", "字音已对齐(副轨校准): 主 %+.2fs · 副 %+.2fs", targetPri, targetSec)
             let diag = String(
                 format: "mode=audio-dual(secRescue) sec=%.2f->%.2f(r=%.3f,z=%.2f) dualRaw=%+.2f => pri=%.2f->%.2f",
                 currentSecondaryDelay, targetSec, secRes.peakCorrelation, secRes.zScore,
@@ -277,7 +277,7 @@ public enum SubtitleAutoAligner {
         case .lowConfidence(let best, let conf, let reason):
             return .failed(userMessage: reason, diagnosticLog: String(format: "mode=audio-dual lowConf: priBest=%+.2fs conf=%.2f", best, conf))
         case .aligned:
-            return .failed(userMessage: "字音对齐失败", diagnosticLog: "mode=audio-dual unexpected")
+            return .failed(userMessage: L10n.t("align.error.failed", "字音对齐失败"), diagnosticLog: "mode=audio-dual unexpected")
         }
     }
 
@@ -341,7 +341,7 @@ public enum SubtitleAutoAligner {
         var targetPri = currentPrimaryDelay
         var targetSec = dual.suggestedSecondaryDelaySeconds
         let targetScale = dual.secondaryTimeScale
-        var anchorTag = "主字幕基准"
+        var anchorTag = L10n.t("align.anchor.primary", "主字幕基准")
         var diagExtra = "vad=skipped"
 
         // If enough audio is buffered, verify against Audio Ground Truth so we NEVER drag a synced track toward a drifted one!
@@ -366,13 +366,13 @@ public enum SubtitleAutoAligner {
                 // Secondary is clearly synced to audio while Primary is off -> anchor to Secondary and pull Primary to it!
                 targetSec = currentSecondaryDelay
                 targetPri = roundCenti(currentSecondaryDelay - dual.rawOffsetSeconds)
-                anchorTag = "音轨验证·副字幕基准"
+                anchorTag = L10n.t("align.anchor.audioSecondary", "音轨验证·副字幕基准")
                 diagExtra += " decision=secAnchor"
             } else if priAtCur >= 0.25 && priAtCur >= secAtCur - 0.04 {
                 // Primary is already synced to audio -> anchor to Primary and pull Secondary to it
                 targetPri = currentPrimaryDelay
                 targetSec = roundCenti(dual.rawOffsetSeconds + currentPrimaryDelay)
-                anchorTag = "音轨验证·主字幕基准"
+                anchorTag = L10n.t("align.anchor.audioPrimary", "音轨验证·主字幕基准")
                 diagExtra += " decision=priAnchor"
             } else {
                 // Neither track is currently synced to audio -> try anchoring BOTH directly to audio!
@@ -387,7 +387,7 @@ public enum SubtitleAutoAligner {
                 if case .aligned(let pa) = priAudio, pa.confidence >= 0.55 {
                     targetPri = pa.suggestedPrimaryDelaySeconds
                     targetSec = roundCenti(dual.rawOffsetSeconds + targetPri)
-                    anchorTag = "音轨同步基准"
+                    anchorTag = L10n.t("align.anchor.audioSync", "音轨同步基准")
                     diagExtra += String(format: " decision=audioBoth(pri=%+.2f,r=%.3f)", targetPri, pa.peakCorrelation)
                 } else if !dual.detectedFrameRateDrift {
                     let secAudio = alignSubtitleToVADProbabilities(
@@ -401,7 +401,7 @@ public enum SubtitleAutoAligner {
                     if case .aligned(let sa) = secAudio, sa.confidence >= 0.55 {
                         targetSec = sa.suggestedPrimaryDelaySeconds
                         targetPri = roundCenti(targetSec - dual.rawOffsetSeconds)
-                        anchorTag = "音轨同步基准"
+                        anchorTag = L10n.t("align.anchor.audioSync", "音轨同步基准")
                         diagExtra += String(format: " decision=audioBothViaSec(sec=%+.2f,r=%.3f)", targetSec, sa.peakCorrelation)
                     } else {
                         diagExtra += " decision=priFallback"
@@ -416,15 +416,15 @@ public enum SubtitleAutoAligner {
 
         let msg: String
         if already {
-            msg = "主/副字幕已对齐，无需调整"
+            msg = L10n.t("align.dual.noChange", "主/副字幕已对齐，无需调整")
         } else if dual.detectedFrameRateDrift {
-            msg = String(format: "双字已对齐(%@): 副 %+.2fs · 速率 %.4fx", anchorTag, targetSec, targetScale)
+            msg = L10n.f("align.dual.alignedRate", "双字已对齐(%@): 副 %+.2fs · 速率 %.4fx", anchorTag, targetSec, targetScale)
         } else if abs(targetPri - currentPrimaryDelay) > 0.10 && abs(targetSec - currentSecondaryDelay) <= 0.10 {
-            msg = String(format: "双字已对齐(%@): 主 %+.2fs", anchorTag, targetPri)
+            msg = L10n.f("align.dual.alignedPrimary", "双字已对齐(%@): 主 %+.2fs", anchorTag, targetPri)
         } else if abs(targetPri - currentPrimaryDelay) > 0.10 {
-            msg = String(format: "双字已对齐(%@): 主 %+.2fs / 副 %+.2fs", anchorTag, targetPri, targetSec)
+            msg = L10n.f("align.dual.alignedBoth", "双字已对齐(%@): 主 %+.2fs / 副 %+.2fs", anchorTag, targetPri, targetSec)
         } else {
-            msg = String(format: "双字已对齐(%@): 副 %+.2fs · 匹配 %d 条", anchorTag, targetSec, dual.matchedPairCount)
+            msg = L10n.f("align.dual.alignedMatched", "双字已对齐(%@): 副 %+.2fs · 匹配 %d 条", anchorTag, targetSec, dual.matchedPairCount)
         }
 
         let diag = String(
@@ -520,7 +520,7 @@ public enum SubtitleAutoAligner {
         let n = vadProbabilities.count
         let audioDuration = Double(n) * dt
         guard audioDuration >= 10.0, n >= 300 else {
-            return .insufficientData("已捕获音频不足 10 秒，请播放一小段对白后再点字音对齐")
+            return .insufficientData(L10n.t("align.error.audioTooShort", "已捕获音频不足 10 秒，请播放一小段对白后再点字音对齐"))
         }
 
         let smooth = smoothVAD(vadProbabilities)
@@ -532,10 +532,10 @@ public enum SubtitleAutoAligner {
         }
         let speechSeconds = Double(speechFrames) * dt
         guard speechSeconds >= 2.8 else {
-            return .insufficientData("当前片段人声过少 (\(String(format: "%.1f", speechSeconds))s)，请在对白段落重试")
+            return .insufficientData(L10n.f("align.error.speechTooShort", "当前片段人声过少 (%.1fs)，请在对白段落重试", speechSeconds))
         }
         guard Double(silenceFrames) / Double(n) >= 0.05 else {
-            return .insufficientData("当前片段缺少语音停顿边界，请稍后重试")
+            return .insufficientData(L10n.t("align.error.noPauseBoundary", "当前片段缺少语音停顿边界，请稍后重试"))
         }
 
         let searchMin = max(-120.0, min(-maxShiftSeconds, currentPrimaryDelay - 15.0))
@@ -548,21 +548,21 @@ public enum SubtitleAutoAligner {
             cue.startSeconds <= (audioEndPTS - searchMin + 1.0)
         }
         guard let firstCue = filteredCues.first, let lastCue = filteredCues.last, filteredCues.count >= 5 else {
-            return .insufficientData("当前窗口内可用字幕不足 (\(filteredCues.count) 条)，请播放约 15 秒或使用外挂字幕后重试")
+            return .insufficientData(L10n.f("align.error.insufficientCues", "当前窗口内可用字幕不足 (%@ 条)，请播放约 15 秒或使用外挂字幕后重试", String(describing: filteredCues.count)))
         }
 
         let aVec = buildAudioActivityVector(smoothedVAD: smooth)
         let prefA = buildPrefixSums(aVec)
         let totalVarA = prefA.sum2[n] - (prefA.sum[n] * prefA.sum[n]) / Double(n)
         guard totalVarA > 1e-4 else {
-            return .insufficientData("音频语音能量变化不足，请在对白段落重试")
+            return .insufficientData(L10n.t("align.error.lowEnergy", "音频语音能量变化不足，请在对白段落重试"))
         }
 
         let kMin = Int(floor(searchMin / dt))
         let kMax = Int(ceil(searchMax / dt))
         let lagCount = kMax - kMin + 1
         guard lagCount >= 3 else {
-            return .insufficientData("搜索范围无效")
+            return .insufficientData(L10n.t("align.error.invalidRange", "搜索范围无效"))
         }
 
         let sOrigin = audioStartPTS - Double(kMax) * dt
@@ -610,7 +610,7 @@ public enum SubtitleAutoAligner {
         }
 
         guard validLagCount >= 5 else {
-            return .insufficientData("有效字幕时间覆盖不足，请稍后播放更多对白后重试")
+            return .insufficientData(L10n.t("align.error.lowCoverage", "有效字幕时间覆盖不足，请稍后播放更多对白后重试"))
         }
 
         // Collect top-5 distinct local peaks (separated by >= 1.2s) and rank with split-half consistency
@@ -625,7 +625,7 @@ public enum SubtitleAutoAligner {
             }
         }
         guard let initialTop = topPeaks.first else {
-            return .insufficientData("未找到有效的字幕匹配区间")
+            return .insufficientData(L10n.t("align.error.noMatchWindow", "未找到有效的字幕匹配区间"))
         }
 
         func splitHalfCorrelations(for li: Int) -> (Double, Double) {
@@ -753,8 +753,8 @@ public enum SubtitleAutoAligner {
 
         if !passed {
             let reason = !splitConsistent
-                ? "前后两段对白偏移不一致，请继续播放几秒稳定对白后再试"
-                : "对白与字幕匹配度偏低 (置信度 \(Int((confidence * 100).rounded()))%)，建议播放更多对白后重试"
+                ? L10n.t("align.error.inconsistentOffset", "前后两段对白偏移不一致，请继续播放几秒稳定对白后再试")
+                : L10n.f("align.error.lowConfidence", "对白与字幕匹配度偏低 (置信度 %@%%)，建议播放更多对白后重试", String(describing: Int((confidence * 100).rounded())))
             return .lowConfidence(bestDelaySeconds: suggestedDelay, confidence: confidence, reason: reason)
         }
 
@@ -769,7 +769,7 @@ public enum SubtitleAutoAligner {
             return .lowConfidence(
                 bestDelaySeconds: suggestedDelay,
                 confidence: confidence,
-                reason: "对齐窗口内命中字幕过少 (\(alignedCueCount) 条)，请播放更多对白后重试"
+                reason: L10n.f("align.error.fewHits", "对齐窗口内命中字幕过少 (%@ 条)，请播放更多对白后重试", String(describing: alignedCueCount))
             )
         }
 

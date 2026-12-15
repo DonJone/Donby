@@ -100,7 +100,7 @@ public final class AppUpdateManager: ObservableObject {
         } catch {
             DonbyLogger.shared.log("检查更新失败: \(error.localizedDescription)", level: .warning, subsystem: "Updater")
             if manual {
-                state = .error(message: "检查更新失败：\(error.localizedDescription)")
+                state = .error(message: L10n.f("update.error.checkFailed", "检查更新失败：%@", String(describing: error.localizedDescription)))
             } else {
                 state = availableRelease.map { .available($0) } ?? .idle
             }
@@ -163,7 +163,7 @@ public final class AppUpdateManager: ObservableObject {
         }
         guard (200...299).contains(http.statusCode) else {
             throw NSError(domain: "DonbyUpdater", code: http.statusCode, userInfo: [
-                NSLocalizedDescriptionKey: "GitHub 更新源返回状态码 \(http.statusCode)"
+                NSLocalizedDescriptionKey: L10n.f("update.error.httpStatus", "GitHub 更新源返回状态码 %@", String(describing: http.statusCode))
             ])
         }
         let parsedStatic = try AppVersionComparator.parseStaticManifestJSON(data: manifestData, preferredArch: preferredArch)
@@ -240,7 +240,7 @@ public final class AppUpdateManager: ObservableObject {
                     guard actualSHA == expectedSHA else {
                         try? FileManager.default.removeItem(at: destPackage)
                         throw NSError(domain: "DonbyUpdater", code: -2, userInfo: [
-                            NSLocalizedDescriptionKey: "安装包 SHA-256 校验未通过，已自动删除损坏文件"
+                            NSLocalizedDescriptionKey: L10n.t("update.error.checksumMismatch", "安装包 SHA-256 校验未通过，已自动删除损坏文件")
                         ])
                     }
                 }
@@ -253,14 +253,14 @@ public final class AppUpdateManager: ObservableObject {
                 self.cancelDownload()
             } catch {
                 DonbyLogger.shared.log("下载或校验更新包失败: \(error.localizedDescription)", level: .error, subsystem: "Updater")
-                self.state = .error(message: "更新失败：\(error.localizedDescription)")
+                self.state = .error(message: L10n.f("update.error.failed", "更新失败：%@", String(describing: error.localizedDescription)))
             }
         }
     }
 
     public func installReadyUpdate(release: AppReleaseInfo, packageURL: URL) {
         guard FileManager.default.fileExists(atPath: packageURL.path) else {
-            state = .error(message: "未找到已下载的安装包，请重新检查下载")
+            state = .error(message: L10n.t("update.error.packageMissing", "未找到已下载的安装包，请重新检查下载"))
             return
         }
 
@@ -292,7 +292,7 @@ public final class AppUpdateManager: ObservableObject {
                     guard DonbyAppInfo.machOBinarySupportsArchitecture(at: execURL, requiredArch: reqArch) else {
                         try? FileManager.default.removeItem(at: stageDir)
                         throw NSError(domain: "DonbyUpdater", code: -6, userInfo: [
-                            NSLocalizedDescriptionKey: "更新包架构不匹配，缺少 \(reqArch) 切片"
+                            NSLocalizedDescriptionKey: L10n.f("update.error.archMismatchPackage", "更新包架构不匹配，缺少 %@ 切片", String(describing: reqArch))
                         ])
                     }
                     try Self.spawnDetachedAppReplacer(
@@ -308,7 +308,7 @@ public final class AppUpdateManager: ObservableObject {
                     guard FileManager.default.fileExists(atPath: mountedApp.path) else {
                         Self.detachDMG(mountPoint: mountPoint)
                         throw NSError(domain: "DonbyUpdater", code: -3, userInfo: [
-                            NSLocalizedDescriptionKey: "DMG 镜像中未找到 Donby.app"
+                            NSLocalizedDescriptionKey: L10n.t("update.error.appMissingInDMG", "DMG 镜像中未找到 Donby.app")
                         ])
                     }
                     let execURL = mountedApp.appendingPathComponent("Contents/MacOS/Donby")
@@ -316,7 +316,7 @@ public final class AppUpdateManager: ObservableObject {
                     guard DonbyAppInfo.machOBinarySupportsArchitecture(at: execURL, requiredArch: reqArch) else {
                         Self.detachDMG(mountPoint: mountPoint)
                         throw NSError(domain: "DonbyUpdater", code: -6, userInfo: [
-                            NSLocalizedDescriptionKey: "更新镜像架构不匹配，缺少 \(reqArch) 切片"
+                            NSLocalizedDescriptionKey: L10n.f("update.error.archMismatchImage", "更新镜像架构不匹配，缺少 %@ 切片", String(describing: reqArch))
                         ])
                     }
                     try Self.spawnDetachedAppReplacer(
@@ -334,7 +334,7 @@ public final class AppUpdateManager: ObservableObject {
             } catch {
                 await MainActor.run {
                     NSWorkspace.shared.activateFileViewerSelecting([packageURL])
-                    self.state = .error(message: "自动更新失败，已定位安装包：\(error.localizedDescription)")
+                    self.state = .error(message: L10n.f("update.error.autoInstallFailed", "自动更新失败，已定位安装包：%@", String(describing: error.localizedDescription)))
                 }
             }
         }
@@ -404,7 +404,7 @@ public final class AppUpdateManager: ObservableObject {
         guard proc.terminationStatus == 0 else {
             let errStr = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
             throw NSError(domain: "DonbyUpdater", code: Int(proc.terminationStatus), userInfo: [
-                NSLocalizedDescriptionKey: errStr.isEmpty ? "解压 .app.zip 更新包失败" : errStr
+                NSLocalizedDescriptionKey: errStr.isEmpty ? L10n.t("update.error.unzipFailed", "解压 .app.zip 更新包失败") : errStr
             ])
         }
 
@@ -417,7 +417,7 @@ public final class AppUpdateManager: ObservableObject {
             return firstApp
         }
         throw NSError(domain: "DonbyUpdater", code: -5, userInfo: [
-            NSLocalizedDescriptionKey: "更新包解压后未包含 Donby.app"
+            NSLocalizedDescriptionKey: L10n.t("update.error.appMissingInZip", "更新包解压后未包含 Donby.app")
         ])
     }
 
@@ -568,7 +568,7 @@ public final class AppUpdateManager: ObservableObject {
               let entities = plist["system-entities"] as? [[String: Any]] else {
             let errStr = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
             throw NSError(domain: "DonbyUpdater", code: Int(proc.terminationStatus), userInfo: [
-                NSLocalizedDescriptionKey: errStr.isEmpty ? "挂载更新镜像失败" : errStr
+                NSLocalizedDescriptionKey: errStr.isEmpty ? L10n.t("update.error.mountFailed", "挂载更新镜像失败") : errStr
             ])
         }
         for ent in entities {
@@ -577,7 +577,7 @@ public final class AppUpdateManager: ObservableObject {
             }
         }
         throw NSError(domain: "DonbyUpdater", code: -4, userInfo: [
-            NSLocalizedDescriptionKey: "未解析到 DMG 挂载路径"
+            NSLocalizedDescriptionKey: L10n.t("update.error.mountPathMissing", "未解析到 DMG 挂载路径")
         ])
     }
 
@@ -749,7 +749,7 @@ public final class AppUpdateManager: ObservableObject {
         let rc = posix_spawn(&childPid, "/bin/sh", &fileActions, &attr, &cStrings, &envCStrings)
         guard rc == 0 else {
             throw NSError(domain: NSPOSIXErrorDomain, code: Int(rc), userInfo: [
-                NSLocalizedDescriptionKey: "启动更新安装进程失败 (posix_spawn \(rc))"
+                NSLocalizedDescriptionKey: L10n.f("update.error.spawnFailed", "启动更新安装进程失败 (posix_spawn %@)", String(describing: rc))
             ])
         }
         var status: Int32 = 0

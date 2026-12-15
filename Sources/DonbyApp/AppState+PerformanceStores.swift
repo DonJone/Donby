@@ -51,7 +51,7 @@ extension AppState {
             }
             result.append(HomeShelfDraft(
                 id: "my_media",
-                title: "我的媒体",
+                title: L10n.t("home.shelf.title.001", "我的媒体"),
                 kind: .library,
                 items: input.libraryViews,
                 library: nil,
@@ -78,7 +78,7 @@ extension AppState {
             if !continueItems.isEmpty {
                 result.append(HomeShelfDraft(
                     id: "continue_watching",
-                    title: "继续观看",
+                    title: L10n.t("home.shelf.title.002", "继续观看"),
                     kind: .landscape,
                     items: continueItems,
                     library: nil,
@@ -90,7 +90,7 @@ extension AppState {
         if input.showFavorites && !input.favoriteItems.isEmpty {
             result.append(HomeShelfDraft(
                 id: "my_favorites",
-                title: "我的收藏",
+                title: L10n.t("home.shelf.title.003", "我的收藏"),
                 kind: .poster,
                 items: input.favoriteItems,
                 library: nil,

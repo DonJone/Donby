@@ -12,13 +12,23 @@ public enum PlayerDrawerTab: String, CaseIterable, Identifiable {
     case watchParty = "同看房间"
     public var id: String { rawValue }
 
+    var displayTitle: String {
+        switch self {
+        case .playlist: return L10n.t("player.drawer.tab.playlist", "播放列表")
+        case .tracks: return L10n.t("player.drawer.tab.tracks", "音轨与字幕")
+        case .danmaku: return L10n.t("player.drawer.tab.danmaku", "弹幕")
+        case .mediaInfo: return L10n.t("player.drawer.tab.media_info", "流媒体信息")
+        case .watchParty: return L10n.t("player.drawer.tab.watch_party", "同看房间")
+        }
+    }
+
     var shortTitle: String {
         switch self {
-        case .playlist: return "列表"
-        case .tracks: return "轨道"
-        case .danmaku: return "弹幕"
-        case .mediaInfo: return "信息"
-        case .watchParty: return "同看"
+        case .playlist: return L10n.t("player.drawer.tab.playlist.short", "列表")
+        case .tracks: return L10n.t("player.drawer.tab.tracks.short", "轨道")
+        case .danmaku: return L10n.t("player.drawer.tab.danmaku.short", "弹幕")
+        case .mediaInfo: return L10n.t("player.drawer.tab.media_info.short", "信息")
+        case .watchParty: return L10n.t("player.drawer.tab.watch_party.short", "同看")
         }
     }
 
@@ -536,6 +546,13 @@ enum TracksDrawerSection: String, CaseIterable, Identifiable {
     case tracks = "选择轨道"
     case style = "样式与对齐"
     var id: String { rawValue }
+
+    var displayTitle: String {
+        switch self {
+        case .tracks: return L10n.t("player.tracks.section.tracks", "选择轨道")
+        case .style: return L10n.t("player.tracks.section.style", "样式与对齐")
+        }
+    }
 }
 
 struct SubtitleAlignUndoState {

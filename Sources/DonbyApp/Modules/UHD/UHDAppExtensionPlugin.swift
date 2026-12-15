@@ -79,7 +79,7 @@ public struct UHDEmbyToolbarButtons: View {
             let activeMode = uhd.currentLibraryMode(for: server.id)
 
             ToolbarVectorButton(
-                tooltip: "馆别 · \(activeMode.displayTitle)",
+                tooltip: L10n.f("uhd.library.mode_tooltip", "馆别 · %@", String(describing: activeMode.displayTitle)),
                 action: { uhd.showLibraryHubSheet = true }
             ) { hovered in
                 let iconColor = activeMode == .anime ? appState.accentColor : standardIconColor(hovered: hovered)
@@ -96,7 +96,7 @@ public struct UHDEmbyToolbarButtons: View {
             }
 
             ToolbarVectorButton(
-                tooltip: "加入同看",
+                tooltip: L10n.t("uhd.watch_party.join.title", "加入同看"),
                 action: { uhd.showWatchPartyJoinSheet = true }
             ) { hovered in
                 Image(systemName: "person.2.wave.2")
@@ -105,7 +105,7 @@ public struct UHDEmbyToolbarButtons: View {
             }
 
             ToolbarVectorButton(
-                tooltip: "账户与流量",
+                tooltip: L10n.t("uhd.account.title", "账户与流量"),
                 action: { uhd.accountSheetServer = server }
             ) { hovered in
                 UHDAccountVectorIcon(size: 15.5, color: standardIconColor(hovered: hovered))
@@ -123,7 +123,7 @@ public struct UHDSettingsModuleCard: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("扩展模块")
+            Text(L10n.t("uhd.extension.section", "扩展模块"))
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
 
@@ -131,10 +131,10 @@ public struct UHDSettingsModuleCard: View {
                 UHDNowVectorLogo(size: 28)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("UHDNow 服务扩展")
+                    Text(L10n.t("uhd.extension.title", "UHDNow 服务扩展"))
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                    Text("独立可选模块，提供动态线路优选、线路测速、追番日历与同看")
+                    Text(L10n.t("uhd.extension.description", "独立可选模块，提供动态线路优选、线路测速、追番日历与同看"))
                         .font(.system(size: 11))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 }
@@ -176,7 +176,7 @@ private struct UHDServerContextMenuExtraItems: View {
     var body: some View {
         if uhd.isActive(for: server) {
             Button { uhd.accountSheetServer = server } label: {
-                Label("账户与流量", systemImage: "person.crop.circle")
+                Label(L10n.t("uhd.account.title", "账户与流量"), systemImage: "person.crop.circle")
             }
             Button {
                 if appState.openedServerId != server.id || appState.activeServerId != server.id {
@@ -184,7 +184,7 @@ private struct UHDServerContextMenuExtraItems: View {
                 }
                 uhd.showWatchPartyJoinSheet = true
             } label: {
-                Label("加入同看", systemImage: "person.2.wave.2")
+                Label(L10n.t("uhd.watch_party.join.title", "加入同看"), systemImage: "person.2.wave.2")
             }
         }
     }
@@ -200,7 +200,7 @@ private struct UHDServerLogoutMenuItem: View {
             Button {
                 Task { await uhd.logoutServer(server, appState: appState) }
             } label: {
-                Label("退出登录", systemImage: "rectangle.portrait.and.arrow.right")
+                Label(L10n.t("uhd.account.sign_out", "退出登录"), systemImage: "rectangle.portrait.and.arrow.right")
             }
         }
     }
@@ -226,10 +226,10 @@ private struct UHDLineAndAccountSheetView: View {
                     ServerIconView(server: server, size: 34)
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("线路与测速")
+                        Text(L10n.t("uhd.lines.title", "线路与测速"))
                             .font(.system(size: 16, weight: .bold))
                             .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                        Text("\(server.name) · 当前：\(server.activeLineName)")
+                        Text(L10n.f("uhd.lines.subtitle", "%1$@ · 当前：%2$@", String(describing: server.name), String(describing: server.activeLineName)))
                             .font(.system(size: 11.5))
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                             .lineLimit(1)
@@ -239,7 +239,7 @@ private struct UHDLineAndAccountSheetView: View {
 
                     ServerLineMaskToggleButton(isMasked: $isLineURLMasked)
 
-                    ToolbarVectorButton(tooltip: "关闭", action: {
+                    ToolbarVectorButton(tooltip: L10n.t("uhd.common.close", "关闭"), action: {
                         speedModel.cancel()
                         onDismiss()
                     }) { hovered in
@@ -279,8 +279,8 @@ private struct UHDLineAndAccountSheetView: View {
             VStack(spacing: 8) {
                 if server.backupLines.isEmpty {
                     ServerLineOptionRow(
-                        title: "默认主线路",
-                        url: ServerLineInfo(name: "默认主线路", url: server.mainLineURL).cleanDisplayHost,
+                        title: L10n.t("uhd.lines.default_main", "默认主线路"),
+                        url: ServerLineInfo(name: L10n.t("uhd.lines.default_main", "默认主线路"), url: server.mainLineURL).cleanDisplayHost,
                         lastSpeedMbps: nil,
                         isSelected: server.selectedLineId == nil,
                         isTesting: false,
@@ -334,7 +334,7 @@ private struct UHDLineAndAccountSheetView: View {
                         color: appState.isLightMode ? Color(red: 0.12, green: 0.12, blue: 0.14) : Color(white: 0.90),
                         isSpinning: appState.isSyncingDomains
                     )
-                    Text("同步线路")
+                    Text(L10n.t("uhd.lines.sync", "同步线路"))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                 }
                 .font(.system(size: 12, weight: .semibold))
@@ -356,7 +356,7 @@ private struct UHDLineAndAccountSheetView: View {
                 speedModel.cancel()
                 onDismiss()
             } label: {
-                Text("完成")
+                Text(L10n.t("uhd.common.done", "完成"))
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(appState.accentTextColor)
                     .padding(.horizontal, 18)

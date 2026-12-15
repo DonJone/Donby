@@ -96,7 +96,7 @@ public final class UHDSpeedTestSessionModel: ObservableObject {
         isBatchTesting = false
         testingDomainId = nil
         progressStore.liveProgress = nil
-        speedTestError = "已取消测速"
+        speedTestError = L10n.t("uhd.speed_test.cancelled", "已取消测速")
     }
 
     public func launchSingle(server: EmbyServerConfig, domainId: String, appState: AppState) {
@@ -165,11 +165,11 @@ public final class UHDSpeedTestSessionModel: ObservableObject {
             UHDModuleManager.shared.updateLineSpeedResult(serverId: server.id, domainId: domainId, result: res, appState: appState)
         } catch is CancellationError {
             if runID == self.currentRunID {
-                self.speedTestError = "已取消测速"
+                self.speedTestError = L10n.t("uhd.speed_test.cancelled", "已取消测速")
             }
         } catch {
             if runID == self.currentRunID {
-                self.speedTestError = "测速失败: \(error.localizedDescription)"
+                self.speedTestError = L10n.f("uhd.speed_test.failed", "测速失败: %@", error.localizedDescription)
             }
         }
     }
@@ -192,7 +192,7 @@ public struct UHDCapabilitySummaryStrip: View {
         let planName = UHDDisplayNormalizer.formatPlanName(snap?.subscription?.plan?.name ?? cap?.planName)
         let expiryText: String? = {
             if let days = snap?.subscription?.remainingDays {
-                return days >= 0 ? "剩余 \(days) 天" : "已到期"
+                return days >= 0 ? L10n.f("uhd.subscription.days_remaining", "剩余 %lld 天", Int(days)) : L10n.t("uhd.subscription.expired", "已到期")
             }
             return nil
         }()
@@ -210,11 +210,11 @@ public struct UHDCapabilitySummaryStrip: View {
             Spacer()
             if let t = snap?.traffic {
                 if t.displayUnlimitedTraffic {
-                    Text("不限流量")
+                    Text(L10n.t("uhd.traffic.unlimited", "不限流量"))
                         .font(.system(size: 11.5, design: .monospaced))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 } else {
-                    Text("剩余 \(UHDTrafficSummary.formatBytes(t.remainingBytes)) / \(UHDTrafficSummary.formatBytes(t.limitBytes))")
+                    Text(L10n.f("uhd.traffic.remaining_of", "剩余 %1$@ / %2$@", String(describing: UHDTrafficSummary.formatBytes(t.remainingBytes)), String(describing: UHDTrafficSummary.formatBytes(t.limitBytes))))
                         .font(.system(size: 11.5, weight: .medium, design: .monospaced))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                 }
@@ -248,7 +248,7 @@ public struct UHDSpeedTestConsoleView: View {
 
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Text("线路测速")
+                Text(L10n.t("uhd.speed_test.title", "线路测速"))
                     .font(.system(size: 12.5, weight: .bold))
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
 
@@ -272,7 +272,7 @@ public struct UHDSpeedTestConsoleView: View {
                     Button {
                         model.cancel()
                     } label: {
-                        Text("取消")
+                        Text(L10n.t("uhd.common.cancel", "取消"))
                             .font(.system(size: 11.5, weight: .medium))
                             .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                             .padding(.horizontal, 11)
@@ -286,7 +286,7 @@ public struct UHDSpeedTestConsoleView: View {
                         Button {
                             model.launchSingle(server: server, domainId: activeDomainId, appState: appState)
                         } label: {
-                            Text("当前线路测速")
+                            Text(L10n.t("uhd.speed_test.current_line", "当前线路测速"))
                                 .font(.system(size: 11.5, weight: .semibold))
                                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                                 .padding(.horizontal, 11)
@@ -301,7 +301,7 @@ public struct UHDSpeedTestConsoleView: View {
                         Button {
                             model.launchBatch(server: server, lines: uhdLines, appState: appState)
                         } label: {
-                            Text("全部线路测速")
+                            Text(L10n.t("uhd.speed_test.all_lines", "全部线路测速"))
                                 .font(.system(size: 11.5, weight: .semibold))
                                 .foregroundStyle(appState.accentTextColor)
                                 .padding(.horizontal, 11)
@@ -332,7 +332,7 @@ public struct UHDSpeedTestConsoleView: View {
                         )
                     }
                     HStack(spacing: 8) {
-                        Text(String(format: "均值 %.1f Mbps · 峰值 %.1f Mbps · %.1fs", res.averageMbps, res.peakMbps, Double(res.elapsedMs) / 1000.0))
+                        Text(L10n.f("uhd.speed_test.result_summary", "均值 %1$.1f Mbps · 峰值 %2$.1f Mbps · %3$.1fs", res.averageMbps, res.peakMbps, Double(res.elapsedMs) / 1000.0))
                             .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
                             .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                         Spacer()
@@ -343,7 +343,7 @@ public struct UHDSpeedTestConsoleView: View {
                     .font(.system(size: 11.5))
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
             } else {
-                Text("测速将消耗对应流量配额")
+                Text(L10n.t("uhd.speed_test.quota_hint", "测速将消耗对应流量配额"))
                     .font(.system(size: 11))
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
             }
@@ -386,7 +386,7 @@ private struct UHDSpeedTestLiveProgressView: View {
                 }
                 .frame(height: 4)
                 HStack(spacing: 10) {
-                    Text(String(format: "实时 %.1f · 均值 %.1f · 峰值 %.1f Mbps", prog.currentMbps, prog.averageMbps, prog.peakMbps))
+                    Text(L10n.f("uhd.speed_test.live_progress", "实时 %1$.1f · 均值 %2$.1f · 峰值 %3$.1f Mbps", prog.currentMbps, prog.averageMbps, prog.peakMbps))
                         .font(.system(size: 11, weight: .medium, design: .monospaced))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: isLightMode))
                     Spacer()
@@ -398,7 +398,7 @@ private struct UHDSpeedTestLiveProgressView: View {
         } else {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text("正在解析测速节点...")
+                Text(L10n.t("uhd.speed_test.resolving_nodes", "正在解析测速节点..."))
                     .font(.system(size: 11.5))
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: isLightMode))
             }
@@ -427,7 +427,7 @@ public struct UHDProxyRulesPopoverButton: View {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: "network.badge.shield.half.filled")
-                Text("分流规则")
+                Text(L10n.t("uhd.routing_rules.title", "分流规则"))
             }
             .font(.system(size: 12, weight: .medium))
             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
@@ -440,15 +440,15 @@ public struct UHDProxyRulesPopoverButton: View {
         .popover(isPresented: $isPresented, arrowEdge: .top) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text("分流规则参考（基于当前线路）")
+                    Text(L10n.t("uhd.routing_rules.subtitle", "分流规则参考（基于当前线路）"))
                         .font(.system(size: 12.5, weight: .bold))
                     Spacer()
                     Button {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(generatedRulesText, forType: .string)
-                        appState.showToast("已复制分流规则", icon: "doc.on.doc.fill")
+                        appState.showToast(L10n.t("uhd.routing_rules.toast.copied", "已复制分流规则"), icon: "doc.on.doc.fill")
                     } label: {
-                        Text("复制")
+                        Text(L10n.t("uhd.common.copy", "复制"))
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                             .padding(.horizontal, 10)

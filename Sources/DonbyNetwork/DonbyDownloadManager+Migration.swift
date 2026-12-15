@@ -204,7 +204,7 @@ extension DonbyDownloadManager {
             if seriesItem != nil || !FileManager.default.fileExists(atPath: seriesMetaURL.path) {
                 let resolvedSeries = seriesItem ?? EmbyItem(
                     id: item.seriesId ?? item.id,
-                    name: item.seriesName ?? "未命名剧集",
+                    name: item.seriesName ?? L10n.t("download.series.untitled", "未命名剧集"),
                     serverId: server.id.uuidString,
                     type: "Series",
                     overview: item.overview,

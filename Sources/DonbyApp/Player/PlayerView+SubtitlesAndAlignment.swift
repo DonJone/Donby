@@ -179,7 +179,7 @@ extension PlayerView {
             isAutoAligningSubtitle = false
         }
         if showToast {
-            appState.showToast("已取消字幕对齐", icon: "xmark.circle")
+            appState.showToast(L10n.t("subtitle.align.toast.cancelled", "已取消字幕对齐"), icon: "xmark.circle")
         }
     }
 
@@ -232,7 +232,7 @@ extension PlayerView {
                         }
                     }
                     if !silentToast {
-                        self.appState.showToast("下载外挂字幕失败", icon: "exclamationmark.triangle.fill", isError: true)
+                        self.appState.showToast(L10n.t("subtitle.toast.download_failed", "下载外挂字幕失败"), icon: "exclamationmark.triangle.fill", isError: true)
                     }
                 }
                 return
@@ -254,7 +254,7 @@ extension PlayerView {
                     }
                     self.applyKernelSubtitleStyle()
                     if !silentToast {
-                        let prefix = asSecondary ? "已加载副字幕" : "已加载外挂字幕"
+                        let prefix = asSecondary ? L10n.t("subtitle.toast.loaded_secondary", "已加载副字幕") : L10n.t("subtitle.toast.loaded_external", "已加载外挂字幕")
                         self.appState.showToast("\(prefix): \(label) (\(decoded.encoding.rawValue))", icon: "captions.bubble.fill")
                     }
                 }
@@ -322,7 +322,7 @@ extension PlayerView {
 
     func promptLocalExternalSubtitleFile(asSecondary: Bool = false) {
         let panel = NSOpenPanel()
-        panel.title = asSecondary ? "选择双语副字幕文件 (.srt / .ass / .ssa / .vtt)" : "选择外挂字幕文件 (.srt / .ass / .ssa / .vtt)"
+        panel.title = asSecondary ? L10n.t("subtitle.panel.choose_secondary", "选择双语副字幕文件 (.srt / .ass / .ssa / .vtt)") : L10n.t("subtitle.panel.choose_external", "选择外挂字幕文件 (.srt / .ass / .ssa / .vtt)")
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
@@ -379,7 +379,7 @@ extension PlayerView {
                         self.activeSubtitleSelection = .off
                     }
                     if !silentToast {
-                        self.appState.showToast("读取字幕文件失败", icon: "exclamationmark.triangle.fill", isError: true)
+                        self.appState.showToast(L10n.t("subtitle.toast.read_failed", "读取字幕文件失败"), icon: "exclamationmark.triangle.fill", isError: true)
                     }
                     return
                 }
@@ -411,7 +411,7 @@ extension PlayerView {
                     }
                 }
                 if !silentToast {
-                    let tag = asSecondary ? "已加载本地副字幕" : "已加载本地字幕"
+                    let tag = asSecondary ? L10n.t("subtitle.toast.loaded_local_secondary", "已加载本地副字幕") : L10n.t("subtitle.toast.loaded_local", "已加载本地字幕")
                     self.appState.showToast("\(tag): \(url.lastPathComponent) (\(decoded.encoding.rawValue))", icon: "captions.bubble.fill")
                 }
             }
@@ -450,7 +450,7 @@ extension PlayerView {
         guard availSamples >= SileroVAD.sampleRate * 10 else {
             let sec = Double(availSamples) / Double(SileroVAD.sampleRate)
             DonbyLogger.shared.log(String(format: "字音对齐跳过: 可用音频仅 %.1fs (<10s)", sec), level: .warning, subsystem: "SubtitleAlign")
-            appState.showToast("已捕获音频不足 10 秒，请播放一小段对白后再点字音对齐", icon: "waveform.badge.magnifyingglass", isError: true)
+            appState.showToast(L10n.t("subtitle.align.toast.insufficient_audio", "已捕获音频不足 10 秒，请播放一小段对白后再点字音对齐"), icon: "waveform.badge.magnifyingglass", isError: true)
             return
         }
         var pcm = [Float](repeating: 0, count: availSamples)
@@ -466,7 +466,7 @@ extension PlayerView {
             : []
         guard primaryCues.count >= 5 else {
             DonbyLogger.shared.log("字音对齐跳过: 可用主字幕仅 \(primaryCues.count) 条", level: .warning, subsystem: "SubtitleAlign")
-            appState.showToast("当前窗口内可用字幕不足，请播放约 15 秒或使用外挂字幕后重试", icon: "captions.bubble", isError: true)
+            appState.showToast(L10n.t("subtitle.align.toast.insufficient_cues", "当前窗口内可用字幕不足，请播放约 15 秒或使用外挂字幕后重试"), icon: "captions.bubble", isError: true)
             return
         }
 
@@ -515,7 +515,7 @@ extension PlayerView {
                                     secondaryDelay: curSecondaryDelay,
                                     secondaryTimeScale: curSecScale,
                                     wasSecondaryAligned: prevAligned,
-                                    label: "字音对齐"
+                                    label: L10n.t("subtitle.align.audio", "字音对齐")
                                 )
                                 dk_player_set_secondary_subtitle_time_scale(currentHandle, plan.secondaryTimeScale)
                                 self.secondarySubtitleTimeScale = plan.secondaryTimeScale
@@ -563,7 +563,7 @@ extension PlayerView {
         let secondaryCues = Self.snapshotSubtitleIntervals(handle: handle, isSecondary: true)
         guard primaryCues.count >= 5, secondaryCues.count >= 5 else {
             DonbyLogger.shared.log("双字对齐跳过: 主字幕 \(primaryCues.count) / 副字幕 \(secondaryCues.count)", level: .warning, subsystem: "SubtitleAlign")
-            appState.showToast("已缓冲主/副字幕不足 (主 \(primaryCues.count) / 副 \(secondaryCues.count))，请播放约 15 秒后再试", icon: "captions.bubble", isError: true)
+            appState.showToast(L10n.f("subtitle.align.toast.insufficient_dual_cues", "已缓冲主/副字幕不足 (主 %1$lld / 副 %2$lld)，请播放约 15 秒后再试", Int(primaryCues.count), Int(secondaryCues.count)), icon: "captions.bubble", isError: true)
             return
         }
 
@@ -629,7 +629,7 @@ extension PlayerView {
                                 secondaryDelay: curSecondaryDelay,
                                 secondaryTimeScale: curSecScale,
                                 wasSecondaryAligned: prevAligned,
-                                label: "双字对齐"
+                                label: L10n.t("subtitle.align.dual", "双字对齐")
                             )
                             dk_player_set_secondary_subtitle_time_scale(currentHandle, plan.secondaryTimeScale)
                             self.secondarySubtitleTimeScale = plan.secondaryTimeScale
@@ -661,7 +661,7 @@ extension PlayerView {
             dk_player_set_secondary_subtitle_time_scale(handle, undo.secondaryTimeScale)
             applyKernelSubtitleStyle()
         }
-        appState.showToast("已撤销\(undo.label)", icon: "arrow.uturn.backward")
+        appState.showToast(L10n.f("subtitle.align.toast.undone", "已撤销%@", String(describing: undo.label)), icon: "arrow.uturn.backward")
     }
 
     func resetSecondarySubtitleTimeScale() {
@@ -670,7 +670,7 @@ extension PlayerView {
             dk_player_set_secondary_subtitle_time_scale(handle, 1.0)
             applyKernelSubtitleStyle()
         }
-        lastAutoAlignSummary = "副字幕速率已重置为 1.0000x"
-        appState.showToast("副字幕速率已重置为 1.0x", icon: "arrow.counterclockwise")
+        lastAutoAlignSummary = L10n.t("subtitle.align.summary.rate_reset", "副字幕速率已重置为 1.0000x")
+        appState.showToast(L10n.t("subtitle.align.toast.rate_reset", "副字幕速率已重置为 1.0x"), icon: "arrow.counterclockwise")
     }
 }

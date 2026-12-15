@@ -13,13 +13,13 @@ public enum MainNavigationTab: String, CaseIterable, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .files: return "文件"
-        case .servers: return "服务器"
+        case .files: return L10n.t("tab.files", "文件")
+        case .servers: return L10n.t("tab.servers", "服务器")
         case .iptv: return "IPTV"
-        case .records: return "记录"
-        case .downloads: return "下载"
-        case .search: return "搜索"
-        case .settings: return "设置"
+        case .records: return L10n.t("tab.records", "记录")
+        case .downloads: return L10n.t("tab.downloads", "下载")
+        case .search: return L10n.t("tab.search", "搜索")
+        case .settings: return L10n.t("tab.settings", "设置")
         }
     }
 
@@ -199,9 +199,9 @@ public struct WatchRecordItem: Codable, Identifiable, Hashable, Sendable {
     }
 
     public var remainingMinutesString: String {
-        guard durationSeconds > positionSeconds else { return "已看完" }
+        guard durationSeconds > positionSeconds else { return L10n.t("playback.progress.finished", "已看完") }
         let remain = max(1, Int((durationSeconds - positionSeconds) / 60))
-        return "还剩 \(remain) 分钟"
+        return L10n.f("playback.progress.minutesLeft", "还剩 %@ 分钟", String(describing: remain))
     }
 }
 
@@ -240,15 +240,15 @@ public enum AppThemeColor: String, Codable, CaseIterable, Identifiable, Sendable
     public var id: String { rawValue }
     public var title: String {
         switch self {
-        case .appleMusicRed: return "经典音乐红"
-        case .monochrome: return "纯黑白极简"
-        case .blue: return "经典蓝"
-        case .cyan: return "极光青"
-        case .green: return "翡翠绿"
-        case .purple: return "霓虹紫"
-        case .orange: return "活力橙"
-        case .pink: return "樱花粉"
-        case .indigo: return "深空靛"
+        case .appleMusicRed: return L10n.t("theme.accent.appleMusicRed", "经典音乐红")
+        case .monochrome: return L10n.t("theme.accent.monochrome", "纯黑白极简")
+        case .blue: return L10n.t("theme.accent.blue", "经典蓝")
+        case .cyan: return L10n.t("theme.accent.cyan", "极光青")
+        case .green: return L10n.t("theme.accent.green", "翡翠绿")
+        case .purple: return L10n.t("theme.accent.purple", "霓虹紫")
+        case .orange: return L10n.t("theme.accent.orange", "活力橙")
+        case .pink: return L10n.t("theme.accent.pink", "樱花粉")
+        case .indigo: return L10n.t("theme.accent.indigo", "深空靛")
         }
     }
 }
@@ -261,9 +261,9 @@ public enum AppAppearanceMode: String, Codable, CaseIterable, Identifiable, Send
     public var id: String { rawValue }
     public var title: String {
         switch self {
-        case .light: return "浅色模式 (默认)"
-        case .dark: return "深色模式"
-        case .auto: return "跟随系统"
+        case .light: return L10n.t("theme.appearance.light", "浅色模式 (默认)")
+        case .dark: return L10n.t("theme.appearance.dark", "深色模式")
+        case .auto: return L10n.t("theme.appearance.auto", "跟随系统")
         }
     }
 }
@@ -295,22 +295,22 @@ public enum PreferredVersionPreset: String, Codable, CaseIterable, Identifiable,
 
     public var title: String {
         switch self {
-        case .higherBitrate: return "更高码率优先"
-        case .lowerBitrate: return "更低码率优先"
+        case .higherBitrate: return L10n.t("version.preference.higherBitrate.title", "更高码率优先")
+        case .lowerBitrate: return L10n.t("version.preference.lowerBitrate.title", "更低码率优先")
         }
     }
 
     public var shortTitle: String {
         switch self {
-        case .higherBitrate: return "高码率"
-        case .lowerBitrate: return "低码率"
+        case .higherBitrate: return L10n.t("version.preference.higherBitrate.short", "高码率")
+        case .lowerBitrate: return L10n.t("version.preference.lowerBitrate.short", "低码率")
         }
     }
 
     public var subtitle: String {
         switch self {
-        case .higherBitrate: return "自动选择最高码率或高分辨率版本"
-        case .lowerBitrate: return "优先选择较小码率版本以加快加载"
+        case .higherBitrate: return L10n.t("version.preference.higherBitrate.detail", "自动选择最高码率或高分辨率版本")
+        case .lowerBitrate: return L10n.t("version.preference.lowerBitrate.detail", "优先选择较小码率版本以加快加载")
         }
     }
 }
@@ -319,7 +319,7 @@ public enum ControlBarPositionStyle: String, Codable, CaseIterable, Identifiable
     case float = "float"
     case bottom = "bottom"
     public var id: String { rawValue }
-    public var title: String { self == .float ? "悬浮" : "底部" }
+    public var title: String { self == .float ? L10n.t("layout.position.float", "悬浮") : L10n.t("layout.position.bottom", "底部") }
 }
 
 public enum EmbySortField: String, CaseIterable, Identifiable, Sendable {
@@ -334,13 +334,13 @@ public enum EmbySortField: String, CaseIterable, Identifiable, Sendable {
     public var id: String { rawValue }
     public var title: String {
         switch self {
-        case .dateCreated: return "添加日期"
-        case .premiereDate: return "发行日期"
-        case .communityRating: return "评分"
-        case .hot: return "热门度"
-        case .sortName: return "名称"
-        case .datePlayed: return "播放日期"
-        case .random: return "随机"
+        case .dateCreated: return L10n.t("sort.dateCreated", "添加日期")
+        case .premiereDate: return L10n.t("sort.premiereDate", "发行日期")
+        case .communityRating: return L10n.t("sort.communityRating", "评分")
+        case .hot: return L10n.t("sort.hot", "热门度")
+        case .sortName: return L10n.t("sort.sortName", "名称")
+        case .datePlayed: return L10n.t("sort.datePlayed", "播放日期")
+        case .random: return L10n.t("sort.random", "随机")
         }
     }
 }
@@ -386,7 +386,7 @@ public struct MediaTitleParser: Sendable {
             let code = String(format: "S%02dE%02d", sNum, eNum)
 
             var showName = String(clean[..<r.lowerBound]).replacingOccurrences(of: ".", with: " ").trimmingCharacters(in: CharacterSet(charactersIn: " ._-"))
-            if showName.isEmpty { showName = "剧集" }
+            if showName.isEmpty { showName = L10n.t("media.title.seriesFallback", "剧集") }
 
             var after = String(clean[r.upperBound...]).trimmingCharacters(in: CharacterSet(charactersIn: " ._-"))
             if let techPattern = Self.techPattern {
@@ -394,7 +394,7 @@ public struct MediaTitleParser: Sendable {
                 after = after.trimmingCharacters(in: CharacterSet(charactersIn: " ._-"))
             }
 
-            let sub = after.isEmpty ? "\(code) · 第 \(eNum) 集" : "\(code) · \(after)"
+            let sub = after.isEmpty ? L10n.f("media.subtitle.codeWithEpisode", "%1$@ · 第 %2$@ 集", String(describing: code), String(describing: eNum)) : "\(code) · \(after)"
             return Result(mainTitle: showName, subTitle: sub, episodeCode: code)
         }
 
@@ -404,8 +404,8 @@ public struct MediaTitleParser: Sendable {
            let eRange = Range(match.range(at: 1), in: clean) {
             let eNum = Int(clean[eRange]) ?? 1
             var showName = String(clean[..<r.lowerBound]).replacingOccurrences(of: ".", with: " ").trimmingCharacters(in: CharacterSet(charactersIn: " ._-"))
-            if showName.isEmpty { showName = "剧集" }
-            return Result(mainTitle: showName, subTitle: "第 \(eNum) 集", episodeCode: String(format: "E%02d", eNum))
+            if showName.isEmpty { showName = L10n.t("media.title.seriesFallback", "剧集") }
+            return Result(mainTitle: showName, subTitle: L10n.f("media.episode.numbered", "第 %@ 集", String(describing: eNum)), episodeCode: String(format: "E%02d", eNum))
         }
 
         // 3. Check for Chinese episode pattern (e.g. 第05集, 第5集)
@@ -414,8 +414,8 @@ public struct MediaTitleParser: Sendable {
            let eRange = Range(match.range(at: 1), in: clean) {
             let eNum = Int(clean[eRange]) ?? 1
             var showName = String(clean[..<r.lowerBound]).replacingOccurrences(of: ".", with: " ").trimmingCharacters(in: CharacterSet(charactersIn: " ._-"))
-            if showName.isEmpty { showName = "剧集" }
-            return Result(mainTitle: showName, subTitle: "第 \(eNum) 集", episodeCode: "第\(eNum)集")
+            if showName.isEmpty { showName = L10n.t("media.title.seriesFallback", "剧集") }
+            return Result(mainTitle: showName, subTitle: L10n.f("media.episode.numbered", "第 %@ 集", String(describing: eNum)), episodeCode: L10n.f("media.episode.compactCode", "第%@集", String(describing: eNum)))
         }
 
         // 4. Check for Year (Movie pattern, e.g. 2024, 2023)
@@ -425,11 +425,11 @@ public struct MediaTitleParser: Sendable {
             let year = String(clean[yRange])
             var movieTitle = String(clean[..<r.lowerBound]).replacingOccurrences(of: ".", with: " ").trimmingCharacters(in: CharacterSet(charactersIn: " ._-"))
             if movieTitle.isEmpty { movieTitle = clean }
-            return Result(mainTitle: movieTitle, subTitle: "\(year) · 电影原画", episodeCode: nil)
+            return Result(mainTitle: movieTitle, subTitle: L10n.f("media.subtitle.movieOriginal", "%@ · 电影原画", String(describing: year)), episodeCode: nil)
         }
 
         let formatted = clean.replacingOccurrences(of: ".", with: " ").trimmingCharacters(in: CharacterSet(charactersIn: " ._-"))
-        return Result(mainTitle: formatted.isEmpty ? rawName : formatted, subTitle: "本地媒体文件", episodeCode: nil)
+        return Result(mainTitle: formatted.isEmpty ? rawName : formatted, subTitle: L10n.t("media.subtitle.localFile", "本地媒体文件"), episodeCode: nil)
     }
 }
 
@@ -483,10 +483,10 @@ public struct DonbyDownloadStatusIndex: Equatable, Sendable {
     public func badgeText(for item: EmbyItem) -> String? {
         if item.isSeries {
             let cnt = downloadedCount(forSeries: item)
-            return cnt > 0 ? "已下\(cnt)集" : nil
+            return cnt > 0 ? L10n.f("download.badge.episodesDownloaded", "已下%@集", String(describing: cnt)) : nil
         }
         if completedItemIds.contains(item.id) {
-            return "已下载"
+            return L10n.t("download.badge.downloaded", "已下载")
         }
         if let prog = inProgressByItemId[item.id] {
             return String(format: "%.0f%%", max(0, min(1, prog)) * 100)

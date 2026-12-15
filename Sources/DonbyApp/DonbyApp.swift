@@ -178,6 +178,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 public struct DonbyApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var appState: AppState
+    @ObservedObject private var localeManager = DonbyLocaleManager.shared
 
     public init() {
         // Must execute once on main thread before AppState spawns background tasks.
@@ -186,9 +187,14 @@ public struct DonbyApp: App {
     }
 
     public var body: some Scene {
-        Window("服务器", id: "main") {
+        Window(L10n.t("app.window.main", "服务器"), id: "main") {
             MainWindowView()
+                // Rebuild the view tree on language switch so every L10n.t call re-evaluates.
+                .id(localeManager.revision)
                 .environmentObject(appState)
+                .environmentObject(localeManager)
+                .environment(\.locale, localeManager.currentLocale)
+                .environment(\.layoutDirection, localeManager.isRTL ? .rightToLeft : .leftToRight)
                 .frame(minWidth: 920, minHeight: 640)
                 .preferredColorScheme(appState.colorScheme)
                 .tint(appState.accentColor)
@@ -202,14 +208,14 @@ public struct DonbyApp: App {
             CommandGroup(replacing: .newItem) {}
 
             CommandGroup(replacing: .appSettings) {
-                Button("设置…") {
+                Button(L10n.t("menu.app.settings", "设置…")) {
                     appState.selectSidebarModule(.settings)
                 }
                 .keyboardShortcut(",", modifiers: [.command])
             }
 
             CommandGroup(after: .appInfo) {
-                Button("检查更新…") {
+                Button(L10n.t("menu.app.checkUpdates", "检查更新…")) {
                     appState.preferredSettingsTabRaw = "关于"
                     appState.selectSidebarModule(.settings)
                     Task {
@@ -219,24 +225,24 @@ public struct DonbyApp: App {
             }
 
             CommandGroup(after: .textEditing) {
-                Button("全局搜索…") {
+                Button(L10n.t("menu.edit.globalSearch", "全局搜索…")) {
                     appState.selectSidebarModule(.search)
                 }
                 .keyboardShortcut("f", modifiers: [.command])
             }
 
-            CommandMenu("服务器与线路") {
-                Button("添加服务…") {
+            CommandMenu(L10n.t("menu.servers.title", "服务器与线路")) {
+                Button(L10n.t("menu.servers.addService", "添加服务…")) {
                     appState.presentServerEditor()
                 }
                 .keyboardShortcut("n", modifiers: [.command])
 
-                Button("切换当前服务器线路…") {
+                Button(L10n.t("menu.servers.switchLine", "切换当前服务器线路…")) {
                     appState.linePickerServer = appState.activeServer
                 }
                 .keyboardShortcut("l", modifiers: [.command])
 
-                Button("同步云端线路") {
+                Button(L10n.t("menu.servers.syncCloudLines", "同步云端线路")) {
                     if let id = appState.activeServer?.id {
                         Task { await appState.syncExtDomains(for: id, showFeedback: true) }
                     }
@@ -245,25 +251,25 @@ public struct DonbyApp: App {
 
                 Divider()
 
-                Button("刷新首页") {
+                Button(L10n.t("menu.servers.refreshHome", "刷新首页")) {
                     Task { await appState.loadActiveServerHome(syncDomains: true, forceRefresh: true) }
                 }
                 .keyboardShortcut("r", modifiers: [.command])
             }
 
-            CommandMenu("诊断与日志") {
-                Button("查看实时运行日志…") {
+            CommandMenu(L10n.t("menu.diagnostics.title", "诊断与日志")) {
+                Button(L10n.t("menu.diagnostics.viewLiveLog", "查看实时运行日志…")) {
                     appState.showLogViewer = true
                 }
                 .keyboardShortcut("l", modifiers: [.command, .shift])
 
-                Button("在访达中打开日志文件") {
+                Button(L10n.t("menu.diagnostics.revealLogInFinder", "在访达中打开日志文件")) {
                     DonbyLogger.shared.revealLogInFinder()
                 }
 
-                Button("清空运行日志") {
+                Button(L10n.t("menu.diagnostics.clearLog", "清空运行日志")) {
                     DonbyLogger.shared.clear()
-                    appState.showToast("已清空运行日志", icon: "trash.fill")
+                    appState.showToast(L10n.t("toast.log.cleared", "已清空运行日志"), icon: "trash.fill")
                 }
             }
         }

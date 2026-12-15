@@ -131,10 +131,10 @@ private final class UHDSpeedTestStreamRunner: NSObject, URLSessionDataDelegate, 
                 err = EmbyClientError.unauthorized
             } else if http.statusCode == 429 {
                 let retryAfter = http.value(forHTTPHeaderField: "Retry-After")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                let msg = !retryAfter.isEmpty ? "测速请求过于频繁，请 \(retryAfter) 秒后重试" : "测速请求过于频繁，请稍后重试"
+                let msg = !retryAfter.isEmpty ? L10n.f("uhd.speedtest.rateLimitedRetry", "测速请求过于频繁，请 %@ 秒后重试", String(describing: retryAfter)) : L10n.t("uhd.speedtest.rateLimited", "测速请求过于频繁，请稍后重试")
                 err = EmbyClientError.httpStatus(429, msg)
             } else {
-                err = EmbyClientError.httpStatus(http.statusCode, "测速下载被拒绝 (HTTP \(http.statusCode))")
+                err = EmbyClientError.httpStatus(http.statusCode, L10n.f("uhd.speedtest.rejected", "测速下载被拒绝 (HTTP %@)", String(describing: http.statusCode)))
             }
             complete(with: .failure(err))
             completionHandler(.cancel)
@@ -247,7 +247,7 @@ extension UHDStreamClient {
             return list
         }()
         guard !candidates.isEmpty else {
-            throw EmbyClientError.httpStatus(400, "请先配置服务器地址")
+            throw EmbyClientError.httpStatus(400, L10n.t("uhd.error.serverNotConfigured", "请先配置服务器地址"))
         }
 
         var domains: [UHDPlaybackDomainDTO]?

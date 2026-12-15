@@ -168,7 +168,7 @@ public final class UHDModuleManager: ObservableObject {
         let customBase: String?
         if !explicitCustom.isEmpty {
             guard let valid = UHDModuleEndpoints.normalizedBaseURL(explicitCustom) else {
-                throw EmbyClientError.httpStatus(400, "请输入有效的服务器地址")
+                throw EmbyClientError.httpStatus(400, L10n.t("uhd.server.error.invalid_address", "请输入有效的服务器地址"))
             }
             customBase = valid
         } else {
@@ -230,7 +230,7 @@ public final class UHDModuleManager: ObservableObject {
             if server.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { server.name = "UHDNow" }
             server.serverName = "UHDNow"
         } else {
-            throw EmbyClientError.httpStatus(400, "请输入账号密码、登录码或 API Key")
+            throw EmbyClientError.httpStatus(400, L10n.t("uhd.server.error.missing_credentials", "请输入账号密码、登录码或 API Key"))
         }
 
         var usedChinaOptimizedLine = UHDModuleEndpoints.isChinaOptimizedHost(resolvedBaseURL)
@@ -303,7 +303,7 @@ public final class UHDModuleManager: ObservableObject {
         }
         guard !server.accessToken.isEmpty else {
             if showFeedback {
-                appState.showToast("请先登录 UHDNow 账号", icon: "exclamationmark.triangle.fill", isError: true)
+                appState.showToast(L10n.t("uhd.account.sign_in_required", "请先登录 UHDNow 账号"), icon: "exclamationmark.triangle.fill", isError: true)
             }
             return
         }
@@ -323,11 +323,11 @@ public final class UHDModuleManager: ObservableObject {
                 }
             }
             if showFeedback {
-                appState.showToast("已同步 \(uhdLines.count) 条线路", icon: "icloud.and.arrow.down.fill")
+                appState.showToast(L10n.f("uhd.lines.toast.synced", "已同步 %lld 条线路", Int(uhdLines.count)), icon: "icloud.and.arrow.down.fill")
             }
             await appState.pingAllLines(for: serverId)
         } else if showFeedback {
-            appState.showToast("获取线路列表失败", icon: "exclamationmark.triangle.fill", isError: true)
+            appState.showToast(L10n.t("uhd.lines.fetch_failed", "获取线路列表失败"), icon: "exclamationmark.triangle.fill", isError: true)
         }
     }
 
@@ -362,9 +362,9 @@ public final class UHDModuleManager: ObservableObject {
                 appState.openedServerId = nil
                 appState.selectedTab = .servers
             }
-            appState.showToast("已退出 \(server.name)", icon: "checkmark.circle.fill")
+            appState.showToast(L10n.f("uhd.account.toast.signed_out", "已退出 %@", String(describing: server.name)), icon: "checkmark.circle.fill")
         } else {
-            appState.showToast("退出登录失败，请稍后重试", icon: "exclamationmark.triangle.fill", isError: true)
+            appState.showToast(L10n.t("uhd.account.sign_out_failed", "退出登录失败，请稍后重试"), icon: "exclamationmark.triangle.fill", isError: true)
         }
     }
 
@@ -410,7 +410,7 @@ public final class UHDModuleManager: ObservableObject {
         isCurrentGeneration: @escaping @MainActor () -> Bool
     ) async {
         guard isEnabled else {
-            appState.homeErrorMessage = "UHDNow 扩展模块已关闭，请在设置中重新启用"
+            appState.homeErrorMessage = L10n.t("uhd.extension.disabled_error", "UHDNow 扩展模块已关闭，请在设置中重新启用")
             appState.isLoadingHome = false
             return
         }
@@ -579,7 +579,7 @@ public final class UHDModuleManager: ObservableObject {
             }
             if isAuthExpired, let idx = appState.servers.firstIndex(where: { $0.id == server.id }) {
                 appState.servers[idx].accessToken = ""
-                appState.homeErrorMessage = "登录凭证已失效，请重新登录"
+                appState.homeErrorMessage = L10n.t("uhd.account.credentials_expired", "登录凭证已失效，请重新登录")
             } else {
                 appState.homeErrorMessage = error.localizedDescription
             }
@@ -689,7 +689,7 @@ public final class UHDModuleManager: ObservableObject {
 
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(created.invite, forType: .string)
-        appState.showToast("已创建同看 · 邀请码 \(UHDLoginCodeNormalizer.formattedDisplay(created.invite)) 已复制", icon: "person.2.wave.2.fill")
+        appState.showToast(L10n.f("uhd.watch_party.toast.created", "已创建同看 · 邀请码 %@ 已复制", String(describing: UHDLoginCodeNormalizer.formattedDisplay(created.invite))), icon: "person.2.wave.2.fill")
 
         appState.activePlayback = ActivePlaybackSession(
             server: freshServer,
@@ -727,13 +727,13 @@ public final class UHDModuleManager: ObservableObject {
 
         guard let firstSnap = await wpSession.waitForFirstSnapshot(timeoutSeconds: 8.0) else {
             wpSession.disconnect(permanently: true)
-            throw EmbyClientError.httpStatus(504, "连接同看房间超时")
+            throw EmbyClientError.httpStatus(504, L10n.t("uhd.watch_party.error.connect_timeout", "连接同看房间超时"))
         }
 
         let isEpisode = firstSnap.media.itemType.lowercased() == "episode"
         let stubItem = EmbyItem(
             id: firstSnap.media.itemId,
-            name: "同看影片",
+            name: L10n.t("uhd.watch_party.placeholder_item_name", "同看影片"),
             serverId: freshServer.serverId,
             type: isEpisode ? "Episode" : "Movie",
             uhdMediaType: isEpisode ? "episode" : "movie"
@@ -748,7 +748,7 @@ public final class UHDModuleManager: ObservableObject {
         )
         self.activeWatchPartySession = wpSession
         let targetSec = firstSnap.extrapolatedPositionSeconds(estimatedServerNowMs: wpSession.estimatedServerNowMs)
-        appState.showToast("已加入同看 · \(detailedItem.name)", icon: "person.2.wave.2.fill")
+        appState.showToast(L10n.f("uhd.watch_party.toast.joined", "已加入同看 · %@", String(describing: detailedItem.name)), icon: "person.2.wave.2.fill")
 
         appState.activePlayback = ActivePlaybackSession(
             server: freshServer,

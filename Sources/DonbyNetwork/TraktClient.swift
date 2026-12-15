@@ -30,22 +30,22 @@ public enum TraktClientError: LocalizedError, Equatable, Sendable {
     public var errorDescription: String? {
         switch self {
         case .missingAppCredentials:
-            return "请先填写 Trakt Client ID 和 Client Secret"
+            return L10n.t("trakt.error.missingCredentials", "请先填写 Trakt Client ID 和 Client Secret")
         case .notAuthorized:
-            return "尚未登录 Trakt 账号"
+            return L10n.t("trakt.error.notLoggedIn", "尚未登录 Trakt 账号")
         case .unauthorized:
-            return "Trakt 授权已失效，请重新登录"
+            return L10n.t("trakt.error.authExpired", "Trakt 授权已失效，请重新登录")
         case .unresolvableTarget:
-            return "未能匹配到对应的 Trakt 影视条目"
+            return L10n.t("trakt.error.noMatch", "未能匹配到对应的 Trakt 影视条目")
         case .rateLimited(let retry):
-            if let retry { return "Trakt 请求过于频繁，请 \(retry) 秒后重试" }
-            return "Trakt 请求过于频繁，请稍后重试"
+            if let retry { return L10n.f("trakt.error.rateLimitedRetry", "Trakt 请求过于频繁，请 %@ 秒后重试", String(describing: retry)) }
+            return L10n.t("trakt.error.rateLimited", "Trakt 请求过于频繁，请稍后重试")
         case .httpError(let code, let message):
-            return message.isEmpty ? "Trakt 接口返回 HTTP \(code)" : "Trakt 接口错误 (HTTP \(code)): \(message)"
+            return message.isEmpty ? L10n.f("trakt.error.http", "Trakt 接口返回 HTTP %@", String(describing: code)) : L10n.f("trakt.error.httpWithMessage", "Trakt 接口错误 (HTTP %1$@): %2$@", String(describing: code), String(describing: message))
         case .invalidResponse:
-            return "Trakt 返回的数据格式无效"
+            return L10n.t("trakt.error.invalidData", "Trakt 返回的数据格式无效")
         case .networkError(let msg):
-            return "Trakt 网络请求失败: \(msg)"
+            return L10n.f("trakt.error.network", "Trakt 网络请求失败: %@", String(describing: msg))
         }
     }
 }

@@ -310,7 +310,7 @@ extension DetailView {
             if let localGroup {
                 applyOfflineGroupHydration(localGroup)
             } else {
-                self.detailLoadError = "未配置可用服务器且无本地离线缓存"
+                self.detailLoadError = L10n.t("detail.loading.text.001", "未配置可用服务器且无本地离线缓存")
             }
             self.hasHydratedDetail = true
             return
@@ -343,7 +343,7 @@ extension DetailView {
                     }
                 }
             } else if localGroup == nil && payload.seasons?.isEmpty != false {
-                self.detailLoadError = "无法获取详情信息，请检查网络或切换线路"
+                self.detailLoadError = L10n.t("detail.loading.text.002", "无法获取详情信息，请检查网络或切换线路")
             }
             syncDefaultTracks()
 
@@ -487,7 +487,7 @@ extension DetailView {
                     let sNums = Set(allEps.compactMap { $0.parentIndexNumber }).sorted()
                     if !sNums.isEmpty {
                         let builtSeasons = sNums.map { s in
-                            EmbyItem(id: "\(item.id)_s\(s)", name: "第 \(s) 季", type: "Season", seriesId: item.id, indexNumber: s)
+                            EmbyItem(id: "\(item.id)_s\(s)", name: L10n.f("detail.loading.text.003", "第 %@ 季", "\(s)"), type: "Season", seriesId: item.id, indexNumber: s)
                         }
                         self.seasons = builtSeasons
                         await applyInitialSeasonAndFocus(seasons: builtSeasons, localGroup: localGroup, preloadedAllEpisodes: allEps)

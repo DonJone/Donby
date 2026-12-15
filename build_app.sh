@@ -88,7 +88,15 @@ if [ -f "Resources/silero_vad_16k.safetensors" ]; then
     cp "Resources/silero_vad_16k.safetensors" "$APP_DIR/Contents/Resources/silero_vad_16k.safetensors"
 fi
 
-APP_VERSION="${DONBY_VERSION:-2.2.22}"
+LOCALIZATIONS_SRC="Sources/DonbyCore/Resources/Localizations"
+if [ -d "$LOCALIZATIONS_SRC" ]; then
+    echo "==> Copying UI localizations (*.lproj)..."
+    for lproj in "$LOCALIZATIONS_SRC"/*.lproj(N/); do
+        cp -R "$lproj" "$APP_DIR/Contents/Resources/"
+    done
+fi
+
+APP_VERSION="${DONBY_VERSION:-2.2.23}"
 BUILD_NUMBER="${DONBY_BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
 MIN_MACOS="${DONBY_MIN_MACOS:-13.0}"
 
@@ -99,6 +107,38 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
 <dict>
     <key>CFBundleDevelopmentRegion</key>
     <string>zh_CN</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>zh-Hans</string>
+        <string>zh-Hant</string>
+        <string>en</string>
+        <string>ja</string>
+        <string>ko</string>
+        <string>de</string>
+        <string>fr</string>
+        <string>es</string>
+        <string>pt-BR</string>
+        <string>it</string>
+        <string>ru</string>
+        <string>nl</string>
+        <string>tr</string>
+        <string>ar</string>
+        <string>vi</string>
+        <string>th</string>
+        <string>uk</string>
+        <string>be</string>
+        <string>kk</string>
+        <string>uz</string>
+        <string>az</string>
+        <string>hy</string>
+        <string>ka</string>
+        <string>ky</string>
+        <string>tg</string>
+        <string>tk</string>
+        <string>ro</string>
+    </array>
+    <key>CFBundleAllowMixedLocalizations</key>
+    <true/>
     <key>CFBundleDisplayName</key>
     <string>Donby</string>
     <key>CFBundleExecutable</key>

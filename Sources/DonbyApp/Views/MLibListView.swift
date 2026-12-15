@@ -63,7 +63,7 @@ public struct MLibListView: View {
                 }
 
                 ToolbarVectorButton(
-                    tooltip: "返回媒体库首页",
+                    tooltip: L10n.t("home.library.text.001", "返回媒体库首页"),
                     action: {
                         appState.librarySearchQueryById.removeValue(forKey: library.id)
                         withAnimation(.easeOut(duration: 0.18)) { appState.selectedLibrary = nil }
@@ -86,7 +86,7 @@ public struct MLibListView: View {
                 Spacer()
 
                 ToolbarVectorButton(
-                    tooltip: "刷新列表",
+                    tooltip: L10n.t("home.library.text.002", "刷新列表"),
                     action: { Task { await loadLibraryItems(reset: true) } }
                 ) { hovered in
                     let iconColor = appState.isLightMode ? (hovered ? Color.black : Color(white: 0.32)) : (hovered ? .white : Color(white: 0.88))
@@ -94,7 +94,7 @@ public struct MLibListView: View {
                 }
 
                 ToolbarVectorButton(
-                    tooltip: "排序与筛选",
+                    tooltip: L10n.t("home.library.text.003", "排序与筛选"),
                     isActive: showSortPopover,
                     action: { showSortPopover.toggle() }
                 ) { hovered in
@@ -105,29 +105,29 @@ public struct MLibListView: View {
                 }
                 .popover(isPresented: $showSortPopover, arrowEdge: .bottom) {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("排序方式")
+                        Text(L10n.t("home.library.label.004", "排序方式"))
                             .font(.system(size: 11.5, weight: .semibold))
                             .foregroundStyle(.secondary)
-                        Picker("排序", selection: $sortField) {
+                        Picker(L10n.t("home.library.text.005", "排序"), selection: $sortField) {
                             ForEach(EmbySortField.allCases) { field in Text(field.title).tag(field) }
                         }
                         .labelsHidden()
                         Divider()
-                        Toggle("升序排列", isOn: $ascending)
-                        Toggle("仅显示未观看", isOn: $filterUnwatchedOnly)
-                        Toggle("仅显示收藏", isOn: $filterFavoritesOnly)
+                        Toggle(L10n.t("home.library.toggle.006", "升序排列"), isOn: $ascending)
+                        Toggle(L10n.t("home.library.toggle.007", "仅显示未观看"), isOn: $filterUnwatchedOnly)
+                        Toggle(L10n.t("home.library.toggle.008", "仅显示收藏"), isOn: $filterFavoritesOnly)
                         if !library.isBoxSetLibrary,
                            let srv = appState.activeServer,
                            !(DonbyAppExtensionCenter.shared.plugin?.isActive(for: srv) == true) {
-                            Toggle("按合集折叠影片", isOn: $collapseBoxSetItems)
+                            Toggle(L10n.t("home.library.toggle.009", "按合集折叠影片"), isOn: $collapseBoxSetItems)
                         }
                         if !availableGenreNames.isEmpty {
                             Divider()
-                            Text("按类型筛选")
+                            Text(L10n.t("home.library.label.010", "按类型筛选"))
                                 .font(.system(size: 11.5, weight: .semibold))
                                 .foregroundStyle(.secondary)
-                            Picker("类型", selection: $selectedGenreFilter) {
-                                Text("全部类型").tag("")
+                            Picker(L10n.t("home.library.text.011", "类型"), selection: $selectedGenreFilter) {
+                                Text(L10n.t("home.library.all_genres", "全部类型")).tag("")
                                 ForEach(availableGenreNames, id: \.self) { g in
                                     Text(g).tag(g)
                                 }
@@ -149,7 +149,7 @@ public struct MLibListView: View {
                 }
 
                 DonbySearchPillField(
-                    placeholder: "搜索",
+                    placeholder: L10n.t("common.search", "搜索"),
                     text: searchQueryBinding,
                     width: 200,
                     onSubmit: { appState.recordSearchHistory(searchQuery) }
@@ -173,7 +173,7 @@ public struct MLibListView: View {
                     Image(systemName: "wifi.exclamationmark")
                         .font(.system(size: 32, weight: .medium))
                         .foregroundStyle(.orange)
-                    Text("加载媒体库失败")
+                    Text(L10n.t("home.library.label.012", "加载媒体库失败"))
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                     Text(errMsg)
@@ -183,12 +183,12 @@ public struct MLibListView: View {
                         .frame(maxWidth: 360)
                     HStack(spacing: 10) {
                         if let srv = appState.activeServer {
-                            Button("切换线路") {
+                            Button(L10n.t("home.library.action.013", "切换线路")) {
                                 appState.linePickerServer = srv
                             }
                             .buttonStyle(.bordered)
                         }
-                        Button("重试") {
+                        Button(L10n.t("common.retry", "重试")) {
                             Task { await loadLibraryItems(reset: true) }
                         }
                         .buttonStyle(.borderedProminent)
@@ -238,7 +238,7 @@ public struct MLibListView: View {
 
     private func loadLibraryItems(reset: Bool) async {
         guard let server = appState.activeServer, !server.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            loadErrorMessage = "未配置可用服务器"
+            loadErrorMessage = L10n.t("home.library.text.014", "未配置可用服务器")
             return
         }
         if reset {
@@ -345,7 +345,7 @@ public struct MLibListView: View {
             if self.items.isEmpty {
                 self.loadErrorMessage = error.localizedDescription
             } else {
-                appState.showToast("加载列表失败: \(error.localizedDescription)", icon: "exclamationmark.triangle.fill", isError: true)
+                appState.showToast(L10n.f("home.library.toast.015", "加载列表失败: %@", "\(error.localizedDescription)"), icon: "exclamationmark.triangle.fill", isError: true)
             }
         }
     }

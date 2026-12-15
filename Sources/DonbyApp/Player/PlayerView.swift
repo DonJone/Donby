@@ -545,7 +545,7 @@ public struct PlayerView: View {
                         item: currentItem
                     )
                     appState.enableDanmaku = true
-                    appState.showToast("已加载 \(comments.count) 条弹幕 · \(animeTitle)", icon: "text.bubble.fill")
+                    appState.showToast(L10n.f("danmaku.player.toast.loaded", "已加载 %1$lld 条弹幕 · %2$@", Int(comments.count), String(describing: animeTitle)), icon: "text.bubble.fill")
                 }
             )
         }
@@ -651,7 +651,7 @@ public struct PlayerView: View {
         if let handle = playerHandle {
             dk_player_set_volume(handle, newVol, isMuted)
         }
-        appState.showToast("音量: \(Int(newVol * 100))%", icon: newVol == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
+        appState.showToast(L10n.f("player.toast.volume", "音量: %lld%%", Int(newVol * 100)), icon: newVol == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
         showControlsAndResetTimer()
     }
 }

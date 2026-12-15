@@ -25,7 +25,7 @@ public struct UHDAccountSheet: View {
                 HStack(spacing: 12) {
                     ServerIconView(server: server, size: 34)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("账户与流量")
+                        Text(L10n.t("uhd.account.title", "账户与流量"))
                             .font(.system(size: 16.5, weight: .bold))
                             .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                         Text(server.username.isEmpty ? server.name : "\(server.name) · \(server.username)")
@@ -33,7 +33,7 @@ public struct UHDAccountSheet: View {
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                     }
                     Spacer()
-                    ToolbarVectorButton(tooltip: "关闭", action: { dismiss() }) { hovered in
+                    ToolbarVectorButton(tooltip: L10n.t("uhd.common.close", "关闭"), action: { dismiss() }) { hovered in
                         let col = appState.isLightMode ? (hovered ? Color.black : Color(white: 0.35)) : (hovered ? .white : Color(white: 0.72))
                         Image(systemName: "xmark")
                             .font(.system(size: 12, weight: .bold))
@@ -109,7 +109,7 @@ public struct UHDAccountDashboardContent: View {
 
         return dashboardCard {
             HStack(alignment: .center) {
-                Text("当期流量")
+                Text(L10n.t("uhd.traffic.current_period", "当期流量"))
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                 Spacer()
@@ -122,7 +122,7 @@ public struct UHDAccountDashboardContent: View {
                             color: DonbyGlassPalette.secondaryText(isLight: appState.isLightMode),
                             isSpinning: isRefreshing
                         )
-                        Text("刷新")
+                        Text(L10n.t("uhd.common.refresh", "刷新"))
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                     }
@@ -137,17 +137,17 @@ public struct UHDAccountDashboardContent: View {
             if let traffic {
                 HStack(alignment: .lastTextBaseline, spacing: 8) {
                     if isUnlimited {
-                        Text("不限流量")
+                        Text(L10n.t("uhd.traffic.unlimited", "不限流量"))
                             .font(.system(size: 23, weight: .bold, design: .rounded))
                             .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                        Text("已用 \(UHDTrafficSummary.formatBytes(traffic.usedBytes))")
+                        Text(L10n.f("uhd.traffic.used", "已用 %@", String(describing: UHDTrafficSummary.formatBytes(traffic.usedBytes))))
                             .font(.system(size: 12, design: .monospaced))
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                     } else {
                         Text(UHDTrafficSummary.formatBytes(traffic.remainingBytes))
                             .font(.system(size: 23, weight: .bold, design: .rounded))
                             .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                        Text("剩余 / \(UHDTrafficSummary.formatBytes(traffic.limitBytes))")
+                        Text(L10n.f("uhd.traffic.remaining_label", "剩余 / %@", String(describing: UHDTrafficSummary.formatBytes(traffic.limitBytes))))
                             .font(.system(size: 12, design: .monospaced))
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                     }
@@ -174,14 +174,14 @@ public struct UHDAccountDashboardContent: View {
 
                 HStack(spacing: 12) {
                     if let renewDay = sub?.renewDay, renewDay > 0 {
-                        let countdown = sub?.nextResetDaysRemaining.map { " · 还有 \($0) 天" } ?? ""
-                        Text("每月 \(renewDay) 日重置\(countdown)")
+                        let countdown = sub?.nextResetDaysRemaining.map { L10n.f("uhd.traffic.reset_countdown", " · 还有 %@ 天", String(describing: $0)) } ?? ""
+                        Text(L10n.f("uhd.traffic.monthly_reset", "每月 %1$@ 日重置%2$@", String(describing: renewDay), String(describing: countdown)))
                             .font(.system(size: 11))
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                     }
                     Spacer()
                     if !isUnlimited {
-                        Text("已用 \(UHDTrafficSummary.formatBytes(traffic.usedBytes))")
+                        Text(L10n.f("uhd.traffic.used", "已用 %@", String(describing: UHDTrafficSummary.formatBytes(traffic.usedBytes))))
                             .font(.system(size: 11, design: .monospaced))
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                     }
@@ -189,13 +189,13 @@ public struct UHDAccountDashboardContent: View {
             } else if isRefreshing {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("正在同步账户数据...")
+                    Text(L10n.t("uhd.account.syncing", "正在同步账户数据..."))
                         .font(.system(size: 12))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 }
                 .padding(.vertical, 4)
             } else {
-                Text("暂无数据")
+                Text(L10n.t("uhd.common.no_data", "暂无数据"))
                     .font(.system(size: 12))
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
             }
@@ -205,8 +205,8 @@ public struct UHDAccountDashboardContent: View {
     private var subscriptionPlanCard: some View {
         let sub = snapshot?.subscription
         let planLabel: String = {
-            let base = UHDDisplayNormalizer.formatPlanName(sub?.plan?.name) ?? "订阅信息"
-            return sub?.isTrial == true ? "\(base) · 试用" : base
+            let base = UHDDisplayNormalizer.formatPlanName(sub?.plan?.name) ?? L10n.t("uhd.subscription.fallback_title", "订阅信息")
+            return sub?.isTrial == true ? L10n.f("uhd.subscription.trial_suffix", "%@ · 试用", String(describing: base)) : base
         }()
         return dashboardCard {
             HStack(spacing: 8) {
@@ -217,9 +217,9 @@ public struct UHDAccountDashboardContent: View {
                 Spacer()
                 if let expStr = sub?.formattedExpiresDate {
                     let daysText = sub?.remainingDays.map { d -> String in
-                        if d < 0 { return "已过期" }
-                        if d == 0 { return "今日到期" }
-                        return "剩余 \(d) 天"
+                        if d < 0 { return L10n.t("uhd.subscription.expired_past", "已过期") }
+                        if d == 0 { return L10n.t("uhd.subscription.expires_today", "今日到期") }
+                        return L10n.f("uhd.subscription.days_remaining", "剩余 %lld 天", Int(d))
                     } ?? ""
                     Text("\(expStr) · \(daysText)")
                         .font(.system(size: 11.5, weight: .medium, design: .monospaced))
@@ -232,14 +232,14 @@ public struct UHDAccountDashboardContent: View {
                     columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
                     spacing: 10
                 ) {
-                    metricTile("最大并发", sub.activeVideoDeliveryLimit == 0 ? "不限" : "\(sub.activeVideoDeliveryLimit) 个连接")
-                    metricTile("离线下载", sub.allowDownload ? "允许" : "不支持")
-                    metricTile("登录设备", sub.plan?.loginDeviceLimit.map { "\($0) 台" } ?? "默认")
+                    metricTile(L10n.t("uhd.subscription.max_concurrency", "最大并发"), sub.activeVideoDeliveryLimit == 0 ? L10n.t("uhd.common.unlimited", "不限") : L10n.f("uhd.subscription.connection_count", "%lld 个连接", Int(sub.activeVideoDeliveryLimit)))
+                    metricTile(L10n.t("uhd.subscription.offline_download", "离线下载"), sub.allowDownload ? L10n.t("uhd.common.allowed", "允许") : L10n.t("uhd.common.not_supported", "不支持"))
+                    metricTile(L10n.t("uhd.subscription.login_devices", "登录设备"), sub.plan?.loginDeviceLimit.map { L10n.f("uhd.subscription.device_count", "%@ 台", String(describing: $0)) } ?? L10n.t("uhd.common.default", "默认"))
                     if let quota = sub.plan?.memberQuota, quota > 0 {
-                        metricTile("团队席位", "\(sub.memberUsage ?? 0) / \(quota)")
+                        metricTile(L10n.t("uhd.team.seats", "团队席位"), "\(sub.memberUsage ?? 0) / \(quota)")
                     }
                     if let teamGB = sub.plan?.teamTrafficLimitGB, teamGB > 0 {
-                        metricTile("团队流量池", "\(teamGB) GiB")
+                        metricTile(L10n.t("uhd.team.traffic_pool", "团队流量池"), "\(teamGB) GiB")
                     }
                 }
             }
@@ -257,7 +257,7 @@ public struct UHDAccountDashboardContent: View {
                 }
             } label: {
                 HStack(spacing: 8) {
-                    Text("团队管理")
+                    Text(L10n.t("uhd.team.title", "团队管理"))
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                     Spacer()
@@ -274,7 +274,7 @@ public struct UHDAccountDashboardContent: View {
                 if isLoadingTeam && teamOverview == nil {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
-                        Text("正在加载...")
+                        Text(L10n.t("uhd.common.loading", "正在加载..."))
                             .font(.system(size: 12))
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                     }
@@ -284,20 +284,20 @@ public struct UHDAccountDashboardContent: View {
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 } else if let team = teamOverview {
                     HStack(spacing: 10) {
-                        metricTile("成员", "\(team.memberCount) / \(team.memberLimit == 0 ? "不限" : "\(team.memberLimit)")")
-                        metricTile("团队流量", "\(UHDTrafficSummary.formatBytes(team.trafficUsedBytes)) / \(UHDTrafficSummary.formatBytes(team.trafficLimitBytes))")
-                        metricTile("并发上限", team.settings.activeVideoDeliveryLimit == 0 ? "不限" : "\(team.settings.activeVideoDeliveryLimit) 个连接")
+                        metricTile(L10n.t("uhd.team.members", "成员"), "\(team.memberCount) / \(team.memberLimit == 0 ? L10n.t("uhd.common.unlimited", "不限") : "\(team.memberLimit)")")
+                        metricTile(L10n.t("uhd.team.traffic", "团队流量"), "\(UHDTrafficSummary.formatBytes(team.trafficUsedBytes)) / \(UHDTrafficSummary.formatBytes(team.trafficLimitBytes))")
+                        metricTile(L10n.t("uhd.team.concurrency_limit", "并发上限"), team.settings.activeVideoDeliveryLimit == 0 ? L10n.t("uhd.common.unlimited", "不限") : L10n.f("uhd.subscription.connection_count", "%lld 个连接", Int(team.settings.activeVideoDeliveryLimit)))
                     }
 
                     HStack(spacing: 8) {
-                        TextField("搜索成员", text: $teamSearchQuery)
+                        TextField(L10n.t("uhd.team.search_placeholder", "搜索成员"), text: $teamSearchQuery)
                             .font(.system(size: 12))
                             .donbyFlatTextField(isLight: appState.isLightMode, cornerRadius: 8, horizontalPadding: 10, verticalPadding: 6)
                             .onSubmit { Task { await loadTeamData(reset: true) } }
                         Button {
                             Task { await loadTeamData(reset: true) }
                         } label: {
-                            Text("筛选")
+                            Text(L10n.t("uhd.team.filter", "筛选"))
                                 .font(.system(size: 11.5, weight: .medium))
                                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                                 .padding(.horizontal, 12)
@@ -317,7 +317,7 @@ public struct UHDAccountDashboardContent: View {
                                             Text(member.username)
                                                 .font(.system(size: 12.5, weight: .semibold))
                                                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                                            Text("会话 \(member.sessionCount)")
+                                            Text(L10n.f("uhd.team.session_count", "会话 %lld", Int(member.sessionCount)))
                                                 .font(.system(size: 10, design: .monospaced))
                                                 .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                                         }
@@ -330,10 +330,10 @@ public struct UHDAccountDashboardContent: View {
                                         Task {
                                             try? await UHDStreamClient.shared.setTeamMemberTrafficUsage(server: server, memberId: member.id, usedBytes: 0)
                                             await loadTeamData(reset: true)
-                                            appState.showToast("已重置 \(member.username) 流量", icon: "checkmark.circle.fill")
+                                            appState.showToast(L10n.f("uhd.team.toast.quota_reset", "已重置 %@ 流量", String(describing: member.username)), icon: "checkmark.circle.fill")
                                         }
                                     } label: {
-                                        Text("重置额度")
+                                        Text(L10n.t("uhd.team.reset_quota", "重置额度"))
                                             .font(.system(size: 11, weight: .medium))
                                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                                             .padding(.horizontal, 10)
@@ -355,7 +355,7 @@ public struct UHDAccountDashboardContent: View {
                         Button {
                             Task { await loadTeamData(reset: false) }
                         } label: {
-                            Text("加载更多")
+                            Text(L10n.t("uhd.common.load_more", "加载更多"))
                                 .font(.system(size: 11.5, weight: .medium))
                                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                                 .padding(.horizontal, 12)
@@ -379,7 +379,7 @@ public struct UHDAccountDashboardContent: View {
                 } label: {
                     HStack(spacing: 6) {
                         RouteSwitchVectorIcon(size: 12, color: DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                        Text("线路与测速")
+                        Text(L10n.t("uhd.lines.title", "线路与测速"))
                     }
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
@@ -404,7 +404,7 @@ public struct UHDAccountDashboardContent: View {
             } label: {
                 HStack(spacing: 5) {
                     if isLoggingOut { ProgressView().controlSize(.mini) }
-                    Text("退出登录")
+                    Text(L10n.t("uhd.account.sign_out", "退出登录"))
                 }
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
@@ -476,7 +476,7 @@ public struct UHDAccountDashboardContent: View {
             }
             teamNextCursor = page.nextCursor
         } catch {
-            teamError = "需要团队主账号 API Key 权限"
+            teamError = L10n.t("uhd.team.error.requires_owner_key", "需要团队主账号 API Key 权限")
         }
     }
 }

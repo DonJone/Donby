@@ -65,7 +65,7 @@ extension DetailView {
                                 LiquidGlassCircleButton(
                                     systemImage: "arrow.counterclockwise",
                                     size: 38,
-                                    tooltip: "从头开始播放"
+                                    tooltip: L10n.t("detail.hero.text.001", "从头开始播放")
                                 ) {
                                     startPlaybackFromBeginning()
                                 }
@@ -74,7 +74,7 @@ extension DetailView {
                                     systemImage: (item.userData?.played == true) ? "checkmark.circle.fill" : "checkmark",
                                     iconColor: (item.userData?.played == true) ? appState.lightSurfaceAccentColor : nil,
                                     size: 38,
-                                    tooltip: "标记已看 / 未看"
+                                    tooltip: L10n.t("detail.hero.text.002", "标记已看 / 未看")
                                 ) {
                                     let targetServer = effectiveDetailServer
                                     Task { item = await appState.togglePlayed(for: item, serverOverride: targetServer) }
@@ -84,7 +84,7 @@ extension DetailView {
                                     systemImage: (item.userData?.isFavorite == true) ? "heart.fill" : "heart",
                                     iconColor: (item.userData?.isFavorite == true) ? appState.lightSurfaceAccentColor : nil,
                                     size: 38,
-                                    tooltip: "加入 / 取消收藏"
+                                    tooltip: L10n.t("detail.hero.text.003", "加入 / 取消收藏")
                                 ) {
                                     let targetServer = effectiveDetailServer
                                     Task { item = await appState.toggleFavorite(for: item, serverOverride: targetServer) }
@@ -93,7 +93,7 @@ extension DetailView {
                                 LiquidGlassCircleMenu(
                                     systemImage: "film.stack",
                                     size: 38,
-                                    tooltip: "选择资源版本"
+                                    tooltip: L10n.t("detail.hero.text.004", "选择资源版本")
                                 ) {
                                     if let sources = item.mediaSources, !sources.isEmpty {
                                         ForEach(sources) { src in
@@ -108,14 +108,14 @@ extension DetailView {
                                             }
                                         }
                                     } else {
-                                        Button("原画版本 (默认)") {}
+                                        Button(L10n.t("detail.hero.action.005", "原画版本 (默认)")) {}
                                     }
                                 }
 
                                 LiquidGlassCircleMenu(
                                     systemImage: "headphones",
                                     size: 38,
-                                    tooltip: "选择音频轨道"
+                                    tooltip: L10n.t("detail.hero.text.006", "选择音频轨道")
                                 ) {
                                     if !audioStreams.isEmpty {
                                         ForEach(audioStreams) { stream in
@@ -130,14 +130,14 @@ extension DetailView {
                                             }
                                         }
                                     } else {
-                                        Button("默认音轨") {}
+                                        Button(L10n.t("detail.hero.action.007", "默认音轨")) {}
                                     }
                                 }
 
                                 LiquidGlassCircleMenu(
                                     systemImage: "bubble.left.and.bubble.right",
                                     size: 38,
-                                    tooltip: "选择字幕语言"
+                                    tooltip: L10n.t("detail.hero.text.008", "选择字幕语言")
                                 ) {
                                     Button {
                                         didUserDisableSubtitle = true
@@ -153,9 +153,9 @@ extension DetailView {
                                         }
                                     } label: {
                                         if didUserDisableSubtitle {
-                                            Label("关闭字幕", systemImage: "checkmark")
+                                            Label(L10n.t("detail.hero.label.009", "关闭字幕"), systemImage: "checkmark")
                                         } else {
-                                            Text("关闭字幕")
+                                            Text(L10n.t("detail.hero.label.009", "关闭字幕"))
                                         }
                                     }
                                     if !subtitleStreams.isEmpty {
@@ -196,7 +196,7 @@ extension DetailView {
                                     LiquidGlassCircleButton(
                                         systemImage: "person.2.wave.2",
                                         size: 38,
-                                        tooltip: "发起同看"
+                                        tooltip: L10n.t("detail.hero.text.010", "发起同看")
                                     ) {
                                         showWatchPartyCreateSheet = true
                                     }
@@ -293,13 +293,13 @@ extension DetailView {
     private var heroDownloadedBadgeText: String? {
         if item.isSeries {
             let cnt = observedDownloadIndex.downloadedCount(forSeries: item)
-            return cnt > 0 ? "已下载 \(cnt) 集" : nil
+            return cnt > 0 ? L10n.f("detail.hero.text.011", "已下载 %@ 集", "\(cnt)") : nil
         }
         if observedDownloadIndex.completedItemIds.contains(item.id) {
-            return "已下载"
+            return L10n.t("detail.hero.text.012", "已下载")
         }
         if let prog = observedDownloadIndex.inProgressByItemId[item.id] {
-            return String(format: "下载中 %.0f%%", max(0, min(1, prog)) * 100)
+            return String(format: L10n.t("detail.hero.text.013", "下载中 %.0f%%"), max(0, min(1, prog)) * 100)
         }
         return nil
     }
@@ -352,17 +352,17 @@ extension DetailView {
             }
         }()
         let tip: String = {
-            if !serverAllows { return "当前账户套餐不允许下载" }
+            if !serverAllows { return L10n.t("detail.hero.text.014", "当前账户套餐不允许下载") }
             switch matchingEntry?.status {
-            case .completed: return "已下载（点击打开下载页面）"
+            case .completed: return L10n.t("detail.hero.text.015", "已下载（点击打开下载页面）")
             case .downloading:
-                return String(format: "下载中 %.0f%%", (matchingEntry?.progressFraction ?? 0) * 100)
-            case .queued: return "已在下载队列等待"
+                return String(format: L10n.t("detail.hero.text.013", "下载中 %.0f%%"), (matchingEntry?.progressFraction ?? 0) * 100)
+            case .queued: return L10n.t("detail.hero.text.016", "已在下载队列等待")
             default:
                 if let cached = cachedSummary {
-                    return String(format: "已播放缓存 %.0f%%（点击从断点继续下载至 ~/Movies/Donby）", cached.progressFraction * 100)
+                    return String(format: L10n.t("detail.hero.text.017", "已播放缓存 %.0f%%（点击从断点继续下载至 ~/Movies/Donby）"), cached.progressFraction * 100)
                 }
-                return item.isSeries ? "下载首集或未看剧集至 ~/Movies/Donby" : "下载至 ~/Movies/Donby"
+                return item.isSeries ? L10n.t("detail.hero.text.019", "下载首集或未看剧集至 ~/Movies/Donby") : L10n.t("detail.hero.text.018", "下载至 ~/Movies/Donby")
             }
         }()
 
@@ -375,7 +375,7 @@ extension DetailView {
                     return
                 }
                 guard let server = effectiveDetailServer, !server.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                    appState.showToast("当前为离线模式", icon: "internaldrive.fill")
+                    appState.showToast(L10n.t("detail.hero.toast.020", "当前为离线模式"), icon: "internaldrive.fill")
                     return
                 }
                 Task {
@@ -396,16 +396,16 @@ extension DetailView {
         if item.isSeries, let ep = heroTargetEpisode {
             let code = ep.episodeCodeString ?? ep.name
             if ep.resumePositionSeconds > 0 {
-                return "续播 \(code) \(ep.resumePositionString)"
+                return L10n.f("detail.hero.text.021", "续播 %1$@ %2$@", "\(code)", "\(ep.resumePositionString)")
             }
-            return "播放 \(code)"
+            return L10n.f("detail.hero.text.022", "播放 %@", "\(code)")
         }
         if item.resumePositionSeconds > 0 {
-            return "播放 \(item.resumePositionString)"
+            return L10n.f("detail.hero.text.022", "播放 %@", "\(item.resumePositionString)")
         } else if item.isSeries {
-            return "播放第 1 集"
+            return L10n.t("detail.hero.text.023", "播放第 1 集")
         } else {
-            return "播放"
+            return L10n.t("common.play", "播放")
         }
     }
 
@@ -425,7 +425,7 @@ extension DetailView {
     private var specsSummaryLine: String {
         var parts: [String] = []
         if let runtime = item.runtimeMinutesString { parts.append(runtime) }
-        if let date = item.premiereDateString ?? (item.productionYear.map { "\($0)年" }) { parts.append(date) }
+        if let date = item.premiereDateString ?? (item.productionYear.map { L10n.f("detail.hero.text.024", "%@年", "\($0)") }) { parts.append(date) }
         if let res = item.resolutionBadge { parts.append(res) }
         if let dyn = item.dynamicRangeTag { parts.append(dyn) }
         if let fps = selectedMediaSource?.mediaStreams?.first(where: { $0.type?.lowercased() == "video" })?.averageFrameRate {
@@ -463,20 +463,20 @@ extension DetailView {
     private var streamAndLineSelectorSection: some View {
         let sources = item.mediaSources ?? []
         let currentVersionText = selectedMediaSource?.displayVersionName
-            ?? (item.container.map { "\($0.uppercased()) · 原画直连" } ?? "自动选择版本")
+            ?? (item.container.map { L10n.f("detail.hero.text.026", "%@ · 原画直连", "\($0.uppercased())") } ?? L10n.t("detail.hero.text.025", "自动选择版本"))
         let currentAudioText = audioStreams.first(where: { $0.index == selectedAudioIndex })?.readableLabel
             ?? audioStreams.first?.readableLabel
-            ?? "默认主音轨"
+            ?? L10n.t("detail.hero.text.027", "默认主音轨")
         let currentSubText: String = {
-            if didUserDisableSubtitle { return "关闭字幕" }
-            guard let idx = selectedSubtitleIndex else { return "自动选择" }
-            return subtitleStreams.first(where: { $0.index == idx })?.readableLabel ?? "字幕轨道 #\(idx)"
+            if didUserDisableSubtitle { return L10n.t("detail.hero.label.009", "关闭字幕") }
+            guard let idx = selectedSubtitleIndex else { return L10n.t("detail.hero.text.028", "自动选择") }
+            return subtitleStreams.first(where: { $0.index == idx })?.readableLabel ?? L10n.f("detail.hero.text.029", "字幕轨道 #%@", "\(idx)")
         }()
 
         return DonbyGlassContainer(spacing: 14) {
         HStack(spacing: 14) {
             LiquidGlassSelectorCard(
-                title: "资源版本",
+                title: L10n.t("detail.hero.title.030", "资源版本"),
                 icon: "film.stack.fill",
                 valueText: currentVersionText,
                 badgeText: appState.preferredVersionPreset.shortTitle,
@@ -484,7 +484,7 @@ extension DetailView {
                 badgeForegroundColor: appState.accentTextColor
             ) {
                 if sources.isEmpty {
-                    Button("默认原画版本") {}
+                    Button(L10n.t("detail.hero.action.031", "默认原画版本")) {}
                 } else {
                     ForEach(sources) { src in
                         Button {
@@ -505,25 +505,25 @@ extension DetailView {
                         if let matched = sources.preferredSource(for: preset) {
                             selectedSourceId = matched.id
                         }
-                        appState.showToast("已切换默认预设：\(preset.title)", icon: "slider.horizontal.3")
+                        appState.showToast(L10n.f("detail.hero.toast.032", "已切换默认预设：%@", "\(preset.title)"), icon: "slider.horizontal.3")
                     } label: {
                         if appState.preferredVersionPreset == preset {
-                            Label("默认预设：\(preset.title)", systemImage: "checkmark")
+                            Label(L10n.f("detail.hero.label.033", "默认预设：%@", "\(preset.title)"), systemImage: "checkmark")
                         } else {
-                            Text("默认预设：\(preset.title)")
+                            Text(L10n.f("detail.hero.label.033", "默认预设：%@", "\(preset.title)"))
                         }
                     }
                 }
             }
 
             LiquidGlassSelectorCard(
-                title: "音轨选择",
+                title: L10n.t("detail.hero.title.034", "音轨选择"),
                 icon: "speaker.wave.2.fill",
                 valueText: currentAudioText,
                 accentColor: appState.accentColor
             ) {
                 if audioStreams.isEmpty {
-                    Button("自动默认音轨") {}
+                    Button(L10n.t("detail.hero.action.035", "自动默认音轨")) {}
                 } else {
                     ForEach(audioStreams) { stream in
                         Button {
@@ -540,7 +540,7 @@ extension DetailView {
             }
 
             LiquidGlassSelectorCard(
-                title: "主字幕",
+                title: L10n.t("detail.hero.title.036", "主字幕"),
                 icon: "captions.bubble.fill",
                 valueText: currentSubText,
                 accentColor: appState.accentColor
@@ -559,9 +559,9 @@ extension DetailView {
                     }
                 } label: {
                     if didUserDisableSubtitle {
-                        Label("关闭字幕", systemImage: "checkmark")
+                        Label(L10n.t("detail.hero.label.009", "关闭字幕"), systemImage: "checkmark")
                     } else {
-                        Text("关闭字幕")
+                        Text(L10n.t("detail.hero.label.009", "关闭字幕"))
                     }
                 }
                 if !subtitleStreams.isEmpty {
@@ -631,7 +631,7 @@ extension DetailView {
                     serverOverride: targetServer
                 )
                 if appState.activePlayback != nil {
-                    appState.showToast("正在播放最高画质：\(best.displayVersionName)", icon: "sparkles")
+                    appState.showToast(L10n.f("detail.hero.toast.037", "正在播放最高画质：%@", "\(best.displayVersionName)"), icon: "sparkles")
                 }
             }
         } else {
@@ -645,7 +645,7 @@ extension DetailView {
                     serverOverride: targetServer
                 )
                 if appState.activePlayback != nil {
-                    appState.showToast("正在播放最高画质版本", icon: "sparkles")
+                    appState.showToast(L10n.t("detail.hero.toast.038", "正在播放最高画质版本"), icon: "sparkles")
                 }
             }
         }

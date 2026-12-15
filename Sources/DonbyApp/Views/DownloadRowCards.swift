@@ -171,7 +171,7 @@ struct DownloadEntryRowCard: View, Equatable {
         if let sub = entry.subtitle?.trimmingCharacters(in: .whitespacesAndNewlines), !sub.isEmpty { parts.append(sub) }
         if let badge = entry.resolutionBadge, !badge.isEmpty { parts.append(badge) }
         if !entry.serverName.isEmpty { parts.append(entry.serverName) }
-        if entry.origin == .autoArchivedFromCache { parts.append("自动归档") }
+        if entry.origin == .autoArchivedFromCache { parts.append(L10n.t("downloads.row.text.001", "自动归档")) }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
@@ -190,7 +190,7 @@ struct DownloadEntryRowCard: View, Equatable {
                         .lineLimit(1)
 
                     if isMissingLocalFile {
-                        Text("文件已移除")
+                        Text(L10n.t("downloads.row.label.002", "文件已移除"))
                             .font(.system(size: 10.5, weight: .semibold))
                             .foregroundStyle(DownloadSemanticColor.errorRed)
                             .padding(.horizontal, 7)
@@ -244,30 +244,30 @@ struct DownloadEntryRowCard: View, Equatable {
         }
         .contextMenu {
             if entry.status == .completed && !isMissingLocalFile {
-                Button("离线播放") { onPlayOffline() }
-                Button("从头播放") { onPlayFromBeginning() }
+                Button(L10n.t("downloads.row.action.003", "离线播放")) { onPlayOffline() }
+                Button(L10n.t("downloads.row.action.004", "从头播放")) { onPlayFromBeginning() }
             }
             if isMissingLocalFile {
-                Button("重新下载") { onRedownload() }
+                Button(L10n.t("downloads.row.action.005", "重新下载")) { onRedownload() }
             } else if entry.status == .downloading || entry.status == .queued {
-                Button("暂停下载") { onPause() }
+                Button(L10n.t("downloads.row.action.006", "暂停下载")) { onPause() }
             } else if entry.status == .paused {
-                Button("继续下载") { onResume() }
+                Button(L10n.t("downloads.row.action.007", "继续下载")) { onResume() }
             } else if entry.status == .failed {
-                Button("重试下载") { onResume() }
+                Button(L10n.t("downloads.row.action.008", "重试下载")) { onResume() }
             }
             if entry.origin == .autoArchivedFromCache && !isMissingLocalFile {
-                Button("转为手动保留") { onPromoteToManual() }
+                Button(L10n.t("downloads.row.action.009", "转为手动保留")) { onPromoteToManual() }
             }
-            Button("查看在线详情") { onOpenDetail() }
+            Button(L10n.t("downloads.row.action.010", "查看在线详情")) { onOpenDetail() }
             if !isMissingLocalFile && entry.status == .completed {
-                Button("在访达中显示") { onRevealInFinder() }
+                Button(L10n.t("downloads.row.action.011", "在访达中显示")) { onRevealInFinder() }
             }
             Divider()
             if isMissingLocalFile {
-                Button("移除记录", role: .destructive) { onRemoveRecordOnly() }
+                Button(L10n.t("downloads.row.action.012", "移除记录"), role: .destructive) { onRemoveRecordOnly() }
             } else {
-                Button(entry.status == .completed ? "删除离线文件" : "取消并删除", role: .destructive) { onRequestDelete() }
+                Button(entry.status == .completed ? L10n.t("downloads.row.text.014", "删除离线文件") : L10n.t("downloads.row.text.013", "取消并删除"), role: .destructive) { onRequestDelete() }
             }
         }
     }
@@ -276,38 +276,38 @@ struct DownloadEntryRowCard: View, Equatable {
     private var trailingActions: some View {
         HStack(spacing: 8) {
             if isMissingLocalFile {
-                actionPill(primary: true, action: onRedownload) { Text("重新下载") }
-                trashButton(tooltip: "移除记录", action: onRemoveRecordOnly)
+                actionPill(primary: true, action: onRedownload) { Text(L10n.t("downloads.row.action.005", "重新下载")) }
+                trashButton(tooltip: L10n.t("downloads.row.action.012", "移除记录"), action: onRemoveRecordOnly)
             } else {
                 if entry.origin == .autoArchivedFromCache {
-                    ToolbarVectorButton(tooltip: "转为手动保留", action: onPromoteToManual) { _ in
+                    ToolbarVectorButton(tooltip: L10n.t("downloads.row.action.009", "转为手动保留"), action: onPromoteToManual) { _ in
                         BookmarkVectorIcon(size: 13.5, color: DownloadSemanticColor.cautionAmber)
                     }
                 }
                 if entry.status == .completed {
-                    ToolbarVectorButton(tooltip: "在访达中显示", action: onRevealInFinder) { hovered in
+                    ToolbarVectorButton(tooltip: L10n.t("downloads.row.action.011", "在访达中显示"), action: onRevealInFinder) { hovered in
                         let col = isLightMode ? (hovered ? Color.black : Color(white: 0.34)) : (hovered ? .white : Color(white: 0.85))
                         FinderRevealVectorIcon(size: 13.5, color: col)
                     }
                     actionPill(primary: true, action: onPlayOffline) {
-                        HStack(spacing: 5) { PlayVectorIcon(size: 11, color: accentTextColor); Text("播放") }
+                        HStack(spacing: 5) { PlayVectorIcon(size: 11, color: accentTextColor); Text(L10n.t("common.play", "播放")) }
                     }
                 } else if entry.status == .downloading || entry.status == .queued {
                     actionPill(primary: false, action: onPause) {
                         HStack(spacing: 5) {
                             PauseVectorIcon(size: 10.5, color: DonbyGlassPalette.primaryText(isLight: isLightMode))
-                            Text("暂停")
+                            Text(L10n.t("common.pause", "暂停"))
                         }
                     }
                 } else {
                     actionPill(primary: true, action: onResume) {
                         HStack(spacing: 5) {
                             DownloadVectorIcon(state: .idle, size: 12, color: accentTextColor)
-                            Text(entry.status == .failed ? "重试" : "继续")
+                            Text(entry.status == .failed ? L10n.t("common.retry", "重试") : L10n.t("downloads.row.text.015", "继续"))
                         }
                     }
                 }
-                trashButton(tooltip: entry.status == .completed ? "删除离线文件" : "取消并移除任务", action: onRequestDelete)
+                trashButton(tooltip: entry.status == .completed ? L10n.t("downloads.row.text.014", "删除离线文件") : L10n.t("downloads.row.text.016", "取消并移除任务"), action: onRequestDelete)
             }
         }
     }
@@ -410,7 +410,7 @@ private struct DownloadEntryMetricsContent: View {
             }
 
             HStack(spacing: 10) {
-                Text(isMissingLocalFile ? "需要重新下载" : (isYieldingActive ? "已为播放让路" : status.displayTitle))
+                Text(isMissingLocalFile ? L10n.t("downloads.row.text.018", "需要重新下载") : (isYieldingActive ? L10n.t("downloads.row.text.017", "已为播放让路") : status.displayTitle))
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(statusColor)
 
@@ -421,7 +421,7 @@ private struct DownloadEntryMetricsContent: View {
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: isLightMode))
                     }
                 } else {
-                    let totalStr = totalBytes > 0 ? DownloadRowByteFormatter.string(from: totalBytes) : "计算中"
+                    let totalStr = totalBytes > 0 ? DownloadRowByteFormatter.string(from: totalBytes) : L10n.t("downloads.row.text.019", "计算中")
                     Text("\(DownloadRowByteFormatter.string(from: downloadedBytes)) / \(totalStr)")
                         .font(.system(size: 11.5)).monospacedDigit()
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: isLightMode))
@@ -439,7 +439,7 @@ private struct DownloadEntryMetricsContent: View {
                 }
 
                 if offlineSubtitlesCount > 0 {
-                    Text("\(offlineSubtitlesCount) 份字幕")
+                    Text(L10n.f("downloads.row.label.020", "%@ 份字幕", "\(offlineSubtitlesCount)"))
                         .font(.system(size: 11.5)).monospacedDigit()
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: isLightMode))
                 }
@@ -487,7 +487,7 @@ struct CachedAssetRowCard: View, Equatable {
         let infoParts: [String] = [
             summary.subtitle?.trimmingCharacters(in: .whitespacesAndNewlines),
             server?.name,
-            summary.isFullyCached ? "已完整缓存" : "部分缓存"
+            summary.isFullyCached ? L10n.t("downloads.row.text.022", "已完整缓存") : L10n.t("downloads.row.text.021", "部分缓存")
         ].compactMap { ($0?.isEmpty == false) ? $0 : nil }
 
         HStack(spacing: 14) {
@@ -518,7 +518,7 @@ struct CachedAssetRowCard: View, Equatable {
                     Text("\(Int((summary.progressFraction * 100).rounded()))%")
                         .font(.system(size: 11.5, weight: .semibold)).monospacedDigit()
                         .foregroundStyle(accentColor)
-                    let totalStr = summary.totalBytes > 0 ? DownloadRowByteFormatter.string(from: summary.totalBytes) : "未知大小"
+                    let totalStr = summary.totalBytes > 0 ? DownloadRowByteFormatter.string(from: summary.totalBytes) : L10n.t("downloads.row.text.023", "未知大小")
                     Text("\(DownloadRowByteFormatter.string(from: summary.cachedBytes)) / \(totalStr)")
                         .font(.system(size: 11.5)).monospacedDigit()
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: isLightMode))
@@ -531,7 +531,7 @@ struct CachedAssetRowCard: View, Equatable {
                 Button(action: onPlay) {
                     HStack(spacing: 5) {
                         PlayVectorIcon(size: 10.5, color: DonbyGlassPalette.primaryText(isLight: isLightMode))
-                        Text("播放")
+                        Text(L10n.t("common.play", "播放"))
                     }
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: isLightMode))
@@ -544,7 +544,7 @@ struct CachedAssetRowCard: View, Equatable {
                 Button(action: onPromoteToOffline) {
                     HStack(spacing: 5) {
                         DownloadVectorIcon(state: summary.isFullyCached ? .completed : .idle, size: 12, color: accentTextColor)
-                        Text(summary.isFullyCached ? "保存至离线库" : "断点续传下载")
+                        Text(summary.isFullyCached ? L10n.t("downloads.row.text.025", "保存至离线库") : L10n.t("downloads.row.text.024", "断点续传下载"))
                     }
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(accentTextColor)
@@ -553,7 +553,7 @@ struct CachedAssetRowCard: View, Equatable {
                 }
                 .buttonStyle(.plain)
 
-                ToolbarVectorButton(tooltip: "清理此项缓存", action: onRemoveCache) { hovered in
+                ToolbarVectorButton(tooltip: L10n.t("downloads.row.text.026", "清理此项缓存"), action: onRemoveCache) { hovered in
                     TrashVectorIcon(size: 13.5, color: hovered ? DownloadSemanticColor.errorRed : DownloadSemanticColor.errorRed.opacity(0.82))
                 }
             }
@@ -569,10 +569,10 @@ struct CachedAssetRowCard: View, Equatable {
         .onHover { isHovered = $0 }
         .onTapGesture { onPlay() }
         .contextMenu {
-            Button("播放") { onPlay() }
-            Button(summary.isFullyCached ? "保存至离线库" : "断点续传下载") { onPromoteToOffline() }
+            Button(L10n.t("common.play", "播放")) { onPlay() }
+            Button(summary.isFullyCached ? L10n.t("downloads.row.text.025", "保存至离线库") : L10n.t("downloads.row.text.024", "断点续传下载")) { onPromoteToOffline() }
             Divider()
-            Button("清理此项缓存", role: .destructive) { onRemoveCache() }
+            Button(L10n.t("downloads.row.text.026", "清理此项缓存"), role: .destructive) { onRemoveCache() }
         }
     }
 }
@@ -627,7 +627,7 @@ struct CompactActiveTransferStripView: View {
 
                         Group {
                             if isYielding {
-                                Text("已为播放让路").foregroundStyle(DownloadSemanticColor.cautionAmber)
+                                Text(L10n.t("downloads.row.text.017", "已为播放让路")).foregroundStyle(DownloadSemanticColor.cautionAmber)
                             } else if entry.status == .downloading && entry.speedMBs > 0.01 {
                                 Text(String(format: "%.1f MB/s", entry.speedMBs)).foregroundStyle(accentColor)
                             } else {
@@ -640,7 +640,7 @@ struct CompactActiveTransferStripView: View {
 
                         if entry.status == .downloading || entry.status == .queued {
                             Button { onPause(entry.assetKey) } label: {
-                                Text("暂停")
+                                Text(L10n.t("common.pause", "暂停"))
                                     .font(.system(size: 11, weight: .semibold))
                                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: isLightMode))
                                     .padding(.horizontal, 10).padding(.vertical, 4).frame(minHeight: 24)
@@ -649,7 +649,7 @@ struct CompactActiveTransferStripView: View {
                             .buttonStyle(.plain)
                         } else {
                             Button { onResume(entry) } label: {
-                                Text(entry.status == .failed ? "重试" : "继续")
+                                Text(entry.status == .failed ? L10n.t("common.retry", "重试") : L10n.t("downloads.row.text.015", "继续"))
                                     .font(.system(size: 11, weight: .semibold))
                                     .foregroundStyle(accentTextColor)
                                     .padding(.horizontal, 10).padding(.vertical, 4).frame(minHeight: 24)
@@ -669,7 +669,7 @@ struct CompactActiveTransferStripView: View {
                         Spacer()
                         Button(action: onOpenQueue) {
                             HStack(spacing: 4) {
-                                Text("查看全部 \(allItems.count) 项").font(.system(size: 11.5, weight: .medium)).monospacedDigit()
+                                Text(L10n.f("downloads.row.label.027", "查看全部 %@ 项", "\(allItems.count)")).font(.system(size: 11.5, weight: .medium)).monospacedDigit()
                                 Image(systemName: "chevron.right").font(.system(size: 9.5, weight: .semibold))
                             }
                             .foregroundStyle(accentColor).padding(.horizontal, 6).padding(.vertical, 2).contentShape(Rectangle())

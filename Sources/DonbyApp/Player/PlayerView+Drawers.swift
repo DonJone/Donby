@@ -63,7 +63,7 @@ extension PlayerView {
             // Top Inspector Header: Full Active Title + Close Button + Primary Icon-Label Tab Strip
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
-                    Text(tab.rawValue)
+                    Text(tab.displayTitle)
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.95))
                         .lineLimit(1)
@@ -139,7 +139,7 @@ extension PlayerView {
                         drawerSegmentedPill(
                             options: TracksDrawerSection.allCases,
                             selection: tracksDrawerSection,
-                            title: { $0.rawValue },
+                            title: { $0.displayTitle },
                             onSelect: { tracksDrawerSection = $0 }
                         )
 
@@ -153,7 +153,7 @@ extension PlayerView {
 
                             drawerGlassCard {
                                 HStack {
-                                    Label("音频轨道", systemImage: "waveform")
+                                    Label(L10n.t("player.tracks.audio", "音频轨道"), systemImage: "waveform")
                                         .font(.system(size: 11.5, weight: .semibold))
                                         .foregroundStyle(.white.opacity(0.68))
                                     Spacer()
@@ -165,7 +165,7 @@ extension PlayerView {
                                 }
 
                                 if audioOptions.isEmpty {
-                                    Text("未检测到可用音轨")
+                                    Text(L10n.t("player.tracks.no_audio", "未检测到可用音轨"))
                                         .font(.system(size: 12))
                                         .foregroundStyle(.white.opacity(0.48))
                                         .padding(.vertical, 2)
@@ -199,14 +199,14 @@ extension PlayerView {
 
                             drawerGlassCard {
                                 HStack {
-                                    Label("主字幕", systemImage: "captions.bubble.fill")
+                                    Label(L10n.t("subtitle.primary.title", "主字幕"), systemImage: "captions.bubble.fill")
                                         .font(.system(size: 11.5, weight: .semibold))
                                         .foregroundStyle(.white.opacity(0.68))
                                     Spacer()
                                     Button {
                                         promptLocalExternalSubtitleFile(asSecondary: false)
                                     } label: {
-                                        Text("加载本地...")
+                                        Text(L10n.t("subtitle.primary.load_local", "加载本地..."))
                                             .font(.system(size: 11, weight: .semibold))
                                             .foregroundStyle(drawerSelectedAccentTint())
                                             .padding(.horizontal, 8)
@@ -226,7 +226,7 @@ extension PlayerView {
                                             Image(systemName: isOff ? "checkmark.circle.fill" : "circle")
                                                 .font(.system(size: 12.5, weight: .semibold))
                                                 .foregroundStyle(isOff ? drawerSelectedAccentTint() : .white.opacity(0.40))
-                                            Text("关闭字幕")
+                                            Text(L10n.t("subtitle.off", "关闭字幕"))
                                                 .font(.system(size: 12, weight: isOff ? .semibold : .regular))
                                                 .foregroundStyle(.white)
                                             Spacer()
@@ -272,7 +272,7 @@ extension PlayerView {
                             }
 
                             drawerGlassCard {
-                                Label("双语副字幕", systemImage: "text.bubble")
+                                Label(L10n.t("subtitle.secondary.title", "双语副字幕"), systemImage: "text.bubble")
                                     .font(.system(size: 11.5, weight: .semibold))
                                     .foregroundStyle(.white.opacity(0.68))
 
@@ -297,13 +297,13 @@ extension PlayerView {
                                 }
                                 .overlay {
                                     Menu {
-                                        Button("关闭副字幕") { disableSecondarySubtitle() }
+                                        Button(L10n.t("subtitle.secondary.off", "关闭副字幕")) { disableSecondarySubtitle() }
                                         Divider()
                                         ForEach(subOptions) { opt in
                                             Button(opt.label) { selectSecondarySubtitleOption(opt) }
                                         }
                                         Divider()
-                                        Button("加载本地副字幕文件...") { promptLocalExternalSubtitleFile(asSecondary: true) }
+                                        Button(L10n.t("subtitle.secondary.load_local_file", "加载本地副字幕文件...")) { promptLocalExternalSubtitleFile(asSecondary: true) }
                                     } label: {
                                         Color.clear
                                             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -413,25 +413,25 @@ private struct PlayerMediaInfoDrawerContentView: View {
         let stats = telemetry.kernelStats
         VStack(alignment: .leading, spacing: 10) {
             PlayerDrawerGlassCard {
-                mediaInfoRow("解码方式", stats.is_hw_accelerated ? "硬件解码" : "软件解码")
-                mediaInfoRow("动态范围", stats.is_dolby_vision ? "Dolby Vision" : (stats.is_hdr ? "HDR10" : "SDR"))
-                mediaInfoRow("色彩管理", colorPipelineState.drawerSummary, allowWrap: true)
+                mediaInfoRow(L10n.t("player.media_info.decode_mode", "解码方式"), stats.is_hw_accelerated ? L10n.t("player.decoder.hardware", "硬件解码") : L10n.t("player.decoder.software", "软件解码"))
+                mediaInfoRow(L10n.t("player.media_info.dynamic_range", "动态范围"), stats.is_dolby_vision ? "Dolby Vision" : (stats.is_hdr ? "HDR10" : "SDR"))
+                mediaInfoRow(L10n.t("player.media_info.color_management", "色彩管理"), colorPipelineState.drawerSummary, allowWrap: true)
                 if !isLocalOrOfflineMedia {
-                    mediaInfoRow("当前速率", String(format: "%.1f MB/s", max(0.0, telemetry.displayDownloadSpeedMBs)))
+                    mediaInfoRow(L10n.t("player.media_info.current_rate", "当前速率"), String(format: "%.1f MB/s", max(0.0, telemetry.displayDownloadSpeedMBs)))
                 }
-                mediaInfoRow("缓冲时长", String(format: "+%.1f 秒", telemetry.bufferedAheadSeconds))
-                mediaInfoRow("预读缓存", "\(stats.cached_bytes / 1024 / 1024) MB")
+                mediaInfoRow(L10n.t("player.media_info.buffered_ahead", "缓冲时长"), L10n.f("player.media_info.buffered_ahead_value", "+%.1f 秒", telemetry.bufferedAheadSeconds))
+                mediaInfoRow(L10n.t("player.media_info.read_ahead_cache", "预读缓存"), "\(stats.cached_bytes / 1024 / 1024) MB")
                 mediaInfoRow(
-                    "加载方式",
+                    L10n.t("player.media_info.load_mode", "加载方式"),
                     isLocalOrOfflineMedia
-                        ? "本地离线文件"
-                        : (isTurboActive ? "多线程并发 (\(connectionBudget) 线程)" : "顺序读取")
+                        ? L10n.t("player.media_info.load_mode.local_offline", "本地离线文件")
+                        : (isTurboActive ? L10n.f("player.media_info.load_mode.multithread", "多线程并发 (%lld 线程)", Int(connectionBudget)) : L10n.t("player.media_info.load_mode.sequential", "顺序读取"))
                 )
-                mediaInfoRow("分辨率", "\(stats.width) × \(stats.height)")
-                mediaInfoRow("帧率", String(format: "%.3f fps", stats.fps))
-                mediaInfoRow("视频编码", PlayerView.cString(from: stats.video_codec))
-                mediaInfoRow("音频编码", PlayerView.cString(from: stats.audio_codec))
-                mediaInfoRow("播放线路", activeLineName)
+                mediaInfoRow(L10n.t("player.media_info.resolution", "分辨率"), "\(stats.width) × \(stats.height)")
+                mediaInfoRow(L10n.t("player.media_info.frame_rate", "帧率"), String(format: "%.3f fps", stats.fps))
+                mediaInfoRow(L10n.t("player.media_info.video_codec", "视频编码"), PlayerView.cString(from: stats.video_codec))
+                mediaInfoRow(L10n.t("player.media_info.audio_codec", "音频编码"), PlayerView.cString(from: stats.audio_codec))
+                mediaInfoRow(L10n.t("player.media_info.playback_line", "播放线路"), activeLineName)
             }
 
             Button {
@@ -439,7 +439,7 @@ private struct PlayerMediaInfoDrawerContentView: View {
             } label: {
                 HStack {
                     Image(systemName: "doc.on.clipboard")
-                    Text("复制脱敏诊断报告")
+                    Text(L10n.t("player.media_info.copy_diagnostics", "复制脱敏诊断报告"))
                     Spacer()
                     Image(systemName: "checkmark.shield").font(.system(size: 11)).foregroundStyle(.green)
                 }
@@ -464,7 +464,7 @@ private struct PlayerMediaInfoDrawerContentView: View {
             } label: {
                 HStack {
                     Image(systemName: "terminal")
-                    Text("查看运行日志 (快捷键 L)")
+                    Text(L10n.t("player.media_info.view_logs", "查看运行日志 (快捷键 L)"))
                     Spacer()
                     Image(systemName: "chevron.right").font(.system(size: 11)).foregroundStyle(.white.opacity(0.55))
                 }
@@ -516,7 +516,7 @@ struct PlayerDrawerCloseButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .help("关闭面板")
+        .help(L10n.t("player.drawer.close_panel", "关闭面板"))
         .onHover { isHovered = $0 }
     }
 }
@@ -602,7 +602,7 @@ private struct PlayerDrawerPrimaryTabItem: View {
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
-        .help(tab.rawValue)
+        .help(tab.displayTitle)
         .onHover { isHovered = $0 }
     }
 }
@@ -658,7 +658,7 @@ struct PlayerSubtitleStatusCard: View {
     var body: some View {
         PlayerDrawerGlassCard {
             HStack(spacing: 8) {
-                Label("当前字幕状态", systemImage: status.isActive ? "captions.bubble.fill" : "captions.bubble")
+                Label(L10n.t("subtitle.status.title", "当前字幕状态"), systemImage: status.isActive ? "captions.bubble.fill" : "captions.bubble")
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.68))
                 Spacer()
@@ -679,21 +679,21 @@ struct PlayerSubtitleStatusCard: View {
 
             switch status {
             case .off:
-                Text("当前未开启字幕")
+                Text(L10n.t("subtitle.status.none", "当前未开启字幕"))
                     .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.50))
                     .padding(.vertical, 1)
 
             case .single(let track), .singleBilingual(let track):
-                trackSummaryRow(role: "主", track: track, isPrimary: true)
+                trackSummaryRow(role: L10n.t("subtitle.role.primary", "主"), track: track, isPrimary: true)
 
             case .secondaryOnly(let track):
-                trackSummaryRow(role: "副", track: track, isPrimary: false)
+                trackSummaryRow(role: L10n.t("subtitle.role.secondary", "副"), track: track, isPrimary: false)
 
             case .dualSynthesized(let primary, let secondary, _, _):
                 VStack(alignment: .leading, spacing: 6) {
-                    trackSummaryRow(role: "主", track: primary, isPrimary: true)
-                    trackSummaryRow(role: "副", track: secondary, isPrimary: false)
+                    trackSummaryRow(role: L10n.t("subtitle.role.primary", "主"), track: primary, isPrimary: true)
+                    trackSummaryRow(role: L10n.t("subtitle.role.secondary", "副"), track: secondary, isPrimary: false)
                     if let caption = status.synthesisCaption {
                         Text(caption)
                             .font(.system(size: 10.5))

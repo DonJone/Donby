@@ -324,7 +324,7 @@ public struct MainCarouselView: View {
                         DonbyGlassContainer(spacing: 12) {
                             HStack(spacing: 12) {
                                 LiquidGlassCapsuleButton(
-                                    title: item.resumePositionSeconds > 0 ? "继续播放" : "立即播放",
+                                    title: item.resumePositionSeconds > 0 ? L10n.t("home.carousel.text.002", "继续播放") : L10n.t("home.carousel.text.001", "立即播放"),
                                     systemImage: "play.fill",
                                     tint: appState.isMonochromeTheme ? Color.white : appState.accentColor,
                                     textColorOverride: appState.isMonochromeTheme ? Color(red: 0.10, green: 0.10, blue: 0.12) : appState.accentTextColor,
@@ -336,7 +336,7 @@ public struct MainCarouselView: View {
                                 }
 
                                 LiquidGlassCapsuleButton(
-                                    title: "详情",
+                                    title: L10n.t("home.carousel.title.003", "详情"),
                                     systemImage: "info.circle.fill",
                                     tint: nil,
                                     horizontalPadding: 20,

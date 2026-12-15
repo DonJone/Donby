@@ -8,9 +8,9 @@ public enum SileroVADError: LocalizedError, Sendable {
     public var errorDescription: String? {
         switch self {
         case .modelNotFound:
-            return "未找到内置 Silero VAD 语音模型文件 (silero_vad_16k.safetensors)"
+            return L10n.t("vad.error.modelMissing", "未找到内置 Silero VAD 语音模型文件 (silero_vad_16k.safetensors)")
         case .invalidSafetensors(let detail):
-            return "Silero VAD 模型加载失败: \(detail)"
+            return L10n.f("vad.error.loadFailed", "Silero VAD 模型加载失败: %@", String(describing: detail))
         }
     }
 }

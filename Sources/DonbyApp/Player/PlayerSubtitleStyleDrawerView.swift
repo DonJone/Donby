@@ -209,7 +209,7 @@ struct PlayerSubtitleStyleDrawerView: View {
         VStack(alignment: .leading, spacing: 12) {
         // 样式与对齐 — Liquid Glass card stack
         PlayerDrawerGlassCard {
-            Label("智能对齐与延迟", systemImage: "waveform.badge.magnifyingglass")
+            Label(L10n.t("subtitle.style.align_section", "智能对齐与延迟"), systemImage: "waveform.badge.magnifyingglass")
                 .font(.system(size: 11.5, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.68))
 
@@ -225,7 +225,7 @@ struct PlayerSubtitleStyleDrawerView: View {
                             Image(systemName: "waveform")
                                 .font(.system(size: 11, weight: .semibold))
                         }
-                        Text("字音对齐")
+                        Text(L10n.t("subtitle.align.audio", "字音对齐"))
                     }
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.white.opacity(audioAlignDisabled ? 0.48 : 0.96))
@@ -243,7 +243,7 @@ struct PlayerSubtitleStyleDrawerView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(audioAlignDisabled)
-                .help("以音轨为基准，通过 Silero VAD 自动校准字幕时间轴")
+                .help(L10n.t("subtitle.align.audio_help", "以音轨为基准，通过 Silero VAD 自动校准字幕时间轴"))
 
                 let dualAlignDisabled = (!hasActivePrimary || !hasActiveSecondary || isAutoAligningSubtitle || !hasPlayerHandle)
                 Button {
@@ -256,7 +256,7 @@ struct PlayerSubtitleStyleDrawerView: View {
                             Image(systemName: "arrow.left.arrow.right")
                                 .font(.system(size: 10.5, weight: .semibold))
                         }
-                        Text("双字对齐")
+                        Text(L10n.t("subtitle.align.dual", "双字对齐"))
                     }
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.white.opacity(dualAlignDisabled ? 0.48 : 0.96))
@@ -274,14 +274,14 @@ struct PlayerSubtitleStyleDrawerView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(dualAlignDisabled)
-                .help("对齐主/副字幕偏移及 23.976/25fps 帧率漂移（自动校验音轨基准）")
+                .help(L10n.t("subtitle.align.dual_help", "对齐主/副字幕偏移及 23.976/25fps 帧率漂移（自动校验音轨基准）"))
 
                 if isAutoAligningSubtitle {
                     Button {
                         alignmentCoordinator.cancel()
-                        appState.showToast("已取消字幕对齐", icon: "xmark.circle")
+                        appState.showToast(L10n.t("subtitle.align.toast.cancelled", "已取消字幕对齐"), icon: "xmark.circle")
                     } label: {
-                        Text("取消")
+                        Text(L10n.t("player.common.cancel", "取消"))
                             .font(.system(size: 11.5, weight: .semibold))
                             .foregroundStyle(accentTint)
                             .padding(.horizontal, 10)
@@ -301,7 +301,7 @@ struct PlayerSubtitleStyleDrawerView: View {
                     Button {
                         onUndoAlign()
                     } label: {
-                        Text("撤销")
+                        Text(L10n.t("subtitle.style.undo", "撤销"))
                             .font(.system(size: 11.5, weight: .semibold))
                             .foregroundStyle(accentTint)
                             .padding(.horizontal, 10)
@@ -331,7 +331,7 @@ struct PlayerSubtitleStyleDrawerView: View {
                         Button {
                             onResetScale()
                         } label: {
-                            Text("重置速率")
+                            Text(L10n.t("subtitle.style.reset_rate", "重置速率"))
                                 .font(.system(size: 10.5, weight: .semibold))
                                 .foregroundStyle(accentTint)
                                 .padding(.horizontal, 6)
@@ -344,7 +344,7 @@ struct PlayerSubtitleStyleDrawerView: View {
             }
 
             HStack(spacing: 5) {
-                Text("主延迟")
+                Text(L10n.t("subtitle.style.primary_delay", "主延迟"))
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(.white.opacity(0.86))
                 Text(PlayerView.formatSubtitleDelay(appState.subtitleStyle.primaryDelaySeconds))
@@ -358,7 +358,7 @@ struct PlayerSubtitleStyleDrawerView: View {
 
             if hasActiveSecondary {
                 HStack(spacing: 5) {
-                    Text("副延迟")
+                    Text(L10n.t("subtitle.style.secondary_delay", "副延迟"))
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(.white.opacity(0.80))
                     Text(PlayerView.formatSubtitleDelay(appState.subtitleStyle.secondaryDelaySeconds))
@@ -374,7 +374,7 @@ struct PlayerSubtitleStyleDrawerView: View {
 
         PlayerDrawerGlassCard {
             HStack {
-                Label("基础样式", systemImage: "textformat.size")
+                Label(L10n.t("subtitle.style.basic_section", "基础样式"), systemImage: "textformat.size")
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.68))
                 Spacer()
@@ -387,7 +387,7 @@ struct PlayerSubtitleStyleDrawerView: View {
                     fresh.secondaryDelaySeconds = prevDelay2
                     appState.subtitleStyle = fresh
                 } label: {
-                    Text("恢复默认")
+                    Text(L10n.t("player.common.restore_defaults", "恢复默认"))
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(accentTint)
                         .padding(.horizontal, 8)
@@ -400,7 +400,7 @@ struct PlayerSubtitleStyleDrawerView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text("大小").font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white.opacity(0.9))
+                    Text(L10n.t("subtitle.style.size", "大小")).font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white.opacity(0.9))
                     Spacer()
                     Text(String(format: "%.2fx", activeScale))
                         .font(.system(size: 11, design: .monospaced))
@@ -410,7 +410,7 @@ struct PlayerSubtitleStyleDrawerView: View {
                             draftScale = nil
                             appState.subtitleStyle.scale = 1.0
                         } label: {
-                            Text("重置")
+                            Text(L10n.t("player.common.reset", "重置"))
                                 .font(.system(size: 10.5, weight: .semibold))
                                 .foregroundStyle(accentTint)
                                 .padding(.horizontal, 4)
@@ -434,7 +434,7 @@ struct PlayerSubtitleStyleDrawerView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text("位置").font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white.opacity(0.9))
+                    Text(L10n.t("subtitle.style.position", "位置")).font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white.opacity(0.9))
                     Spacer()
                     Text("\(Int(activeVerticalPos))%")
                         .font(.system(size: 11, design: .monospaced))
@@ -444,7 +444,7 @@ struct PlayerSubtitleStyleDrawerView: View {
                             draftVerticalPos = nil
                             appState.subtitleStyle.verticalPositionPercent = 92.0
                         } label: {
-                            Text("重置")
+                            Text(L10n.t("player.common.reset", "重置"))
                                 .font(.system(size: 10.5, weight: .semibold))
                                 .foregroundStyle(accentTint)
                                 .padding(.horizontal, 4)
@@ -467,7 +467,7 @@ struct PlayerSubtitleStyleDrawerView: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("简繁转换")
+                Text(L10n.t("subtitle.style.transform", "简繁转换"))
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(.white.opacity(0.86))
                 PlayerDrawerSegmentedPill(
@@ -486,7 +486,7 @@ struct PlayerSubtitleStyleDrawerView: View {
                 }
             } label: {
                 HStack {
-                    Label("高级外观", systemImage: "slider.horizontal.3")
+                    Label(L10n.t("subtitle.style.advanced_section", "高级外观"), systemImage: "slider.horizontal.3")
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.84))
                     Spacer()
@@ -502,12 +502,12 @@ struct PlayerSubtitleStyleDrawerView: View {
 
             if showMoreSubtitleOptions {
                 VStack(alignment: .leading, spacing: 10) {
-                    Toggle("统一苹方与影院双语配对", isOn: $appState.subtitleStyle.unifyPingFangFont)
-                    Toggle("外语经典橙金增强", isOn: $appState.subtitleStyle.enhanceSecondaryYellow)
+                    Toggle(L10n.t("subtitle.style.unify_pingfang", "统一苹方与影院双语配对"), isOn: $appState.subtitleStyle.unifyPingFangFont)
+                    Toggle(L10n.t("subtitle.style.enhance_secondary_gold", "外语经典橙金增强"), isOn: $appState.subtitleStyle.enhanceSecondaryYellow)
 
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text(String(format: "外语副行比例 %.2fx", activeSecondaryScale))
+                            Text(L10n.f("subtitle.style.secondary_scale", "外语副行比例 %.2fx", activeSecondaryScale))
                                 .font(.system(size: 11)).foregroundStyle(.white.opacity(0.82))
                             Spacer()
                             if abs(activeSecondaryScale - 0.60) > 0.01 {
@@ -515,7 +515,7 @@ struct PlayerSubtitleStyleDrawerView: View {
                                     draftSecondaryScale = nil
                                     appState.subtitleStyle.secondaryScale = 0.60
                                 } label: {
-                                    Text("重置")
+                                    Text(L10n.t("player.common.reset", "重置"))
                                         .font(.system(size: 10.5, weight: .semibold))
                                         .foregroundStyle(accentTint)
                                         .padding(.horizontal, 4)
@@ -538,7 +538,7 @@ struct PlayerSubtitleStyleDrawerView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(String(format: "双语行间距 %.0f px", activeDualGapPx))
+                        Text(L10n.f("subtitle.style.dual_gap", "双语行间距 %.0f px", activeDualGapPx))
                             .font(.system(size: 11)).foregroundStyle(.white.opacity(0.82))
                         DonbySlider(
                             value: dualGapPxBinding,
@@ -553,10 +553,10 @@ struct PlayerSubtitleStyleDrawerView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("双语排版")
+                        Text(L10n.t("subtitle.style.dual_layout", "双语排版"))
                             .font(.system(size: 11)).foregroundStyle(.white.opacity(0.82))
                         HStack(spacing: 3) {
-                            ForEach([(0, "底部语义配对"), (1, "主底副顶分离")], id: \.0) { mode, label in
+                            ForEach([(0, L10n.t("subtitle.style.dual_layout.bottom_paired", "底部语义配对")), (1, L10n.t("subtitle.style.dual_layout.split", "主底副顶分离"))], id: \.0) { mode, label in
                                 let isSel = (appState.subtitleStyle.dualLayoutMode == mode)
                                 Button {
                                     appState.subtitleStyle.dualLayoutMode = mode
@@ -577,11 +577,11 @@ struct PlayerSubtitleStyleDrawerView: View {
                     }
 
                     if appState.subtitleStyle.dualLayoutMode == 0 {
-                        Toggle("主字幕在上、副字幕在下", isOn: $appState.subtitleStyle.primaryOnTop)
+                        Toggle(L10n.t("subtitle.style.primary_on_top", "主字幕在上、副字幕在下"), isOn: $appState.subtitleStyle.primaryOnTop)
                     }
 
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(String(format: "描边宽度 %.1f", activeBorderWidth))
+                        Text(L10n.f("subtitle.style.border_width", "描边宽度 %.1f", activeBorderWidth))
                             .font(.system(size: 11)).foregroundStyle(.white.opacity(0.82))
                         DonbySlider(
                             value: borderWidthBinding,
@@ -596,7 +596,7 @@ struct PlayerSubtitleStyleDrawerView: View {
                     }
 
                     HStack {
-                        Text("HDR 亮度")
+                        Text(L10n.t("subtitle.style.hdr_brightness", "HDR 亮度"))
                             .font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.86))
                         Spacer()
                         ZStack {
@@ -640,9 +640,9 @@ struct PlayerSubtitleStyleDrawerView: View {
                         }
                     }
 
-                    Toggle("完全覆盖内封 ASS 样式", isOn: $appState.subtitleStyle.overrideASSStyle)
-                    Toggle("仅保留强制字幕 (Forced)", isOn: $appState.subtitleStyle.forcedOnly)
-                    Toggle("控制栏显示时上移字幕", isOn: $appState.subtitleStyle.antiOcclusionEnabled)
+                    Toggle(L10n.t("subtitle.style.override_ass", "完全覆盖内封 ASS 样式"), isOn: $appState.subtitleStyle.overrideASSStyle)
+                    Toggle(L10n.t("subtitle.style.forced_only", "仅保留强制字幕 (Forced)"), isOn: $appState.subtitleStyle.forcedOnly)
+                    Toggle(L10n.t("subtitle.style.anti_occlusion", "控制栏显示时上移字幕"), isOn: $appState.subtitleStyle.antiOcclusionEnabled)
                 }
                 .font(.system(size: 11.5))
                 .foregroundStyle(.white.opacity(0.88))
