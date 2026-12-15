@@ -23,11 +23,11 @@ extension DetailView {
                             }
                         }
                     } else {
-                        Button("第 1 季 (当前)") {}
+                        Button(L10n.t("detail.episodes.action.001", "第 1 季 (当前)")) {}
                     }
                 } label: {
                     HStack(spacing: 5) {
-                        Text(item.isSeries ? "第 \(selectedSeasonIndex) 季" : "选集列表")
+                        Text(item.isSeries ? L10n.f("detail.episodes.text.003", "第 %@ 季", "\(selectedSeasonIndex)") : L10n.t("detail.episodes.text.002", "选集列表"))
                             .font(.system(size: 17, weight: .bold))
                             .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                         Image(systemName: "chevron.down")
@@ -99,13 +99,13 @@ extension DetailView {
                         .frame(minHeight: 214, alignment: .center)
                 } else {
                     HStack(spacing: 12) {
-                        Text("暂无分季剧集")
+                        Text(L10n.t("detail.episodes.label.004", "暂无分季剧集"))
                             .font(.system(size: 13))
                             .foregroundStyle(.secondary)
                         Button {
                             detailRefreshToken &+= 1
                         } label: {
-                            Text("重试")
+                            Text(L10n.t("common.retry", "重试"))
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                                 .padding(.horizontal, 12)
@@ -328,7 +328,7 @@ extension DetailView {
                         }
                         if isEpDownloaded {
                             DonbyDownloadedBadgePill(
-                                text: "已下载",
+                                text: L10n.t("detail.episodes.text.005", "已下载"),
                                 isCompleted: true,
                                 accentColor: appState.overlayAccentColor,
                                 fontSize: 9.5
@@ -431,7 +431,7 @@ extension DetailView {
                         )
                     }
                 } label: {
-                    Label(isEpDownloaded ? "离线播放本集" : "立即播放", systemImage: "play.fill")
+                    Label(isEpDownloaded ? L10n.t("detail.episodes.text.007", "离线播放本集") : L10n.t("detail.episodes.text.006", "立即播放"), systemImage: "play.fill")
                 }
 
                 if isEpDownloaded, let doneEntry = epDownloadEntry {
@@ -440,16 +440,16 @@ extension DetailView {
                             if FileManager.default.fileExists(atPath: videoPath) {
                                 NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: videoPath)])
                             } else {
-                                appState.showToast("本地文件不存在或已被移动", icon: "exclamationmark.triangle.fill", isError: true)
+                                appState.showToast(L10n.t("detail.episodes.toast.008", "本地文件不存在或已被移动"), icon: "exclamationmark.triangle.fill", isError: true)
                             }
                         } label: {
-                            Label("在访达中显示视频文件", systemImage: "folder")
+                            Label(L10n.t("detail.episodes.label.009", "在访达中显示视频文件"), systemImage: "folder")
                         }
                     }
                     Button(role: .destructive) {
                         DonbyDownloadManager.shared.removeDownload(assetKey: doneEntry.assetKey)
                     } label: {
-                        Label("删除本地离线文件", systemImage: "trash")
+                        Label(L10n.t("detail.episodes.label.010", "删除本地离线文件"), systemImage: "trash")
                     }
                 } else if !isEpDownloading, let srv = effectiveDetailServer, !srv.host.isEmpty {
                     let targetEp = ((ep.seriesName == nil || ep.seriesName!.isEmpty) ? ep.withSeriesName(item.name) : ep).withOriginalTitleFallback(item.originalTitle)
@@ -463,9 +463,9 @@ extension DetailView {
                         }
                     } label: {
                         if let cached = epCachedSummary {
-                            Label(String(format: "下载此集 (已缓存 %.0f%%)", cached.progressFraction * 100), systemImage: "arrow.down.circle")
+                            Label(String(format: L10n.t("detail.episodes.text.011", "下载此集 (已缓存 %.0f%%)"), cached.progressFraction * 100), systemImage: "arrow.down.circle")
                         } else {
-                            Label("下载此集", systemImage: "arrow.down.circle")
+                            Label(L10n.t("detail.episodes.label.012", "下载此集"), systemImage: "arrow.down.circle")
                         }
                     }
                 }
@@ -508,11 +508,11 @@ extension DetailView {
             return role
         }
         switch person.type?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "director": return "导演"
-        case "writer", "screenplay": return "编剧"
-        case "producer", "executive producer": return "制片"
-        case "composer": return "配乐"
-        case "gueststar", "guest star": return "客串"
+        case "director": return L10n.t("detail.episodes.text.013", "导演")
+        case "writer", "screenplay": return L10n.t("detail.episodes.text.014", "编剧")
+        case "producer", "executive producer": return L10n.t("detail.episodes.text.015", "制片")
+        case "composer": return L10n.t("detail.episodes.text.016", "配乐")
+        case "gueststar", "guest star": return L10n.t("detail.episodes.text.017", "客串")
         default: return nil
         }
     }
@@ -521,7 +521,7 @@ extension DetailView {
         let fallbackServers = appState.loggedInServers
         let canOpenPerson = !fallbackServers.isEmpty || effectiveDetailServer != nil
         return VStack(alignment: .leading, spacing: 10) {
-            SectionHeaderView(title: "演职人员")
+            SectionHeaderView(title: L10n.t("detail.episodes.title.018", "演职人员"))
                 .padding(.horizontal, 28)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 18) {
@@ -534,7 +534,7 @@ extension DetailView {
                                 castPersonCard(person: person, subtitle: subtitle, fallbackServers: fallbackServers)
                             }
                             .buttonStyle(.plain)
-                            .help("查看 \(person.name) 在所有已登录服务器中的作品")
+                            .help(L10n.f("detail.episodes.help.019", "查看 %@ 在所有已登录服务器中的作品", "\(person.name)"))
                         } else {
                             castPersonCard(person: person, subtitle: subtitle, fallbackServers: fallbackServers)
                         }

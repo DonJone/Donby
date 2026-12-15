@@ -294,7 +294,7 @@ public struct GlobalSearchView: View {
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
 
-                        TextField("搜索电影、电视剧、演员、本地视频或 IPTV 频道...", text: $localQuery)
+                        TextField(L10n.t("search.placeholder.001", "搜索电影、电视剧、演员、本地视频或 IPTV 频道..."), text: $localQuery)
                             .textFieldStyle(.plain)
                             .donbyFocusEffectDisabled()
                             .font(.system(size: 15))
@@ -346,7 +346,7 @@ public struct GlobalSearchView: View {
                         Button {
                             localFilterChip = chip
                         } label: {
-                            Text(chip)
+                            Text(chip == "全部" ? L10n.t("common.all", "全部") : chip == "电影" ? L10n.t("search.chip.movies", "电影") : chip == "电视剧" ? L10n.t("search.chip.series", "电视剧") : L10n.t("search.chip.local_network", "本地/网络"))
                                 .font(.system(size: 12, weight: isSel ? .bold : .medium))
                                 .foregroundStyle(isSel ? appState.accentTextColor : DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                                 .padding(.horizontal, 14)
@@ -360,7 +360,7 @@ public struct GlobalSearchView: View {
                     Spacer()
 
                     if !trimmedLocalQuery.isEmpty && isSnapshotCurrent {
-                        Text("共找到 \(totalResultCount) 条结果")
+                        Text(L10n.f("search.label.002", "共找到 %@ 条结果", "\(totalResultCount)"))
                             .font(.system(size: 12))
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                     }
@@ -683,12 +683,12 @@ public struct GlobalSearchView: View {
                     Image(systemName: "clock.arrow.circlepath")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
-                    Text("搜索历史")
+                    Text(L10n.t("search.label.003", "搜索历史"))
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                 }
                 Spacer()
-                Button("清空") {
+                Button(L10n.t("search.action.004", "清空")) {
                     appState.clearSearchHistory()
                 }
                 .buttonStyle(.plain)
@@ -727,10 +727,10 @@ public struct GlobalSearchView: View {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 36))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode).opacity(0.6))
-                    Text("搜索 Emby / UHDNow 媒体库、本地视频或直播频道")
+                    Text(L10n.t("search.label.005", "搜索 Emby / UHDNow 媒体库、本地视频或直播频道"))
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                    Text("配置并连接服务器后，可在此实时检索影片")
+                    Text(L10n.t("search.label.006", "配置并连接服务器后，可在此实时检索影片"))
                         .font(.system(size: 12))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 }
@@ -739,7 +739,7 @@ public struct GlobalSearchView: View {
             } else {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(spacing: 8) {
-                        Text("近期更新与推荐")
+                        Text(L10n.t("search.label.007", "近期更新与推荐"))
                             .font(.system(size: 15, weight: .bold))
                             .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                         if let srv = displayServer {
@@ -781,10 +781,10 @@ public struct GlobalSearchView: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 40))
                 .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode).opacity(0.6))
-            Text("未找到与 “\(trimmedLocalQuery)” 相关的结果")
+            Text(L10n.f("search.label.008", "未找到与 “%@” 相关的结果", "\(trimmedLocalQuery)"))
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-            Text("请尝试更换搜索关键词，或检查名称拼写")
+            Text(L10n.t("search.label.009", "请尝试更换搜索关键词，或检查名称拼写"))
                 .font(.system(size: 12))
                 .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
         }

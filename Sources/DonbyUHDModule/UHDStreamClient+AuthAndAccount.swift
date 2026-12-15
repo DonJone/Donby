@@ -131,7 +131,7 @@ extension UHDStreamClient {
             UHDLoginDataDTO.self,
             request: req,
             priority: .playback,
-            errorContext: "登录失败，请核对用户名、媒体客户端密码或订阅状态"
+            errorContext: L10n.t("uhd.login.error.invalidCredentials", "登录失败，请核对用户名、媒体客户端密码或订阅状态")
         )
         guard !res.token.isEmpty else { throw EmbyClientError.emptyToken }
         return UHDLoginResult(token: res.token, expiresAt: res.expiresAt)
@@ -145,7 +145,7 @@ extension UHDStreamClient {
     ) async throws -> UHDResolvedLoginOutcome {
         let candidates = UHDModuleEndpoints.candidateBaseURLs(customBaseURL: customBaseURL)
         guard !candidates.isEmpty else {
-            throw EmbyClientError.httpStatus(400, "请先配置服务器地址")
+            throw EmbyClientError.httpStatus(400, L10n.t("uhd.error.serverNotConfigured", "请先配置服务器地址"))
         }
         var lastError: Error?
         for (idx, base) in candidates.enumerated() {
@@ -180,7 +180,7 @@ extension UHDStreamClient {
     /// Exchanges an 8-digit code generated in the UHD Web Portal (`概览 -> 设备 -> 登录码`) for a Stream session token.
     public func loginWithCode(baseURL: String, rawCode: String) async throws -> UHDLoginResult {
         guard let normalized = UHDLoginCodeNormalizer.normalize(rawCode) else {
-            throw EmbyClientError.httpStatus(400, "请输入完整的 8 位数字登录码（保留前导 0）")
+            throw EmbyClientError.httpStatus(400, L10n.t("uhd.login.error.invalidCodeFormat", "请输入完整的 8 位数字登录码（保留前导 0）"))
         }
         let body = try JSONEncoder().encode(["code": normalized])
         let req = try makeRequest(
@@ -194,7 +194,7 @@ extension UHDStreamClient {
             UHDLoginDataDTO.self,
             request: req,
             priority: .playback,
-            errorContext: "登录码无效、已过期（3 分钟有效）或已被使用，请重新生成"
+            errorContext: L10n.t("uhd.login.error.codeExpired", "登录码无效、已过期（3 分钟有效）或已被使用，请重新生成")
         )
         guard !res.token.isEmpty else { throw EmbyClientError.emptyToken }
         return UHDLoginResult(token: res.token, expiresAt: res.expiresAt)
@@ -207,7 +207,7 @@ extension UHDStreamClient {
     ) async throws -> UHDResolvedLoginOutcome {
         let candidates = UHDModuleEndpoints.candidateBaseURLs(customBaseURL: customBaseURL)
         guard !candidates.isEmpty else {
-            throw EmbyClientError.httpStatus(400, "请先配置服务器地址")
+            throw EmbyClientError.httpStatus(400, L10n.t("uhd.error.serverNotConfigured", "请先配置服务器地址"))
         }
         var lastError: Error?
         for (idx, base) in candidates.enumerated() {
@@ -248,7 +248,7 @@ extension UHDStreamClient {
         guard !trimmedToken.isEmpty else { throw EmbyClientError.emptyToken }
         let candidates = UHDModuleEndpoints.candidateBaseURLs(customBaseURL: customBaseURL)
         guard !candidates.isEmpty else {
-            throw EmbyClientError.httpStatus(400, "请先配置服务器地址")
+            throw EmbyClientError.httpStatus(400, L10n.t("uhd.error.serverNotConfigured", "请先配置服务器地址"))
         }
         var lastError: Error?
         for (idx, base) in candidates.enumerated() {
@@ -328,7 +328,7 @@ extension UHDStreamClient {
                 latencyMs: ms,
                 authenticated: true,
                 planName: plan,
-                message: plan != nil ? "连接成功 · \(plan!) (\(ms) ms)" : "凭证有效 (\(ms) ms)"
+                message: plan != nil ? L10n.f("uhd.test.connectedWithPlan", "连接成功 · %1$@ (%2$@ ms)", String(describing: plan!), String(describing: ms)) : L10n.f("uhd.test.credentialsValid", "凭证有效 (%@ ms)", String(describing: ms))
             )
         } else {
             let req = try makeRequest(
@@ -339,17 +339,17 @@ extension UHDStreamClient {
             let (_, response) = try await apiSession.data(for: req)
             let ms = max(1, Int((CFAbsoluteTimeGetCurrent() - start) * 1000))
             guard let http = response as? HTTPURLResponse else {
-                throw EmbyClientError.httpStatus(500, "未收到有效 HTTP 响应")
+                throw EmbyClientError.httpStatus(500, L10n.t("uhd.error.noHTTPResponse", "未收到有效 HTTP 响应"))
             }
             if http.statusCode == 401 || http.statusCode == 403 || (200...299).contains(http.statusCode) {
                 return UHDConnectionTestResult(
                     latencyMs: ms,
                     authenticated: (200...299).contains(http.statusCode),
                     planName: nil,
-                    message: "服务器可达 · UHD API 正常 (\(ms) ms)"
+                    message: L10n.f("uhd.test.serverReachable", "服务器可达 · UHD API 正常 (%@ ms)", String(describing: ms))
                 )
             }
-            throw EmbyClientError.httpStatus(http.statusCode, "服务器返回 HTTP \(http.statusCode)")
+            throw EmbyClientError.httpStatus(http.statusCode, L10n.f("uhd.error.serverHTTPStatus", "服务器返回 HTTP %@", String(describing: http.statusCode)))
         }
     }
 

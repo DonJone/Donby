@@ -14,6 +14,7 @@ public struct ServerConfigSheet: View {
         case browser = "浏览器授权"
         case password = "账号密码"
         var id: String { rawValue }
+        var localizedTitle: String { L10n.t("server.config.uhd_auth.\(self)", rawValue) }
     }
 
     @State private var draft: EmbyServerConfig
@@ -87,7 +88,7 @@ public struct ServerConfigSheet: View {
         case .uhdNative: "UHDNow"
         case .emby: "Emby"
         case .jellyfin: "Jellyfin"
-        case .feiniu: "飞牛"
+        case .feiniu: L10n.t("server.config.text.001", "飞牛")
         case .plex: "Plex"
         case .webdav: "WebDAV"
         case .smb: "SMB"
@@ -105,10 +106,10 @@ public struct ServerConfigSheet: View {
                 ServerIconView(server: draft, size: 34)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(isEditingExisting ? "编辑服务" : "添加服务")
+                    Text(isEditingExisting ? L10n.t("server.config.text.003", "编辑服务") : L10n.t("server.config.text.002", "添加服务"))
                         .font(.system(size: 16.5, weight: .bold))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                    Text(isUHDFormMode ? "通过浏览器授权或账号登录" : "配置服务器地址与账号")
+                    Text(isUHDFormMode ? L10n.t("server.config.text.005", "通过浏览器授权或账号登录") : L10n.t("server.config.text.004", "配置服务器地址与账号"))
                         .font(.system(size: 11.5))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 }
@@ -120,7 +121,7 @@ public struct ServerConfigSheet: View {
                         HStack(spacing: 5) {
                             Image(systemName: "doc.on.clipboard")
                                 .font(.system(size: 11, weight: .medium))
-                            Text("剪贴板识别")
+                            Text(L10n.t("server.config.label.006", "剪贴板识别"))
                                 .font(.system(size: 11.5, weight: .semibold))
                         }
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
@@ -132,7 +133,7 @@ public struct ServerConfigSheet: View {
                     .buttonStyle(.plain)
                 }
 
-                ToolbarVectorButton(tooltip: "关闭", action: { dismiss() }) { hovered in
+                ToolbarVectorButton(tooltip: L10n.t("common.close", "关闭"), action: { dismiss() }) { hovered in
                     let col = appState.isLightMode ? (hovered ? Color.black : Color(white: 0.35)) : (hovered ? .white : Color(white: 0.72))
                     Image(systemName: "xmark")
                         .font(.system(size: 12, weight: .bold))
@@ -182,7 +183,7 @@ public struct ServerConfigSheet: View {
                 } label: {
                     let isExtra = extraTypes.contains(draft.type)
                     HStack(spacing: 3) {
-                        Text(isExtra ? shortTabTitle(for: draft.type) : "更多")
+                        Text(isExtra ? shortTabTitle(for: draft.type) : L10n.t("server.config.text.007", "更多"))
                             .font(.system(size: 12.5, weight: isExtra ? .semibold : .medium))
                         Image(systemName: "chevron.down")
                             .font(.system(size: 8.5, weight: .semibold))
@@ -233,14 +234,14 @@ public struct ServerConfigSheet: View {
             }
 
             HStack(spacing: 12) {
-                Toggle("保持登录", isOn: $draft.keepSignedIn)
+                Toggle(L10n.t("server.config.toggle.008", "保持登录"), isOn: $draft.keepSignedIn)
                     .toggleStyle(DonbySwitchToggleStyle(isLightMode: appState.isLightMode, accentColor: appState.accentColor, accentTextColor: appState.accentTextColor, compact: true))
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                 Spacer()
                 Button { withAnimation(.easeInOut(duration: 0.16)) { showAdvanced.toggle() } } label: {
                     HStack(spacing: 4) {
-                        Text("高级选项").font(.system(size: 12, weight: .medium))
+                        Text(L10n.t("server.config.label.009", "高级选项")).font(.system(size: 12, weight: .medium))
                         Image(systemName: showAdvanced ? "chevron.up" : "chevron.down").font(.system(size: 9.5, weight: .semibold))
                     }
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
@@ -253,39 +254,39 @@ public struct ServerConfigSheet: View {
                 glassCard(padding: 14, spacing: 10) {
                     if isUHDFormMode {
                         HStack(spacing: 10) {
-                            TextField("显示名称", text: $draft.name).font(.system(size: 12.5))
+                            TextField(L10n.t("server.config.placeholder.010", "显示名称"), text: $draft.name).font(.system(size: 12.5))
                                 .donbyFlatTextField(isLight: appState.isLightMode, cornerRadius: 8, horizontalPadding: 10, verticalPadding: 6.5)
-                            TextField("备注", text: $draft.note).font(.system(size: 12.5))
+                            TextField(L10n.t("server.config.placeholder.011", "备注"), text: $draft.note).font(.system(size: 12.5))
                                 .donbyFlatTextField(isLight: appState.isLightMode, cornerRadius: 8, horizontalPadding: 10, verticalPadding: 6.5)
                         }
                         if uhdAuthMode == .browser {
-                            TextField("用户名（可选，用于卡片与侧边栏）", text: $draft.username).font(.system(size: 12.5))
+                            TextField(L10n.t("server.config.placeholder.012", "用户名（可选，用于卡片与侧边栏）"), text: $draft.username).font(.system(size: 12.5))
                                 .donbyFlatTextField(isLight: appState.isLightMode, cornerRadius: 8, horizontalPadding: 10, verticalPadding: 6.5)
                         }
                         VStack(alignment: .leading, spacing: 4) {
-                            TextField("自定义 API 入口（可选，留空自动选择）", text: $uhdCustomEndpoint).font(.system(size: 12, design: .monospaced))
+                            TextField(L10n.t("server.config.placeholder.013", "自定义 API 入口（可选，留空自动选择）"), text: $uhdCustomEndpoint).font(.system(size: 12, design: .monospaced))
                                 .donbyFlatTextField(isLight: appState.isLightMode, cornerRadius: 8, horizontalPadding: 10, verticalPadding: 6.5)
-                            Text("默认自动使用内置加密入口并在登录后同步线路，仅特殊网络环境需要自定义")
+                            Text(L10n.t("server.config.label.014", "默认自动使用内置加密入口并在登录后同步线路，仅特殊网络环境需要自定义"))
                                 .font(.system(size: 10.5)).foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                         }
                         VStack(alignment: .leading, spacing: 4) {
-                            TextField("网页授权地址（可选，留空自动选择）", text: $uhdWebBaseOverride).font(.system(size: 12, design: .monospaced))
+                            TextField(L10n.t("server.config.placeholder.015", "网页授权地址（可选，留空自动选择）"), text: $uhdWebBaseOverride).font(.system(size: 12, design: .monospaced))
                                 .donbyFlatTextField(isLight: appState.isLightMode, cornerRadius: 8, horizontalPadding: 10, verticalPadding: 6.5)
-                            Text("仅当网页授权入口需要自定义时填写")
+                            Text(L10n.t("server.config.label.016", "仅当网页授权入口需要自定义时填写"))
                                 .font(.system(size: 10.5)).foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                         }
                     } else {
-                        TextField("备注", text: $draft.note).font(.system(size: 12.5))
+                        TextField(L10n.t("server.config.placeholder.011", "备注"), text: $draft.note).font(.system(size: 12.5))
                             .donbyFlatTextField(isLight: appState.isLightMode, cornerRadius: 8, horizontalPadding: 10, verticalPadding: 6.5)
-                        TextField("API Key / 访问令牌（可选）", text: $draft.accessToken).font(.system(size: 12, design: .monospaced))
+                        TextField(L10n.t("server.config.placeholder.017", "API Key / 访问令牌（可选）"), text: $draft.accessToken).font(.system(size: 12, design: .monospaced))
                             .donbyFlatTextField(isLight: appState.isLightMode, cornerRadius: 8, horizontalPadding: 10, verticalPadding: 6.5)
 
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("STRM 原始直链直连")
+                                Text(L10n.t("server.config.label.018", "STRM 原始直链直连"))
                                     .font(.system(size: 12.5, weight: .medium))
                                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                                Text("直接播放 MediaSource.Path HTTP 链接，适用于无 302 反代的原生 STRM 媒体库")
+                                Text(L10n.t("server.config.label.019", "直接播放 MediaSource.Path HTTP 链接，适用于无 302 反代的原生 STRM 媒体库"))
                                     .font(.system(size: 10.5))
                                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                                     .fixedSize(horizontal: false, vertical: true)
@@ -297,7 +298,7 @@ public struct ServerConfigSheet: View {
                         }
 
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("备用线路")
+                            Text(L10n.t("server.config.label.020", "备用线路"))
                                 .font(.system(size: 11.5, weight: .semibold))
                                 .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                             ForEach(draft.backupLines.filter { !$0.isAutoSynced }) { line in
@@ -312,7 +313,7 @@ public struct ServerConfigSheet: View {
                                 }
                             }
                             HStack(spacing: 6) {
-                                TextField("线路名称", text: $newLineName)
+                                TextField(L10n.t("server.config.placeholder.021", "线路名称"), text: $newLineName)
                                     .font(.system(size: 12))
                                     .donbyFlatTextField(isLight: appState.isLightMode, cornerRadius: 8, horizontalPadding: 9, verticalPadding: 6)
                                     .frame(width: 110)
@@ -323,10 +324,10 @@ public struct ServerConfigSheet: View {
                                     let clean = newLineURL.trimmingCharacters(in: .whitespacesAndNewlines)
                                     guard !clean.isEmpty else { return }
                                     let name = newLineName.trimmingCharacters(in: .whitespacesAndNewlines)
-                                    draft.backupLines.append(ServerLineInfo(name: name.isEmpty ? "备用线路 \(draft.backupLines.count + 1)" : name, url: clean, isAutoSynced: false))
+                                    draft.backupLines.append(ServerLineInfo(name: name.isEmpty ? L10n.f("server.config.text.022", "备用线路 %@", "\(draft.backupLines.count + 1)") : name, url: clean, isAutoSynced: false))
                                     newLineName = ""; newLineURL = ""
                                 } label: {
-                                    Text("新增")
+                                    Text(L10n.t("server.config.label.023", "新增"))
                                         .font(.system(size: 11.5, weight: .medium))
                                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                                         .padding(.horizontal, 11).padding(.vertical, 6)
@@ -345,7 +346,7 @@ public struct ServerConfigSheet: View {
             // Bottom Actions
             HStack(spacing: 10) {
                 if isEditingExisting {
-                    Button("仅保存") {
+                    Button(L10n.t("server.config.action.024", "仅保存")) {
                         if draft.type == .uhdNative, let ext = extCenter.plugin {
                             ext.applyCustomEndpointOnSaveOnly(uhdCustomEndpoint, to: &draft)
                         } else {
@@ -355,7 +356,7 @@ public struct ServerConfigSheet: View {
                         }
                         draft.name = EmbyServerConfig.resolvedDisplayName(customName: draft.name, remoteServerName: draft.serverName, host: draft.host, type: draft.type)
                         appState.updateServerInList(draft)
-                        appState.showToast("已保存 \(draft.name)", icon: "checkmark.circle.fill")
+                        appState.showToast(L10n.f("server.config.toast.025", "已保存 %@", "\(draft.name)"), icon: "checkmark.circle.fill")
                         dismiss()
                     }
                     .buttonStyle(.plain)
@@ -370,7 +371,7 @@ public struct ServerConfigSheet: View {
                 Spacer()
 
                 Button { dismiss() } label: {
-                    Text("取消")
+                    Text(L10n.t("common.cancel", "取消"))
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                         .padding(.horizontal, 18).padding(.vertical, 7.5)
@@ -381,7 +382,7 @@ public struct ServerConfigSheet: View {
                 Button { Task { await saveAndConnect() } } label: {
                     HStack(spacing: 6) {
                         if isConnecting { ProgressView().controlSize(.small) }
-                        Text(isEditingExisting ? "保存并登录" : "登录").font(.system(size: 12.5, weight: .semibold))
+                        Text(isEditingExisting ? L10n.t("server.config.text.027", "保存并登录") : L10n.t("server.config.text.026", "登录")).font(.system(size: 12.5, weight: .semibold))
                     }
                     .foregroundStyle(canSubmit ? appState.accentTextColor : DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                     .padding(.horizontal, 22).padding(.vertical, 7.5)
@@ -411,7 +412,7 @@ public struct ServerConfigSheet: View {
     @ViewBuilder
     private var uhdFormContent: some View {
         HStack {
-            Text("登录方式")
+            Text(L10n.t("server.config.label.028", "登录方式"))
                 .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
             Spacer()
@@ -424,7 +425,7 @@ public struct ServerConfigSheet: View {
                 fontSize: 11.5,
                 horizontalPadding: 10,
                 verticalPadding: 4.5,
-                title: { $0.rawValue }
+                title: { $0.localizedTitle }
             )
         }
 
@@ -437,7 +438,7 @@ public struct ServerConfigSheet: View {
                     Button { startBrowserAuth() } label: {
                         HStack(spacing: 6) {
                             if browserAuthWaiting { ProgressView().controlSize(.mini) } else { Image(systemName: "safari").font(.system(size: 12, weight: .semibold)) }
-                            Text(browserAuthWaiting ? "等待浏览器授权…" : "浏览器授权登录")
+                            Text(browserAuthWaiting ? L10n.t("server.config.text.030", "等待浏览器授权…") : L10n.t("server.config.text.029", "浏览器授权登录"))
                                 .font(.system(size: 12.5, weight: .semibold))
                         }
                         .foregroundStyle(appState.accentTextColor)
@@ -449,14 +450,14 @@ public struct ServerConfigSheet: View {
                     .buttonStyle(.plain)
                     .disabled(isConnecting)
                     if browserAuthWaiting {
-                        Button("取消") { extCenter.plugin?.cancelBrowserAuthorization() }
+                        Button(L10n.t("common.cancel", "取消")) { extCenter.plugin?.cancelBrowserAuthorization() }
                             .buttonStyle(.plain)
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                     }
                 }
 
-                Text("点击后在系统浏览器完成授权，自动同步可用线路")
+                Text(L10n.t("server.config.label.031", "点击后在系统浏览器完成授权，自动同步可用线路"))
                     .font(.system(size: 10.5))
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
 
@@ -464,7 +465,7 @@ public struct ServerConfigSheet: View {
                     withAnimation(.easeInOut(duration: 0.16)) { showLoginCodeFallback.toggle() }
                 } label: {
                     HStack(spacing: 4) {
-                        Text("或使用 8 位登录码（备用）")
+                        Text(L10n.t("server.config.label.032", "或使用 8 位登录码（备用）"))
                             .font(.system(size: 11.5, weight: .medium))
                         Image(systemName: showLoginCodeFallback ? "chevron.up" : "chevron.down")
                             .font(.system(size: 9, weight: .semibold))
@@ -477,7 +478,7 @@ public struct ServerConfigSheet: View {
                 if showLoginCodeFallback {
                     VStack(alignment: .leading, spacing: 6) {
                         sheetField(
-                            TextField("8 位数字登录码", text: $uhdLoginCode)
+                            TextField(L10n.t("server.config.placeholder.033", "8 位数字登录码"), text: $uhdLoginCode)
                                 .font(.system(size: 15, weight: .semibold, design: .monospaced)),
                             horizontalPadding: 12,
                             verticalPadding: 8.5
@@ -488,7 +489,7 @@ public struct ServerConfigSheet: View {
                                 if formatted != next { uhdLoginCode = formatted }
                             }
                         }
-                        Text("在网页后台「概览 → 设备 → 登录码」生成，3 分钟有效")
+                        Text(L10n.t("server.config.label.034", "在网页后台「概览 → 设备 → 登录码」生成，3 分钟有效"))
                             .font(.system(size: 11))
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                     }
@@ -501,7 +502,7 @@ public struct ServerConfigSheet: View {
 
     @ViewBuilder
     private var standardServerFormContent: some View {
-        sheetField(TextField("服务器名称（可选）", text: $draft.name).font(.system(size: 13)), horizontalPadding: 11, verticalPadding: 8.5)
+        sheetField(TextField(L10n.t("server.config.placeholder.035", "服务器名称（可选）"), text: $draft.name).font(.system(size: 13)), horizontalPadding: 11, verticalPadding: 8.5)
         HStack(spacing: 8) {
             DonbySegmentedControl(
                 options: [true, false],
@@ -523,7 +524,7 @@ public struct ServerConfigSheet: View {
             }
 
             sheetField(
-                TextField("服务器地址", text: $draft.host).font(.system(size: 13)),
+                TextField(L10n.t("server.config.placeholder.036", "服务器地址"), text: $draft.host).font(.system(size: 13)),
                 horizontalPadding: 11,
                 verticalPadding: 8
             )
@@ -546,7 +547,7 @@ public struct ServerConfigSheet: View {
             }
 
             sheetField(
-                TextField("端口", text: $portText)
+                TextField(L10n.t("server.config.placeholder.037", "端口"), text: $portText)
                     .font(.system(size: 12.5, design: .monospaced))
                     .multilineTextAlignment(.center)
                     .frame(width: 64),
@@ -566,7 +567,7 @@ public struct ServerConfigSheet: View {
             } label: {
                 HStack(spacing: 5) {
                     if isTestingConnection { ProgressView().controlSize(.mini) }
-                    Text("测试连接")
+                    Text(L10n.t("server.config.label.038", "测试连接"))
                         .font(.system(size: 11.5, weight: .medium))
                 }
                 .foregroundStyle(
@@ -604,11 +605,11 @@ public struct ServerConfigSheet: View {
     @ViewBuilder
     private var credentialsFields: some View {
         VStack(spacing: 10) {
-            sheetField(TextField("用户名", text: $draft.username).font(.system(size: 13)), horizontalPadding: 11, verticalPadding: 8.5)
+            sheetField(TextField(L10n.t("server.config.placeholder.039", "用户名"), text: $draft.username).font(.system(size: 13)), horizontalPadding: 11, verticalPadding: 8.5)
             sheetField(
                 HStack(spacing: 8) {
                     Group {
-                        if showPassword { TextField("密码", text: $draft.password) } else { SecureField("密码", text: $draft.password) }
+                        if showPassword { TextField(L10n.t("server.config.placeholder.040", "密码"), text: $draft.password) } else { SecureField(L10n.t("server.config.placeholder.040", "密码"), text: $draft.password) }
                     }
                     .font(.system(size: 13))
                     Button { showPassword.toggle() } label: {
@@ -697,7 +698,7 @@ public struct ServerConfigSheet: View {
 
     private func pasteFromClipboard() {
         guard let str = NSPasteboard.general.string(forType: .string), let parsed = ServerTextParser.parseClipboardText(str) else {
-            errorMessage = "剪贴板中未找到可识别的地址"; return
+            errorMessage = L10n.t("server.config.text.041", "剪贴板中未找到可识别的地址"); return
         }
         errorMessage = nil
         draft.apply(parsed: parsed, overwriteName: !isUHDFormMode)
@@ -727,9 +728,9 @@ public struct ServerConfigSheet: View {
         isTestingConnection = true
         defer { isTestingConnection = false }
         if let ms = await EmbyClient.shared.pingLine(baseURL: draft.mainLineURL, token: draft.accessToken, serverType: draft.type, timeout: 6) {
-            connectionTestSucceeded = true; connectionTestMessage = "可达 (\(ms) ms)"
+            connectionTestSucceeded = true; connectionTestMessage = L10n.f("server.config.text.042", "可达 (%@ ms)", "\(ms)")
         } else {
-            connectionTestSucceeded = false; connectionTestMessage = "连接超时"
+            connectionTestSucceeded = false; connectionTestMessage = L10n.t("server.config.text.043", "连接超时")
         }
     }
 

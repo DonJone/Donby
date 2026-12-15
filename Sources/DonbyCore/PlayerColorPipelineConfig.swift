@@ -11,7 +11,7 @@ public enum PlayerDynamicRangeTarget: String, CaseIterable, Identifiable, Sendab
 
     public var displayTitle: String {
         switch self {
-        case .auto: return "自动"
+        case .auto: return L10n.t("color.mode.auto", "自动")
         case .dolbyVision: return "Dolby Vision"
         case .hdr10: return "HDR10"
         case .sdr: return "SDR"
@@ -30,10 +30,10 @@ public enum PlayerDynamicRangeBoost: String, CaseIterable, Identifiable, Sendabl
 
     public var displayTitle: String {
         switch self {
-        case .off: return "关闭"
-        case .low: return "低"
-        case .medium: return "中"
-        case .high: return "高"
+        case .off: return L10n.t("color.level.off", "关闭")
+        case .low: return L10n.t("color.level.low", "低")
+        case .medium: return L10n.t("color.level.medium", "中")
+        case .high: return L10n.t("color.level.high", "高")
         }
     }
 }
@@ -48,9 +48,9 @@ public enum PlayerColorMode: String, CaseIterable, Identifiable, Sendable, Equat
 
     public var displayTitle: String {
         switch self {
-        case .original: return "原盘映射"
-        case .bwFilm: return "黑白胶片"
-        case .highContrastBW: return "高对比黑白"
+        case .original: return L10n.t("color.look.original", "原盘映射")
+        case .bwFilm: return L10n.t("color.look.bwFilm", "黑白胶片")
+        case .highContrastBW: return L10n.t("color.look.highContrastBW", "高对比黑白")
         }
     }
 }
@@ -65,9 +65,9 @@ public enum PlayerTextureMode: String, CaseIterable, Identifiable, Sendable, Equ
 
     public var displayTitle: String {
         switch self {
-        case .off: return "关闭"
-        case .screen: return "幕布纹理"
-        case .filmGrain: return "胶片颗粒"
+        case .off: return L10n.t("color.texture.off", "关闭")
+        case .screen: return L10n.t("color.texture.screen", "幕布纹理")
+        case .filmGrain: return L10n.t("color.texture.filmGrain", "胶片颗粒")
         }
     }
 }
@@ -82,9 +82,9 @@ public enum PlayerTextureStrength: String, CaseIterable, Identifiable, Sendable,
 
     public var displayTitle: String {
         switch self {
-        case .low: return "低"
-        case .medium: return "中"
-        case .high: return "高"
+        case .low: return L10n.t("color.level.low", "低")
+        case .medium: return L10n.t("color.level.medium", "中")
+        case .high: return L10n.t("color.level.high", "高")
         }
     }
 }
@@ -182,7 +182,7 @@ public struct PlayerColorPipelineState: Sendable, Equatable {
             parts.append(dynamicRange.displayTitle)
         }
         if dynamicRangeBoost != .off {
-            parts.append("提升(\(dynamicRangeBoost.displayTitle))")
+            parts.append(L10n.f("color.summary.boost", "提升(%@)", String(describing: dynamicRangeBoost.displayTitle)))
         }
         if colorMode != .original {
             parts.append(colorMode.displayTitle)

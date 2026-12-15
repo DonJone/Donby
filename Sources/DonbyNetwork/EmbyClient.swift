@@ -292,7 +292,7 @@ public final class EmbyClient: Sendable {
         let (data, response) = try await apiSession.data(for: req)
         if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
             if http.statusCode == 401 { throw EmbyClientError.unauthorized }
-            throw EmbyClientError.httpStatus(http.statusCode, "认证失败")
+            throw EmbyClientError.httpStatus(http.statusCode, L10n.t("emby.error.authFailed", "认证失败"))
         }
         let decoded = try JSONDecoder().decode(EmbyAuthenticateResponse.self, from: data)
         guard let token = decoded.accessToken, !token.isEmpty else {

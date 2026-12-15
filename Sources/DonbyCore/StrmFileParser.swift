@@ -16,25 +16,25 @@ public enum StrmFileParserError: LocalizedError, Equatable, Sendable {
     public var errorDescription: String? {
         switch self {
         case .missingSourceFile(let path):
-            return "STRM 文件不存在: \(path)"
+            return L10n.f("strm.error.notFound", "STRM 文件不存在: %@", String(describing: path))
         case .fileTooLarge(let bytes):
-            return "STRM 文件过大 (\(bytes) 字节)，已拒绝读取"
+            return L10n.f("strm.error.tooLarge", "STRM 文件过大 (%@ 字节)，已拒绝读取", String(describing: bytes))
         case .unreadableFile(let reason):
-            return "无法读取 STRM 文件: \(reason)"
+            return L10n.f("strm.error.unreadable", "无法读取 STRM 文件: %@", String(describing: reason))
         case .binaryOrInvalidEncoding:
-            return "STRM 文件包含二进制内容或不支持的文本编码"
+            return L10n.t("strm.error.binaryContent", "STRM 文件包含二进制内容或不支持的文本编码")
         case .emptyContent:
-            return "STRM 文件内容为空，未找到有效媒体地址"
+            return L10n.t("strm.error.empty", "STRM 文件内容为空，未找到有效媒体地址")
         case .unsupportedScheme(let scheme):
-            return "不支持的流媒体协议: \(scheme)"
+            return L10n.f("strm.error.unsupportedScheme", "不支持的流媒体协议: %@", String(describing: scheme))
         case .invalidRemoteURL(let raw):
-            return "无效的远程流媒体地址: \(raw)"
+            return L10n.f("strm.error.invalidRemoteURL", "无效的远程流媒体地址: %@", String(describing: raw))
         case .missingLocalTarget(let path):
-            return "STRM 指向的本地文件不存在: \(path)"
+            return L10n.f("strm.error.localTargetMissing", "STRM 指向的本地文件不存在: %@", String(describing: path))
         case .cycleDetected(let path):
-            return "检测到 STRM 循环引用: \(path)"
+            return L10n.f("strm.error.cyclicReference", "检测到 STRM 循环引用: %@", String(describing: path))
         case .maxChainDepthExceeded(let maxDepth):
-            return "STRM 嵌套引用超过最大深度 (\(maxDepth))"
+            return L10n.f("strm.error.maxDepthExceeded", "STRM 嵌套引用超过最大深度 (%@)", String(describing: maxDepth))
         }
     }
 }

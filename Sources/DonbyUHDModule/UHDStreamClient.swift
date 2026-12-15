@@ -288,25 +288,25 @@ public final class UHDStreamClient: Sendable {
         if statusCode == 429 {
             if !cleanMsg.isEmpty {
                 if let retryAfterSeconds, !cleanMsg.contains("秒") {
-                    return .httpStatus(429, "\(cleanMsg)（请 \(retryAfterSeconds) 秒后重试）")
+                    return .httpStatus(429, L10n.f("uhd.error.rateLimitedSuffix", "%1$@（请 %2$@ 秒后重试）", String(describing: cleanMsg), String(describing: retryAfterSeconds)))
                 }
                 return .httpStatus(429, cleanMsg)
             }
             if let retryAfterSeconds {
-                return .httpStatus(429, "请求过于频繁，请 \(retryAfterSeconds) 秒后重试")
+                return .httpStatus(429, L10n.f("uhd.error.rateLimitedRetry", "请求过于频繁，请 %@ 秒后重试", String(describing: retryAfterSeconds)))
             }
-            return .httpStatus(429, "请求过于频繁，请稍后重试")
+            return .httpStatus(429, L10n.t("uhd.error.rateLimited", "请求过于频繁，请稍后重试"))
         }
         if !cleanMsg.isEmpty {
             return .httpStatus(statusCode, cleanMsg)
         }
         switch statusCode {
-        case 400: return .httpStatus(400, context ?? "请求参数无效")
-        case 403: return .httpStatus(403, context ?? "订阅无效或权限不足")
-        case 404: return .httpStatus(404, context ?? "资源不存在或线路已失效")
-        case 409: return .httpStatus(409, context ?? "设备会话已达上限或状态冲突")
-        case 503: return .httpStatus(503, "服务暂不可用，请稍后重试")
-        default: return .httpStatus(statusCode, context ?? "服务端异常")
+        case 400: return .httpStatus(400, context ?? L10n.t("uhd.error.badRequest", "请求参数无效"))
+        case 403: return .httpStatus(403, context ?? L10n.t("uhd.error.forbidden", "订阅无效或权限不足"))
+        case 404: return .httpStatus(404, context ?? L10n.t("uhd.error.notFound", "资源不存在或线路已失效"))
+        case 409: return .httpStatus(409, context ?? L10n.t("uhd.error.conflict", "设备会话已达上限或状态冲突"))
+        case 503: return .httpStatus(503, L10n.t("uhd.error.unavailable", "服务暂不可用，请稍后重试"))
+        default: return .httpStatus(statusCode, context ?? L10n.t("uhd.error.server", "服务端异常"))
         }
     }
 
@@ -329,7 +329,7 @@ public final class UHDStreamClient: Sendable {
             }
             let envelope = try JSONDecoder().decode(UHDEnvelope<T>.self, from: data)
             guard envelope.ok, let payload = envelope.data else {
-                throw EmbyClientError.httpStatus(500, envelope.msg ?? "UHD 接口返回异常")
+                throw EmbyClientError.httpStatus(500, envelope.msg ?? L10n.t("uhd.error.apiAbnormal", "UHD 接口返回异常"))
             }
             return payload
         }
@@ -352,7 +352,7 @@ public final class UHDStreamClient: Sendable {
                 )
             }
             if !data.isEmpty, let okOnly = try? JSONDecoder().decode(UHDOkOnly.self, from: data), !okOnly.ok {
-                throw EmbyClientError.httpStatus(500, okOnly.msg ?? errorContext ?? "UHD 接口返回异常")
+                throw EmbyClientError.httpStatus(500, okOnly.msg ?? errorContext ?? L10n.t("uhd.error.apiAbnormal", "UHD 接口返回异常"))
             }
         }
     }

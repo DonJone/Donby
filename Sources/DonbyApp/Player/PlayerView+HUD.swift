@@ -82,7 +82,7 @@ extension PlayerView {
         VStack(spacing: 2) {
             PlayerSidePillIconButton(
                 systemImage: "camera",
-                tooltip: "截取当前画面"
+                tooltip: L10n.t("player.hud.screenshot", "截取当前画面")
             ) {
                 captureCurrentFrameScreenshot()
                 showControlsAndResetTimer()
@@ -90,7 +90,7 @@ extension PlayerView {
 
             PlayerSidePillIconButton(
                 systemImage: "list.bullet",
-                tooltip: "播放列表与选集"
+                tooltip: L10n.t("player.hud.playlist", "播放列表与选集")
             ) {
                 withAnimation(.easeInOut(duration: 0.18)) {
                     activeDrawer = (activeDrawer == .playlist) ? nil : .playlist
@@ -217,11 +217,11 @@ extension PlayerView {
 
     @ViewBuilder
     private var audioMenuContent: some View {
-        Text("选择音频轨道")
+        Text(L10n.t("player.menu.audio.title", "选择音频轨道"))
         Divider()
         let audioOpts = cachedAudioOptions
         if audioOpts.isEmpty {
-            Text("未检测到可用音轨")
+            Text(L10n.t("player.tracks.no_audio", "未检测到可用音轨"))
         } else {
             ForEach(audioOpts) { option in
                 Button {
@@ -236,7 +236,7 @@ extension PlayerView {
             }
         }
         Divider()
-        Button("打开轨道管理面板...") {
+        Button(L10n.t("player.menu.open_tracks_panel", "打开轨道管理面板...")) {
             tracksDrawerSection = .tracks
             withAnimation(.easeInOut(duration: 0.18)) { activeDrawer = .tracks }
         }
@@ -246,7 +246,7 @@ extension PlayerView {
     private var subtitleMenuContent: some View {
         let subOpts = cachedSubtitleOptions
         let status = activeSubtitleStatus(options: subOpts)
-        Section("当前字幕") {
+        Section(L10n.t("subtitle.menu.current", "当前字幕")) {
             ForEach(Array(status.menuStatusLines.enumerated()), id: \.offset) { _, line in
                 Text(line)
             }
@@ -256,9 +256,9 @@ extension PlayerView {
             disableSubtitles(showFeedback: true)
         } label: {
             if activeSubtitleSelection == .off {
-                Label("关闭字幕", systemImage: "checkmark")
+                Label(L10n.t("subtitle.off", "关闭字幕"), systemImage: "checkmark")
             } else {
-                Text("关闭字幕")
+                Text(L10n.t("subtitle.off", "关闭字幕"))
             }
         }
         Divider()
@@ -276,7 +276,7 @@ extension PlayerView {
             }
         }
         Divider()
-        Section("智能对齐") {
+        Section(L10n.t("subtitle.menu.smart_align", "智能对齐")) {
             Button {
                 runAutoAlignAudioToSubtitle()
             } label: {
@@ -284,7 +284,7 @@ extension PlayerView {
                     ? " (\(Self.formatSubtitleDelay(appState.subtitleStyle.primaryDelaySeconds)))"
                     : ""
                 Label(
-                    isAutoAligningSubtitle ? "正在字音对齐..." : "字音自动对齐\(suffix)",
+                    isAutoAligningSubtitle ? L10n.t("subtitle.align.in_progress", "正在字音对齐...") : L10n.f("subtitle.menu.auto_align_audio", "字音自动对齐%@", String(describing: suffix)),
                     systemImage: "waveform.badge.magnifyingglass"
                 )
             }
@@ -294,9 +294,9 @@ extension PlayerView {
                 runAutoAlignDualSubtitles()
             } label: {
                 let suffix = (activeSecondarySubtitleSelection != .off && abs(appState.subtitleStyle.secondaryDelaySeconds) > 0.01)
-                    ? " (副 \(Self.formatSubtitleDelay(appState.subtitleStyle.secondaryDelaySeconds)))"
+                    ? L10n.f("subtitle.menu.secondary_delay_suffix", " (副 %@)", String(describing: Self.formatSubtitleDelay(appState.subtitleStyle.secondaryDelaySeconds)))
                     : ""
-                Label("双字幕自动对齐\(suffix)", systemImage: "arrow.left.arrow.right")
+                Label(L10n.f("subtitle.menu.auto_align_dual", "双字幕自动对齐%@", String(describing: suffix)), systemImage: "arrow.left.arrow.right")
             }
             .disabled(activeSubtitleSelection == .off || activeSecondarySubtitleSelection == .off || isAutoAligningSubtitle || playerHandle == nil)
 
@@ -304,19 +304,19 @@ extension PlayerView {
                 Button {
                     undoLastSubtitleAlignment()
                 } label: {
-                    Label("撤销\(undo.label)", systemImage: "arrow.uturn.backward")
+                    Label(L10n.f("subtitle.menu.undo", "撤销%@", String(describing: undo.label)), systemImage: "arrow.uturn.backward")
                 }
             }
         }
         Divider()
-        Menu("双语副字幕") {
+        Menu(L10n.t("subtitle.secondary.title", "双语副字幕")) {
             Button {
                 disableSecondarySubtitle()
             } label: {
                 if activeSecondarySubtitleSelection == .off {
-                    Label("关闭副字幕", systemImage: "checkmark")
+                    Label(L10n.t("subtitle.secondary.off", "关闭副字幕"), systemImage: "checkmark")
                 } else {
-                    Text("关闭副字幕")
+                    Text(L10n.t("subtitle.secondary.off", "关闭副字幕"))
                 }
             }
             Divider()
@@ -332,11 +332,11 @@ extension PlayerView {
                 }
             }
             Divider()
-            Button("加载本地副字幕文件...") {
+            Button(L10n.t("subtitle.secondary.load_local_file", "加载本地副字幕文件...")) {
                 promptLocalExternalSubtitleFile(asSecondary: true)
             }
         }
-        Menu("实时简繁转换 (\(appState.subtitleStyle.transform.shortTitle))") {
+        Menu(L10n.f("subtitle.menu.transform", "实时简繁转换 (%@)", String(describing: appState.subtitleStyle.transform.shortTitle))) {
             ForEach(SubtitleTextTransform.allCases) { tf in
                 Button {
                     appState.subtitleStyle.transform = tf
@@ -350,10 +350,10 @@ extension PlayerView {
             }
         }
         Divider()
-        Button("加载本地字幕文件 (.srt / .ass)...") {
+        Button(L10n.t("subtitle.menu.load_local_file", "加载本地字幕文件 (.srt / .ass)...")) {
             promptLocalExternalSubtitleFile(asSecondary: false)
         }
-        Button("字幕样式与微调...") {
+        Button(L10n.t("subtitle.menu.style", "字幕样式与微调...")) {
             tracksDrawerSection = .style
             withAnimation(.easeInOut(duration: 0.18)) { activeDrawer = .tracks }
         }
@@ -361,7 +361,7 @@ extension PlayerView {
 
     @ViewBuilder
     private var speedMenuContent: some View {
-        Text("选择播放倍速")
+        Text(L10n.t("player.menu.speed.title", "选择播放倍速"))
         Divider()
         ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { spd in
             Button {
@@ -370,7 +370,7 @@ extension PlayerView {
                 companionBox.companion?.onLocalRateChanged(rate: spd, isPlaying: isPlaying, livePos: autoHideBox.liveCurrentTime)
             } label: {
                 let isSel = abs(playbackSpeed - Float(spd)) < 0.05
-                let title = String(format: "%.2gx 倍速", spd)
+                let title = L10n.f("player.menu.speed.item", "%.2gx 倍速", spd)
                 if isSel {
                     Label(title, systemImage: "checkmark")
                 } else {
@@ -382,30 +382,30 @@ extension PlayerView {
 
     @ViewBuilder
     private var moreMenuContent: some View {
-        Section("片头片尾与按季记忆") {
+        Section(L10n.t("player.menu.skip.section", "片头片尾与按季记忆")) {
             let srvId = resolvedServer.id
             let skipPref = appState.effectiveSkipPreference(serverId: srvId, item: currentItem)
-            Button("跳过片头 (+\(Int(skipPref.introSeconds))s)") {
+            Button(L10n.f("player.menu.skip.intro_seconds", "跳过片头 (+%llds)", Int(skipPref.introSeconds))) {
                 seekTo(skipPref.introSeconds)
-                appState.showToast("已跳至片头结束点 \(formatTime(skipPref.introSeconds))", icon: "forward.end.alt.fill")
+                appState.showToast(L10n.f("player.toast.jumped_to_intro_end", "已跳至片头结束点 %@", String(describing: formatTime(skipPref.introSeconds))), icon: "forward.end.alt.fill")
             }
-            Button("设当前位置为本季片头结束") {
+            Button(L10n.t("player.menu.skip.set_intro_end", "设当前位置为本季片头结束")) {
                 let pos = autoHideBox.liveCurrentTime
                 appState.updateSeasonSkipPreference(serverId: srvId, item: currentItem) { pref in
                     pref.introSeconds = pos
                     pref.hasUserMarkedIntro = true
                 }
-                appState.showToast("已记忆本季片头长度：\(formatTime(pos))", icon: "checkmark.circle.fill")
+                appState.showToast(L10n.f("player.toast.season_intro_saved", "已记忆本季片头长度：%@", String(describing: formatTime(pos))), icon: "checkmark.circle.fill")
             }
-            Button("设当前位置为本季片尾开始") {
+            Button(L10n.t("player.menu.skip.set_outro_start", "设当前位置为本季片尾开始")) {
                 let tailLen = max(0, telemetryBox.duration - autoHideBox.liveCurrentTime)
                 appState.updateSeasonSkipPreference(serverId: srvId, item: currentItem) { pref in
                     pref.outroSeconds = tailLen
                     pref.hasUserMarkedOutro = true
                 }
-                appState.showToast("已记忆本季片尾长度：\(formatTime(tailLen))", icon: "checkmark.circle.fill")
+                appState.showToast(L10n.f("player.toast.season_outro_saved", "已记忆本季片尾长度：%@", String(describing: formatTime(tailLen))), icon: "checkmark.circle.fill")
             }
-            Menu("本季跳过模式：\(skipPref.mode.title)") {
+            Menu(L10n.f("player.menu.skip.mode", "本季跳过模式：%@", String(describing: skipPref.mode.title))) {
                 ForEach(SeasonSkipMode.allCases) { m in
                     Button(m.title) {
                         appState.updateSeasonSkipPreference(serverId: srvId, item: currentItem) { $0.mode = m }
@@ -414,36 +414,36 @@ extension PlayerView {
             }
         }
         Divider()
-        Section("面板与工具") {
-            Button("选集播放列表") {
+        Section(L10n.t("player.menu.panels.section", "面板与工具")) {
+            Button(L10n.t("player.menu.panels.playlist", "选集播放列表")) {
                 withAnimation(.easeInOut(duration: 0.18)) { activeDrawer = .playlist }
             }
-            Button("弹幕面板与样式...") {
+            Button(L10n.t("danmaku.player.menu.panel", "弹幕面板与样式...")) {
                 withAnimation(.easeInOut(duration: 0.18)) { activeDrawer = .danmaku }
             }
-            Button(appState.enableDanmaku ? "关闭弹幕" : "开启弹幕") {
+            Button(appState.enableDanmaku ? L10n.t("danmaku.player.menu.disable", "关闭弹幕") : L10n.t("danmaku.player.menu.enable", "开启弹幕")) {
                 appState.enableDanmaku.toggle()
             }
             if !danmakuController.availableSources(for: resolvedServer).isEmpty {
-                Button("手动匹配弹幕...") {
+                Button(L10n.t("danmaku.player.menu.manual_match", "手动匹配弹幕...")) {
                     danmakuController.showPickerSheet = true
                 }
             }
-            Button("导入本地 XML 弹幕...") {
+            Button(L10n.t("danmaku.player.menu.import_xml", "导入本地 XML 弹幕...")) {
                 danmakuController.importLocalXML(appState: appState)
             }
             if let companion = companionBox.companion {
                 companion.makeContextMenuItems(activeDrawer: $activeDrawer)
             }
-            Button("查看运行日志 (L)") {
+            Button(L10n.t("player.menu.view_logs", "查看运行日志 (L)")) {
                 showLogSheet = true
             }
         }
         Divider()
-        Button("切换全屏 (F)") {
+        Button(L10n.t("player.menu.toggle_fullscreen", "切换全屏 (F)")) {
             toggleFullScreen()
         }
-        Button("退出播放 (Esc)") {
+        Button(L10n.t("player.menu.exit", "退出播放 (Esc)")) {
             exitPlayer()
         }
     }
@@ -470,7 +470,7 @@ private struct PlayerTopPinButton: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .help(isPinned ? "取消窗口置顶" : "窗口置顶")
+        .help(isPinned ? L10n.t("player.hud.unpin_window", "取消窗口置顶") : L10n.t("player.hud.pin_window", "窗口置顶"))
     }
 }
 
@@ -584,7 +584,7 @@ private struct PlayerTimelineClockSectionView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("切换显示总时长 / 剩余时长")
+            .help(L10n.t("player.hud.toggle_time_display", "切换显示总时长 / 剩余时长"))
         }
     }
 }
@@ -640,7 +640,7 @@ private struct PlayerBottomControlBarView<
                         fontSize: 13.5,
                         size: 28,
                         isDisabled: !canPlayPreviousEpisode,
-                        tooltip: "上一集"
+                        tooltip: L10n.t("player.hud.previous_episode", "上一集")
                     ) {
                         onAdjacentEpisode(-1)
                     }
@@ -649,7 +649,7 @@ private struct PlayerBottomControlBarView<
                         systemImage: "gobackward.10",
                         fontSize: 14.5,
                         size: 28,
-                        tooltip: "快退 10 秒"
+                        tooltip: L10n.t("player.hud.rewind_10s", "快退 10 秒")
                     ) {
                         onSeekRelative(-10)
                     }
@@ -660,7 +660,7 @@ private struct PlayerBottomControlBarView<
                         fontWeight: .bold,
                         size: 30,
                         prominent: true,
-                        tooltip: isPlaying ? "暂停 (空格)" : "播放 (空格)"
+                        tooltip: isPlaying ? L10n.t("player.hud.pause", "暂停 (空格)") : L10n.t("player.hud.play", "播放 (空格)")
                     ) {
                         onTogglePlayPause()
                     }
@@ -669,7 +669,7 @@ private struct PlayerBottomControlBarView<
                         systemImage: "goforward.10",
                         fontSize: 14.5,
                         size: 28,
-                        tooltip: "快进 10 秒"
+                        tooltip: L10n.t("player.hud.forward_10s", "快进 10 秒")
                     ) {
                         onSeekRelative(10)
                     }
@@ -679,7 +679,7 @@ private struct PlayerBottomControlBarView<
                         fontSize: 13.5,
                         size: 28,
                         isDisabled: !canPlayNextEpisode,
-                        tooltip: "下一集"
+                        tooltip: L10n.t("player.hud.next_episode", "下一集")
                     ) {
                         onAdjacentEpisode(1)
                     }
@@ -700,7 +700,7 @@ private struct PlayerBottomControlBarView<
                         systemImage: isMuted || volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill",
                         fontSize: 13.5,
                         size: 28,
-                        tooltip: isMuted ? "取消静音" : "静音"
+                        tooltip: isMuted ? L10n.t("player.hud.unmute", "取消静音") : L10n.t("player.hud.mute", "静音")
                     ) {
                         onToggleMute()
                     }
@@ -713,7 +713,7 @@ private struct PlayerBottomControlBarView<
                     )
                     .padding(.trailing, 4)
 
-                    PlayerCircleMenu(tooltip: "音频轨道") {
+                    PlayerCircleMenu(tooltip: L10n.t("player.tracks.audio", "音频轨道")) {
                         Image(systemName: "waveform")
                             .font(.system(size: 11.5, weight: .semibold))
                     } menuItems: {
@@ -739,14 +739,14 @@ private struct PlayerBottomControlBarView<
                         onOpenMediaInfo: onOpenMediaInfo
                     )
 
-                    PlayerCircleMenu(tooltip: "播放速度") {
+                    PlayerCircleMenu(tooltip: L10n.t("player.hud.speed", "播放速度")) {
                         Image(systemName: "speedometer")
                             .font(.system(size: 11.5, weight: .semibold))
                     } menuItems: {
                         speedMenu()
                     }
 
-                    PlayerCircleMenu(tooltip: "更多选项") {
+                    PlayerCircleMenu(tooltip: L10n.t("player.hud.more", "更多选项")) {
                         Image(systemName: "ellipsis")
                             .font(.system(size: 11.5, weight: .bold))
                     } menuItems: {

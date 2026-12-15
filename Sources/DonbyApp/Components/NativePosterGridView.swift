@@ -10,7 +10,7 @@ private final class PosterGridFooterView: NSView, NSCollectionViewElement {
     override var isFlipped: Bool { true }
 
     private let spinner = NSProgressIndicator()
-    private let loadingLabel = NSTextField(labelWithString: "正在加载更多…")
+    private let loadingLabel = NSTextField(labelWithString: L10n.t("home.grid.text.001", "正在加载更多…"))
     private let loadMoreButton = NSButton(title: "", target: nil, action: nil)
     private var onLoadMore: (() -> Void)?
 
@@ -69,7 +69,7 @@ private final class PosterGridFooterView: NSView, NSCollectionViewElement {
             spinner.isHidden = true
             loadingLabel.isHidden = true
             loadMoreButton.isHidden = false
-            let title = "加载更多 (\(loadedCount)/\(totalCount))"
+            let title = L10n.f("home.grid.text.002", "加载更多 (%1$@/%2$@)", "\(loadedCount)", "\(totalCount)")
             loadMoreButton.attributedTitle = NSAttributedString(
                 string: title,
                 attributes: [
@@ -511,7 +511,7 @@ public struct NativePosterGridView: NSViewRepresentable {
             prewarmTextTask = Task.detached(priority: .utility) {
                 for item in slice {
                     if Task.isCancelled { return }
-                    let subtitleText = item.displaySubtitle.isEmpty ? (item.isSeries ? "剧集" : "电影") : item.displaySubtitle
+                    let subtitleText = item.displaySubtitle.isEmpty ? (item.isSeries ? L10n.t("home.grid.text.004", "剧集") : L10n.t("home.grid.text.003", "电影")) : item.displaySubtitle
                     _ = CardTextBitmapCache.shared.renderOrCached(
                         title: item.name,
                         subtitle: subtitleText,
@@ -611,7 +611,7 @@ public struct NativePosterGridView: NSViewRepresentable {
                 if prefetchTasks.count >= 24 { break }
                 guard ip.item >= 0, ip.item < items.count, prefetchTasks[ip] == nil else { continue }
                 let item = items[ip.item]
-                let subtitleText = item.displaySubtitle.isEmpty ? (item.isSeries ? "剧集" : "电影") : item.displaySubtitle
+                let subtitleText = item.displaySubtitle.isEmpty ? (item.isSeries ? L10n.t("home.grid.text.004", "剧集") : L10n.t("home.grid.text.003", "电影")) : item.displaySubtitle
                 let needsText = CardTextBitmapCache.shared.cached(
                     title: item.name,
                     subtitle: subtitleText,

@@ -164,7 +164,7 @@ public final class DanmakuPlayerController: ObservableObject {
             track = nil
             matchedTitle = ""
             activeSourceName = ""
-            statusHint = "尚未配置可用的弹幕 API 源"
+            statusHint = L10n.t("danmaku.player.status.no_source", "尚未配置可用的弹幕 API 源")
             return
         }
 
@@ -175,7 +175,7 @@ public final class DanmakuPlayerController: ObservableObject {
         }
 
         isLoading = true
-        statusHint = "正在匹配弹幕..."
+        statusHint = L10n.t("danmaku.player.status.matching", "正在匹配弹幕...")
         defer { isLoading = false }
 
         if let loaded = await DanmakuClient.shared.autoLoadComments(
@@ -204,7 +204,7 @@ public final class DanmakuPlayerController: ObservableObject {
             matchedTitle = ""
             activeSourceName = ""
             activePlatform = nil
-            statusHint = "未自动匹配到弹幕，可尝试手动搜索或导入 XML"
+            statusHint = L10n.t("danmaku.player.status.no_match", "未自动匹配到弹幕，可尝试手动搜索或导入 XML")
         }
     }
 
@@ -246,34 +246,34 @@ public final class DanmakuPlayerController: ObservableObject {
 
     public func importLocalXML(appState: AppState) {
         let panel = NSOpenPanel()
-        panel.title = "导入本地 XML 弹幕文件"
+        panel.title = L10n.t("danmaku.player.import.panel_title", "导入本地 XML 弹幕文件")
         panel.allowedContentTypes = [.xml]
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         guard panel.runModal() == .OK, let url = panel.url else { return }
         guard let data = try? Data(contentsOf: url) else {
-            appState.showToast("无法读取弹幕文件", icon: "exclamationmark.triangle")
+            appState.showToast(L10n.t("danmaku.player.import.read_failed", "无法读取弹幕文件"), icon: "exclamationmark.triangle")
             return
         }
         let parsed = DanmakuCommentParser.parseBilibiliXML(data)
         guard !parsed.isEmpty else {
-            appState.showToast("未在 XML 中解析到有效弹幕", icon: "exclamationmark.triangle")
+            appState.showToast(L10n.t("danmaku.player.import.no_valid_comments", "未在 XML 中解析到有效弹幕"), icon: "exclamationmark.triangle")
             return
         }
         let fileTitle = url.deletingPathExtension().lastPathComponent
         matchedTitle = fileTitle
-        activeSourceName = "本地 XML"
+        activeSourceName = L10n.t("danmaku.player.source.local_xml", "本地 XML")
         activePlatform = nil
         statusHint = ""
         timeOffsetSeconds = 0.0
         track = DanmakuTrack(
             title: fileTitle,
-            sourceName: "本地 XML",
+            sourceName: L10n.t("danmaku.player.source.local_xml", "本地 XML"),
             sourceId: "local-xml",
             comments: parsed
         )
         appState.enableDanmaku = true
-        appState.showToast("已导入 \(parsed.count) 条本地弹幕", icon: "text.bubble.fill")
+        appState.showToast(L10n.f("danmaku.player.toast.imported", "已导入 %lld 条本地弹幕", Int(parsed.count)), icon: "text.bubble.fill")
     }
 
     /// Picker default: the playing track's source, then this series' manual binding; nil means first chip.
@@ -312,7 +312,7 @@ public struct PlayerTopDanmakuPill: View {
             } else {
                 appState.enableDanmaku.toggle()
                 appState.showToast(
-                    appState.enableDanmaku ? "已开启弹幕" : "已关闭弹幕",
+                    appState.enableDanmaku ? L10n.t("danmaku.player.toast.enabled", "已开启弹幕") : L10n.t("danmaku.player.toast.disabled", "已关闭弹幕"),
                     icon: appState.enableDanmaku ? "text.bubble.fill" : "text.bubble"
                 )
             }
@@ -323,8 +323,8 @@ public struct PlayerTopDanmakuPill: View {
                     .font(.system(size: 11.5, weight: .semibold))
                 Text(
                     appState.enableDanmaku && count > 0
-                        ? "弹幕 \(count)"
-                        : "弹幕"
+                        ? L10n.f("danmaku.player.button.title_with_count", "弹幕 %lld", Int(count))
+                        : L10n.t("danmaku.player.button.title", "弹幕")
                 )
                 .font(.system(size: 11.5, weight: .semibold))
             }
@@ -351,7 +351,7 @@ public struct PlayerTopDanmakuPill: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .help(hasSources ? "切换弹幕开关（更多设置请在右侧抽屉打开「弹幕」）" : "打开弹幕面板配置弹幕 API")
+        .help(hasSources ? L10n.t("danmaku.player.button.help_toggle", "切换弹幕开关（更多设置请在右侧抽屉打开「弹幕」）") : L10n.t("danmaku.player.button.help_configure", "打开弹幕面板配置弹幕 API"))
     }
 }
 

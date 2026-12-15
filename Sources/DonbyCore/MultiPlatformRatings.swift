@@ -554,7 +554,7 @@ public struct MultiPlatformRatings: Codable, Sendable, Equatable {
             let text = String(format: "%.1f", tmdb)
             let tip: String
             if let votes = external?.tmdbVotes, votes > 0 {
-                tip = "TMDB \(text) (\(formatCompactVotes(votes)) 票)"
+                tip = L10n.f("rating.tip.tmdb", "TMDB %1$@ (%2$@ 票)", String(describing: text), String(describing: formatCompactVotes(votes)))
             } else {
                 tip = "TMDB \(text)"
             }
@@ -565,7 +565,7 @@ public struct MultiPlatformRatings: Codable, Sendable, Equatable {
             let text = String(format: "%.1f", imdb)
             let tip: String
             if let votes = external?.imdbVotes, votes > 0 {
-                tip = "IMDb \(text) (\(formatCompactVotes(votes)) 票)"
+                tip = L10n.f("rating.tip.imdb", "IMDb %1$@ (%2$@ 票)", String(describing: text), String(describing: formatCompactVotes(votes)))
             } else {
                 tip = "IMDb \(text)"
             }
@@ -583,7 +583,7 @@ public struct MultiPlatformRatings: Codable, Sendable, Equatable {
                 platform: .rottenTomatoesCritics,
                 formattedValue: "\(rtCritics)%",
                 isPositive: isFresh,
-                tooltip: "烂番茄影评人 \(rtCritics)% (\(isFresh ? "新鲜" : "烂"))"
+                tooltip: L10n.f("rating.tip.rtCritics", "烂番茄影评人 %1$@%% (%2$@)", String(describing: rtCritics), isFresh ? L10n.t("rating.rt.fresh", "新鲜") : L10n.t("rating.rt.rotten", "烂"))
             ))
         }
 
@@ -593,7 +593,7 @@ public struct MultiPlatformRatings: Codable, Sendable, Equatable {
                 platform: .rottenTomatoesAudience,
                 formattedValue: "\(rtAudience)%",
                 isPositive: isFresh,
-                tooltip: "烂番茄观众爆米花指数 \(rtAudience)%"
+                tooltip: L10n.f("rating.tip.rtAudience", "烂番茄观众爆米花指数 %@%%", String(describing: rtAudience))
             ))
         }
 
@@ -601,7 +601,7 @@ public struct MultiPlatformRatings: Codable, Sendable, Equatable {
             let tenScale = rawLB <= 5.0 ? min(10.0, rawLB * 2.0) : min(10.0, rawLB)
             let text = String(format: "%.1f", tenScale)
             let tip = rawLB <= 5.0
-                ? String(format: "Letterboxd %.1f/5 (折合 %@)", rawLB, text)
+                ? L10n.f("rating.tip.letterboxd", "Letterboxd %.1f/5 (折合 %@)", rawLB, text)
                 : "Letterboxd \(text)"
             badges.append(RatingBadgeItem(platform: .letterboxd, formattedValue: text, isPositive: tenScale >= 6.0, tooltip: tip))
         }
@@ -609,7 +609,7 @@ public struct MultiPlatformRatings: Codable, Sendable, Equatable {
         if let trakt = external?.trakt, (1...100).contains(trakt) {
             let tip: String
             if let votes = external?.traktVotes, votes > 0 {
-                tip = "Trakt \(trakt)% (\(formatCompactVotes(votes)) 票)"
+                tip = L10n.f("rating.tip.trakt", "Trakt %1$@%% (%2$@ 票)", String(describing: trakt), String(describing: formatCompactVotes(votes)))
             } else {
                 tip = "Trakt \(trakt)%"
             }
@@ -633,7 +633,7 @@ public struct MultiPlatformRatings: Codable, Sendable, Equatable {
                 platform: .douban,
                 formattedValue: text,
                 isPositive: douban >= 6.5,
-                tooltip: "豆瓣 \(text)"
+                tooltip: L10n.f("rating.tip.douban", "豆瓣 %@", String(describing: text))
             ))
         }
 
@@ -642,7 +642,7 @@ public struct MultiPlatformRatings: Codable, Sendable, Equatable {
 
     private static func formatCompactVotes(_ votes: Int) -> String {
         if votes >= 10_000 {
-            return String(format: "%.1f万", Double(votes) / 10_000.0)
+            return L10n.f("rating.votes.tenThousand", "%.1f万", Double(votes) / 10_000.0)
         }
         return "\(votes)"
     }

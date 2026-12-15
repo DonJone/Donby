@@ -217,12 +217,12 @@ public struct UHDTrafficSummary: Sendable, Codable, Equatable {
 
     public var shortToolbarBadgeText: String {
         if displayUnlimitedTraffic {
-            return "不限流量"
+            return L10n.t("uhd.traffic.unlimited", "不限流量")
         }
         if limitBytes > 0 {
-            return "剩余 \(Self.formatBytes(remainingBytes))"
+            return L10n.f("uhd.traffic.remaining", "剩余 %@", String(describing: Self.formatBytes(remainingBytes)))
         }
-        return "已用 \(Self.formatBytes(usedBytes))"
+        return L10n.f("uhd.traffic.used", "已用 %@", String(describing: Self.formatBytes(usedBytes)))
     }
 }
 
@@ -281,7 +281,7 @@ public struct UHDSpeedTestNetworkInfo: Codable, Equatable, Sendable {
 
     public var compactSummary: String {
         let locCandidate = (!displayLocation.isEmpty && displayLocation != "未知") ? displayLocation : country
-        return UHDDisplayNormalizer.formatExitBadge(location: locCandidate, isp: isp) ?? "未知出口"
+        return UHDDisplayNormalizer.formatExitBadge(location: locCandidate, isp: isp) ?? L10n.t("uhd.exit.unknown", "未知出口")
     }
 }
 
@@ -373,14 +373,14 @@ public struct UHDAnimeCalendarDay: Codable, Identifiable, Equatable, Sendable {
 
     public var shortTitle: String {
         switch weekday {
-        case 1: return "周一"
-        case 2: return "周二"
-        case 3: return "周三"
-        case 4: return "周四"
-        case 5: return "周五"
-        case 6: return "周六"
-        case 7: return "周日"
-        default: return "周\(weekday)"
+        case 1: return L10n.t("uhd.weekday.mon", "周一")
+        case 2: return L10n.t("uhd.weekday.tue", "周二")
+        case 3: return L10n.t("uhd.weekday.wed", "周三")
+        case 4: return L10n.t("uhd.weekday.thu", "周四")
+        case 5: return L10n.t("uhd.weekday.fri", "周五")
+        case 6: return L10n.t("uhd.weekday.sat", "周六")
+        case 7: return L10n.t("uhd.weekday.sun", "周日")
+        default: return L10n.f("uhd.weekday.fallback", "周%@", String(describing: weekday))
         }
     }
 
@@ -410,7 +410,7 @@ public struct UHDAnimeCalendarSchedule: Codable, Equatable, Sendable {
         } else {
             shortDate = airDate
         }
-        return estimated ? "预计 \(shortDate)" : shortDate
+        return estimated ? L10n.f("uhd.schedule.estimated", "预计 %@", String(describing: shortDate)) : shortDate
     }
 }
 
@@ -623,12 +623,12 @@ public struct UHDWatchPartyMember: Codable, Identifiable, Equatable, Sendable {
 
     public var localizedStatus: String {
         switch status.lowercased() {
-        case "ready": return "就绪"
-        case "loading": return "加载中"
-        case "buffering": return "缓冲中"
-        case "error": return "异常"
-        case "gesture": return "待交互"
-        default: return online ? "在线" : "离线"
+        case "ready": return L10n.t("uhd.member.ready", "就绪")
+        case "loading": return L10n.t("uhd.member.loading", "加载中")
+        case "buffering": return L10n.t("uhd.member.buffering", "缓冲中")
+        case "error": return L10n.t("uhd.member.error", "异常")
+        case "gesture": return L10n.t("uhd.member.gesture", "待交互")
+        default: return online ? L10n.t("uhd.member.online", "在线") : L10n.t("uhd.member.offline", "离线")
         }
     }
 }
@@ -727,14 +727,14 @@ public struct UHDWatchPartyRoomSnapshot: Codable, Equatable, Sendable {
 
     public var localizedPhase: String {
         switch phase {
-        case "playing": return "同步播放中"
-        case "paused": return "已暂停"
-        case "aligning": return "成员加入对齐中"
-        case "loading": return "房主加载中"
-        case "buffering": return "房主缓冲中"
-        case "waiting": return "等待房主重连"
-        case "preparing": return "等待开始"
-        case "ended": return "已播放结束"
+        case "playing": return L10n.t("uhd.party.playing", "同步播放中")
+        case "paused": return L10n.t("uhd.party.paused", "已暂停")
+        case "aligning": return L10n.t("uhd.party.aligning", "成员加入对齐中")
+        case "loading": return L10n.t("uhd.party.hostLoading", "房主加载中")
+        case "buffering": return L10n.t("uhd.party.hostBuffering", "房主缓冲中")
+        case "waiting": return L10n.t("uhd.party.waitingHost", "等待房主重连")
+        case "preparing": return L10n.t("uhd.party.preparing", "等待开始")
+        case "ended": return L10n.t("uhd.party.ended", "已播放结束")
         default: return phase
         }
     }

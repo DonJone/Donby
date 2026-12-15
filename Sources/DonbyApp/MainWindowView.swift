@@ -111,7 +111,7 @@ public struct MainWindowView: View {
                     HStack(spacing: 8) {
                         ProgressView()
                             .controlSize(.small)
-                        Text("正在连接媒体...")
+                        Text(L10n.t("main.connectingMedia", "正在连接媒体..."))
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                         Button {
@@ -120,7 +120,7 @@ public struct MainWindowView: View {
                             HStack(spacing: 3) {
                                 Image(systemName: "xmark")
                                     .font(.system(size: 10, weight: .bold))
-                                Text("取消")
+                                Text(L10n.t("common.cancel", "取消"))
                                     .font(.system(size: 11.5, weight: .semibold))
                             }
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
@@ -411,14 +411,14 @@ private struct SidebarTabItemButton: View {
             Button {
                 appState.toggleSidebarTabPin(tab)
             } label: {
-                Label(isPinned ? "取消置顶" : "置顶", systemImage: isPinned ? "pin.slash" : "pin")
+                Label(isPinned ? L10n.t("sidebar.unpin", "取消置顶") : L10n.t("sidebar.pin", "置顶"), systemImage: isPinned ? "pin.slash" : "pin")
             }
             if appState.hasCustomSidebarTabLayout {
                 Divider()
                 Button {
                     appState.resetSidebarTabLayout()
                 } label: {
-                    Label("恢复默认顺序", systemImage: "arrow.counterclockwise")
+                    Label(L10n.t("sidebar.resetOrder", "恢复默认顺序"), systemImage: "arrow.counterclockwise")
                 }
             }
         }
@@ -466,11 +466,11 @@ private struct AppUpdatePromptSheet: View {
                         .foregroundStyle(accentColor)
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 6) {
-                            Text("发现 Donby 新版本 v\(release.version)")
+                            Text(L10n.f("update.prompt.newVersion", "发现 Donby 新版本 v%@", release.version))
                                 .font(.system(size: 16, weight: .bold))
                                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: isLightMode))
                             if release.isPrerelease {
-                                Text("Pre-release")
+                                Text(L10n.t("update.prompt.prerelease", "Pre-release"))
                                     .font(.system(size: 10, weight: .semibold, design: .rounded))
                                     .foregroundStyle(accentColor)
                                     .padding(.horizontal, 6)
@@ -479,7 +479,7 @@ private struct AppUpdatePromptSheet: View {
                                     .clipShape(Capsule())
                             }
                         }
-                        Text("当前版本 v\(AppUpdateManager.currentVersion) -> 最新版本 v\(release.version)")
+                        Text(L10n.f("update.prompt.versionCompare", "当前版本 v%@ -> 最新版本 v%@", AppUpdateManager.currentVersion, release.version))
                             .font(.system(size: 12))
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: isLightMode))
                     }
@@ -505,7 +505,7 @@ private struct AppUpdatePromptSheet: View {
                         ProgressView(value: progress)
                             .tint(accentColor)
                         HStack {
-                            Text("正在下载 (\(Int(progress * 100))%)")
+                            Text(L10n.f("update.prompt.downloading", "正在下载 (%ld%%)", Int(progress * 100)))
                             Spacer()
                             Text("\(ByteCountFormatter.string(fromByteCount: dlBytes, countStyle: .file)) / \(ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file))")
                         }
@@ -515,13 +515,13 @@ private struct AppUpdatePromptSheet: View {
                 case .verifying:
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
-                        Text("正在验证更新...")
+                        Text(L10n.t("update.prompt.verifying", "正在验证更新..."))
                             .font(.system(size: 12))
                     }
                 case .installing:
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
-                        Text("正在安装更新并重启...")
+                        Text(L10n.t("update.prompt.installing", "正在安装更新并重启..."))
                             .font(.system(size: 12))
                     }
                 case .error(let msg):
@@ -533,12 +533,12 @@ private struct AppUpdatePromptSheet: View {
                 }
 
                 HStack(spacing: 10) {
-                    Button("跳过此版本") {
+                    Button(L10n.t("update.prompt.skipVersion", "跳过此版本")) {
                         updater.skipVersion(release)
                     }
                     .buttonStyle(.bordered)
 
-                    Button("查看详情") {
+                    Button(L10n.t("update.prompt.viewDetails", "查看详情")) {
                         onOpenAboutTab()
                     }
                     .buttonStyle(.bordered)
@@ -546,12 +546,12 @@ private struct AppUpdatePromptSheet: View {
                     Spacer()
 
                     if case .downloading = updater.state {
-                        Button("取消下载") {
+                        Button(L10n.t("update.prompt.cancelDownload", "取消下载")) {
                             updater.cancelDownload()
                         }
                         .buttonStyle(.bordered)
                     } else {
-                        Button("稍后提醒") {
+                        Button(L10n.t("update.prompt.remindLater", "稍后提醒")) {
                             updater.showUpdatePromptSheet = false
                         }
                         .buttonStyle(.bordered)
@@ -559,7 +559,7 @@ private struct AppUpdatePromptSheet: View {
                         Button {
                             updater.startDownloadAndInstall(release)
                         } label: {
-                            Text("立即更新")
+                            Text(L10n.t("update.prompt.updateNow", "立即更新"))
                                 .font(.system(size: 12.5, weight: .semibold))
                                 .foregroundStyle(accentTextColor)
                                 .padding(.horizontal, 14)
@@ -575,7 +575,7 @@ private struct AppUpdatePromptSheet: View {
             } else {
                 HStack {
                     Spacer()
-                    Button("关闭") { updater.showUpdatePromptSheet = false }
+                    Button(L10n.t("common.close", "关闭")) { updater.showUpdatePromptSheet = false }
                     Spacer()
                 }
             }

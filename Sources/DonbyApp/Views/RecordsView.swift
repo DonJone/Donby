@@ -81,10 +81,10 @@ private struct RecordsContentView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("观看记录")
+                    Text(L10n.t("records.label.001", "观看记录"))
                         .font(.system(size: 19, weight: .bold))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                    Text("跨 Emby 服务器、本地文件与网络直链的历史进度")
+                    Text(L10n.t("records.label.002", "跨 Emby 服务器、本地文件与网络直链的历史进度"))
                         .font(.system(size: 11.5))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 }
@@ -100,7 +100,7 @@ private struct RecordsContentView: View {
                     fontSize: 12,
                     horizontalPadding: 11,
                     verticalPadding: 5,
-                    title: { $0 }
+                    title: { $0 == "全部" ? L10n.t("common.all", "全部") : ($0 == "Emby" ? $0 : L10n.t("records.text.003", "本地与直链")) }
                 )
 
                 Button {
@@ -109,7 +109,7 @@ private struct RecordsContentView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "trash")
                             .font(.system(size: 11))
-                        Text("清除历史")
+                        Text(L10n.t("records.label.004", "清除历史"))
                             .font(.system(size: 12))
                     }
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
@@ -173,13 +173,13 @@ private struct RecordsContentView: View {
         .donbyOnChange(of: watchHistoryStore.watchHistory) { _ in
             recomputeFilteredRecords()
         }
-        .alert("清除观看记录", isPresented: $showClearAlert) {
-            Button("取消", role: .cancel) {}
-            Button("确认清除全部", role: .destructive) {
+        .alert(L10n.t("records.alert.005", "清除观看记录"), isPresented: $showClearAlert) {
+            Button(L10n.t("common.cancel", "取消"), role: .cancel) {}
+            Button(L10n.t("records.action.006", "确认清除全部"), role: .destructive) {
                 appState.clearWatchHistory()
             }
         } message: {
-            Text("确定要清除所有播放历史与进度记录吗？此操作无法撤销。")
+            Text(L10n.t("records.label.007", "确定要清除所有播放历史与进度记录吗？此操作无法撤销。"))
         }
     }
 
@@ -235,7 +235,7 @@ private struct RecordsContentView: View {
                     .padding(.top, 4)
 
                     HStack {
-                        Text("观看进度 \(record.progressPercentageString)")
+                        Text(L10n.f("records.label.008", "观看进度 %@", "\(record.progressPercentageString)"))
                             .font(.system(size: 11, weight: .medium, design: .rounded))
                             .foregroundStyle(appState.accentColor)
 
@@ -256,7 +256,7 @@ private struct RecordsContentView: View {
                         HStack(spacing: 5) {
                             Image(systemName: "play.fill")
                                 .font(.system(size: 9.5, weight: .bold))
-                            Text("继续观看")
+                            Text(L10n.t("records.label.009", "继续观看"))
                                 .font(.system(size: 12, weight: .semibold))
                         }
                         .foregroundStyle(appState.accentTextColor)
@@ -273,7 +273,7 @@ private struct RecordsContentView: View {
                         HStack(spacing: 4) {
                             Image(systemName: "backward.end.fill")
                                 .font(.system(size: 9))
-                            Text("从头播放")
+                            Text(L10n.t("records.label.010", "从头播放"))
                                 .font(.system(size: 12, weight: .medium))
                         }
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
@@ -294,7 +294,7 @@ private struct RecordsContentView: View {
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                     }
                     .buttonStyle(.plain)
-                    .help("删除此条记录")
+                    .help(L10n.t("records.help.011", "删除此条记录"))
                 }
                 .padding(.top, 4)
             }
@@ -313,10 +313,10 @@ private struct RecordsContentView: View {
             Image(systemName: "play.rectangle")
                 .font(.system(size: 44))
                 .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode).opacity(0.6))
-            Text("暂无观看历史记录")
+            Text(L10n.t("records.label.012", "暂无观看历史记录"))
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-            Text("播放影片或本地视频后，将自动在此记录播放断点")
+            Text(L10n.t("records.label.013", "播放影片或本地视频后，将自动在此记录播放断点"))
                 .font(.system(size: 12))
                 .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
         }
@@ -326,9 +326,9 @@ private struct RecordsContentView: View {
 
     private func timeAgoDisplay(_ date: Date) -> String {
         let sec = Int(-date.timeIntervalSinceNow)
-        if sec < 60 { return "刚刚" }
-        if sec < 3600 { return "\(sec / 60) 分钟前" }
-        if sec < 86400 { return "\(sec / 3600) 小时前" }
-        return "\(sec / 86400) 天前"
+        if sec < 60 { return L10n.t("records.text.014", "刚刚") }
+        if sec < 3600 { return L10n.f("records.text.015", "%@ 分钟前", "\(sec / 60)") }
+        if sec < 86400 { return L10n.f("records.text.016", "%@ 小时前", "\(sec / 3600)") }
+        return L10n.f("records.text.017", "%@ 天前", "\(sec / 86400)")
     }
 }

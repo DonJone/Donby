@@ -1,4 +1,5 @@
 import SwiftUI
+import DonbyCore
 
 struct PlayerLoadingOverlayView: View {
     let onCancel: () -> Void
@@ -10,7 +11,7 @@ struct PlayerLoadingOverlayView: View {
                 ProgressView()
                     .controlSize(.small)
                     .tint(.white.opacity(0.78))
-                Text("正在加载...")
+                Text(L10n.t("player.overlay.loading", "正在加载..."))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.white.opacity(0.78))
 
@@ -22,7 +23,7 @@ struct PlayerLoadingOverlayView: View {
                     HStack(spacing: 3) {
                         Image(systemName: "xmark")
                             .font(.system(size: 10, weight: .bold))
-                        Text("取消")
+                        Text(L10n.t("player.common.cancel", "取消"))
                             .font(.system(size: 11.5, weight: .semibold))
                     }
                     .foregroundStyle(.white.opacity(0.88))
@@ -66,7 +67,7 @@ struct PlayerBufferingOverlayView: View {
                 ProgressView()
                     .controlSize(.small)
                     .tint(.white.opacity(0.82))
-                Text("正在缓冲...")
+                Text(L10n.t("player.overlay.buffering", "正在缓冲..."))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.white.opacity(0.84))
                 if displayDownloadSpeedMBs > 0.05 {
@@ -104,7 +105,7 @@ struct PlayerErrorOverlayView: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 36))
                     .foregroundStyle(.orange)
-                Text("打开媒体流失败")
+                Text(L10n.t("player.overlay.open_failed", "打开媒体流失败"))
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(.white)
                 Text(errorMessage)
@@ -114,7 +115,7 @@ struct PlayerErrorOverlayView: View {
                     .frame(maxWidth: 400)
                 HStack(spacing: 10) {
                     Button(action: onRetry) {
-                        Text("重试播放")
+                        Text(L10n.t("player.overlay.retry", "重试播放"))
                             .font(.system(size: 12.5, weight: .semibold))
                             .foregroundStyle(.black)
                             .padding(.horizontal, 16)
@@ -126,7 +127,7 @@ struct PlayerErrorOverlayView: View {
                     .buttonStyle(.plain)
 
                     Button(action: onSwitchLine) {
-                        Text("切换线路")
+                        Text(L10n.t("player.overlay.switch_line", "切换线路"))
                             .font(.system(size: 12.5, weight: .medium))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 14)
@@ -138,7 +139,7 @@ struct PlayerErrorOverlayView: View {
                     .buttonStyle(.plain)
 
                     Button(action: onShowLogs) {
-                        Text("查看运行日志")
+                        Text(L10n.t("player.overlay.view_logs", "查看运行日志"))
                             .font(.system(size: 12.5, weight: .medium))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 14)
@@ -150,7 +151,7 @@ struct PlayerErrorOverlayView: View {
                     .buttonStyle(.plain)
 
                     Button(action: onExit) {
-                        Text("退出播放")
+                        Text(L10n.t("player.overlay.exit", "退出播放"))
                             .font(.system(size: 12.5, weight: .medium))
                             .foregroundStyle(.white.opacity(0.85))
                             .padding(.horizontal, 14)

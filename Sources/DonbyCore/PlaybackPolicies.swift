@@ -13,8 +13,8 @@ public enum SeasonSkipMode: String, CaseIterable, Codable, Identifiable, Sendabl
 
     public var title: String {
         switch self {
-        case .manual: return "手动提示跳过"
-        case .automatic: return "自动跳过片头与连播片尾"
+        case .manual: return L10n.t("playback.skipIntro.manual", "手动提示跳过")
+        case .automatic: return L10n.t("playback.skipIntro.automatic", "自动跳过片头与连播片尾")
         }
     }
 }
@@ -190,7 +190,7 @@ public struct PlaybackHealthPolicy: Sendable {
                 steadyProgressStartPosition = position
                 return .recover
             } else {
-                return .fail("自动恢复后仍无媒体进展 (超时 \(Int(activeBudget)) 秒)，请检查网络或切换备用播放线路")
+                return .fail(L10n.f("playback.recovery.stalledTimeout", "自动恢复后仍无媒体进展 (超时 %@ 秒)，请检查网络或切换备用播放线路", String(describing: Int(activeBudget))))
             }
         }
 

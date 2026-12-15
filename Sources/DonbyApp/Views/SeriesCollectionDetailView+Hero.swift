@@ -39,13 +39,13 @@ extension SeriesCollectionDetailView {
     var sourceCaption: String {
         switch collection?.source {
         case .hybrid:
-            return "Emby 合集 · TMDB 系列"
+            return L10n.t("collection.hero.text.001", "Emby 合集 · TMDB 系列")
         case .embyBoxSet:
-            return "Emby 合集"
+            return L10n.t("collection.hero.text.002", "Emby 合集")
         case .tmdbCollection:
-            return "TMDB 系列"
+            return L10n.t("collection.hero.text.003", "TMDB 系列")
         case nil:
-            return "系列合集"
+            return L10n.t("collection.hero.text.004", "系列合集")
         }
     }
 
@@ -88,11 +88,11 @@ extension SeriesCollectionDetailView {
     var playButtonTitle: String {
         if shouldShowContinueWatching {
             if let idx = nextPlayableOrderIndex, idx > 1 {
-                return "继续观看 · 第 \(idx) 部"
+                return L10n.f("collection.hero.text.005", "继续观看 · 第 %@ 部", "\(idx)")
             }
-            return "继续观看"
+            return L10n.t("collection.hero.text.006", "继续观看")
         }
-        return "开始观看"
+        return L10n.t("collection.hero.text.007", "开始观看")
     }
 
     func seriesMetaSummaryLine(for c: SeriesCollectionInfo) -> String {
@@ -100,9 +100,9 @@ extension SeriesCollectionDetailView {
         if let span = releaseYearSpanText {
             segments.append(span)
         }
-        segments.append("共 \(c.totalCount) 部")
-        segments.append("已收录 \(c.availableCount) 部")
-        segments.append("已观看 \(c.playedCount) 部")
+        segments.append(L10n.f("collection.hero.text.008", "共 %@ 部", "\(c.totalCount)"))
+        segments.append(L10n.f("collection.hero.text.009", "已收录 %@ 部", "\(c.availableCount)"))
+        segments.append(L10n.f("collection.hero.text.010", "已观看 %@ 部", "\(c.playedCount)"))
         return segments.joined(separator: " · ")
     }
 
@@ -186,7 +186,7 @@ extension SeriesCollectionDetailView {
                     LiquidGlassCircleButton(
                         systemImage: "arrow.counterclockwise",
                         size: 38,
-                        tooltip: "从第一部开始播放"
+                        tooltip: L10n.t("collection.hero.text.011", "从第一部开始播放")
                     ) {
                         Task { await appState.startPlayback(item: firstItem, serverOverride: firstServer) }
                     }
@@ -198,13 +198,13 @@ extension SeriesCollectionDetailView {
                         systemImage: isFav ? "heart.fill" : "heart",
                         iconColor: isFav ? appState.lightSurfaceAccentColor : nil,
                         size: 38,
-                        tooltip: "加入 / 取消收藏"
+                        tooltip: L10n.t("collection.hero.text.012", "加入 / 取消收藏")
                     ) {
                         Task { await toggleBoxSetFavorite(boxSet) }
                     }
                 }
 
-                LiquidGlassVectorCircleButton(size: 38, tooltip: "刷新合集信息") {
+                LiquidGlassVectorCircleButton(size: 38, tooltip: L10n.t("collection.hero.text.013", "刷新合集信息")) {
                     refreshToken &+= 1
                 } icon: {
                     RefreshVectorIcon(
@@ -244,14 +244,14 @@ extension SeriesCollectionDetailView {
                             .foregroundStyle(DonbyGlassPalette.primaryText(isLight: isLight))
                     }
                     .fixedSize()
-                    .help("TMDB 系列均分 \(String(format: "%.1f", avg)) / 10")
+                    .help(L10n.f("collection.hero.help.014", "TMDB 系列均分 %@ / 10", "\(String(format: "%.1f", avg))"))
                 }
 
                 sourceEmblemBadge(isLight: isLight, hasTMDBRating: averageTMDBRating != nil)
 
                 if downloadedPartsCount > 0 {
                     DonbyDownloadedBadgePill(
-                        text: "已下载 \(downloadedPartsCount) 部",
+                        text: L10n.f("collection.hero.text.015", "已下载 %@ 部", "\(downloadedPartsCount)"),
                         isCompleted: true,
                         accentColor: appState.overlayAccentColor,
                         fontSize: 10.5
@@ -280,7 +280,7 @@ extension SeriesCollectionDetailView {
                         Button {
                             withAnimation(.easeOut(duration: 0.16)) { isOverviewExpanded.toggle() }
                         } label: {
-                            Text(isOverviewExpanded ? "收起" : "展开")
+                            Text(isOverviewExpanded ? L10n.t("collection.hero.text.017", "收起") : L10n.t("collection.hero.text.016", "展开"))
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(appState.lightSurfaceAccentColor)
                                 .padding(.vertical, 2)

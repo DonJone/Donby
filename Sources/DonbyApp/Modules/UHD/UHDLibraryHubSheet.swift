@@ -250,7 +250,7 @@ public struct UHDLibraryHubSheet: View {
 
     private func headerBar(isLight: Bool) -> some View {
         HStack(spacing: 10) {
-            Text("馆别")
+            Text(L10n.t("uhd.library.mode", "馆别"))
                 .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: isLight))
 
@@ -261,7 +261,7 @@ public struct UHDLibraryHubSheet: View {
                     HStack(spacing: 4) {
                         Image(systemName: "pin.fill")
                             .font(.system(size: 10, weight: .semibold))
-                        Text("账号默认：\(savedDefaultMode.displayTitle)")
+                        Text(L10n.f("uhd.library.account_default_value", "账号默认：%@", String(describing: savedDefaultMode.displayTitle)))
                             .font(.system(size: 11, weight: .medium))
                     }
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: isLight))
@@ -277,7 +277,7 @@ public struct UHDLibraryHubSheet: View {
                         HStack(spacing: 4) {
                             Image(systemName: "pin")
                                 .font(.system(size: 10, weight: .semibold))
-                            Text("设为账户默认")
+                            Text(L10n.t("uhd.library.set_account_default", "设为账户默认"))
                                 .font(.system(size: 11, weight: .semibold))
                         }
                         .foregroundStyle(appState.accentColor)
@@ -297,7 +297,7 @@ public struct UHDLibraryHubSheet: View {
                 }
             }
 
-            ToolbarVectorButton(tooltip: "关闭", action: { dismiss() }) { hovered in
+            ToolbarVectorButton(tooltip: L10n.t("uhd.common.close", "关闭"), action: { dismiss() }) { hovered in
                 let col = isLight ? (hovered ? Color.black : Color(white: 0.35)) : (hovered ? .white : Color(white: 0.72))
                 Image(systemName: "xmark")
                     .font(.system(size: 12, weight: .bold))
@@ -367,7 +367,7 @@ public struct UHDLibraryHubSheet: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help(isAccountDefault ? "账号默认" : "设为默认")
+                    .help(isAccountDefault ? L10n.t("uhd.library.account_default", "账号默认") : L10n.t("uhd.library.set_default", "设为默认"))
                     .disabled(isSaving || isAccountDefault)
                     .padding(8)
                 }
@@ -380,7 +380,7 @@ public struct UHDLibraryHubSheet: View {
     private func collectionsSection(isLight: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Text("集合")
+                Text(L10n.t("uhd.library.collections", "集合"))
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: isLight))
 
@@ -410,7 +410,7 @@ public struct UHDLibraryHubSheet: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .help("恢复默认")
+                        .help(L10n.t("uhd.common.restore_defaults", "恢复默认"))
                         .disabled(isSaving)
                     }
 
@@ -425,7 +425,7 @@ public struct UHDLibraryHubSheet: View {
                                     Image(systemName: "checkmark")
                                         .font(.system(size: 10.5, weight: .bold))
                                 }
-                                Text("保存")
+                                Text(L10n.t("uhd.common.save", "保存"))
                                     .font(.system(size: 11.5, weight: .semibold))
                             }
                             .foregroundStyle(appState.accentTextColor)
@@ -567,7 +567,7 @@ public struct UHDLibraryHubSheet: View {
                 rebuildCollectionDraft(from: fetched, mode: selectedMode)
             }
         } catch {
-            errorMessage = "加载失败: \(error.localizedDescription)"
+            errorMessage = L10n.f("uhd.common.load_failed", "加载失败: %@", error.localizedDescription)
         }
     }
 
@@ -613,9 +613,9 @@ public struct UHDLibraryHubSheet: View {
         defer { isSaving = false }
         do {
             try await uhd.switchLibraryMode(mode, persistDefault: false, server: server, appState: appState)
-            appState.showToast("已切换至\(mode.displayTitle)", icon: "checkmark.circle.fill")
+            appState.showToast(L10n.f("uhd.library.toast.switched", "已切换至%@", String(describing: mode.displayTitle)), icon: "checkmark.circle.fill")
         } catch {
-            errorMessage = "切换失败: \(error.localizedDescription)"
+            errorMessage = L10n.f("uhd.library.error.switch_failed", "切换失败: %@", error.localizedDescription)
         }
     }
 
@@ -630,9 +630,9 @@ public struct UHDLibraryHubSheet: View {
                 settings = updated
                 rebuildCollectionDraft(from: updated, mode: mode)
             }
-            appState.showToast("已将\(mode.displayTitle)设为默认", icon: "pin.fill")
+            appState.showToast(L10n.f("uhd.library.toast.default_set", "已将%@设为默认", String(describing: mode.displayTitle)), icon: "pin.fill")
         } catch {
-            errorMessage = "保存失败: \(error.localizedDescription)"
+            errorMessage = L10n.f("uhd.common.save_failed", "保存失败: %@", error.localizedDescription)
         }
     }
 
@@ -656,9 +656,9 @@ public struct UHDLibraryHubSheet: View {
             } else {
                 hasOrderEdits = false
             }
-            appState.showToast("已保存\(selectedMode.displayTitle)集合", icon: "checkmark.circle.fill")
+            appState.showToast(L10n.f("uhd.library.toast.collections_saved", "已保存%@集合", String(describing: selectedMode.displayTitle)), icon: "checkmark.circle.fill")
         } catch {
-            errorMessage = "保存失败: \(error.localizedDescription)"
+            errorMessage = L10n.f("uhd.common.save_failed", "保存失败: %@", error.localizedDescription)
         }
     }
 }

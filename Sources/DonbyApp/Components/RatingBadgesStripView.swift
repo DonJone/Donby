@@ -526,7 +526,7 @@ private struct DoubanBadgeIcon: View {
         ZStack {
             RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
                 .fill(Color(red: 0.03, green: 0.67, blue: 0.30))
-            Text("豆")
+            Text(L10n.t("detail.rating.label.001", "豆"))
                 .font(.system(size: size * 0.64, weight: .black))
                 .foregroundStyle(.white)
         }

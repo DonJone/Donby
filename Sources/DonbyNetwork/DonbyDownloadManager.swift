@@ -468,7 +468,7 @@ public final class DonbyDownloadManager: ObservableObject {
                 if ok {
                     mgr.markCompleted(assetKey: assetKey, totalBytes: expectedSize)
                 } else {
-                    mgr.markFailed(assetKey: assetKey, message: "离线文件写入失败，请检查磁盘空间或权限")
+                    mgr.markFailed(assetKey: assetKey, message: L10n.t("download.error.writeFailed", "离线文件写入失败，请检查磁盘空间或权限"))
                 }
             }
         }

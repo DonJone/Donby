@@ -12,29 +12,29 @@ public enum UHDLibraryMode: String, Codable, CaseIterable, Identifiable, Sendabl
 
     public var displayTitle: String {
         switch self {
-        case .normal: return "影视馆"
-        case .anime: return "动漫馆"
+        case .normal: return L10n.t("uhd.hall.normal.title", "影视馆")
+        case .anime: return L10n.t("uhd.hall.anime.title", "动漫馆")
         }
     }
 
     public var subtitle: String {
         switch self {
-        case .normal: return "全库影视集合、热门与追更排期"
-        case .anime: return "连载新番、动漫分区与追番排期"
+        case .normal: return L10n.t("uhd.hall.normal.subtitle", "全库影视集合、热门与追更排期")
+        case .anime: return L10n.t("uhd.hall.anime.subtitle", "连载新番、动漫分区与追番排期")
         }
     }
 
     public var calendarTitle: String {
         switch self {
-        case .normal: return "追更日历"
-        case .anime: return "追番日历"
+        case .normal: return L10n.t("uhd.hall.normal.calendar", "追更日历")
+        case .anime: return L10n.t("uhd.hall.anime.calendar", "追番日历")
         }
     }
 
     public var hotTitle: String {
         switch self {
-        case .normal: return "热门影视"
-        case .anime: return "热门动漫"
+        case .normal: return L10n.t("uhd.hall.normal.trending", "热门影视")
+        case .anime: return L10n.t("uhd.hall.anime.trending", "热门动漫")
         }
     }
 
@@ -741,7 +741,7 @@ extension UHDStreamClient {
     public func setFavorite(server: EmbyServerConfig, item: EmbyItem, isFavorite: Bool) async throws {
         let uhdType = resolveItemType(item)
         guard ["movie", "tv", "person"].contains(uhdType) else {
-            throw EmbyClientError.httpStatus(400, "UHD 仅支持收藏电影、剧集或影人")
+            throw EmbyClientError.httpStatus(400, L10n.t("uhd.favorite.error.unsupportedType", "UHD 仅支持收藏电影、剧集或影人"))
         }
         try await setFavoriteRaw(server: server, itemType: uhdType, itemId: item.id, isFavorite: isFavorite)
     }

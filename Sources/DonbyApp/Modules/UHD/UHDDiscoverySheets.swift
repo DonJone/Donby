@@ -67,7 +67,7 @@ public struct UHDAnimeCalendarSheet: View {
                     Capsule().strokeBorder(DonbyGlassPalette.separator(isLight: appState.isLightMode), lineWidth: 0.6)
                 )
 
-                ToolbarVectorButton(tooltip: "关闭", action: { dismiss() }) { hovered in
+                ToolbarVectorButton(tooltip: L10n.t("uhd.common.close", "关闭"), action: { dismiss() }) { hovered in
                     let col = appState.isLightMode ? (hovered ? Color.black : Color(white: 0.35)) : (hovered ? .white : Color(white: 0.72))
                     Image(systemName: "xmark")
                         .font(.system(size: 12, weight: .bold))
@@ -83,7 +83,7 @@ public struct UHDAnimeCalendarSheet: View {
                         selectedWeekday = day.weekday
                     } label: {
                         VStack(spacing: 2) {
-                            Text(isToday ? "\(day.shortTitle)·今" : day.shortTitle)
+                            Text(isToday ? L10n.f("uhd.schedule.today_suffix", "%@·今", String(describing: day.shortTitle)) : day.shortTitle)
                                 .font(.system(size: 12, weight: isSelected ? .bold : .medium))
                             Text("\(day.total)")
                                 .font(.system(size: 10, design: .monospaced))
@@ -120,7 +120,7 @@ public struct UHDAnimeCalendarSheet: View {
                     Image(systemName: "calendar")
                         .font(.system(size: 30, weight: .light))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
-                    Text("当天暂无排期")
+                    Text(L10n.t("uhd.schedule.empty", "当天暂无排期"))
                         .font(.system(size: 13))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                     Spacer()
@@ -195,7 +195,7 @@ public struct UHDAnimeCalendarSheet: View {
             } catch let urlErr as URLError where urlErr.code == .cancelled {
                 return
             } catch {
-                errorMessage = "加载失败: \(error.localizedDescription)"
+                errorMessage = L10n.f("uhd.common.load_failed", "加载失败: %@", error.localizedDescription)
             }
         }
     }
@@ -213,6 +213,13 @@ public struct UHDFavoritesSheet: View {
         case tv = "剧集"
         case person = "人物"
         var id: String { rawValue }
+        var displayTitle: String {
+            switch self {
+            case .movie: return L10n.t("uhd.favorites.tab.movie", "电影")
+            case .tv: return L10n.t("uhd.favorites.tab.tv", "剧集")
+            case .person: return L10n.t("uhd.favorites.tab.person", "人物")
+            }
+        }
         var apiType: String {
             switch self {
             case .movie: return "movie"
@@ -239,7 +246,7 @@ public struct UHDFavoritesSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 HStack(spacing: 8) {
-                    Text("我的收藏")
+                    Text(L10n.t("uhd.favorites.title", "我的收藏"))
                         .font(.system(size: 17, weight: .bold))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                     if totalCount > 0 {
@@ -258,10 +265,10 @@ public struct UHDFavoritesSheet: View {
                     fontSize: 12,
                     horizontalPadding: 13,
                     verticalPadding: 5,
-                    title: { $0.rawValue }
+                    title: { $0.displayTitle }
                 )
 
-                ToolbarVectorButton(tooltip: "关闭", action: { dismiss() }) { hovered in
+                ToolbarVectorButton(tooltip: L10n.t("uhd.common.close", "关闭"), action: { dismiss() }) { hovered in
                     let col = appState.isLightMode ? (hovered ? Color.black : Color(white: 0.35)) : (hovered ? .white : Color(white: 0.72))
                     Image(systemName: "xmark")
                         .font(.system(size: 12, weight: .bold))
@@ -276,7 +283,7 @@ public struct UHDFavoritesSheet: View {
                     .frame(maxWidth: .infinity, minHeight: 360)
             } else if tab == .person {
                 if persons.isEmpty {
-                    emptyPlaceholder("暂无收藏人物")
+                    emptyPlaceholder(L10n.t("uhd.favorites.empty_person", "暂无收藏人物"))
                 } else {
                     ScrollView(showsIndicators: false) {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 105, maximum: 125), spacing: 16)], alignment: .leading, spacing: 16) {
@@ -306,7 +313,7 @@ public struct UHDFavoritesSheet: View {
                 }
             } else {
                 if mediaItems.isEmpty {
-                    emptyPlaceholder("暂无收藏\(tab.rawValue)")
+                    emptyPlaceholder(L10n.f("uhd.favorites.empty_generic", "暂无收藏%@", tab.displayTitle))
                 } else {
                     ScrollView(showsIndicators: false) {
                         DonbyDownloadStatusObserver(store: appState.downloadStatusStore) { statusIndex in
@@ -361,7 +368,7 @@ public struct UHDFavoritesSheet: View {
                 } label: {
                     HStack(spacing: 6) {
                         if isLoadingMore { ProgressView().controlSize(.small) }
-                        Text("加载更多")
+                        Text(L10n.t("uhd.common.load_more", "加载更多"))
                     }
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))

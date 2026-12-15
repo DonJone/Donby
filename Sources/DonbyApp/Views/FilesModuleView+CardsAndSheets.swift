@@ -122,9 +122,9 @@ extension FilesModuleView {
         let summary = folderSummaryById[folder.id]
         let isAccessible = summary?.isAccessible ?? true
         let countText: String = {
-            guard let summary else { return "扫描中…" }
-            if !summary.isAccessible { return "目录不可用" }
-            return "\(summary.videoCount) 个视频"
+            guard let summary else { return L10n.t("files.cards.text.001", "扫描中…") }
+            if !summary.isAccessible { return L10n.t("files.cards.text.002", "目录不可用") }
+            return L10n.f("files.cards.text.003", "%@ 个视频", "\(summary.videoCount)")
         }()
 
         return HStack(spacing: 12) {
@@ -165,7 +165,7 @@ extension FilesModuleView {
                                 HStack(spacing: 3) {
                                     Image(systemName: "star.fill")
                                         .font(.system(size: 8.5))
-                                    Text("默认")
+                                    Text(L10n.t("files.cards.label.004", "默认"))
                                         .font(.system(size: 9.5, weight: .semibold))
                                 }
                                 .foregroundStyle(appState.accentTextColor)
@@ -200,7 +200,7 @@ extension FilesModuleView {
             }
             .buttonStyle(.plain)
 
-            LiquidGlassCircleMenu(systemImage: "ellipsis", size: 28, tooltip: "文件夹操作") {
+            LiquidGlassCircleMenu(systemImage: "ellipsis", size: 28, tooltip: L10n.t("files.cards.text.005", "文件夹操作")) {
                 folderContextMenu(folder: folder, isDefault: isDefault, isAccessible: isAccessible)
             }
         }
@@ -227,32 +227,32 @@ extension FilesModuleView {
         Button {
             appState.browsingFolder = folder
         } label: {
-            Label("打开文件夹", systemImage: "folder")
+            Label(L10n.t("files.cards.label.006", "打开文件夹"), systemImage: "folder")
         }
         Button {
             appState.setPresetDefaultFolder(id: folder.id)
         } label: {
-            Label(isDefault ? "取消默认打开" : "设为默认打开", systemImage: isDefault ? "star.slash" : "star.fill")
+            Label(isDefault ? L10n.t("files.cards.text.008", "取消默认打开") : L10n.t("files.cards.text.007", "设为默认打开"), systemImage: isDefault ? "star.slash" : "star.fill")
         }
         if !isAccessible {
             Button {
                 openRelocateFolderDialog(for: folder)
             } label: {
-                Label("重新指定位置...", systemImage: "folder.badge.gearshape")
+                Label(L10n.t("files.cards.label.009", "重新指定位置..."), systemImage: "folder.badge.gearshape")
             }
         }
         if isAccessible {
             Button {
                 NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: folder.path)
             } label: {
-                Label("在访达中显示", systemImage: "arrow.up.forward.app")
+                Label(L10n.t("files.cards.label.010", "在访达中显示"), systemImage: "arrow.up.forward.app")
             }
         }
         Divider()
         Button(role: .destructive) {
             appState.removeLocalFolder(id: folder.id)
         } label: {
-            Label("移出列表", systemImage: "trash")
+            Label(L10n.t("files.cards.label.011", "移出列表"), systemImage: "trash")
         }
     }
 
@@ -291,11 +291,11 @@ extension FilesModuleView {
                                 .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
 
                             if isMissing {
-                                Text("· 文件不存在")
+                                Text(L10n.t("files.cards.label.012", "· 文件不存在"))
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundStyle(Color(red: 0.92, green: 0.28, blue: 0.28))
                             } else if isInProgress {
-                                Text("· 已看 \(Int(progress * 100))%")
+                                Text(L10n.f("files.cards.label.013", "· 已看 %@%%", "\(Int(progress * 100))"))
                                     .font(.system(size: 11, weight: .medium))
                                     .monospacedDigit()
                                     .foregroundStyle(appState.accentColor)
@@ -327,7 +327,7 @@ extension FilesModuleView {
             }
             .buttonStyle(.plain)
 
-            LiquidGlassCircleMenu(systemImage: "ellipsis", size: 28, tooltip: "更多操作") {
+            LiquidGlassCircleMenu(systemImage: "ellipsis", size: 28, tooltip: L10n.t("files.cards.text.014", "更多操作")) {
                 recentMediaContextMenu(media: media, resolvedURL: resolvedURL, isMissing: isMissing, progress: progress)
             }
         }
@@ -440,13 +440,13 @@ extension FilesModuleView {
             Button {
                 playRecentMedia(media, fromBeginning: false)
             } label: {
-                Label(isInProgress ? "继续播放 (\(Int(progress * 100))%)" : "播放", systemImage: "play.fill")
+                Label(isInProgress ? L10n.f("files.cards.text.015", "继续播放 (%@%%)", "\(Int(progress * 100))") : L10n.t("common.play", "播放"), systemImage: "play.fill")
             }
             if progress > 0 {
                 Button {
                     playRecentMedia(media, fromBeginning: true)
                 } label: {
-                    Label("从头播放", systemImage: "backward.end.fill")
+                    Label(L10n.t("files.cards.label.016", "从头播放"), systemImage: "backward.end.fill")
                 }
             }
         }
@@ -454,21 +454,21 @@ extension FilesModuleView {
             Button {
                 NSWorkspace.shared.activateFileViewerSelecting([resolvedURL])
             } label: {
-                Label("在访达中显示", systemImage: "folder")
+                Label(L10n.t("files.cards.label.010", "在访达中显示"), systemImage: "folder")
             }
         }
         Button {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(media.urlString, forType: .string)
-            appState.showToast(media.isLocalFile ? "已复制文件路径" : "已复制直链", icon: "doc.on.doc.fill")
+            appState.showToast(media.isLocalFile ? L10n.t("files.cards.text.018", "已复制文件路径") : L10n.t("files.cards.text.017", "已复制直链"), icon: "doc.on.doc.fill")
         } label: {
-            Label(media.isLocalFile ? "复制路径" : "复制链接", systemImage: "doc.on.doc")
+            Label(media.isLocalFile ? L10n.t("files.cards.text.020", "复制路径") : L10n.t("files.cards.text.019", "复制链接"), systemImage: "doc.on.doc")
         }
         Divider()
         Button(role: .destructive) {
             appState.deleteRecentMedia(id: media.id)
         } label: {
-            Label("移出列表", systemImage: "trash")
+            Label(L10n.t("files.cards.label.011", "移出列表"), systemImage: "trash")
         }
     }
 
@@ -483,10 +483,10 @@ extension FilesModuleView {
                 Image(systemName: "arrow.down.circle")
                     .font(.system(size: 32, weight: .medium))
                     .foregroundStyle(appState.accentColor)
-                Text("松开以播放本地媒体")
+                Text(L10n.t("files.cards.label.021", "松开以播放本地媒体"))
                     .font(.system(size: 15.5, weight: .bold))
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                Text("支持视频文件与文件夹")
+                Text(L10n.t("files.cards.label.022", "支持视频文件与文件夹"))
                     .font(.system(size: 12))
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
             }
@@ -499,13 +499,13 @@ extension FilesModuleView {
 
     var searchEmptyState: some View {
         VStack(spacing: 12) {
-            Text("未找到匹配“\(searchQuery)”的内容")
+            Text(L10n.f("files.cards.label.023", "未找到匹配“%@”的内容", "\(searchQuery)"))
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
             Button {
                 searchQuery = ""
             } label: {
-                Text("清空搜索")
+                Text(L10n.t("files.cards.label.024", "清空搜索"))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(appState.accentColor)
                     .padding(.horizontal, 14)
@@ -522,10 +522,10 @@ extension FilesModuleView {
     var overviewEmptyState: some View {
         let title: String
         switch scope {
-        case .all: title = "暂无本地媒体或直链"
-        case .folders: title = "暂无本地文件夹"
-        case .recentFiles: title = "暂无最近打开的本地文件"
-        case .directURLs: title = "暂无网络直链"
+        case .all: title = L10n.t("files.empty.all", "暂无本地媒体或直链")
+        case .folders: title = L10n.t("files.empty.folders", "暂无本地文件夹")
+        case .recentFiles: title = L10n.t("files.empty.recentFiles", "暂无最近打开的本地文件")
+        case .directURLs: title = L10n.t("files.empty.directURLs", "暂无网络直链")
         }
 
         return VStack(spacing: 14) {
@@ -538,7 +538,7 @@ extension FilesModuleView {
                     Button {
                         openAddFolderDialog()
                     } label: {
-                        Text("添加文件夹")
+                        Text(L10n.t("files.cards.label.025", "添加文件夹"))
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(appState.accentTextColor)
                             .padding(.horizontal, 14)
@@ -553,7 +553,7 @@ extension FilesModuleView {
                     Button {
                         openLocalFileDialog()
                     } label: {
-                        Text("打开文件")
+                        Text(L10n.t("files.cards.label.026", "打开文件"))
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                             .padding(.horizontal, 14)
@@ -571,7 +571,7 @@ extension FilesModuleView {
                         directURLValidationError = nil
                         showDirectURLSheet = true
                     } label: {
-                        Text("网络直链")
+                        Text(L10n.t("files.cards.label.027", "网络直链"))
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                             .padding(.horizontal, 14)
@@ -591,21 +591,21 @@ extension FilesModuleView {
 
     var directURLSheetContent: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("网络直链播放")
+            Text(L10n.t("files.cards.label.028", "网络直链播放"))
                 .font(.system(size: 16, weight: .bold))
                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("名称（选填）")
+                Text(L10n.t("files.cards.label.029", "名称（选填）"))
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
-                TextField("自定义标题", text: $directNameInput)
+                TextField(L10n.t("files.cards.placeholder.030", "自定义标题"), text: $directNameInput)
                     .font(.system(size: 13))
                     .donbyFlatTextField(isLight: appState.isLightMode)
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("流媒体 URL")
+                Text(L10n.t("files.cards.label.031", "流媒体 URL"))
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 TextField("https://example.com/stream.m3u8", text: $directURLInput)
@@ -623,7 +623,7 @@ extension FilesModuleView {
                         .font(.system(size: 11.5))
                         .foregroundStyle(Color(red: 0.92, green: 0.28, blue: 0.28))
                 } else {
-                    Text("支持 http / https / rtsp / rtmp / mms / srt 协议")
+                    Text(L10n.t("files.cards.label.032", "支持 http / https / rtsp / rtmp / mms / srt 协议"))
                         .font(.system(size: 11))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 }
@@ -634,7 +634,7 @@ extension FilesModuleView {
                 Button {
                     showDirectURLSheet = false
                 } label: {
-                    Text("取消")
+                    Text(L10n.t("common.cancel", "取消"))
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                         .padding(.horizontal, 18)
@@ -646,7 +646,7 @@ extension FilesModuleView {
                 .keyboardShortcut(.cancelAction)
 
                 LiquidGlassCapsuleButton(
-                    title: "立即播放",
+                    title: L10n.t("files.cards.title.033", "立即播放"),
                     systemImage: "play.fill",
                     tint: appState.accentColor,
                     textColorOverride: appState.accentTextColor,
@@ -673,7 +673,7 @@ extension FilesModuleView {
     private func submitDirectURL() {
         let trimmedInput = directURLInput.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedInput.isEmpty else {
-            directURLValidationError = "请输入流媒体 URL"
+            directURLValidationError = L10n.t("files.cards.text.034", "请输入流媒体 URL")
             return
         }
         guard let url = URL(string: trimmedInput),
@@ -681,7 +681,7 @@ extension FilesModuleView {
               ["http", "https", "rtsp", "rtmp", "rtmps", "mms", "mmsh", "srt"].contains(scheme),
               let host = url.host,
               !host.isEmpty else {
-            directURLValidationError = "请输入有效的 http / https / rtsp / rtmp / mms / srt 地址"
+            directURLValidationError = L10n.t("files.cards.text.035", "请输入有效的 http / https / rtsp / rtmp / mms / srt 地址")
             return
         }
 

@@ -1,4 +1,5 @@
 import SwiftUI
+import DonbyCore
 
 public enum DonbyGlassPalette {
     /// Deep Space Black cinema canvas
@@ -161,7 +162,7 @@ public struct DonbyCheckboxToggleStyle: ToggleStyle {
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(configuration.isOn ? [.isButton, .isSelected] : [.isButton])
-        .accessibilityValue(configuration.isOn ? "已选中" : "未选中")
+        .accessibilityValue(configuration.isOn ? L10n.t("settings.theme.text.002", "已选中") : L10n.t("settings.theme.text.001", "未选中"))
     }
 }
 
@@ -215,7 +216,7 @@ public struct DonbySwitchToggleStyle: ToggleStyle {
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(configuration.isOn ? [.isButton, .isSelected] : [.isButton])
-        .accessibilityValue(configuration.isOn ? "已开启" : "已关闭")
+        .accessibilityValue(configuration.isOn ? L10n.t("settings.theme.text.004", "已开启") : L10n.t("settings.theme.text.003", "已关闭"))
     }
 }
 

@@ -92,19 +92,19 @@ public final class UHDWatchPartyClient: Sendable {
         )
         let (data, resp) = try await session.data(for: req)
         if let http = resp as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-            let msg = (try? Self.sharedDecoder.decode(WPOkEnvelope.self, from: data))?.msg ?? "创建同看房间失败 (HTTP \(http.statusCode))"
+            let msg = (try? Self.sharedDecoder.decode(WPOkEnvelope.self, from: data))?.msg ?? L10n.f("party.error.createFailedHTTP", "创建同看房间失败 (HTTP %@)", String(describing: http.statusCode))
             throw EmbyClientError.httpStatus(http.statusCode, msg)
         }
         let env = try Self.sharedDecoder.decode(WPCreateEnvelope.self, from: data)
         guard env.ok, let d = env.data else {
-            throw EmbyClientError.httpStatus(500, env.msg ?? "创建同看房间失败")
+            throw EmbyClientError.httpStatus(500, env.msg ?? L10n.t("party.error.createFailed", "创建同看房间失败"))
         }
         return UHDWatchPartyCreatedRoom(id: d.id, invite: d.invite)
     }
 
     public func joinRoom(server: EmbyServerConfig, inviteCode: String) async throws -> String {
         guard let normalized = UHDWatchPartyInviteParser.extractInviteCode(from: inviteCode) else {
-            throw EmbyClientError.httpStatus(400, "请输入 8 位数字邀请码或同看邀请链接")
+            throw EmbyClientError.httpStatus(400, L10n.t("party.error.invalidInvite", "请输入 8 位数字邀请码或同看邀请链接"))
         }
         let req = try makeRequest(
             server: server,
@@ -116,16 +116,16 @@ public final class UHDWatchPartyClient: Sendable {
         if let http = resp as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
             let msg = (try? Self.sharedDecoder.decode(WPOkEnvelope.self, from: data))?.msg ?? {
                 switch http.statusCode {
-                case 404: return "房间已结束或邀请码无效"
-                case 409: return "房间已满、已锁定或当前账号已在其他同看房间"
-                default: return "加入同看失败 (HTTP \(http.statusCode))"
+                case 404: return L10n.t("party.error.roomEnded", "房间已结束或邀请码无效")
+                case 409: return L10n.t("party.error.roomFull", "房间已满、已锁定或当前账号已在其他同看房间")
+                default: return L10n.f("party.error.joinFailedHTTP", "加入同看失败 (HTTP %@)", String(describing: http.statusCode))
                 }
             }()
             throw EmbyClientError.httpStatus(http.statusCode, msg)
         }
         let env = try Self.sharedDecoder.decode(WPJoinEnvelope.self, from: data)
         guard env.ok, let d = env.data else {
-            throw EmbyClientError.httpStatus(500, env.msg ?? "加入同看失败")
+            throw EmbyClientError.httpStatus(500, env.msg ?? L10n.t("party.error.joinFailed", "加入同看失败"))
         }
         return d.id
     }
@@ -158,7 +158,7 @@ public final class UHDWatchPartyClient: Sendable {
     private func performVoid(_ req: URLRequest) async throws {
         let (data, resp) = try await session.data(for: req)
         if let http = resp as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-            let msg = (try? Self.sharedDecoder.decode(WPOkEnvelope.self, from: data))?.msg ?? "同看操作失败 (HTTP \(http.statusCode))"
+            let msg = (try? Self.sharedDecoder.decode(WPOkEnvelope.self, from: data))?.msg ?? L10n.f("party.error.actionFailedHTTP", "同看操作失败 (HTTP %@)", String(describing: http.statusCode))
             throw EmbyClientError.httpStatus(http.statusCode, msg)
         }
     }
@@ -259,7 +259,7 @@ public final class UHDWatchPartySession: ObservableObject {
             base = "ws://" + base.dropFirst(7)
         }
         guard var comps = URLComponents(string: base + "/api/v1/stream/watch-party-socket") else {
-            connectionState = .terminated(reason: "同看地址无效")
+            connectionState = .terminated(reason: L10n.t("party.error.invalidAddress", "同看地址无效"))
             return
         }
         comps.queryItems = [URLQueryItem(name: "room_id", value: roomId)]
@@ -328,7 +328,7 @@ public final class UHDWatchPartySession: ObservableObject {
         guard !intentionallyStopped else { return }
         reconnectAttempt += 1
         if reconnectAttempt > 12 {
-            let reason = "同看连接断开，已停止自动重连"
+            let reason = L10n.t("party.status.disconnected", "同看连接断开，已停止自动重连")
             let nextState: UHDWatchPartyConnectionState = .terminated(reason: reason)
             if connectionState != nextState {
                 connectionState = nextState
@@ -380,7 +380,7 @@ public final class UHDWatchPartySession: ObservableObject {
                 }
             }
         case "error":
-            let nextErr = frame.message ?? frame.code ?? "同看同步错误"
+            let nextErr = frame.message ?? frame.code ?? L10n.t("party.error.syncFailed", "同看同步错误")
             if lastErrorMessage != nextErr {
                 lastErrorMessage = nextErr
             }
@@ -388,7 +388,7 @@ public final class UHDWatchPartySession: ObservableObject {
                 onStaleRevision?(snapshot)
             }
         case "closed":
-            let reason = "房主已结束本次同看房间"
+            let reason = L10n.t("party.status.hostEnded", "房主已结束本次同看房间")
             disconnect(permanently: true)
             let nextState: UHDWatchPartyConnectionState = .terminated(reason: reason)
             if connectionState != nextState {
@@ -396,7 +396,7 @@ public final class UHDWatchPartySession: ObservableObject {
             }
             onTerminated?(reason)
         case "removed":
-            let reason = "你已离开或被移出同看房间"
+            let reason = L10n.t("party.status.leftOrRemoved", "你已离开或被移出同看房间")
             disconnect(permanently: true)
             let nextState: UHDWatchPartyConnectionState = .terminated(reason: reason)
             if connectionState != nextState {
@@ -404,7 +404,7 @@ public final class UHDWatchPartySession: ObservableObject {
             }
             onTerminated?(reason)
         case "replaced":
-            let reason = "当前账号已在其他设备加入同看，本端已断开"
+            let reason = L10n.t("party.status.joinedElsewhere", "当前账号已在其他设备加入同看，本端已断开")
             disconnect(permanently: true)
             let nextState: UHDWatchPartyConnectionState = .terminated(reason: reason)
             if connectionState != nextState {

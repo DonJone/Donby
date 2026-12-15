@@ -72,12 +72,12 @@ extension DetailView {
                 HStack(alignment: .center, spacing: 8) {
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
                         let collectionTitle = collection.displayName
-                        Text(collectionTitle.isEmpty ? "系列合集" : collectionTitle)
+                        Text(collectionTitle.isEmpty ? L10n.t("collection.detail.text.001", "系列合集") : collectionTitle)
                             .font(.system(size: 16.5, weight: .bold))
                             .foregroundStyle(DonbyGlassPalette.primaryText(isLight: isLight))
                             .lineLimit(1)
 
-                        Text("已收录 \(collection.availableCount)/\(collection.totalCount) 部")
+                        Text(L10n.f("collection.detail.label.002", "已收录 %1$@/%2$@ 部", "\(collection.availableCount)", "\(collection.totalCount)"))
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: isLight))
                             .padding(.leading, 2)
@@ -89,7 +89,7 @@ extension DetailView {
                         appState.openSeriesCollection(collection)
                     } label: {
                         HStack(spacing: 4) {
-                            Text("查看全部")
+                            Text(L10n.t("collection.detail.label.003", "查看全部"))
                                 .font(.system(size: 12, weight: .semibold))
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 10, weight: .semibold))
@@ -158,7 +158,7 @@ extension DetailView {
 
                 VStack(alignment: .leading, spacing: 4) {
                     if isCurrent {
-                        smokedGlassBadge("当前")
+                        smokedGlassBadge(L10n.t("collection.detail.text.004", "当前"))
                     }
                     if isCrossServer, let name = crossServerName, !name.isEmpty {
                         smokedGlassBadge(name)
@@ -182,7 +182,7 @@ extension DetailView {
             uhdPosterURL: part.posterURL
         )
         let isLight = appState.isLightMode
-        let subtitleText = part.displayYear.map { "\($0)" } ?? "未收录"
+        let subtitleText = part.displayYear.map { "\($0)" } ?? L10n.t("collection.detail.text.005", "未收录")
 
         return VStack(alignment: .leading, spacing: 7) {
             ZStack(alignment: .bottomTrailing) {
@@ -195,7 +195,7 @@ extension DetailView {
                     .strokeBorder(DonbyGlassPalette.separator(isLight: isLight), lineWidth: 0.75)
                     .frame(width: Self.seriesPosterWidth, height: Self.seriesPosterHeight)
 
-                smokedGlassBadge("未收录")
+                smokedGlassBadge(L10n.t("collection.detail.text.005", "未收录"))
                     .padding(7)
             }
             .frame(width: Self.seriesPosterWidth, height: Self.seriesPosterHeight)
@@ -215,7 +215,7 @@ extension DetailView {
         }
         .contentShape(Rectangle())
         .onTapGesture {
-            appState.showToast("当前已登录服务器未收录《\(part.displayTitle)》", icon: "film")
+            appState.showToast(L10n.f("collection.detail.toast.006", "当前已登录服务器未收录《%@》", "\(part.displayTitle)"), icon: "film")
         }
     }
 

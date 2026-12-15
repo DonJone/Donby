@@ -23,7 +23,7 @@ extension SubtitleAutoAligner {
         let pri = filterDialogueCues(primaryCues)
         let sec = filterDialogueCues(secondaryCues)
         guard pri.count >= 5, sec.count >= 5 else {
-            return .insufficientData("可用主/副字幕条数不足 (主 \(pri.count) / 副 \(sec.count))，请稍候重试")
+            return .insufficientData(L10n.f("align.dual.insufficientCues", "可用主/副字幕条数不足 (主 %1$@ / 副 %2$@)，请稍候重试", String(describing: pri.count), String(describing: sec.count)))
         }
 
         let priSpan = (pri.last?.endSeconds ?? 0) - (pri.first?.startSeconds ?? 0)
@@ -152,13 +152,13 @@ extension SubtitleAutoAligner {
         }
 
         guard let chosen = bestEval else {
-            return .lowConfidence(reason: "主副字幕时间轴重叠度过低，无法可靠对齐")
+            return .lowConfidence(reason: L10n.t("align.dual.lowOverlap", "主副字幕时间轴重叠度过低，无法可靠对齐"))
         }
 
         let isValid = (chosen.inliers >= 5 && chosen.inlierRatio >= 0.30 && chosen.mad <= 0.45) ||
                       (chosen.inliers >= 16 && chosen.inlierRatio >= 0.25 && chosen.mad <= 0.35)
         guard isValid else {
-            return .lowConfidence(reason: "主副字幕匹配比例过低 (\(chosen.inliers) 条 / \(Int((chosen.inlierRatio * 100).rounded()))%)，请播放更多对白后重试")
+            return .lowConfidence(reason: L10n.f("align.dual.lowMatchRatio", "主副字幕匹配比例过低 (%1$@ 条 / %2$@%%)，请播放更多对白后重试", String(describing: chosen.inliers), String(describing: Int((chosen.inlierRatio * 100).rounded()))))
         }
 
         let roundedOffset = roundCenti(chosen.offset)

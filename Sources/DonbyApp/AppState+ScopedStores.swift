@@ -305,7 +305,7 @@ extension AppState {
         sidebarTabOrder = next.order
         pinnedSidebarTabs = next.pinned
         SidebarOrderingPolicy.saveSidebarTabLayout(order: next.order, pinned: next.pinned)
-        showToast(willPin ? "已置顶 \(tab.title)" : "已取消置顶 \(tab.title)", icon: willPin ? "pin.fill" : "pin.slash")
+        showToast(willPin ? L10n.f("home.scoped.text.002", "已置顶 %@", "\(tab.title)") : L10n.f("home.scoped.text.001", "已取消置顶 %@", "\(tab.title)"), icon: willPin ? "pin.fill" : "pin.slash")
     }
 
     public func moveSidebarTab(dragged: MainNavigationTab, toTarget: MainNavigationTab, persist: Bool = true) {
@@ -330,7 +330,7 @@ extension AppState {
         let next = SidebarOrderingPolicy.resetSidebarTabLayout()
         sidebarTabOrder = next.order
         pinnedSidebarTabs = next.pinned
-        showToast("已恢复导航默认顺序", icon: "arrow.counterclockwise")
+        showToast(L10n.t("home.scoped.toast.003", "已恢复导航默认顺序"), icon: "arrow.counterclockwise")
     }
 
     // MARK: - Cross-Server Ownership Resolution & Detail Stack Navigation
@@ -460,7 +460,7 @@ extension AppState {
                 favoriteItems.removeAll { $0.id == updated.id }
             }
         }
-        showToast(newFav ? "已添加到收藏夹" : "已从收藏夹移除", icon: newFav ? "heart.fill" : "heart.slash")
+        showToast(newFav ? L10n.t("home.scoped.text.005", "已添加到收藏夹") : L10n.t("home.scoped.text.004", "已从收藏夹移除"), icon: newFav ? "heart.fill" : "heart.slash")
         return updated
     }
 
@@ -489,7 +489,7 @@ extension AppState {
             }
         }
         TraktSyncManager.shared.syncTogglePlayed(item: item, isPlayed: newPlayed)
-        showToast(newPlayed ? "已标记为已观看" : "已标记为未观看", icon: "checkmark.circle.fill")
+        showToast(newPlayed ? L10n.t("home.scoped.text.007", "已标记为已观看") : L10n.t("home.scoped.text.006", "已标记为未观看"), icon: "checkmark.circle.fill")
         return updated
     }
 }

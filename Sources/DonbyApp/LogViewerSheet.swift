@@ -39,6 +39,7 @@ public struct LogViewerSheet: View {
         case errors = "警告与错误"
 
         var id: String { rawValue }
+        var localizedTitle: String { L10n.t("logs.filter.\(self)", rawValue) }
     }
 
     public init(isModal: Bool = true) {
@@ -76,7 +77,7 @@ public struct LogViewerSheet: View {
                     .foregroundStyle(effectiveAccent)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("运行日志")
+                    Text(L10n.t("logs.label.001", "运行日志"))
                         .font(.system(size: isModal ? 15 : 16, weight: .bold))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: isLight))
                     Text(logger.logFileURL.path)
@@ -93,7 +94,7 @@ public struct LogViewerSheet: View {
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: copiedFeedback ? "checkmark" : "doc.on.doc")
-                            Text(copiedFeedback ? "已复制" : (isModal ? "复制全部" : "复制"))
+                            Text(copiedFeedback ? L10n.t("logs.text.003", "已复制") : (isModal ? L10n.t("logs.text.002", "复制全部") : L10n.t("common.copy", "复制")))
                         }
                         .font(.system(size: 11.5, weight: .medium))
                         .padding(.horizontal, 10).padding(.vertical, 5.5)
@@ -109,7 +110,7 @@ public struct LogViewerSheet: View {
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "folder.fill")
-                            Text(isModal ? "在访达中显示" : "访达")
+                            Text(isModal ? L10n.t("logs.text.005", "在访达中显示") : L10n.t("logs.text.004", "访达"))
                         }
                         .font(.system(size: 11.5, weight: .medium))
                         .padding(.horizontal, 10).padding(.vertical, 5.5)
@@ -119,14 +120,14 @@ public struct LogViewerSheet: View {
                     }
                     .buttonStyle(.plain)
                     .fixedSize()
-                    .help("在访达中显示日志文件")
+                    .help(L10n.t("logs.help.006", "在访达中显示日志文件"))
 
                     Button {
                         logger.clear()
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "trash")
-                            Text("清空")
+                            Text(L10n.t("logs.label.007", "清空"))
                         }
                         .font(.system(size: 11.5, weight: .medium))
                         .padding(.horizontal, 10).padding(.vertical, 5.5)
@@ -138,7 +139,7 @@ public struct LogViewerSheet: View {
                     .fixedSize()
 
                     if isModal {
-                        ToolbarVectorButton(tooltip: "关闭", action: { dismiss() }) { hovered in
+                        ToolbarVectorButton(tooltip: L10n.t("common.close", "关闭"), action: { dismiss() }) { hovered in
                             let col = isLight ? (hovered ? Color.black : Color(white: 0.35)) : (hovered ? .white : Color(white: 0.72))
                             Image(systemName: "xmark")
                                 .font(.system(size: 11.5, weight: .bold))
@@ -213,12 +214,12 @@ public struct LogViewerSheet: View {
 
             // Footer
             HStack(spacing: 12) {
-                Text("共 \(cachedFilteredEntries.count) / \(logger.entries.count) 条日志")
+                Text(L10n.f("logs.label.008", "共 %1$@ / %2$@ 条日志", "\(cachedFilteredEntries.count)", "\(logger.entries.count)"))
                     .font(.system(size: 11))
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: isLight))
                     .fixedSize()
                 Spacer(minLength: 8)
-                Text("路径: \(logger.logFileURL.path)")
+                Text(L10n.f("logs.label.009", "路径: %@", "\(logger.logFileURL.path)"))
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: isLight))
                     .lineLimit(1)
@@ -267,7 +268,7 @@ public struct LogViewerSheet: View {
             fontSize: 11.5,
             horizontalPadding: 9,
             verticalPadding: 4.5,
-            title: { $0.rawValue }
+            title: { $0.localizedTitle }
         )
     }
 
@@ -279,7 +280,7 @@ public struct LogViewerSheet: View {
                     Button {
                         selectedFilter = filter
                     } label: {
-                        Text(filter.rawValue)
+                        Text(filter.localizedTitle)
                             .font(.system(size: 11.5, weight: isSel ? .semibold : .medium))
                             .foregroundStyle(isSel ? effectiveAccentText : DonbyGlassPalette.secondaryText(isLight: isLight))
                             .padding(.horizontal, 10)
@@ -298,7 +299,7 @@ public struct LogViewerSheet: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 11))
                 .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: isLight))
-            TextField("筛选日志关键词…", text: $searchText)
+            TextField(L10n.t("logs.placeholder.010", "筛选日志关键词…"), text: $searchText)
                 .textFieldStyle(.plain)
                 .donbyFocusEffectDisabled()
                 .font(.system(size: 12))
@@ -319,7 +320,7 @@ public struct LogViewerSheet: View {
     }
 
     private var autoScrollCheckbox: some View {
-        Toggle("自动滚屏", isOn: $autoScroll)
+        Toggle(L10n.t("logs.toggle.011", "自动滚屏"), isOn: $autoScroll)
             .toggleStyle(
                 DonbyCheckboxToggleStyle(
                     isLightMode: isLight,

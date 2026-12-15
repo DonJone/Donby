@@ -202,7 +202,7 @@ final class NativePosterCollectionItem: NSCollectionViewItem, HoverableCollectio
             textBlockLayer.backgroundColor = NativeCardLayerCache.canvasCGColor(isLight: appearance.isLightMode)
         }
 
-        let subtitleText = item.displaySubtitle.isEmpty ? (item.isSeries ? "剧集" : "电影") : item.displaySubtitle
+        let subtitleText = item.displaySubtitle.isEmpty ? (item.isSeries ? L10n.t("home.poster.text.002", "剧集") : L10n.t("home.poster.text.001", "电影")) : item.displaySubtitle
         if lastTitle != item.name || lastSubtitle != subtitleText || abs(lastTextWidth - cardWidth) > 0.5 || textBlockLayer.contents == nil || lastIsLightMode != appearance.isLightMode {
             lastTitle = item.name
             lastSubtitle = subtitleText

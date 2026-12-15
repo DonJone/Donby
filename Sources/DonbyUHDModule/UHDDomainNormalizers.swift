@@ -154,43 +154,43 @@ public enum UHDProxyRoutingRules {
 
 public enum UHDDisplayNormalizer {
     private static let countryMap: [String: String] = [
-        "CN": "中国",
-        "HK": "香港",
-        "TW": "台湾",
-        "MO": "澳门",
-        "JP": "日本",
-        "SG": "新加坡",
-        "KR": "韩国",
-        "US": "美国",
-        "GB": "英国",
-        "UK": "英国",
-        "DE": "德国",
-        "NL": "荷兰",
-        "FR": "法国",
-        "CA": "加拿大",
-        "AU": "澳大利亚",
-        "RU": "俄罗斯",
-        "MY": "马来西亚",
-        "TH": "泰国",
-        "IN": "印度",
-        "SE": "瑞典",
-        "CH": "瑞士"
+        "CN": L10n.t("uhd.country.CN", "中国"),
+        "HK": L10n.t("uhd.country.HK", "香港"),
+        "TW": L10n.t("uhd.country.TW", "台湾"),
+        "MO": L10n.t("uhd.country.MO", "澳门"),
+        "JP": L10n.t("uhd.country.JP", "日本"),
+        "SG": L10n.t("uhd.country.SG", "新加坡"),
+        "KR": L10n.t("uhd.country.KR", "韩国"),
+        "US": L10n.t("uhd.country.US", "美国"),
+        "GB": L10n.t("uhd.country.GB", "英国"),
+        "UK": L10n.t("uhd.country.GB", "英国"),
+        "DE": L10n.t("uhd.country.DE", "德国"),
+        "NL": L10n.t("uhd.country.NL", "荷兰"),
+        "FR": L10n.t("uhd.country.FR", "法国"),
+        "CA": L10n.t("uhd.country.CA", "加拿大"),
+        "AU": L10n.t("uhd.country.AU", "澳大利亚"),
+        "RU": L10n.t("uhd.country.RU", "俄罗斯"),
+        "MY": L10n.t("uhd.country.MY", "马来西亚"),
+        "TH": L10n.t("uhd.country.TH", "泰国"),
+        "IN": L10n.t("uhd.country.IN", "印度"),
+        "SE": L10n.t("uhd.country.SE", "瑞典"),
+        "CH": L10n.t("uhd.country.CH", "瑞士")
     ]
 
     private static let ispMap: [String: String] = [
-        "cmcc": "中国移动",
-        "chinamobile": "中国移动",
-        "china mobile": "中国移动",
-        "ctcc": "中国电信",
-        "chinanet": "中国电信",
-        "chinatelecom": "中国电信",
-        "china telecom": "中国电信",
-        "cucc": "中国联通",
-        "unicom": "中国联通",
-        "chinaunicom": "中国联通",
-        "china unicom": "中国联通",
-        "cernet": "教育网",
-        "cbn": "中国广电"
+        "cmcc": L10n.t("uhd.isp.chinaMobile", "中国移动"),
+        "chinamobile": L10n.t("uhd.isp.chinaMobile", "中国移动"),
+        "china mobile": L10n.t("uhd.isp.chinaMobile", "中国移动"),
+        "ctcc": L10n.t("uhd.isp.chinaTelecom", "中国电信"),
+        "chinanet": L10n.t("uhd.isp.chinaTelecom", "中国电信"),
+        "chinatelecom": L10n.t("uhd.isp.chinaTelecom", "中国电信"),
+        "china telecom": L10n.t("uhd.isp.chinaTelecom", "中国电信"),
+        "cucc": L10n.t("uhd.isp.chinaUnicom", "中国联通"),
+        "unicom": L10n.t("uhd.isp.chinaUnicom", "中国联通"),
+        "chinaunicom": L10n.t("uhd.isp.chinaUnicom", "中国联通"),
+        "china unicom": L10n.t("uhd.isp.chinaUnicom", "中国联通"),
+        "cernet": L10n.t("uhd.isp.cernet", "教育网"),
+        "cbn": L10n.t("uhd.isp.cbn", "中国广电")
     ]
 
     /// Maps backend playback line metadata to concise CDN display labels.
@@ -202,7 +202,7 @@ public enum UHDDisplayNormalizer {
         let combined = "\(rawName) \(description ?? "")".lowercased()
 
         if combined.contains("中国") || combined.contains("大陆") || combined.contains("cn cdn") {
-            return "中国大陆 CDN"
+            return L10n.t("server.line.mainlandCDN", "中国大陆 CDN")
         }
         if combined.contains("cloudflare pro") || combined.contains("cf cdn pro") {
             return "Cloudflare Pro CDN"

@@ -146,7 +146,7 @@ public final class TraktSyncManager: ObservableObject {
 
                 let returnedClientId = tokenResp.clientId?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 guard !returnedClientId.isEmpty else {
-                    self.proxyAuthPhase = .failed("登录代理未返回有效的 Client ID，请稍后重试")
+                    self.proxyAuthPhase = .failed(L10n.t("trakt.sync.text.001", "登录代理未返回有效的 Client ID，请稍后重试"))
                     return
                 }
 
@@ -211,7 +211,7 @@ public final class TraktSyncManager: ObservableObject {
         let trimmedId = clientId.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedSecret = clientSecret.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedId.isEmpty, !trimmedSecret.isEmpty else {
-            deviceAuthPhase = .failed("请先填写 Trakt Client ID 和 Client Secret")
+            deviceAuthPhase = .failed(L10n.t("trakt.sync.text.002", "请先填写 Trakt Client ID 和 Client Secret"))
             return
         }
         _ = saveAppCredentials(clientId: trimmedId, clientSecret: trimmedSecret)
@@ -276,21 +276,21 @@ public final class TraktSyncManager: ObservableObject {
                         }
                         return
                     case .expired:
-                        self.deviceAuthPhase = .failed("激活码已过期，请重新获取")
+                        self.deviceAuthPhase = .failed(L10n.t("trakt.sync.text.003", "激活码已过期，请重新获取"))
                         return
                     case .denied:
-                        self.deviceAuthPhase = .failed("已在 Trakt 页面拒绝授权")
+                        self.deviceAuthPhase = .failed(L10n.t("trakt.sync.text.004", "已在 Trakt 页面拒绝授权"))
                         return
                     case .alreadyUsed:
-                        self.deviceAuthPhase = .failed("该激活码已被使用，请重新获取")
+                        self.deviceAuthPhase = .failed(L10n.t("trakt.sync.text.005", "该激活码已被使用，请重新获取"))
                         return
                     case .invalidCode:
-                        self.deviceAuthPhase = .failed("无效的设备激活码，请重新获取")
+                        self.deviceAuthPhase = .failed(L10n.t("trakt.sync.text.006", "无效的设备激活码，请重新获取"))
                         return
                     }
                 }
                 if !Task.isCancelled {
-                    self.deviceAuthPhase = .failed("授权等待超时，请重新获取激活码")
+                    self.deviceAuthPhase = .failed(L10n.t("trakt.sync.text.007", "授权等待超时，请重新获取激活码"))
                 }
             } catch is CancellationError {
                 self.deviceAuthPhase = .idle

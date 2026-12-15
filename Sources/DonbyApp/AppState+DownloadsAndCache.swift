@@ -58,20 +58,20 @@ extension AppState {
            let existing = DonbyDownloadManager.shared.entry(forItemId: item.id, serverId: server.id),
            (preferredSourceId == nil || preferredSourceId?.isEmpty == true || existing.mediaSourceId == preferredSourceId) {
             if existing.status == .downloading || existing.status == .queued {
-                showToast("已在下载队列中：\(existing.title)", icon: "arrow.down.circle.fill")
+                showToast(L10n.f("downloads.app.toast.001", "已在下载队列中：%@", "\(existing.title)"), icon: "arrow.down.circle.fill")
                 return
             }
             if existing.status == .completed &&
                 !existing.isHiddenFromQueue &&
                 !DonbyDownloadManager.shared.isBackingFileMissing(for: existing) {
-                showToast("该内容已在离线库中：\(existing.title)", icon: "checkmark.circle.fill")
+                showToast(L10n.f("downloads.app.toast.002", "该内容已在离线库中：%@", "\(existing.title)"), icon: "checkmark.circle.fill")
                 return
             }
         }
 
         await refreshServerCapabilities(for: server)
         guard canDownload(from: server) else {
-            showToast("当前账号或订阅套餐不允许下载", icon: "lock.fill", isError: true)
+            showToast(L10n.t("downloads.app.toast.003", "当前账号或订阅套餐不允许下载"), icon: "lock.fill", isError: true)
             return
         }
         do {
@@ -164,16 +164,16 @@ extension AppState {
             )
             switch outcome {
             case .queued:
-                showToast("已加入下载队列：\(meta.title)", icon: "arrow.down.circle.fill")
+                showToast(L10n.f("downloads.app.toast.004", "已加入下载队列：%@", "\(meta.title)"), icon: "arrow.down.circle.fill")
             case .resumed:
-                showToast("已恢复下载：\(meta.title)", icon: "arrow.down.circle.fill")
+                showToast(L10n.f("downloads.app.toast.005", "已恢复下载：%@", "\(meta.title)"), icon: "arrow.down.circle.fill")
             case .alreadyInProgress:
-                showToast("已在下载队列中：\(meta.title)", icon: "arrow.down.circle.fill")
+                showToast(L10n.f("downloads.app.toast.001", "已在下载队列中：%@", "\(meta.title)"), icon: "arrow.down.circle.fill")
             case .alreadyCompleted:
-                showToast("该内容已在离线库中：\(meta.title)", icon: "checkmark.circle.fill")
+                showToast(L10n.f("downloads.app.toast.002", "该内容已在离线库中：%@", "\(meta.title)"), icon: "checkmark.circle.fill")
             }
         } catch {
-            showToast("添加下载失败: \(error.localizedDescription)", icon: "exclamationmark.triangle.fill", isError: true)
+            showToast(L10n.f("downloads.app.toast.006", "添加下载失败: %@", "\(error.localizedDescription)"), icon: "exclamationmark.triangle.fill", isError: true)
         }
     }
 
@@ -189,7 +189,7 @@ extension AppState {
             return
         }
         guard let streamURL = URL(string: entry.streamURLString) else {
-            showToast("服务器未配置，无法重新下载", icon: "exclamationmark.triangle.fill", isError: true)
+            showToast(L10n.t("downloads.app.toast.007", "服务器未配置，无法重新下载"), icon: "exclamationmark.triangle.fill", isError: true)
             return
         }
         let fallbackServer = EmbyServerConfig(id: entry.serverId, name: entry.serverName, host: "", username: "")
@@ -201,7 +201,7 @@ extension AppState {
             mediaSource: entry.mediaSourceSnapshot,
             subtitleURLs: [],
             isDirectStream: true,
-            routeNote: "重新下载"
+            routeNote: L10n.t("downloads.app.text.008", "重新下载")
         )
         DonbyDownloadManager.shared.enqueueDownload(
             server: fallbackServer,
@@ -213,7 +213,7 @@ extension AppState {
             connectionBudgetPerTask: 3,
             origin: entry.origin
         )
-        showToast("已重新加入下载队列：\(entry.title)", icon: "arrow.down.circle.fill")
+        showToast(L10n.f("downloads.app.toast.009", "已重新加入下载队列：%@", "\(entry.title)"), icon: "arrow.down.circle.fill")
     }
 
     public func handleFullyCachedAssetNotification(_ meta: ChunkStoreMeta) {
@@ -230,7 +230,7 @@ extension AppState {
             serverId: meta.serverId,
             itemId: meta.itemId ?? meta.itemSnapshot?.id,
             mediaSourceId: meta.mediaSourceId ?? meta.mediaSourceSnapshot?.id,
-            displayTitle: meta.displayTitle ?? meta.itemSnapshot?.name ?? "已缓存媒体",
+            displayTitle: meta.displayTitle ?? meta.itemSnapshot?.name ?? L10n.t("downloads.app.text.010", "已缓存媒体"),
             subtitle: meta.subtitle,
             posterURLString: meta.posterURLString,
             sourceURLString: meta.sourceURLString,
@@ -258,7 +258,7 @@ extension AppState {
             guard canDownload(from: server) else {
                 store.setPinned(false)
                 if !isAutoSave {
-                    showToast("当前账户订阅不允许转存下载", icon: "lock.fill", isError: true)
+                    showToast(L10n.t("downloads.app.toast.011", "当前账户订阅不允许转存下载"), icon: "lock.fill", isError: true)
                 }
                 return
             }
@@ -324,12 +324,12 @@ extension AppState {
                 mediaSource: ms,
                 subtitleURLs: [],
                 isDirectStream: true,
-                routeNote: "从 Turbo 缓存转存"
+                routeNote: L10n.t("downloads.app.text.012", "从 Turbo 缓存转存")
             )
         } else {
             store.setPinned(false)
             if !isAutoSave {
-                showToast("缓存元数据缺少媒体链接，无法转存", icon: "exclamationmark.triangle.fill", isError: true)
+                showToast(L10n.t("downloads.app.toast.013", "缓存元数据缺少媒体链接，无法转存"), icon: "exclamationmark.triangle.fill", isError: true)
             }
             return
         }
@@ -370,8 +370,8 @@ extension AppState {
         )
         showToast(
             isAutoSave
-                ? "已将完整播放缓存自动归档：\(meta.title)"
-                : (summary.isFullyCached ? "已将完整缓存保存至离线库：\(meta.title)" : "已从缓存继续下载 (\(Int(summary.progressFraction * 100))%)：\(meta.title)"),
+                ? L10n.f("downloads.app.text.014", "已将完整播放缓存自动归档：%@", "\(meta.title)")
+                : (summary.isFullyCached ? L10n.f("downloads.app.text.016", "已将完整缓存保存至离线库：%@", "\(meta.title)") : L10n.f("downloads.app.text.015", "已从缓存继续下载 (%1$@%%)：%2$@", "\(Int(summary.progressFraction * 100))", "\(meta.title)")),
             icon: "arrow.down.circle.fill"
         )
     }
@@ -380,7 +380,7 @@ extension AppState {
         guard autoSaveFullCacheToOffline && autoDeleteAutoArchivedAfterPlayback else { return }
         if let removed = DonbyDownloadManager.shared.removeAutoArchivedAfterPlayback(itemId: itemId, mediaSourceId: mediaSourceId) {
             DonbyLogger.shared.log("播放完毕已自动删除缓存自动归档文件（手动下载保留）: \(removed.title)", level: .info, subsystem: "Cache")
-            showToast("播放完毕，已清理自动归档：\(removed.title)", icon: "trash.circle.fill")
+            showToast(L10n.f("downloads.app.toast.017", "播放完毕，已清理自动归档：%@", "\(removed.title)"), icon: "trash.circle.fill")
         }
     }
 }

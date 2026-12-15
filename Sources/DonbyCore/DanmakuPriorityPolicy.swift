@@ -10,17 +10,17 @@ public enum DanmakuPlatform: String, Codable, CaseIterable, Identifiable, Sendab
 
     public var displayName: String {
         switch self {
-        case .bilibili: return "哔哩哔哩"
-        case .tencent: return "腾讯视频"
-        case .iqiyi: return "爱奇艺"
-        case .youku: return "优酷"
-        case .mango: return "芒果TV"
-        case .migu: return "咪咕视频"
-        case .bahamut: return "巴哈姆特"
-        case .renren: return "人人视频"
-        case .hanjutv: return "韩剧TV"
-        case .dandanplay: return "弹弹play"
-        case .other: return "其他"
+        case .bilibili: return L10n.t("danmaku.platform.bilibili", "哔哩哔哩")
+        case .tencent: return L10n.t("danmaku.platform.tencent", "腾讯视频")
+        case .iqiyi: return L10n.t("danmaku.platform.iqiyi", "爱奇艺")
+        case .youku: return L10n.t("danmaku.platform.youku", "优酷")
+        case .mango: return L10n.t("danmaku.platform.mango", "芒果TV")
+        case .migu: return L10n.t("danmaku.platform.migu", "咪咕视频")
+        case .bahamut: return L10n.t("danmaku.platform.bahamut", "巴哈姆特")
+        case .renren: return L10n.t("danmaku.platform.renren", "人人视频")
+        case .hanjutv: return L10n.t("danmaku.platform.hanjutv", "韩剧TV")
+        case .dandanplay: return L10n.t("danmaku.platform.dandanplay", "弹弹play")
+        case .other: return L10n.t("danmaku.platform.other", "其他")
         }
     }
 
@@ -90,13 +90,13 @@ public enum DanmakuSourcePriorityMode: String, Codable, CaseIterable, Identifiab
     public var id: String { rawValue }
 
     public var displayName: String {
-        self == .sourceFirst ? "按来源顺序" : "按平台优先"
+        self == .sourceFirst ? L10n.t("danmaku.priority.sourceFirst.title", "按来源顺序") : L10n.t("danmaku.priority.platformFirst.title", "按平台优先")
     }
 
     public var hint: String {
         self == .sourceFirst
-            ? "按弹幕源列表顺序依次尝试，同一来源内再按匹配度与平台排序"
-            : "优先选择排名靠前的平台，平台相同时再比较匹配度"
+            ? L10n.t("danmaku.priority.sourceFirst.detail", "按弹幕源列表顺序依次尝试，同一来源内再按匹配度与平台排序")
+            : L10n.t("danmaku.priority.platformFirst.detail", "优先选择排名靠前的平台，平台相同时再比较匹配度")
     }
 }
 

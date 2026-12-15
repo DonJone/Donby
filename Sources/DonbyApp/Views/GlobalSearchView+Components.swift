@@ -21,7 +21,7 @@ struct SearchServerPickerButton: View {
     }
 
     private var displayTitle: String {
-        selectedServer?.disambiguatedDisplayTitle(in: servers) ?? "所有服务器"
+        selectedServer?.disambiguatedDisplayTitle(in: servers) ?? L10n.t("search.components.text.001", "所有服务器")
     }
 
     private func menuTitle(for server: EmbyServerConfig) -> String {
@@ -73,9 +73,9 @@ struct SearchServerPickerButton: View {
                     onSelect(nil)
                 } label: {
                     if selectedServerId == nil {
-                        Label("所有服务器", systemImage: "checkmark")
+                        Label(L10n.t("search.components.text.001", "所有服务器"), systemImage: "checkmark")
                     } else {
-                        Text("所有服务器")
+                        Text(L10n.t("search.components.text.001", "所有服务器"))
                     }
                 }
 
@@ -280,7 +280,7 @@ struct SearchLocalFilesSection: View {
             ? files
             : Array(files.prefix(initialCap))
         VStack(alignment: .leading, spacing: 12) {
-            Text("本地与网络流 (\(files.count))")
+            Text(L10n.f("search.components.label.002", "本地与网络流 (%@)", "\(files.count)"))
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: isLightMode))
 
@@ -296,7 +296,7 @@ struct SearchLocalFilesSection: View {
                         Button {
                             onPlay(file)
                         } label: {
-                            Text("播放")
+                            Text(L10n.t("common.play", "播放"))
                                 .font(.system(size: 11.5, weight: .semibold))
                                 .foregroundStyle(accentTextColor)
                                 .padding(.horizontal, 12)
@@ -321,7 +321,7 @@ struct SearchLocalFilesSection: View {
                 Button {
                     showAll = true
                 } label: {
-                    Text("显示全部 \(files.count) 项")
+                    Text(L10n.f("search.components.label.003", "显示全部 %@ 项", "\(files.count)"))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: isLightMode))
                         .padding(.horizontal, 14)
@@ -349,7 +349,7 @@ struct SearchIPTVChannelsSection: View {
             ? channels
             : Array(channels.prefix(initialCap))
         VStack(alignment: .leading, spacing: 12) {
-            Text("IPTV 频道 (\(channels.count))")
+            Text(L10n.f("search.components.label.004", "IPTV 频道 (%@)", "\(channels.count)"))
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: isLightMode))
 
@@ -368,7 +368,7 @@ struct SearchIPTVChannelsSection: View {
                         Button {
                             onPlay(ch)
                         } label: {
-                            Text("播放")
+                            Text(L10n.t("common.play", "播放"))
                                 .font(.system(size: 11.5, weight: .semibold))
                                 .foregroundStyle(accentTextColor)
                                 .padding(.horizontal, 12)
@@ -393,7 +393,7 @@ struct SearchIPTVChannelsSection: View {
                 Button {
                     showAll = true
                 } label: {
-                    Text("显示全部 \(channels.count) 个频道")
+                    Text(L10n.f("search.components.label.005", "显示全部 %@ 个频道", "\(channels.count)"))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: isLightMode))
                         .padding(.horizontal, 14)

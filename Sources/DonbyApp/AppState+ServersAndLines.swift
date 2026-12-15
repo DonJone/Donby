@@ -31,7 +31,7 @@ extension AppState {
         performWithoutHomeShelfRefresh {
             servers = updated
         }
-        showToast(willPin ? "已置顶" : "已取消置顶", icon: willPin ? "pin.fill" : "pin.slash")
+        showToast(willPin ? L10n.t("server.app.text.002", "已置顶") : L10n.t("server.app.text.001", "已取消置顶"), icon: willPin ? "pin.fill" : "pin.slash")
     }
 
     public func moveServer(draggedId: UUID, toTargetId: UUID, persist: Bool = true) {
@@ -77,7 +77,7 @@ extension AppState {
             if openedServerId != nextOpenedId { openedServerId = nextOpenedId }
         }
         syncSingleServerDefaultStartupIfNeeded()
-        showToast("已删除服务器 \(server.name)", icon: "trash.fill")
+        showToast(L10n.f("server.app.toast.003", "已删除服务器 %@", "\(server.name)"), icon: "trash.fill")
     }
 
     func syncSingleServerDefaultStartupIfNeeded() {
@@ -96,14 +96,14 @@ extension AppState {
     public func importServerFromClipboard(into existingSlot: EmbyServerConfig? = nil) {
         guard let raw = NSPasteboard.general.string(forType: .string),
               let parsed = ServerTextParser.parseClipboardText(raw) else {
-            showToast("剪贴板中未识别到服务器地址", icon: "exclamationmark.circle.fill", isError: true)
+            showToast(L10n.t("server.app.toast.004", "剪贴板中未识别到服务器地址"), icon: "exclamationmark.circle.fill", isError: true)
             return
         }
         let targetSlot = existingSlot ?? servers.first(where: { $0.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
         var draft = targetSlot ?? EmbyServerConfig(name: "UHDNow", host: "", port: 443, isHttps: true, username: "", iconURL: "uhd")
         draft.apply(parsed: parsed, overwriteName: true)
         presentServerEditor(for: draft)
-        showToast("已识别服务器「\(draft.name)」", icon: "wand.and.stars")
+        showToast(L10n.f("server.app.toast.005", "已识别服务器「%@」", "\(draft.name)"), icon: "wand.and.stars")
     }
 
     public func setDefaultHomeServer(_ server: EmbyServerConfig) {
@@ -116,7 +116,7 @@ extension AppState {
             servers = updatedServers
         }
         defaultStartupServerId = wasDefault ? "" : server.id.uuidString
-        showToast(wasDefault ? "已取消默认首页" : "已设为默认首页", icon: "house.fill")
+        showToast(wasDefault ? L10n.t("server.app.text.007", "已取消默认首页") : L10n.t("server.app.text.006", "已设为默认首页"), icon: "house.fill")
     }
 
     public func connectAndSaveServer(
@@ -173,7 +173,7 @@ extension AppState {
                     throw NSError(
                         domain: "DonbyServerAuth",
                         code: 403,
-                        userInfo: [NSLocalizedDescriptionKey: "无法通过该访问令牌获取用户 ID，请改用账号密码登录"]
+                        userInfo: [NSLocalizedDescriptionKey: L10n.t("server.app.text.008", "无法通过该访问令牌获取用户 ID，请改用账号密码登录")]
                     )
                 }
             } else if hasUsername && !hasPassword {
@@ -190,7 +190,7 @@ extension AppState {
                 throw NSError(
                     domain: "DonbyServerAuth",
                     code: 400,
-                    userInfo: [NSLocalizedDescriptionKey: "请填写用户名和密码，或在高级选项中填写访问令牌"]
+                    userInfo: [NSLocalizedDescriptionKey: L10n.t("server.app.text.009", "请填写用户名和密码，或在高级选项中填写访问令牌")]
                 )
             }
 
@@ -256,11 +256,11 @@ extension AppState {
 
         let syncedCount = server.autoSyncedLineCount
         if isUsingUHDExtension(for: server) && usedChinaOptimizedLine {
-            showToast("已登录 \(server.name) · 中国大陆 CDN", icon: "checkmark.circle.fill")
+            showToast(L10n.f("server.app.toast.010", "已登录 %@ · 中国大陆 CDN", "\(server.name)"), icon: "checkmark.circle.fill")
         } else if syncedCount > 0 {
-            showToast("已登录 \(server.name) · \(syncedCount) 条线路", icon: "checkmark.circle.fill")
+            showToast(L10n.f("server.app.toast.011", "已登录 %1$@ · %2$@ 条线路", "\(server.name)", "\(syncedCount)"), icon: "checkmark.circle.fill")
         } else {
-            showToast("已登录 \(server.name)", icon: "checkmark.circle.fill")
+            showToast(L10n.f("server.app.toast.012", "已登录 %@", "\(server.name)"), icon: "checkmark.circle.fill")
         }
 
         await loadActiveServerHome(syncDomains: false, forceRefresh: true)
@@ -297,7 +297,7 @@ extension AppState {
         guard let idx = servers.firstIndex(where: { $0.id == serverId }) else { return }
         var server = servers[idx]
         guard !server.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            if showFeedback { showToast("请先配置服务器", icon: "exclamationmark.triangle.fill", isError: true) }
+            if showFeedback { showToast(L10n.t("server.app.toast.013", "请先配置服务器"), icon: "exclamationmark.triangle.fill", isError: true) }
             return
         }
         activeSyncDomainsCount += 1
@@ -329,7 +329,7 @@ extension AppState {
         }
 
         guard !server.accessToken.isEmpty else {
-            if showFeedback { showToast("请先登录服务器后再同步线路", icon: "exclamationmark.triangle.fill", isError: true) }
+            if showFeedback { showToast(L10n.t("server.app.toast.014", "请先登录服务器后再同步线路"), icon: "exclamationmark.triangle.fill", isError: true) }
             return
         }
 
@@ -341,10 +341,10 @@ extension AppState {
             if let currentIdx = servers.firstIndex(where: { $0.id == serverId }) {
                 servers[currentIdx].mergeExtDomains(domains)
             }
-            if showFeedback { showToast("已同步 \(domains.count) 条 UHD 云端线路", icon: "icloud.and.arrow.down.fill") }
+            if showFeedback { showToast(L10n.f("server.app.toast.015", "已同步 %@ 条 UHD 云端线路", "\(domains.count)"), icon: "icloud.and.arrow.down.fill") }
             await pingAllLines(for: serverId)
         } else if showFeedback {
-            showToast("当前服务端未部署 ServerDomains 扩展，保持现有线路", icon: "info.circle.fill")
+            showToast(L10n.t("server.app.toast.016", "当前服务端未部署 ServerDomains 扩展，保持现有线路"), icon: "info.circle.fill")
         }
     }
 
@@ -365,7 +365,7 @@ extension AppState {
         }
         PlaybackIntentCoordinator.shared.warmServerOnConnectOrLaunch(server: updatedServer)
         let newLineName = servers[idx].activeLineName
-        showToast("已切换至线路：\(newLineName)", icon: "checkmark.circle.fill")
+        showToast(L10n.f("server.app.toast.017", "已切换至线路：%@", "\(newLineName)"), icon: "checkmark.circle.fill")
 
         if triggerReload, activeServer?.id == serverId {
             Task { await loadActiveServerHome(syncDomains: false, forceRefresh: true) }
@@ -476,7 +476,7 @@ extension AppState {
                     try await connectAndSaveServer(newServer)
                 } catch {
                     updateServerInList(newServer)
-                    showToast("成功导入服务器 \(newServer.name)", icon: "server.rack")
+                    showToast(L10n.f("server.app.toast.018", "成功导入服务器 %@", "\(newServer.name)"), icon: "server.rack")
                 }
             }
             return
@@ -490,7 +490,7 @@ extension AppState {
                 if let (data, _) = try? await URLSession.shared.data(from: iconsetURL),
                    let iconSet = try? JSONDecoder().decode(IconLibrarySet.self, from: data) {
                     if !iconSets.contains(where: { $0.name == iconSet.name }) { iconSets.append(iconSet) }
-                    showToast("成功导入图标库 \(iconSet.name)", icon: "photo.on.rectangle.angled")
+                    showToast(L10n.f("server.app.toast.019", "成功导入图标库 %@", "\(iconSet.name)"), icon: "photo.on.rectangle.angled")
                 }
             }
         }

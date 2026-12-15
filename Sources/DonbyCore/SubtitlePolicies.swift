@@ -188,17 +188,17 @@ public enum SubtitleTextTransform: Int, CaseIterable, Codable, Identifiable, Sen
 
     public var title: String {
         switch self {
-        case .off: return "原文字幕"
-        case .simplified: return "繁转简 (简体)"
-        case .traditional: return "简转繁 (繁体)"
+        case .off: return L10n.t("subtitle.convert.off.title", "原文字幕")
+        case .simplified: return L10n.t("subtitle.convert.simplified.title", "繁转简 (简体)")
+        case .traditional: return L10n.t("subtitle.convert.traditional.title", "简转繁 (繁体)")
         }
     }
 
     public var shortTitle: String {
         switch self {
-        case .off: return "原文"
-        case .simplified: return "转简"
-        case .traditional: return "转繁"
+        case .off: return L10n.t("subtitle.convert.off.short", "原文")
+        case .simplified: return L10n.t("subtitle.convert.simplified.short", "转简")
+        case .traditional: return L10n.t("subtitle.convert.traditional.short", "转繁")
         }
     }
 
@@ -273,9 +273,9 @@ public enum SubtitleHDRPeakNits: Int, CaseIterable, Codable, Identifiable, Senda
 
     public var title: String {
         switch self {
-        case .nits203: return "203 nit (标准参考白)"
-        case .nits250: return "250 nit (柔和增强)"
-        case .nits400: return "400 nit (高亮 HDR)"
+        case .nits203: return L10n.t("subtitle.hdrWhite.nits203", "203 nit (标准参考白)")
+        case .nits250: return L10n.t("subtitle.hdrWhite.nits250", "250 nit (柔和增强)")
+        case .nits400: return L10n.t("subtitle.hdrWhite.nits400", "400 nit (高亮 HDR)")
         }
     }
 

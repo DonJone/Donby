@@ -386,20 +386,20 @@ public struct DetailView: View {
                     Button {
                         detailRefreshToken &+= 1
                     } label: {
-                        Label("刷新详情信息", systemImage: "arrow.clockwise")
+                        Label(L10n.t("detail.label.001", "刷新详情信息"), systemImage: "arrow.clockwise")
                     }
 
                     if let server = effectiveDetailServer {
                         Button {
                             appState.linePickerServer = server
                         } label: {
-                            Label("切换线路 (\(server.activeLineName))", systemImage: "arrow.triangle.swap")
+                            Label(L10n.f("detail.label.002", "切换线路 (%@)", "\(server.activeLineName)"), systemImage: "arrow.triangle.swap")
                         }
                         if DonbyAppExtensionCenter.shared.isActive(for: server) {
                             Button {
                                 showWatchPartyCreateSheet = true
                             } label: {
-                                Label("发起同看", systemImage: "person.2.wave.2")
+                                Label(L10n.t("detail.label.003", "发起同看"), systemImage: "person.2.wave.2")
                             }
                         }
                     }
@@ -407,7 +407,7 @@ public struct DetailView: View {
                     Button {
                         playHighestSpecification()
                     } label: {
-                        Label("播放最高画质版本", systemImage: "sparkles")
+                        Label(L10n.t("detail.label.004", "播放最高画质版本"), systemImage: "sparkles")
                     }
 
                     Button {
@@ -420,7 +420,7 @@ public struct DetailView: View {
                             )
                         }
                     } label: {
-                        Label("复制播放链接", systemImage: "link")
+                        Label(L10n.t("detail.label.005", "复制播放链接"), systemImage: "link")
                     }
                 } label: {
                     HStack(spacing: 3) {
@@ -453,7 +453,7 @@ public struct DetailView: View {
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(.orange)
             VStack(alignment: .leading, spacing: 2) {
-                Text("详情加载失败")
+                Text(L10n.t("detail.label.006", "详情加载失败"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                 Text(message)
@@ -463,13 +463,13 @@ public struct DetailView: View {
             }
             Spacer()
             if let srv = effectiveDetailServer {
-                Button("切换线路") {
+                Button(L10n.t("detail.action.007", "切换线路")) {
                     appState.linePickerServer = srv
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
             }
-            Button("重试") {
+            Button(L10n.t("common.retry", "重试")) {
                 detailRefreshToken &+= 1
             }
             .buttonStyle(.borderedProminent)
@@ -487,18 +487,18 @@ public struct DetailView: View {
 
     private var mediaSpecsCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeaderView(title: "媒体信息")
+            SectionHeaderView(title: L10n.t("detail.title.008", "媒体信息"))
             let v = selectedMediaSource?.mediaStreams?.first(where: { $0.type?.lowercased() == "video" }) ?? item.primaryVideoStream
             let a = audioStreams.first
 
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 185), spacing: 12)], spacing: 12) {
-                specCell("封装格式", (selectedMediaSource?.container ?? item.container)?.uppercased() ?? "未知")
-                specCell("文件大小", selectedMediaSource?.formattedFileSize ?? "未知")
-                specCell("总码率", selectedMediaSource?.formattedBitrate ?? "未知")
-                specCell("视频编码", v?.codec?.uppercased() ?? "未知")
-                specCell("分辨率", (v?.width != nil && v?.height != nil) ? "\(v!.width!) × \(v!.height!)" : "未知")
-                specCell("动态范围", item.dynamicRangeTag ?? v?.videoRange ?? "未知")
-                specCell("主音轨", a?.readableLabel ?? "未知")
+                specCell(L10n.t("detail.text.009", "封装格式"), (selectedMediaSource?.container ?? item.container)?.uppercased() ?? L10n.t("common.unknown", "未知"))
+                specCell(L10n.t("detail.text.010", "文件大小"), selectedMediaSource?.formattedFileSize ?? L10n.t("common.unknown", "未知"))
+                specCell(L10n.t("detail.text.011", "总码率"), selectedMediaSource?.formattedBitrate ?? L10n.t("common.unknown", "未知"))
+                specCell(L10n.t("detail.text.012", "视频编码"), v?.codec?.uppercased() ?? L10n.t("common.unknown", "未知"))
+                specCell(L10n.t("detail.text.013", "分辨率"), (v?.width != nil && v?.height != nil) ? "\(v!.width!) × \(v!.height!)" : L10n.t("common.unknown", "未知"))
+                specCell(L10n.t("detail.text.014", "动态范围"), item.dynamicRangeTag ?? v?.videoRange ?? L10n.t("common.unknown", "未知"))
+                specCell(L10n.t("detail.text.015", "主音轨"), a?.readableLabel ?? L10n.t("common.unknown", "未知"))
             }
         }
     }
@@ -517,7 +517,7 @@ public struct DetailView: View {
     private var similarSection: some View {
         let appearance = appState.cardAppearance(downloadStatusIndex: observedDownloadIndex)
         return VStack(alignment: .leading, spacing: 10) {
-            SectionHeaderView(title: "类似作品")
+            SectionHeaderView(title: L10n.t("detail.title.016", "类似作品"))
                 .padding(.horizontal, 28)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 15) {
@@ -605,7 +605,7 @@ public struct EpisodeInfoSheet: View {
                 }
                 .frame(maxHeight: 180)
             } else {
-                Text("暂无分集简介")
+                Text(L10n.t("detail.label.017", "暂无分集简介"))
                     .font(.system(size: 13))
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: isLightMode))
             }

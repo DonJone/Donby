@@ -44,19 +44,19 @@ final class UHDBrowserAuthCoordinator {
         } else if let valid = UHDModuleEndpoints.normalizedBaseURL(trimmedEndpoint) {
             normalizedApiBase = valid
         } else {
-            onStatus(.failed("自定义服务器地址无效，请检查格式"))
+            onStatus(.failed(L10n.t("uhd.auth.error.invalid_custom_server", "自定义服务器地址无效，请检查格式")))
             return false
         }
 
         let trimmedWeb = webBaseOverride?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let webBaseInput: String? = !trimmedWeb.isEmpty ? trimmedWeb : normalizedApiBase
         guard let webBase = UHDBrowserAuth.resolveWebBaseURL(customBaseURL: webBaseInput) else {
-            onStatus(.failed("网页授权地址无效，请检查格式"))
+            onStatus(.failed(L10n.t("uhd.auth.error.invalid_web_auth_url", "网页授权地址无效，请检查格式")))
             return false
         }
         let state = UHDBrowserAuth.generateState()
         guard let authorizeURL = UHDBrowserAuth.buildAuthorizeURL(webBase: webBase, state: state) else {
-            onStatus(.failed("无法构建浏览器授权地址"))
+            onStatus(.failed(L10n.t("uhd.auth.error.cannot_build_url", "无法构建浏览器授权地址")))
             return false
         }
 
@@ -86,7 +86,7 @@ final class UHDBrowserAuthCoordinator {
                     } else {
                         let handler = self.statusHandler
                         self.clearPendingState()
-                        handler?(.failed("应用状态尚未就绪，请重试"))
+                        handler?(.failed(L10n.t("uhd.auth.error.app_not_ready", "应用状态尚未就绪，请重试")))
                     }
                     return
                 }
@@ -117,7 +117,7 @@ final class UHDBrowserAuthCoordinator {
             self.activeSession = nil
             self.presentationContextProvider = nil
             clearPendingState()
-            onStatus(.failed("无法启动系统授权会话，请改用 8 位登录码"))
+            onStatus(.failed(L10n.t("uhd.auth.error.cannot_start_session", "无法启动系统授权会话，请改用 8 位登录码")))
             return false
         }
         onStatus(.waiting)
@@ -155,12 +155,12 @@ final class UHDBrowserAuthCoordinator {
         case .accessDenied:
             let handler = statusHandler
             clearPendingState()
-            handler?(.failed("已在浏览器中取消授权登录"))
+            handler?(.failed(L10n.t("uhd.auth.error.cancelled", "已在浏览器中取消授权登录")))
             return true
         case .error(let err):
             let handler = statusHandler
             clearPendingState()
-            handler?(.failed("浏览器授权失败：\(err)"))
+            handler?(.failed(L10n.f("uhd.auth.error.browser_failed", "浏览器授权失败：%@", String(describing: err))))
             return true
         case .code(let code):
             let handler = statusHandler

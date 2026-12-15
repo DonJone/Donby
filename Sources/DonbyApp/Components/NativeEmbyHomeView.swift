@@ -310,7 +310,7 @@ private final class NativeHomeShelfView: FlippedLayerHostView, NSCollectionViewD
     private func updateMoreButtonStyle(isLight: Bool) {
         let color = isLight ? NSColor(srgbRed: 0.42, green: 0.42, blue: 0.46, alpha: 1.0) : NSColor(white: 0.60, alpha: 1.0)
         let titleAttr = NSMutableAttributedString(
-            string: "更多 ",
+            string: L10n.t("home.native.text.001", "更多 "),
             attributes: [
                 .font: NSFont.systemFont(ofSize: 12.5, weight: .medium),
                 .foregroundColor: color

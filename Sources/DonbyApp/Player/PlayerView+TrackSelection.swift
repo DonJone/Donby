@@ -75,7 +75,7 @@ extension PlayerView {
                 selection: .remoteExternal(url: ext.url),
                 embyIndex: ext.streamIndex,
                 label: ext.name,
-                badge: "外挂",
+                badge: L10n.t("subtitle.badge.external", "外挂"),
                 externalItem: ext,
                 language: ext.language,
                 codec: ext.codec,
@@ -90,7 +90,7 @@ extension PlayerView {
                 selection: .localExternal(url: localURL),
                 embyIndex: nil,
                 label: localExternalSubtitleName ?? localURL.lastPathComponent,
-                badge: "本地",
+                badge: L10n.t("subtitle.badge.local", "本地"),
                 externalItem: nil,
                 language: nil,
                 codec: localURL.pathExtension.lowercased(),
@@ -167,7 +167,7 @@ extension PlayerView {
             maybeAutoEnableSecondarySubtitleAfterAudioSwitch(handle: handle)
             applyKernelSubtitleStyle()
             activeTurboHandle?.wakeWaitingReads()
-            appState.showToast("已切换音轨: \(option.label)", icon: "speaker.wave.2.fill")
+            appState.showToast(L10n.f("player.tracks.toast.audio_switched", "已切换音轨: %@", String(describing: option.label)), icon: "speaker.wave.2.fill")
         }
     }
 
@@ -224,7 +224,7 @@ extension PlayerView {
         if let handle = playerHandle {
             dk_player_select_track(handle, 2, -1)
             if showFeedback {
-                appState.showToast("已关闭字幕", icon: "captions.bubble")
+                appState.showToast(L10n.t("subtitle.toast.disabled", "已关闭字幕"), icon: "captions.bubble")
             }
         }
     }
@@ -299,7 +299,7 @@ extension PlayerView {
             if let handle = playerHandle {
                 dk_player_select_track(handle, 2, Int32(avIdx))
                 applyKernelSubtitleStyle()
-                appState.showToast("已切换字幕: \(option.label)", icon: "captions.bubble.fill")
+                appState.showToast(L10n.f("subtitle.toast.switched", "已切换字幕: %@", String(describing: option.label)), icon: "captions.bubble.fill")
             }
         case .remoteExternal:
             if let ext = option.externalItem {
@@ -328,7 +328,7 @@ extension PlayerView {
             let name = localName ?? url.lastPathComponent
             return ActiveSubtitleTrackSummary(
                 label: name,
-                badge: "本地",
+                badge: L10n.t("subtitle.badge.local", "本地"),
                 isBilingual: SubtitleTrackMatcher.isBilingualTrack(language: nil, title: name)
             )
         case .embedded(let avIdx):
@@ -339,7 +339,7 @@ extension PlayerView {
                     isBilingual: SubtitleTrackMatcher.isBilingualTrack(language: matched.language, title: matched.label)
                 )
             }
-            return ActiveSubtitleTrackSummary(label: "内封字幕 #\(avIdx)")
+            return ActiveSubtitleTrackSummary(label: L10n.f("subtitle.embedded_track_label", "内封字幕 #%lld", Int(avIdx)))
         case .remoteExternal(let url):
             if let matched = options.first(where: { $0.selection == selection }) {
                 return ActiveSubtitleTrackSummary(
@@ -348,8 +348,8 @@ extension PlayerView {
                     isBilingual: SubtitleTrackMatcher.isBilingualTrack(language: matched.language, title: matched.label)
                 )
             }
-            let fallbackName = url.lastPathComponent.isEmpty ? "外挂字幕" : url.lastPathComponent
-            return ActiveSubtitleTrackSummary(label: fallbackName, badge: "外挂")
+            let fallbackName = url.lastPathComponent.isEmpty ? L10n.t("subtitle.fallback.external_name", "外挂字幕") : url.lastPathComponent
+            return ActiveSubtitleTrackSummary(label: fallbackName, badge: L10n.t("subtitle.badge.external", "外挂"))
         }
     }
 
@@ -375,14 +375,14 @@ extension PlayerView {
     func secondarySubtitleStatusTitle(options: [PlayerSubtitleTrackOption]) -> String {
         switch activeSecondarySubtitleSelection {
         case .off:
-            return "关闭副字幕"
+            return L10n.t("subtitle.secondary.off", "关闭副字幕")
         case .localExternal(let url):
-            return "副: \(secondaryLocalSubtitleName ?? url.lastPathComponent)"
+            return L10n.f("subtitle.secondary.summary", "副: %@", String(describing: secondaryLocalSubtitleName ?? url.lastPathComponent))
         default:
             if let matched = options.first(where: { $0.selection == activeSecondarySubtitleSelection }) {
-                return "副: \(matched.label)"
+                return L10n.f("subtitle.secondary.summary", "副: %@", String(describing: matched.label))
             }
-            return "关闭副字幕"
+            return L10n.t("subtitle.secondary.off", "关闭副字幕")
         }
     }
 
@@ -404,7 +404,7 @@ extension PlayerView {
             dk_player_select_secondary_subtitle_track(handle, -1)
         }
         if showFeedback {
-            appState.showToast("已关闭副字幕", icon: "captions.bubble")
+            appState.showToast(L10n.t("subtitle.toast.secondary_disabled", "已关闭副字幕"), icon: "captions.bubble")
         }
     }
 
@@ -430,7 +430,7 @@ extension PlayerView {
             if let handle = playerHandle {
                 dk_player_select_secondary_subtitle_track(handle, Int32(avIdx))
                 applyKernelSubtitleStyle()
-                appState.showToast("已开启双语副字幕: \(option.label)", icon: "captions.bubble.fill")
+                appState.showToast(L10n.f("subtitle.toast.secondary_enabled", "已开启双语副字幕: %@", String(describing: option.label)), icon: "captions.bubble.fill")
             }
         case .remoteExternal:
             if let ext = option.externalItem {

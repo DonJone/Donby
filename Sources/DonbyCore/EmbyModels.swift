@@ -219,7 +219,7 @@ public struct EmbyItem: Codable, Identifiable, Hashable, Sendable {
 
     public var episodeCodeString: String? {
         if let s = parentIndexNumber, let e = indexNumber { return String(format: "S%02dE%02d", s, e) }
-        else if let e = indexNumber, isEpisode { return "第\(e)集" }
+        else if let e = indexNumber, isEpisode { return L10n.f("media.episode.indexLabel", "第%@集", String(describing: e)) }
         return nil
     }
 
@@ -240,8 +240,8 @@ public struct EmbyItem: Codable, Identifiable, Hashable, Sendable {
         let totalSeconds = Int(ticks / 10_000_000)
         let hours = totalSeconds / 3600
         let minutes = (totalSeconds % 3600) / 60
-        if hours > 0 { return "\(hours)小时\(minutes)分钟" }
-        return "\(max(1, minutes))分钟"
+        if hours > 0 { return L10n.f("media.runtime.hoursMinutes", "%1$@小时%2$@分钟", String(describing: hours), String(describing: minutes)) }
+        return L10n.f("media.runtime.minutes", "%@分钟", String(describing: max(1, minutes)))
     }
 
     public var durationSeconds: Double {
@@ -268,12 +268,12 @@ public struct EmbyItem: Codable, Identifiable, Hashable, Sendable {
 
     public var premiereDateString: String? {
         guard let premiereDate, premiereDate.count >= 10 else {
-            return productionYear.map { "\($0)年" }
+            return productionYear.map { L10n.f("media.year", "%@年", String(describing: $0)) }
         }
         let ymd = String(premiereDate.prefix(10))
         let parts = ymd.split(separator: "-")
         if parts.count == 3 {
-            return "\(parts[0])年\(Int(parts[1]) ?? 1)月\(Int(parts[2]) ?? 1)日"
+            return L10n.f("media.date.ymd", "%1$@年%2$@月%3$@日", String(describing: parts[0]), String(describing: Int(parts[1]) ?? 1), String(describing: Int(parts[2]) ?? 1))
         }
         return ymd
     }
@@ -446,7 +446,7 @@ public struct MediaSourceInfo: Codable, Identifiable, Hashable, Sendable {
         else if let container { parts.append(container.uppercased()) }
         if let sizeStr = formattedFileSize { parts.append(sizeStr) }
         if let brStr = formattedBitrate { parts.append(brStr) }
-        return parts.isEmpty ? "默认版本" : parts.joined(separator: " · ")
+        return parts.isEmpty ? L10n.t("media.version.default", "默认版本") : parts.joined(separator: " · ")
     }
 
     /// Composite bitrate / specification score (in estimated bps) used for automatic version selection.
@@ -554,7 +554,7 @@ public struct MediaStream: Codable, Identifiable, Hashable, Sendable {
             if let title, !title.isEmpty { parts.append(title) }
             if let codec { parts.append(codec.uppercased()) }
             if let channelLayout { parts.append(channelLayout) }
-            base = parts.isEmpty ? "轨道 #\(index ?? 0)" : parts.joined(separator: " · ")
+            base = parts.isEmpty ? L10n.f("media.track.fallback", "轨道 #%@", String(describing: index ?? 0)) : parts.joined(separator: " · ")
         }
         if isHearingImpaired == true {
             let lower = base.lowercased()

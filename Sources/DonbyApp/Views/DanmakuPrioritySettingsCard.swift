@@ -42,7 +42,7 @@ struct DanmakuPrioritySettingsCard: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("平台优先级")
+                Text(L10n.t("danmaku.priority.label.001", "平台优先级"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(secondaryText)
                 ForEach(Array(store.priority.platforms.enumerated()), id: \.element.id) { index, entry in
@@ -50,7 +50,7 @@ struct DanmakuPrioritySettingsCard: View {
                 }
             }
 
-            Text("仅对返回平台信息的弹幕源生效；未标注平台的结果不会被过滤，按「其他」的位置排序")
+            Text(L10n.t("danmaku.priority.label.002", "仅对返回平台信息的弹幕源生效；未标注平台的结果不会被过滤，按「其他」的位置排序"))
                 .font(.system(size: 10.5))
                 .foregroundStyle(secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
@@ -62,18 +62,18 @@ struct DanmakuPrioritySettingsCard: View {
     private var header: some View {
         HStack {
             VStack(alignment: .leading, spacing: 3) {
-                Text("弹幕优先级")
+                Text(L10n.t("danmaku.priority.label.003", "弹幕优先级"))
                     .font(.system(size: 13.5, weight: .bold))
                     .foregroundStyle(primaryText)
-                Text("决定多个弹幕源与视频平台的匹配顺序")
+                Text(L10n.t("danmaku.priority.label.004", "决定多个弹幕源与视频平台的匹配顺序"))
                     .font(.system(size: 11.5))
                     .foregroundStyle(secondaryText)
             }
             Spacer()
             if !store.priority.isDefault {
-                Button("恢复默认") {
+                Button(L10n.t("danmaku.priority.action.005", "恢复默认")) {
                     store.resetPriority()
-                    appState.showToast("已恢复默认优先级", icon: "arrow.counterclockwise")
+                    appState.showToast(L10n.t("danmaku.priority.toast.006", "已恢复默认优先级"), icon: "arrow.counterclockwise")
                 }
                 .font(.system(size: 11.5, weight: .semibold))
                 .foregroundStyle(appState.accentColor)
@@ -102,10 +102,10 @@ struct DanmakuPrioritySettingsCard: View {
             Spacer()
 
             HStack(spacing: 4) {
-                DanmakuIconActionButton("chevron.up", help: "提高优先级", disabled: index == 0) {
+                DanmakuIconActionButton("chevron.up", help: L10n.t("danmaku.priority.text.007", "提高优先级"), disabled: index == 0) {
                     store.movePlatform(platform, direction: -1)
                 }
-                DanmakuIconActionButton("chevron.down", help: "降低优先级", disabled: index == total - 1) {
+                DanmakuIconActionButton("chevron.down", help: L10n.t("danmaku.priority.text.008", "降低优先级"), disabled: index == total - 1) {
                     store.movePlatform(platform, direction: 1)
                 }
             }
@@ -125,12 +125,12 @@ struct DanmakuPrioritySettingsCard: View {
             )
             .disabled(isLastEnabled)
             .opacity(isLastEnabled ? 0.5 : 1)
-            .help(isLastEnabled ? "至少保留一个启用的平台" : (entry.isEnabled ? "停用该平台" : "启用该平台"))
+            .help(isLastEnabled ? L10n.t("danmaku.priority.text.011", "至少保留一个启用的平台") : (entry.isEnabled ? L10n.t("danmaku.priority.text.010", "停用该平台") : L10n.t("danmaku.priority.text.009", "启用该平台")))
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 7)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(subtleFill))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("第\(index + 1)位 \(platform.displayName)")
+        .accessibilityLabel(L10n.f("danmaku.priority.label.012", "第%1$@位 %2$@", "\(index + 1)", "\(platform.displayName)"))
     }
 }

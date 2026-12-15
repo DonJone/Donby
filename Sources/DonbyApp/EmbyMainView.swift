@@ -39,7 +39,7 @@ public struct EmbyMainView: View {
                         ProgressView()
                             .controlSize(.regular)
                             .tint(appState.accentColor)
-                        Text("正在连接服务端并加载媒体库...")
+                        Text(L10n.t("home.main.label.001", "正在连接服务端并加载媒体库..."))
                             .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(Color(white: 0.60))
                     }
@@ -183,7 +183,7 @@ public struct EmbyMainView: View {
                         Button {
                             appState.presentServerEditor(for: server)
                         } label: {
-                            Text("点击登录")
+                            Text(L10n.t("home.main.label.002", "点击登录"))
                                 .font(.system(size: 11.5, weight: .semibold))
                                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                                 .padding(.horizontal, 11)
@@ -195,8 +195,8 @@ public struct EmbyMainView: View {
                     } else {
                         ToolbarVectorButton(
                             tooltip: appState.isUsingUHDExtension(for: server)
-                                ? "线路与测速 · \(server.activeLineName) (⌘L)"
-                                : "切换线路 · \(server.activeLineName) (⌘L)",
+                                ? L10n.f("home.main.text.003", "线路与测速 · %@ (⌘L)", "\(server.activeLineName)")
+                                : L10n.f("home.main.text.004", "切换线路 · %@ (⌘L)", "\(server.activeLineName)"),
                             action: { appState.linePickerServer = server }
                         ) { hovered in
                             let iconColor = appState.isLightMode
@@ -216,15 +216,15 @@ public struct EmbyMainView: View {
                 }
 
                 ToolbarVectorButton(
-                    tooltip: "刷新媒体库并同步云端线路 (⌘R)",
+                    tooltip: L10n.t("home.main.text.005", "刷新媒体库并同步云端线路 (⌘R)"),
                     action: {
                         guard !appState.isLoadingHome else { return }
                         Task {
                             await appState.loadActiveServerHome(syncDomains: true, forceRefresh: true)
                             if appState.homeErrorMessage == nil {
-                                appState.showToast("已刷新首页并同步云端线路", icon: "checkmark.circle.fill")
+                                appState.showToast(L10n.t("home.main.toast.006", "已刷新首页并同步云端线路"), icon: "checkmark.circle.fill")
                             } else {
-                                appState.showToast("刷新失败，请检查网络连接或切换线路", icon: "exclamationmark.triangle.fill")
+                                appState.showToast(L10n.t("home.main.toast.007", "刷新失败，请检查网络连接或切换线路"), icon: "exclamationmark.triangle.fill")
                             }
                         }
                     }
@@ -238,7 +238,7 @@ public struct EmbyMainView: View {
                 }
 
                 ToolbarVectorButton(
-                    tooltip: "首页显示与服务配置",
+                    tooltip: L10n.t("home.main.text.008", "首页显示与服务配置"),
                     isActive: showViewOptionsPopover,
                     action: { showViewOptionsPopover.toggle() }
                 ) { hovered in
@@ -247,14 +247,14 @@ public struct EmbyMainView: View {
                 }
                 .popover(isPresented: $showViewOptionsPopover, arrowEdge: .bottom) {
                     VStack(alignment: .leading, spacing: 11) {
-                        Text("首页模块显示")
+                        Text(L10n.t("home.main.label.009", "首页模块显示"))
                             .font(.system(size: 11.5, weight: .semibold))
                             .foregroundStyle(.secondary)
-                        Toggle("显示轮播大图", isOn: $appState.showCarousel)
-                        Toggle("显示我的媒体", isOn: $appState.showMyMedia)
-                        Toggle("显示继续观看", isOn: $appState.showContinueWatching)
-                        Toggle("显示我的收藏", isOn: $appState.showFavorites)
-                        Toggle("隐藏已观看项目", isOn: $appState.hideWatchedInLatest)
+                        Toggle(L10n.t("home.main.toggle.010", "显示轮播大图"), isOn: $appState.showCarousel)
+                        Toggle(L10n.t("home.main.toggle.011", "显示我的媒体"), isOn: $appState.showMyMedia)
+                        Toggle(L10n.t("home.main.toggle.012", "显示继续观看"), isOn: $appState.showContinueWatching)
+                        Toggle(L10n.t("home.main.toggle.013", "显示我的收藏"), isOn: $appState.showFavorites)
+                        Toggle(L10n.t("home.main.toggle.014", "隐藏已观看项目"), isOn: $appState.hideWatchedInLatest)
                         Divider()
                         Button {
                             showViewOptionsPopover = false
@@ -262,7 +262,7 @@ public struct EmbyMainView: View {
                         } label: {
                             HStack(spacing: 8) {
                                 Image(systemName: "slider.horizontal.3")
-                                Text("服务配置与账号")
+                                Text(L10n.t("home.main.label.015", "服务配置与账号"))
                                 Spacer()
                             }
                             .font(.system(size: 12.5, weight: .medium))
@@ -286,7 +286,7 @@ public struct EmbyMainView: View {
             }
 
             ToolbarVectorButton(
-                tooltip: "搜索媒体",
+                tooltip: L10n.t("home.main.text.016", "搜索媒体"),
                 action: { appState.selectSidebarModule(.search) }
             ) { hovered in
                 let iconColor = appState.isLightMode ? (hovered ? Color(red: 0.08, green: 0.08, blue: 0.10) : Color(red: 0.25, green: 0.25, blue: 0.28)) : (hovered ? .white : Color(white: 0.88))
@@ -352,10 +352,10 @@ public struct EmbyMainView: View {
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
                 SectionHeaderView(
-                    title: "搜索结果",
+                    title: L10n.t("home.main.title.017", "搜索结果"),
                     subtitle: appState.embyInlineSearchTruncated
-                        ? "已展示前 \(results.count) 条（结果已截断，建议补充关键词）"
-                        : "共找到 \(results.count) 个"
+                        ? L10n.f("home.main.text.018", "已展示前 %@ 条（结果已截断，建议补充关键词）", "\(results.count)")
+                        : L10n.f("home.main.text.019", "共找到 %@ 个", "\(results.count)")
                 )
                 if isSearchingInline {
                     ProgressView().controlSize(.small)
@@ -369,7 +369,7 @@ public struct EmbyMainView: View {
                     appState.embyInlineSearchResults = []
                     appState.embyInlineSearchLastFetchedQuery = ""
                 } label: {
-                    Text("清除搜索")
+                    Text(L10n.t("home.main.label.020", "清除搜索"))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                         .padding(.horizontal, 10)
@@ -385,7 +385,7 @@ public struct EmbyMainView: View {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 32, weight: .light))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
-                    Text("未在服务端找到包含 “\(inlineSearchText)” 的影视作品")
+                    Text(L10n.f("home.main.label.021", "未在服务端找到包含 “%@” 的影视作品", "\(inlineSearchText)"))
                         .font(.system(size: 13.5, weight: .medium))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 }
@@ -441,7 +441,7 @@ public struct EmbyMainView: View {
             Image(systemName: "exclamationmark.triangle")
                 .font(.system(size: 13.5, weight: .semibold))
                 .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
-            Text("连接异常：\(message)")
+            Text(L10n.f("home.main.label.022", "连接异常：%@", "\(message)"))
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                 .lineLimit(2)
@@ -455,7 +455,7 @@ public struct EmbyMainView: View {
                         color: DonbyGlassPalette.primaryText(isLight: appState.isLightMode),
                         isSpinning: appState.isLoadingHome
                     )
-                    Text("重试")
+                    Text(L10n.t("common.retry", "重试"))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                 }
@@ -474,7 +474,7 @@ public struct EmbyMainView: View {
                     HStack(spacing: 5) {
                         Image(systemName: isAuthError ? "person.badge.key.fill" : "slider.horizontal.3")
                             .font(.system(size: 11.5, weight: .semibold))
-                        Text(isAuthError ? "重新登录" : "修改配置")
+                        Text(isAuthError ? L10n.t("home.main.text.024", "重新登录") : L10n.t("home.main.text.023", "修改配置"))
                             .font(.system(size: 12, weight: .semibold))
                     }
                     .foregroundStyle(appState.accentTextColor)
@@ -491,7 +491,7 @@ public struct EmbyMainView: View {
                 } label: {
                     HStack(spacing: 5) {
                         RouteSwitchVectorIcon(size: 12, color: appState.accentTextColor)
-                        Text("切换线路")
+                        Text(L10n.t("home.main.label.025", "切换线路"))
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(appState.accentTextColor)
                     }
@@ -531,11 +531,11 @@ public struct EmbyMainView: View {
             }
 
             VStack(spacing: 8) {
-                Text("尚未登录 \(server.name)")
+                Text(L10n.f("home.main.label.026", "尚未登录 %@", "\(server.name)"))
                     .font(.system(size: 20, weight: .bold))
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
 
-                Text(appState.isUsingUHDExtension(for: server) ? "登录后自动接入优选节点并同步媒体库" : "配置服务器地址与账号后即可浏览媒体库")
+                Text(appState.isUsingUHDExtension(for: server) ? L10n.t("home.main.text.028", "登录后自动接入优选节点并同步媒体库") : L10n.t("home.main.text.027", "配置服务器地址与账号后即可浏览媒体库"))
                     .font(.system(size: 13))
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                     .multilineTextAlignment(.center)
@@ -549,7 +549,7 @@ public struct EmbyMainView: View {
                     HStack(spacing: 7) {
                         Image(systemName: "person.badge.key")
                             .font(.system(size: 12.5, weight: .semibold))
-                        Text("立即登录")
+                        Text(L10n.t("home.main.label.029", "立即登录"))
                             .font(.system(size: 13, weight: .semibold))
                     }
                     .foregroundStyle(appState.accentTextColor)
@@ -566,7 +566,7 @@ public struct EmbyMainView: View {
                     HStack(spacing: 7) {
                         Image(systemName: "doc.on.clipboard")
                             .font(.system(size: 12.5, weight: .semibold))
-                        Text("从剪贴板一键拉取账户")
+                        Text(L10n.t("home.main.label.030", "从剪贴板一键拉取账户"))
                             .font(.system(size: 13, weight: .medium))
                     }
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))

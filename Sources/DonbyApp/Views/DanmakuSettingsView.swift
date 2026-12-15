@@ -30,10 +30,10 @@ public struct DanmakuSettingsView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("弹幕")
+                Text(L10n.t("danmaku.settings.label.001", "弹幕"))
                     .font(.system(size: 18, weight: .bold))
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                Text("管理弹幕源与显示样式")
+                Text(L10n.t("danmaku.settings.label.002", "管理弹幕源与显示样式"))
                     .font(.system(size: 12))
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
             }
@@ -49,7 +49,7 @@ public struct DanmakuSettingsView: View {
                 servers: appState.servers,
                 onSave: { newSource in
                     store.upsertSource(newSource)
-                    appState.showToast("已添加弹幕源「\(newSource.name)」", icon: "checkmark.circle.fill")
+                    appState.showToast(L10n.f("danmaku.settings.toast.003", "已添加弹幕源「%@」", "\(newSource.name)"), icon: "checkmark.circle.fill")
                 }
             )
             .environmentObject(appState)
@@ -61,7 +61,7 @@ public struct DanmakuSettingsView: View {
                 onSave: { updated in
                     store.upsertSource(updated)
                     testResultsById.removeValue(forKey: updated.id)
-                    appState.showToast("已保存弹幕源「\(updated.name)」", icon: "checkmark.circle.fill")
+                    appState.showToast(L10n.f("danmaku.settings.toast.004", "已保存弹幕源「%@」", "\(updated.name)"), icon: "checkmark.circle.fill")
                 }
             )
             .environmentObject(appState)
@@ -74,10 +74,10 @@ public struct DanmakuSettingsView: View {
         cardContainer(spacing: 10) {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("启用弹幕")
+                    Text(L10n.t("danmaku.settings.label.005", "启用弹幕"))
                         .font(.system(size: 13.5, weight: .semibold))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                    Text("播放时自动加载匹配弹幕")
+                    Text(L10n.t("danmaku.settings.label.006", "播放时自动加载匹配弹幕"))
                         .font(.system(size: 11.5))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 }
@@ -101,10 +101,10 @@ public struct DanmakuSettingsView: View {
         cardContainer(spacing: 14) {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("弹幕源")
+                    Text(L10n.t("danmaku.settings.label.007", "弹幕源"))
                         .font(.system(size: 13.5, weight: .bold))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                    Text("弹幕源接口按列表顺序请求")
+                    Text(L10n.t("danmaku.settings.label.008", "弹幕源接口按列表顺序请求"))
                         .font(.system(size: 11.5))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 }
@@ -115,7 +115,7 @@ public struct DanmakuSettingsView: View {
                     HStack(spacing: 5) {
                         Image(systemName: "plus")
                             .font(.system(size: 11, weight: .bold))
-                        Text("添加")
+                        Text(L10n.t("common.add", "添加"))
                             .font(.system(size: 12, weight: .semibold))
                     }
                     .foregroundStyle(appState.accentTextColor)
@@ -129,7 +129,7 @@ public struct DanmakuSettingsView: View {
 
             if !detectedBuiltInSources.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("内置源")
+                    Text(L10n.t("danmaku.settings.label.009", "内置源"))
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
 
@@ -139,12 +139,12 @@ public struct DanmakuSettingsView: View {
                                 Text(entry.source.name)
                                     .font(.system(size: 12.5, weight: .semibold))
                                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                                Text("已自动接入「\(entry.serverName)」")
+                                Text(L10n.f("danmaku.settings.label.010", "已自动接入「%@」", "\(entry.serverName)"))
                                     .font(.system(size: 11))
                                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                             }
                             Spacer()
-                            Text("内置")
+                            Text(L10n.t("danmaku.settings.label.011", "内置"))
                                 .font(.system(size: 10.5, weight: .semibold))
                                 .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                                 .padding(.horizontal, 8)
@@ -159,10 +159,10 @@ public struct DanmakuSettingsView: View {
 
             if store.customSources.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("尚未添加自定义弹幕源")
+                    Text(L10n.t("danmaku.settings.label.012", "尚未添加自定义弹幕源"))
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                    Text("点击右上角「添加」填写接口地址，如 https://danmu.example.com")
+                    Text(L10n.t("danmaku.settings.label.013", "点击右上角「添加」填写接口地址，如 https://danmu.example.com"))
                         .font(.system(size: 11.5))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 }
@@ -222,10 +222,10 @@ public struct DanmakuSettingsView: View {
 
                 HStack(spacing: 4) {
                     if total > 1 {
-                        iconActionButton("chevron.up", help: "提高优先级", disabled: index == 0) {
+                        iconActionButton("chevron.up", help: L10n.t("danmaku.settings.text.014", "提高优先级"), disabled: index == 0) {
                             store.moveSource(id: source.id, direction: -1)
                         }
-                        iconActionButton("chevron.down", help: "降低优先级", disabled: index == total - 1) {
+                        iconActionButton("chevron.down", help: L10n.t("danmaku.settings.text.015", "降低优先级"), disabled: index == total - 1) {
                             store.moveSource(id: source.id, direction: 1)
                         }
                     }
@@ -237,7 +237,7 @@ public struct DanmakuSettingsView: View {
                             if testingSourceIds.contains(source.id) {
                                 ProgressView().controlSize(.mini)
                             } else {
-                                Text("测试")
+                                Text(L10n.t("danmaku.settings.label.016", "测试"))
                                     .font(.system(size: 11, weight: .semibold))
                             }
                         }
@@ -250,11 +250,11 @@ public struct DanmakuSettingsView: View {
                     .buttonStyle(.plain)
                     .disabled(testingSourceIds.contains(source.id))
 
-                    iconActionButton("pencil", help: "编辑") {
+                    iconActionButton("pencil", help: L10n.t("common.edit", "编辑")) {
                         editingSource = source
                     }
 
-                    iconActionButton("trash", help: "删除") {
+                    iconActionButton("trash", help: L10n.t("common.delete", "删除")) {
                         store.deleteSource(id: source.id)
                         testResultsById.removeValue(forKey: source.id)
                     }
@@ -292,12 +292,12 @@ public struct DanmakuSettingsView: View {
     private func scopeLabel(for scope: DanmakuSourceScope) -> String {
         switch scope {
         case .global:
-            return "全局通用"
+            return L10n.t("danmaku.settings.text.017", "全局通用")
         case .server(let serverId):
             if let srv = appState.servers.first(where: { $0.serverId == serverId }) {
-                return "仅 \(srv.name)"
+                return L10n.f("danmaku.settings.text.018", "仅 %@", "\(srv.name)")
             }
-            return "指定服务器"
+            return L10n.t("danmaku.settings.text.019", "指定服务器")
         }
     }
 
@@ -313,12 +313,12 @@ public struct DanmakuSettingsView: View {
     private var styleCard: some View {
         cardContainer(spacing: 14) {
             HStack {
-                Text("外观与样式")
+                Text(L10n.t("danmaku.settings.label.020", "外观与样式"))
                     .font(.system(size: 13.5, weight: .bold))
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                 Spacer()
                 if !store.style.isDefault {
-                    Button("恢复默认") {
+                    Button(L10n.t("danmaku.settings.action.021", "恢复默认")) {
                         store.resetStyle()
                     }
                     .font(.system(size: 11.5, weight: .semibold))
@@ -330,7 +330,7 @@ public struct DanmakuSettingsView: View {
             DanmakuStylePreviewCanvas(style: store.style)
 
             HStack {
-                Text("字体")
+                Text(L10n.t("danmaku.settings.label.022", "字体"))
                     .font(.system(size: 13))
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                 Spacer()
@@ -348,7 +348,7 @@ public struct DanmakuSettingsView: View {
             }
 
             HStack {
-                Text("字重")
+                Text(L10n.t("danmaku.settings.label.023", "字重"))
                     .font(.system(size: 13))
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                 Spacer()
@@ -366,7 +366,7 @@ public struct DanmakuSettingsView: View {
             }
 
             HStack {
-                Text("显示区域")
+                Text(L10n.t("danmaku.settings.label.024", "显示区域"))
                     .font(.system(size: 13))
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                 Spacer()
@@ -384,35 +384,35 @@ public struct DanmakuSettingsView: View {
             }
 
             settingsSliderRow(
-                label: "字号 \(Int(store.style.fontSize)) pt",
+                label: L10n.f("danmaku.settings.text.025", "字号 %@ pt", "\(Int(store.style.fontSize))"),
                 value: $store.style.fontSize,
                 range: 14...34,
                 step: 1
             )
 
             settingsSliderRow(
-                label: "外描边 \(store.style.strokeStrength < 0.05 ? "关闭" : String(format: "%.1fx", store.style.strokeStrength))",
+                label: L10n.f("danmaku.settings.text.026", "外描边 %@", "\(store.style.strokeStrength < 0.05 ? "关闭" : String(format: "%.1fx", store.style.strokeStrength))"),
                 value: $store.style.strokeStrength,
                 range: 0.0...2.0,
                 step: 0.1
             )
 
             settingsSliderRow(
-                label: "不透明度 \(Int(round(store.style.opacity * 100)))%",
+                label: L10n.f("danmaku.settings.text.027", "不透明度 %@%%", "\(Int(round(store.style.opacity * 100)))"),
                 value: $store.style.opacity,
                 range: 0.25...1.0,
                 step: 0.05
             )
 
             settingsSliderRow(
-                label: String(format: "滚动速度 %.1fx", store.style.speed),
+                label: String(format: L10n.t("danmaku.settings.text.028", "滚动速度 %.1fx"), store.style.speed),
                 value: $store.style.speed,
                 range: 0.6...1.8,
                 step: 0.1
             )
 
             settingsSliderRow(
-                label: "同屏上限 \(store.style.maxConcurrent) 条",
+                label: L10n.f("danmaku.settings.text.029", "同屏上限 %@ 条", "\(store.style.maxConcurrent)"),
                 value: Binding(
                     get: { Double(store.style.maxConcurrent) },
                     set: { store.style.maxConcurrent = Int(round($0)) }
@@ -422,10 +422,10 @@ public struct DanmakuSettingsView: View {
             )
 
             HStack(spacing: 18) {
-                Toggle("柔和阴影", isOn: $store.style.shadowEnabled)
-                Toggle("顶部弹幕", isOn: $store.style.showTop)
-                Toggle("底部弹幕", isOn: $store.style.showBottom)
-                Toggle("彩色弹幕", isOn: $store.style.showColor)
+                Toggle(L10n.t("danmaku.settings.toggle.030", "柔和阴影"), isOn: $store.style.shadowEnabled)
+                Toggle(L10n.t("danmaku.settings.toggle.031", "顶部弹幕"), isOn: $store.style.showTop)
+                Toggle(L10n.t("danmaku.settings.toggle.032", "底部弹幕"), isOn: $store.style.showBottom)
+                Toggle(L10n.t("danmaku.settings.toggle.033", "彩色弹幕"), isOn: $store.style.showColor)
             }
             .font(.system(size: 12.5))
             .toggleStyle(
@@ -508,7 +508,7 @@ private struct DanmakuSourceEditorSheet: View {
             if let url = normalizedPreview.flatMap(URL.init(string:)), let host = url.host {
                 return host
             }
-            return "自定义弹幕 API"
+            return L10n.t("danmaku.settings.text.034", "自定义弹幕 API")
         }()
         let scope: DanmakuSourceScope = selectedScopeServerId.isEmpty
             ? .global
@@ -528,7 +528,7 @@ private struct DanmakuSourceEditorSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text(existing == nil ? "添加弹幕源" : "编辑弹幕源")
+                Text(existing == nil ? L10n.t("danmaku.settings.text.036", "添加弹幕源") : L10n.t("danmaku.settings.text.035", "编辑弹幕源"))
                     .font(.system(size: 16, weight: .bold))
                 Spacer()
                 Button { dismiss() } label: {
@@ -542,14 +542,14 @@ private struct DanmakuSourceEditorSheet: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("名称")
+                Text(L10n.t("danmaku.settings.label.037", "名称"))
                     .font(.system(size: 12, weight: .semibold))
-                TextField("留空自动使用域名", text: $name)
+                TextField(L10n.t("danmaku.settings.placeholder.038", "留空自动使用域名"), text: $name)
                     .donbyFlatTextField(isLight: appState.isLightMode)
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("接口地址")
+                Text(L10n.t("danmaku.settings.label.039", "接口地址"))
                     .font(.system(size: 12, weight: .semibold))
                 TextField("https://danmu.example.com", text: $baseURL)
                     .donbyFlatTextField(isLight: appState.isLightMode)
@@ -562,21 +562,21 @@ private struct DanmakuSourceEditorSheet: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("适用范围")
+                Text(L10n.t("danmaku.settings.label.040", "适用范围"))
                     .font(.system(size: 12, weight: .semibold))
                 Picker("", selection: $selectedScopeServerId) {
-                    Text("所有服务器与本地").tag("")
+                    Text(L10n.t("danmaku.settings.scope_all", "所有服务器与本地")).tag("")
                     ForEach(servers, id: \.serverId) { srv in
-                        Text("仅 \(srv.name)").tag(srv.serverId)
+                        Text(L10n.f("danmaku.settings.scope_only", "仅 %@", srv.name)).tag(srv.serverId)
                     }
                 }
                 .labelsHidden()
                 .pickerStyle(.menu)
             }
 
-            DisclosureGroup("鉴权 Header（可选）") {
+            DisclosureGroup(L10n.t("danmaku.settings.text.041", "鉴权 Header（可选）")) {
                 VStack(alignment: .leading, spacing: 8) {
-                    TextField("Header 名称（默认 Authorization）", text: $authHeaderName)
+                    TextField(L10n.t("danmaku.settings.placeholder.042", "Header 名称（默认 Authorization）"), text: $authHeaderName)
                         .donbyFlatTextField(isLight: appState.isLightMode)
                     TextField("Token", text: $authToken)
                         .donbyFlatTextField(isLight: appState.isLightMode)
@@ -607,7 +607,7 @@ private struct DanmakuSourceEditorSheet: View {
                         if isTesting {
                             ProgressView().controlSize(.mini)
                         }
-                        Text("测试连接")
+                        Text(L10n.t("danmaku.settings.label.043", "测试连接"))
                             .font(.system(size: 12.5, weight: .semibold))
                     }
                     .padding(.horizontal, 14)
@@ -620,7 +620,7 @@ private struct DanmakuSourceEditorSheet: View {
 
                 Spacer()
 
-                Button("取消") { dismiss() }
+                Button(L10n.t("common.cancel", "取消")) { dismiss() }
                     .buttonStyle(.plain)
                     .padding(.horizontal, 10)
 
@@ -628,7 +628,7 @@ private struct DanmakuSourceEditorSheet: View {
                     onSave(draftSource)
                     dismiss()
                 } label: {
-                    Text("保存")
+                    Text(L10n.t("common.save", "保存"))
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(appState.accentTextColor)
                         .padding(.horizontal, 18)

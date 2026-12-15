@@ -42,10 +42,12 @@ public struct DownloadsView: View {
         case library = "已下载"
         case queue = "传输队列"
         case cache = "播放缓存"
+        var localizedTitle: String { L10n.t("downloads.scope.\(self)", rawValue) }
     }
 
     private enum OfflineLibrarySortField: String, CaseIterable, Hashable {
         case title = "名称", kind = "类型", size = "容量"
+        var localizedTitle: String { L10n.t("downloads.sort.\(self)", rawValue) }
     }
 
     private enum PendingDownloadsConfirmation: Identifiable {
@@ -192,7 +194,7 @@ public struct DownloadsView: View {
                 .padding(.leading, appState.collapsedSidebarLeadingPadding)
             }
 
-            Text("下载")
+            Text(L10n.t("downloads.label.001", "下载"))
                 .font(.system(size: 16, weight: .bold))
                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                 .fixedSize()
@@ -204,39 +206,39 @@ public struct DownloadsView: View {
                 accentColor: appState.accentColor,
                 accentTextColor: appState.accentTextColor,
                 fontSize: 11.5, horizontalPadding: 9, verticalPadding: 5,
-                title: { $0 == .queue && queueAttentionCount > 0 ? "传输队列 (\(queueAttentionCount))" : $0.rawValue }
+                title: { $0 == .queue && queueAttentionCount > 0 ? L10n.f("downloads.text.002", "传输队列 (%@)", "\(queueAttentionCount)") : $0.localizedTitle }
             )
             .monospacedDigit()
             .fixedSize()
 
             Spacer(minLength: 4)
-            DonbySearchPillField(placeholder: "搜索", text: $searchQuery, width: 165)
+            DonbySearchPillField(placeholder: L10n.t("common.search", "搜索"), text: $searchQuery, width: 165)
 
             HStack(spacing: 6) {
                 if scope == .library {
-                    DownloadsDetachedMenuButton(tooltip: "排序方式", width: 32, height: 32, isLightMode: appState.isLightMode) { hovered in
+                    DownloadsDetachedMenuButton(tooltip: L10n.t("downloads.text.003", "排序方式"), width: 32, height: 32, isLightMode: appState.isLightMode) { hovered in
                         let col = appState.isLightMode ? (hovered ? Color.black : Color(white: 0.32)) : (hovered ? .white : Color(white: 0.88))
                         SortArrowsVectorIcon(size: 14.5, color: col)
                     } menuContent: {
                         ForEach(OfflineLibrarySortField.allCases, id: \.self) { field in
                             Button { sortField = field } label: {
-                                if sortField == field { Label("按\(field.rawValue)排序", systemImage: "checkmark") }
-                                else { Text("按\(field.rawValue)排序") }
+                                if sortField == field { Label(L10n.f("downloads.label.004", "按%@排序", field.localizedTitle), systemImage: "checkmark") }
+                                else { Text(L10n.f("downloads.label.004", "按%@排序", field.localizedTitle)) }
                             }
                         }
                         Divider()
                         Button { sortAscending.toggle() } label: {
-                            if sortAscending { Label("升序排列", systemImage: "checkmark") } else { Text("升序排列") }
+                            if sortAscending { Label(L10n.t("downloads.label.005", "升序排列"), systemImage: "checkmark") } else { Text(L10n.t("downloads.label.005", "升序排列")) }
                         }
                     }
                 }
 
-                ToolbarVectorButton(tooltip: "刷新离线库与存储状态", action: { scheduleRefreshDiskUsage(runMigration: true, debounceNanoseconds: 0) }) { hovered in
+                ToolbarVectorButton(tooltip: L10n.t("downloads.text.006", "刷新离线库与存储状态"), action: { scheduleRefreshDiskUsage(runMigration: true, debounceNanoseconds: 0) }) { hovered in
                     let col = appState.isLightMode ? (hovered ? Color.black : Color(white: 0.32)) : (hovered ? .white : Color(white: 0.88))
                     RefreshVectorIcon(size: 14.5, color: col, isSpinning: isRefreshing)
                 }
 
-                ToolbarVectorButton(tooltip: "在访达中显示离线目录", action: {
+                ToolbarVectorButton(tooltip: L10n.t("downloads.text.007", "在访达中显示离线目录"), action: {
                     DonbyOfflineLibraryStorage.ensureRootDirectories()
                     NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: DonbyOfflineLibraryStorage.moviesDonbyRootURL.path)
                 }) { hovered in
@@ -272,7 +274,7 @@ public struct DownloadsView: View {
                 VStack(spacing: 12) {
                     Spacer()
                     ProgressView()
-                    Text("正在扫描离线媒体").font(.system(size: 13))
+                    Text(L10n.t("downloads.label.008", "正在扫描离线媒体")).font(.system(size: 13))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                     Spacer()
                 }
@@ -280,9 +282,9 @@ public struct DownloadsView: View {
             } else if displayedGroups.isEmpty {
                 let hasQuery = !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 DownloadsEmptyStateView(
-                    title: hasQuery ? "未找到匹配的离线影视" : "暂无离线影视",
-                    subtitle: hasQuery ? "尝试更换搜索关键词" : "在详情页点击下载后将在此显示",
-                    buttonTitle: hasQuery ? "清空搜索" : (!visibleQueueEntries.isEmpty ? "查看传输队列 (\(visibleQueueEntries.count))" : nil),
+                    title: hasQuery ? L10n.t("downloads.text.010", "未找到匹配的离线影视") : L10n.t("downloads.text.009", "暂无离线影视"),
+                    subtitle: hasQuery ? L10n.t("downloads.text.012", "尝试更换搜索关键词") : L10n.t("downloads.text.011", "在详情页点击下载后将在此显示"),
+                    buttonTitle: hasQuery ? L10n.t("downloads.text.014", "清空搜索") : (!visibleQueueEntries.isEmpty ? L10n.f("downloads.text.013", "查看传输队列 (%@)", "\(visibleQueueEntries.count)") : nil),
                     isLightMode: appState.isLightMode, accentColor: appState.accentColor, accentTextColor: appState.accentTextColor
                 ) {
                     if hasQuery { searchQuery = "" } else { withAnimation(.easeOut(duration: 0.16)) { scope = .queue } }
@@ -291,7 +293,7 @@ public struct DownloadsView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         let totalBytes = displayedGroups.reduce(Int64(0)) { $0 + $1.totalSizeBytes }
-                        Text("\(displayedGroups.count) 部 · \(DownloadRowByteFormatter.string(from: totalBytes))")
+                        Text(L10n.f("downloads.label.015", "%1$@ 部 · %2$@", "\(displayedGroups.count)", "\(DownloadRowByteFormatter.string(from: totalBytes))"))
                             .font(.system(size: 12, weight: .medium)).monospacedDigit()
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
 
@@ -339,27 +341,27 @@ public struct DownloadsView: View {
                     selection: $queueFilter,
                     isLightMode: appState.isLightMode, accentColor: appState.accentColor, accentTextColor: appState.accentTextColor,
                     fontSize: 12, horizontalPadding: 10, verticalPadding: 4.5,
-                    title: { $0.rawValue }
+                    title: { $0.localizedTitle }
                 )
 
                 Spacer(minLength: 8)
 
                 if activeCount > 0 {
-                    queuePillButton(title: "全部暂停", isPrimary: false) { DonbyDownloadManager.shared.pauseAllDownloads() }
+                    queuePillButton(title: L10n.t("downloads.title.016", "全部暂停"), isPrimary: false) { DonbyDownloadManager.shared.pauseAllDownloads() }
                 }
                 if pausedCount > 0 {
-                    queuePillButton(title: "全部继续", isPrimary: true) { DonbyDownloadManager.shared.resumeAllDownloads { downloadBudget(for: $0) } }
+                    queuePillButton(title: L10n.t("downloads.title.017", "全部继续"), isPrimary: true) { DonbyDownloadManager.shared.resumeAllDownloads { downloadBudget(for: $0) } }
                 }
                 if failedCount > 0 {
-                    queuePillButton(title: "重试失败", isPrimary: true) { DonbyDownloadManager.shared.retryAllFailedDownloads { downloadBudget(for: $0) } }
+                    queuePillButton(title: L10n.t("downloads.title.018", "重试失败"), isPrimary: true) { DonbyDownloadManager.shared.retryAllFailedDownloads { downloadBudget(for: $0) } }
                 }
                 if completedCount > 0 || failedCount > 0 {
-                    DownloadsDetachedMenuButton(tooltip: "批量清理记录", width: 30, height: 26, isLightMode: appState.isLightMode) { hovered in
+                    DownloadsDetachedMenuButton(tooltip: L10n.t("downloads.text.019", "批量清理记录"), width: 30, height: 26, isLightMode: appState.isLightMode) { hovered in
                         let col = appState.isLightMode ? (hovered ? Color.black : Color(white: 0.32)) : (hovered ? .white : Color(white: 0.88))
                         MoreDotsVectorIcon(size: 14, color: col)
                     } menuContent: {
-                        Button("清理已完成记录") { DonbyDownloadManager.shared.clearCompletedDownloads(deleteFiles: false) }.disabled(completedCount == 0)
-                        Button("清理失败记录") { DonbyDownloadManager.shared.clearFailedDownloads() }.disabled(failedCount == 0)
+                        Button(L10n.t("downloads.action.020", "清理已完成记录")) { DonbyDownloadManager.shared.clearCompletedDownloads(deleteFiles: false) }.disabled(completedCount == 0)
+                        Button(L10n.t("downloads.action.021", "清理失败记录")) { DonbyDownloadManager.shared.clearFailedDownloads() }.disabled(failedCount == 0)
                     }
                 }
             }
@@ -368,9 +370,9 @@ public struct DownloadsView: View {
             if items.isEmpty {
                 let isFiltered = queueFilter != .all || !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 DownloadsEmptyStateView(
-                    title: isFiltered ? "暂无符合条件的任务" : "暂无下载任务",
-                    subtitle: isFiltered ? "尝试切换筛选状态或清空搜索" : "在详情页点击下载后将在此显示",
-                    buttonTitle: isFiltered ? "查看全部任务" : nil,
+                    title: isFiltered ? L10n.t("downloads.text.023", "暂无符合条件的任务") : L10n.t("downloads.text.022", "暂无下载任务"),
+                    subtitle: isFiltered ? L10n.t("downloads.text.024", "尝试切换筛选状态或清空搜索") : L10n.t("downloads.text.011", "在详情页点击下载后将在此显示"),
+                    buttonTitle: isFiltered ? L10n.t("downloads.text.025", "查看全部任务") : nil,
                     isLightMode: appState.isLightMode, accentColor: appState.accentColor, accentTextColor: appState.accentTextColor
                 ) { queueFilter = .all; searchQuery = "" }
             } else {
@@ -407,7 +409,7 @@ public struct DownloadsView: View {
                     Text(title).font(.system(size: 13.5, weight: .bold))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode)).lineLimit(1)
                     let sizeSuffix = totalBytes > 0 ? " · \(DownloadRowByteFormatter.string(from: totalBytes))" : ""
-                    Text("\(entries.count) 集\(sizeSuffix)").font(.system(size: 11.5)).monospacedDigit()
+                    Text(L10n.f("downloads.label.026", "%1$@ 集%2$@", "\(entries.count)", "\(sizeSuffix)")).font(.system(size: 11.5)).monospacedDigit()
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                     Spacer()
                 }
@@ -457,12 +459,12 @@ public struct DownloadsView: View {
         let filtered = filteredCachedAssets
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                Text("已缓存 \(DownloadRowByteFormatter.string(from: unpinnedCacheBytes)) / 上限 \(appState.turboDiskCacheMB) MB")
+                Text(L10n.f("downloads.label.027", "已缓存 %1$@ / 上限 %2$@ MB", "\(DownloadRowByteFormatter.string(from: unpinnedCacheBytes))", "\(appState.turboDiskCacheMB)"))
                     .font(.system(size: 12.5, weight: .medium)).monospacedDigit()
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 Spacer()
                 Button { pendingConfirmation = .clearAllUnpinnedCache } label: {
-                    Text("清理临时缓存").font(.system(size: 12, weight: .semibold))
+                    Text(L10n.t("downloads.label.028", "清理临时缓存")).font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                         .padding(.horizontal, 12).padding(.vertical, 6).frame(minHeight: 26)
                         .donbyLiquidGlassCapsule().contentShape(Capsule())
@@ -476,9 +478,9 @@ public struct DownloadsView: View {
             if filtered.isEmpty {
                 let hasQuery = !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 DownloadsEmptyStateView(
-                    title: hasQuery ? "未找到匹配的播放缓存" : "暂无播放缓存",
-                    subtitle: hasQuery ? "尝试更换搜索关键词" : "在线观看时写入的临时分片会显示在此处",
-                    buttonTitle: hasQuery ? "清空搜索" : nil,
+                    title: hasQuery ? L10n.t("downloads.text.030", "未找到匹配的播放缓存") : L10n.t("downloads.text.029", "暂无播放缓存"),
+                    subtitle: hasQuery ? L10n.t("downloads.text.012", "尝试更换搜索关键词") : L10n.t("downloads.text.031", "在线观看时写入的临时分片会显示在此处"),
+                    buttonTitle: hasQuery ? L10n.t("downloads.text.014", "清空搜索") : nil,
                     isLightMode: appState.isLightMode, accentColor: appState.accentColor, accentTextColor: appState.accentTextColor
                 ) { searchQuery = "" }
             } else {
@@ -532,51 +534,51 @@ public struct DownloadsView: View {
         switch action {
         case .deleteEntryWithFile(let entry):
             return Alert(
-                title: Text("删除离线文件"),
-                message: Text("确定删除「\(entry.title)」的本地视频与离线记录吗？此操作不可撤销。"),
-                primaryButton: .destructive(Text("删除")) {
+                title: Text(L10n.t("downloads.label.032", "删除离线文件")),
+                message: Text(L10n.f("downloads.label.033", "确定删除「%@」的本地视频与离线记录吗？此操作不可撤销。", "\(entry.title)")),
+                primaryButton: .destructive(Text(L10n.t("common.delete", "删除"))) {
                     DonbyDownloadManager.shared.removeDownload(assetKey: entry.assetKey, deleteCachedData: true)
                     scheduleRefreshDiskUsage(runMigration: false, debounceNanoseconds: 0)
                 },
-                secondaryButton: .cancel(Text("取消"))
+                secondaryButton: .cancel(Text(L10n.t("common.cancel", "取消")))
             )
         case .deleteOfflineGroup(let group):
-            let desc = group.isSeries ? "全部 \(group.downloadedEpisodeCount) 集本地文件与记录" : "本地视频与离线记录"
+            let desc = group.isSeries ? L10n.f("downloads.text.035", "全部 %@ 集本地文件与记录", "\(group.downloadedEpisodeCount)") : L10n.t("downloads.text.034", "本地视频与离线记录")
             return Alert(
-                title: Text("删除离线文件"),
-                message: Text("确定删除「\(group.displayItem.name)」的\(desc)吗？此操作不可撤销。"),
-                primaryButton: .destructive(Text("删除")) {
+                title: Text(L10n.t("downloads.label.032", "删除离线文件")),
+                message: Text(L10n.f("downloads.label.036", "确定删除「%1$@」的%2$@吗？此操作不可撤销。", "\(group.displayItem.name)", "\(desc)")),
+                primaryButton: .destructive(Text(L10n.t("common.delete", "删除"))) {
                     if selectedSeriesGroupId == group.id { selectedSeriesGroupId = nil }
                     DonbyDownloadManager.shared.removeOfflineGroup(group)
                     scheduleRefreshDiskUsage(runMigration: false, debounceNanoseconds: 0)
                 },
-                secondaryButton: .cancel(Text("取消"))
+                secondaryButton: .cancel(Text(L10n.t("common.cancel", "取消")))
             )
         case .deleteOfflineEpisode(let episode, let group):
             return Alert(
-                title: Text("删除离线单集"),
-                message: Text("确定删除「\(episode.name)」的本地视频与离线记录吗？此操作不可撤销。"),
-                primaryButton: .destructive(Text("删除")) {
+                title: Text(L10n.t("downloads.label.037", "删除离线单集")),
+                message: Text(L10n.f("downloads.label.033", "确定删除「%@」的本地视频与离线记录吗？此操作不可撤销。", "\(episode.name)")),
+                primaryButton: .destructive(Text(L10n.t("common.delete", "删除"))) {
                     DonbyDownloadManager.shared.removeOfflineEpisode(episode, in: group)
                     scheduleRefreshDiskUsage(runMigration: false, debounceNanoseconds: 0)
                 },
-                secondaryButton: .cancel(Text("取消"))
+                secondaryButton: .cancel(Text(L10n.t("common.cancel", "取消")))
             )
         case .clearAllUnpinnedCache:
             return Alert(
-                title: Text("清理临时缓存"),
-                message: Text("确定清理所有未保存的在线播放分片缓存吗？已下载的离线影视不受影响。"),
-                primaryButton: .destructive(Text("清理")) {
+                title: Text(L10n.t("downloads.label.028", "清理临时缓存")),
+                message: Text(L10n.t("downloads.label.038", "确定清理所有未保存的在线播放分片缓存吗？已下载的离线影视不受影响。")),
+                primaryButton: .destructive(Text(L10n.t("downloads.label.039", "清理"))) {
                     guard !isClearingCache else { return }
                     isClearingCache = true
                     Task {
                         await DonbyTurboCacheEngine.shared.clearAllUnpinnedCacheAsync()
                         isClearingCache = false
                         scheduleRefreshDiskUsage(runMigration: false, debounceNanoseconds: 0)
-                        appState.showToast("已清理临时缓存", icon: "sparkles")
+                        appState.showToast(L10n.t("downloads.toast.040", "已清理临时缓存"), icon: "sparkles")
                     }
                 },
-                secondaryButton: .cancel(Text("取消"))
+                secondaryButton: .cancel(Text(L10n.t("common.cancel", "取消")))
             )
         }
     }
@@ -618,7 +620,7 @@ public struct DownloadsView: View {
         } else if let url = URL(string: summary.sourceURLString) {
             appState.playDirectURL(url: url, title: summary.displayTitle)
         } else {
-            appState.showToast("缓存条目缺少可用媒体链接", icon: "exclamationmark.triangle.fill", isError: true)
+            appState.showToast(L10n.t("downloads.toast.041", "缓存条目缺少可用媒体链接"), icon: "exclamationmark.triangle.fill", isError: true)
         }
     }
 
@@ -628,7 +630,7 @@ public struct DownloadsView: View {
         if FileManager.default.fileExists(atPath: path) {
             NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
         } else {
-            appState.showToast("本地文件已被移动或删除", icon: "exclamationmark.triangle.fill", isError: true)
+            appState.showToast(L10n.t("downloads.toast.042", "本地文件已被移动或删除"), icon: "exclamationmark.triangle.fill", isError: true)
             scheduleRefreshDiskUsage(runMigration: false, debounceNanoseconds: 0)
         }
     }

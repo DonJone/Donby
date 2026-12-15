@@ -620,7 +620,7 @@ public enum DonbyOfflineLibraryStorage {
                     : hydratedSeries.uhdPosterURL
                 return EmbyItem(
                     id: "\(hydratedSeries.id)_local_s\(sNum)",
-                    name: sNum == 0 ? "特别篇" : "第 \(sNum) 季",
+                    name: sNum == 0 ? L10n.t("media.season.specials", "特别篇") : L10n.f("media.season.numbered", "第 %@ 季", String(describing: sNum)),
                     type: "Season",
                     seriesId: hydratedSeries.id,
                     seriesName: hydratedSeries.name,

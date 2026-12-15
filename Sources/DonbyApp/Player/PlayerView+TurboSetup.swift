@@ -328,9 +328,9 @@ extension PlayerView {
         if let kernelDetail = kernelErrorSummary?.trimmingCharacters(in: .whitespacesAndNewlines),
            !kernelDetail.isEmpty {
             let safeDetail = PlaybackDiagnosticsRedactor.redact(kernelDetail)
-            openingErrorMessage = "\(safeDetail) (错误码: \(kernelReturnCode))"
+            openingErrorMessage = L10n.f("player.error.kernel_detail_with_code", "%1$@ (错误码: %2$lld)", String(describing: safeDetail), Int(kernelReturnCode))
         } else {
-            openingErrorMessage = "解析流媒体格式失败 (错误码: \(kernelReturnCode))，请检查网络连接或更换线路"
+            openingErrorMessage = L10n.f("player.error.parse_stream_failed", "解析流媒体格式失败 (错误码: %lld)，请检查网络连接或更换线路", Int(kernelReturnCode))
         }
         isOpeningMedia = false
     }
@@ -451,7 +451,7 @@ extension PlayerView {
                 selection: .remoteExternal(url: ext.url),
                 embyIndex: ext.streamIndex,
                 label: ext.name,
-                badge: "外挂",
+                badge: L10n.t("subtitle.badge.external", "外挂"),
                 externalItem: ext,
                 language: ext.language,
                 codec: ext.codec,

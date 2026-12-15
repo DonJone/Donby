@@ -516,7 +516,7 @@ public final class DonbyTurboCacheEngine: @unchecked Sendable {
 
             let fallbackTitle = meta.itemSnapshot?.name
                 ?? URL(string: meta.sourceURLString)?.lastPathComponent
-                ?? "未命名流媒体缓存"
+                ?? L10n.t("download.cache.untitled", "未命名流媒体缓存")
             let title = (meta.displayTitle?.isEmpty == false ? meta.displayTitle : nil) ?? fallbackTitle
 
             results.append(CachedMediaSummary(
@@ -566,11 +566,11 @@ public enum DownloadTaskStatus: String, Codable, CaseIterable, Sendable {
 
     public var displayTitle: String {
         switch self {
-        case .queued: return "排队中"
-        case .downloading: return "下载中"
-        case .paused: return "已暂停"
-        case .completed: return "已完成"
-        case .failed: return "下载失败"
+        case .queued: return L10n.t("download.status.queued", "排队中")
+        case .downloading: return L10n.t("download.status.downloading", "下载中")
+        case .paused: return L10n.t("download.status.paused", "已暂停")
+        case .completed: return L10n.t("download.status.completed", "已完成")
+        case .failed: return L10n.t("download.status.failed", "下载失败")
         }
     }
 }

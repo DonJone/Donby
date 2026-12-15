@@ -232,7 +232,7 @@ extension FilesModuleView {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "chevron.left").font(.system(size: 11.5, weight: .semibold))
-                    Text("返回").font(.system(size: 12.5, weight: .medium))
+                    Text(L10n.t("common.back", "返回")).font(.system(size: 12.5, weight: .medium))
                 }
                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                 .padding(.horizontal, 10)
@@ -250,7 +250,7 @@ extension FilesModuleView {
                         appState.browsingFolder = nil
                         folderSearchQuery = ""
                     } label: {
-                        Text("文件")
+                        Text(L10n.t("files.browser.label.001", "文件"))
                             .font(.system(size: 13.5, weight: .medium))
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                             .padding(.horizontal, 4)
@@ -285,7 +285,7 @@ extension FilesModuleView {
             }
             .frame(minWidth: 70, maxWidth: .infinity, alignment: .leading)
 
-            DonbySearchPillField(placeholder: "筛选", text: $folderSearchQuery, width: 145)
+            DonbySearchPillField(placeholder: L10n.t("files.browser.placeholder.002", "筛选"), text: $folderSearchQuery, width: 145)
 
             DonbyGlassMenuPicker(
                 options: FilesSortField.allCases,
@@ -294,11 +294,11 @@ extension FilesModuleView {
                 accentColor: appState.accentColor,
                 width: 92,
                 height: 30,
-                title: { $0.rawValue }
+                title: { $0.localizedTitle }
             )
 
             HStack(spacing: 6) {
-                ToolbarVectorButton(tooltip: sortAscending ? "升序排列" : "降序排列") {
+                ToolbarVectorButton(tooltip: sortAscending ? L10n.t("files.browser.text.004", "升序排列") : L10n.t("files.browser.text.003", "降序排列")) {
                     sortAscending.toggle()
                 } icon: { hovered in
                     Image(systemName: sortAscending ? "arrow.up" : "arrow.down")
@@ -306,7 +306,7 @@ extension FilesModuleView {
                         .foregroundStyle(hovered ? appState.accentColor : DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                 }
 
-                ToolbarVectorButton(tooltip: browserLayout == .grid ? "切换为列表视图" : "切换为网格视图") {
+                ToolbarVectorButton(tooltip: browserLayout == .grid ? L10n.t("files.browser.text.006", "切换为列表视图") : L10n.t("files.browser.text.005", "切换为网格视图")) {
                     browserLayoutRaw = (browserLayout == .grid ? FilesBrowserLayout.list : .grid).rawValue
                 } icon: { hovered in
                     let tint = hovered ? appState.accentColor : DonbyGlassPalette.primaryText(isLight: appState.isLightMode)
@@ -317,7 +317,7 @@ extension FilesModuleView {
                     }
                 }
 
-                ToolbarVectorButton(tooltip: "刷新当前目录") {
+                ToolbarVectorButton(tooltip: L10n.t("files.browser.text.007", "刷新当前目录")) {
                     refreshNonce &+= 1
                 } icon: { hovered in
                     RefreshVectorIcon(size: 14, color: hovered ? appState.accentColor : DonbyGlassPalette.primaryText(isLight: appState.isLightMode), isSpinning: isRefreshing)
@@ -325,19 +325,19 @@ extension FilesModuleView {
 
                 let isAccessible = folderScanByPath[folder.path]?.isAccessible ?? (folderSummaryById[folder.id]?.isAccessible ?? true)
                 if isRootStoredFolder || isAccessible {
-                    LiquidGlassCircleMenu(systemImage: "ellipsis", size: 32, tooltip: "目录操作") {
+                    LiquidGlassCircleMenu(systemImage: "ellipsis", size: 32, tooltip: L10n.t("files.browser.text.008", "目录操作")) {
                         if isRootStoredFolder {
                             Button { appState.setPresetDefaultFolder(id: folder.id) } label: {
-                                Label(isDefault ? "取消默认打开" : "设为默认打开", systemImage: isDefault ? "star.slash" : "star.fill")
+                                Label(isDefault ? L10n.t("files.browser.text.010", "取消默认打开") : L10n.t("files.browser.text.009", "设为默认打开"), systemImage: isDefault ? "star.slash" : "star.fill")
                             }
                             Button { openRelocateFolderDialog(for: folder) } label: {
-                                Label("重新指定位置...", systemImage: "folder.badge.gearshape")
+                                Label(L10n.t("files.browser.label.011", "重新指定位置..."), systemImage: "folder.badge.gearshape")
                             }
                             if isAccessible { Divider() }
                         }
                         if isAccessible {
                             Button { NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: folder.path) } label: {
-                                Label("在访达中显示", systemImage: "folder")
+                                Label(L10n.t("files.browser.label.012", "在访达中显示"), systemImage: "folder")
                             }
                         }
                     }
@@ -361,7 +361,7 @@ extension FilesModuleView {
                 if scan == nil {
                     HStack(spacing: 10) {
                         ProgressView().controlSize(.small)
-                        Text("正在读取目录...").font(.system(size: 13)).foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+                        Text(L10n.t("files.browser.label.013", "正在读取目录...")).font(.system(size: 13)).foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 64)
@@ -369,12 +369,12 @@ extension FilesModuleView {
                     inaccessibleFolderView(folder)
                 } else if orderedSubfolders.isEmpty && videos.isEmpty {
                     VStack(spacing: 12) {
-                        Text(query.isEmpty ? "此文件夹内没有子目录或视频文件" : "没有匹配“\(folderSearchQuery)”的内容")
+                        Text(query.isEmpty ? L10n.t("files.browser.text.015", "此文件夹内没有子目录或视频文件") : L10n.f("files.browser.text.014", "没有匹配“%@”的内容", "\(folderSearchQuery)"))
                             .font(.system(size: 13.5, weight: .semibold))
                             .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                         if !query.isEmpty {
                             Button { folderSearchQuery = "" } label: {
-                                Text("清空筛选")
+                                Text(L10n.t("files.browser.label.016", "清空筛选"))
                                     .font(.system(size: 12, weight: .medium))
                                     .foregroundStyle(appState.accentColor)
                                     .padding(.horizontal, 14)
@@ -390,7 +390,7 @@ extension FilesModuleView {
                 } else {
                     if !orderedSubfolders.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("子目录 (\(orderedSubfolders.count))")
+                            Text(L10n.f("files.browser.label.017", "子目录 (%@)", "\(orderedSubfolders.count)"))
                                 .font(.system(size: 13.5, weight: .bold))
                                 .monospacedDigit()
                                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
@@ -409,7 +409,7 @@ extension FilesModuleView {
 
                     if !videos.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("视频文件 (\(videos.count))")
+                            Text(L10n.f("files.browser.label.018", "视频文件 (%@)", "\(videos.count)"))
                                 .font(.system(size: 13.5, weight: .bold))
                                 .monospacedDigit()
                                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
@@ -440,7 +440,7 @@ extension FilesModuleView {
             Image(systemName: "exclamationmark.triangle")
                 .font(.system(size: 26, weight: .medium))
                 .foregroundStyle(Color(red: 0.92, green: 0.28, blue: 0.28))
-            Text("目录不可用")
+            Text(L10n.t("files.browser.label.019", "目录不可用"))
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
             Text(shortenedPath(folder.path))
@@ -452,7 +452,7 @@ extension FilesModuleView {
             HStack(spacing: 10) {
                 if isRootFolder {
                     Button { openRelocateFolderDialog(for: folder) } label: {
-                        Text("重新指定位置...")
+                        Text(L10n.t("files.browser.label.011", "重新指定位置..."))
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(appState.accentTextColor)
                             .padding(.horizontal, 14)
@@ -462,9 +462,9 @@ extension FilesModuleView {
                     }
                     .buttonStyle(.plain)
 
-                    folderGlassCapsuleButton("移出列表") { appState.removeLocalFolder(id: folder.id) }
+                    folderGlassCapsuleButton(L10n.t("files.browser.action.020", "移出列表")) { appState.removeLocalFolder(id: folder.id) }
                 } else {
-                    folderGlassCapsuleButton("重试") { refreshNonce &+= 1 }
+                    folderGlassCapsuleButton(L10n.t("common.retry", "重试")) { refreshNonce &+= 1 }
                 }
             }
             .padding(.top, 4)
@@ -586,12 +586,12 @@ extension FilesModuleView {
             folderNavStack.append(subfolder)
             folderSearchQuery = ""
         } label: {
-            Label("打开目录", systemImage: "folder")
+            Label(L10n.t("files.browser.label.021", "打开目录"), systemImage: "folder")
         }
         Button {
             NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: subfolder.path)
         } label: {
-            Label("在访达中显示", systemImage: "arrow.up.forward.app")
+            Label(L10n.t("files.browser.label.012", "在访达中显示"), systemImage: "arrow.up.forward.app")
         }
     }
 
@@ -686,7 +686,7 @@ extension FilesModuleView {
                                 .monospacedDigit()
                                 .foregroundStyle(appState.accentColor)
                         } else if meta.matchingOffline != nil {
-                            Text("· 离线")
+                            Text(L10n.t("files.browser.label.022", "· 离线"))
                                 .font(.system(size: 11))
                                 .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                         }
@@ -757,34 +757,34 @@ extension FilesModuleView {
         Button {
             playLocalVideo(url: meta.videoURL, title: meta.video.name, fromBeginning: false)
         } label: {
-            Label(meta.isInProgress ? "继续播放 (\(Int(meta.progress * 100))%)" : "播放", systemImage: "play.fill")
+            Label(meta.isInProgress ? L10n.f("files.browser.text.023", "继续播放 (%@%%)", "\(Int(meta.progress * 100))") : L10n.t("common.play", "播放"), systemImage: "play.fill")
         }
         if meta.progress > 0 {
             Button {
                 playLocalVideo(url: meta.videoURL, title: meta.video.name, fromBeginning: true)
             } label: {
-                Label("从头播放", systemImage: "backward.end.fill")
+                Label(L10n.t("files.browser.label.024", "从头播放"), systemImage: "backward.end.fill")
             }
         }
         if let offlineEntry = meta.matchingOffline {
             Button {
                 appState.openDetail(for: offlineEntry.hydratedItemSnapshot, serverId: offlineEntry.serverId)
             } label: {
-                Label("查看详情与字幕", systemImage: "info.circle")
+                Label(L10n.t("files.browser.label.025", "查看详情与字幕"), systemImage: "info.circle")
             }
         }
         Divider()
         Button {
             NSWorkspace.shared.activateFileViewerSelecting([meta.videoURL])
         } label: {
-            Label("在访达中显示", systemImage: "folder")
+            Label(L10n.t("files.browser.label.012", "在访达中显示"), systemImage: "folder")
         }
         Button {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(meta.video.path, forType: .string)
-            appState.showToast("已复制文件路径", icon: "doc.on.doc.fill")
+            appState.showToast(L10n.t("files.browser.toast.026", "已复制文件路径"), icon: "doc.on.doc.fill")
         } label: {
-            Label("复制路径", systemImage: "doc.on.doc")
+            Label(L10n.t("files.browser.label.027", "复制路径"), systemImage: "doc.on.doc")
         }
     }
 }

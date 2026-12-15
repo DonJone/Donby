@@ -124,7 +124,7 @@ extension UHDStreamClient {
         )
         return EmbyItem(
             id: ep.id,
-            name: ep.title?.isEmpty == false ? ep.title! : "第 \(ep.episodeNumber) 集",
+            name: ep.title?.isEmpty == false ? ep.title! : L10n.f("media.episode.numbered", "第 %@ 集", String(describing: ep.episodeNumber)),
             originalTitle: originalTitle,
             serverId: server.canonicalServerTag,
             type: "Episode",

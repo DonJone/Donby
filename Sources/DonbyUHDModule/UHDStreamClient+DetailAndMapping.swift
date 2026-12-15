@@ -375,7 +375,7 @@ extension UHDStreamClient {
         let data = try await performRequest(UHDItemsOnlyDTO<UHDSeasonCardDTO>.self, request: req, priority: .normal)
         let apiBase = apiBase(for: server)
         return data.items.map { s in
-            let fallbackTitle = s.seasonNumber == 0 ? "特别篇" : "第 \(s.seasonNumber) 季"
+            let fallbackTitle = s.seasonNumber == 0 ? L10n.t("media.season.specials", "特别篇") : L10n.f("media.season.numbered", "第 %@ 季", String(describing: s.seasonNumber))
             return EmbyItem(
                 id: s.id,
                 name: (s.title?.isEmpty == false) ? s.title! : fallbackTitle,
@@ -711,7 +711,7 @@ extension UHDStreamClient {
             let trimmedLangs = sub.languages
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
-            let formattedLangs = trimmedLangs.map { $0.lowercased() == "original" ? "原版" : $0 }
+            let formattedLangs = trimmedLangs.map { $0.lowercased() == "original" ? L10n.t("uhd.audio.originalLanguage", "原版") : $0 }
             let langSuffix = formattedLangs.isEmpty ? "" : " (\(formattedLangs.joined(separator: ",")))"
             let rawName = sub.name.trimmingCharacters(in: .whitespacesAndNewlines)
             let baseName = (!rawName.isEmpty && !sub.displayName.localizedCaseInsensitiveContains(rawName))

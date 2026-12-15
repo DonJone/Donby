@@ -656,17 +656,17 @@ public struct DanmakuStylePreviewCanvas: View {
 
             VStack(alignment: .leading, spacing: 9) {
                 HStack {
-                    spriteImageView("前方高能名场面", colorRGB: 0xFFFFFF)
+                    spriteImageView(L10n.t("danmaku.player.preview.sample_1", "前方高能名场面"), colorRGB: 0xFFFFFF)
                     Spacer()
                 }
                 HStack {
                     Spacer()
-                    spriteImageView("这段配乐太绝了", colorRGB: 0xF5D061)
+                    spriteImageView(L10n.t("danmaku.player.preview.sample_2", "这段配乐太绝了"), colorRGB: 0xF5D061)
                 }
                 if style.showTop {
                     HStack {
                         Spacer()
-                        spriteImageView("经典永不过时", colorRGB: 0xFFFFFF)
+                        spriteImageView(L10n.t("danmaku.player.preview.sample_3", "经典永不过时"), colorRGB: 0xFFFFFF)
                         Spacer()
                     }
                 }

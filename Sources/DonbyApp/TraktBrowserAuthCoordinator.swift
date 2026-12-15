@@ -27,19 +27,19 @@ public enum TraktBrowserAuthError: LocalizedError, Equatable, Sendable {
     public var errorDescription: String? {
         switch self {
         case .invalidProxyURL:
-            return "Trakt 登录代理地址无效"
+            return L10n.t("trakt.auth.text.001", "Trakt 登录代理地址无效")
         case .canceled:
-            return "已取消 Trakt 登录"
+            return L10n.t("trakt.auth.text.002", "已取消 Trakt 登录")
         case .accessDenied:
-            return "已在 Trakt 页面拒绝授权"
+            return L10n.t("trakt.auth.text.003", "已在 Trakt 页面拒绝授权")
         case .stateMismatch:
-            return "授权回调校验失败（state 不匹配），请重试"
+            return L10n.t("trakt.auth.text.004", "授权回调校验失败（state 不匹配），请重试")
         case .missingAuthorizationCode:
-            return "未收到 Trakt 授权码，请重试"
+            return L10n.t("trakt.auth.text.005", "未收到 Trakt 授权码，请重试")
         case .providerError(let message):
-            return "Trakt 授权失败：\(message)"
+            return L10n.f("trakt.auth.text.006", "Trakt 授权失败：%@", "\(message)")
         case .sessionFailed(let message):
-            return "无法启动浏览器授权：\(message)"
+            return L10n.f("trakt.auth.text.007", "无法启动浏览器授权：%@", "\(message)")
         }
     }
 }
@@ -97,7 +97,7 @@ public final class TraktBrowserAuthCoordinator: NSObject, ASWebAuthenticationPre
             self.activeSession = session
 
             if !session.start() {
-                self.complete(with: .failure(TraktBrowserAuthError.sessionFailed("系统未能拉起浏览器登录窗口")))
+                self.complete(with: .failure(TraktBrowserAuthError.sessionFailed(L10n.t("trakt.auth.text.008", "系统未能拉起浏览器登录窗口"))))
             }
         }
     }
