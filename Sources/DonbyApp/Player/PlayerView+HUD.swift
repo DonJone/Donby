@@ -365,9 +365,13 @@ extension PlayerView {
         Divider()
         ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { spd in
             Button {
-                playbackSpeed = Float(spd)
-                if let handle = playerHandle { dk_player_set_rate(handle, playbackSpeed) }
-                companionBox.companion?.onLocalRateChanged(rate: spd, isPlaying: isPlaying, livePos: autoHideBox.liveCurrentTime)
+                if let handle = playerHandle {
+                    dk_player_set_rate(handle, Float(spd))
+                    playbackSpeed = dk_player_get_rate(handle)
+                } else {
+                    playbackSpeed = Float(spd)
+                }
+                companionBox.companion?.onLocalRateChanged(rate: Double(playbackSpeed), isPlaying: isPlaying, livePos: autoHideBox.liveCurrentTime)
             } label: {
                 let isSel = abs(playbackSpeed - Float(spd)) < 0.05
                 let title = L10n.f("player.menu.speed.item", "%.2gx 倍速", spd)

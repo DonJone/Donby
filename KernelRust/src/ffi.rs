@@ -275,6 +275,7 @@ extern "C" {
         out_aq: *mut *mut c_void,
         out_trampoline: *mut *mut c_void,
         out_bufs: *mut *mut c_void,
+        out_pitch_status: *mut i32,
     ) -> bool;
     pub fn dk_shim_aq_fill_and_enqueue(
         aq: *mut c_void,
@@ -289,7 +290,7 @@ extern "C" {
     pub fn dk_shim_aq_stop_reset(aq: *mut c_void);
     pub fn dk_shim_aq_reset_only(aq: *mut c_void);
     pub fn dk_shim_aq_stop_dispose(aq: *mut *mut c_void, trampoline: *mut *mut c_void);
-    pub fn dk_shim_aq_set_rate(aq: *mut c_void, rate: f32);
+    pub fn dk_shim_aq_set_rate(aq: *mut c_void, rate: f32) -> i32;
     pub fn dk_shim_aq_set_volume(aq: *mut c_void, vol: f32);
     pub fn dk_shim_aq_get_sample_time(aq: *mut c_void, out_sample_time: *mut i64) -> bool;
 

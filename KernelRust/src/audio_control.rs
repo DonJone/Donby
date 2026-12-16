@@ -1,6 +1,9 @@
 use crate::abi::DKPlayerState;
-use crate::ffi::{dk_shim_aq_pause, dk_shim_aq_start_only};
+use crate::clock::{steady_now_ns, store_f64};
+use crate::emit_log;
+use crate::ffi::{dk_shim_aq_get_sample_time, dk_shim_aq_pause, dk_shim_aq_set_rate, dk_shim_aq_start_only};
 use crate::player::DKPlayer;
+use std::ffi::c_void;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::thread::{self, JoinHandle};
@@ -14,6 +17,8 @@ enum AqOp {
 
 struct AudioControlInner {
     pending_op: AqOp,
+    /// Separate from `pending_op` so a Pause/Resume can never overwrite a pending rate change.
+    rate_dirty: bool,
     busy: bool,
     shutdown: bool,
 }
@@ -39,6 +44,7 @@ fn get_or_spawn(player: &DKPlayer) -> Arc<AudioControlHandle> {
     let handle = Arc::new(AudioControlHandle {
         mtx: Mutex::new(AudioControlInner {
             pending_op: AqOp::None,
+            rate_dirty: false,
             busy: false,
             shutdown: false,
         }),
@@ -66,28 +72,30 @@ fn find_handle(player: &DKPlayer) -> Option<Arc<AudioControlHandle>> {
 fn worker_loop(p_addr: usize, handle: Arc<AudioControlHandle>) {
     let p = unsafe { &*(p_addr as *const DKPlayer) };
     loop {
-        let op = {
+        let (op, rate_dirty) = {
             let mut inner = handle.mtx.lock().unwrap_or_else(|e| e.into_inner());
-            while matches!(inner.pending_op, AqOp::None) && !inner.shutdown {
+            while matches!(inner.pending_op, AqOp::None) && !inner.rate_dirty && !inner.shutdown {
                 inner = handle.cv.wait(inner).unwrap_or_else(|e| e.into_inner());
             }
             if inner.shutdown {
                 break;
             }
             let taken = std::mem::replace(&mut inner.pending_op, AqOp::None);
+            let dirty = std::mem::replace(&mut inner.rate_dirty, false);
             inner.busy = true;
-            taken
+            (taken, dirty)
         };
 
         while p.audio_queue_starting.load(Ordering::Acquire) {
             thread::yield_now();
         }
-        if !p.abort_requested.load(Ordering::Acquire)
-            && !p.is_closing.load(Ordering::Acquire)
-            && p.audio_queue_started.load(Ordering::Acquire)
-        {
+        if !p.abort_requested.load(Ordering::Acquire) && !p.is_closing.load(Ordering::Acquire) {
             let aq = p.audio_queue_ptr.load(Ordering::Acquire);
-            if !aq.is_null() {
+            // Rate applies whenever a queue exists (also before first start / while stopped for a seek).
+            if !aq.is_null() && rate_dirty {
+                unsafe { apply_rate(p, aq) };
+            }
+            if !aq.is_null() && p.audio_queue_started.load(Ordering::Acquire) {
                 match op {
                     AqOp::Pause => {
                         if p.get_state() == DKPlayerState::Paused {
@@ -126,6 +134,49 @@ pub(crate) fn enqueue_resume(player: &DKPlayer) {
         inner.pending_op = AqOp::Resume;
         handle.cv.notify_one();
     }
+}
+
+pub(crate) fn enqueue_rate(player: &DKPlayer) {
+    let handle = get_or_spawn(player);
+    let mut inner = handle.mtx.lock().unwrap_or_else(|e| e.into_inner());
+    if !inner.shutdown {
+        inner.rate_dirty = true;
+        handle.cv.notify_one();
+    }
+}
+
+pub(crate) fn log_aq_status(what: &str, status: i32) {
+    if status != 0 {
+        emit_log(2, &format!("DKEngine Error: AudioQueue {what} returned OSStatus {status}"));
+    }
+}
+
+/// Re-applies `rate_bits` right before Prime/Start so seek/rebuffer/track switch never lose the rate.
+pub(crate) unsafe fn reapply_rate(player: &DKPlayer, aq: *mut c_void) {
+    log_aq_status("PlayRate (start)", dk_shim_aq_set_rate(aq, player.rate()));
+}
+
+/// Runs on donby-aq-ctrl only: serialized with pause/resume and with `stop_dispose_audio_queue`
+/// (which swaps the queue pointer out and joins this thread before disposing).
+unsafe fn apply_rate(p: &DKPlayer, aq: *mut c_void) {
+    let started = p.audio_queue_started.load(Ordering::Acquire);
+    let cur = if started { Some(p.get_audio_clock()) } else { None };
+    log_aq_status("PlayRate", dk_shim_aq_set_rate(aq, p.rate()));
+    let Some(cur) = cur else { return };
+    // Rebase the HW clock at the switch point. Keep `calibrated` set on a fresh sample-time read;
+    // clearing it would recalibrate at a later sample and step the clock backwards.
+    let mut hw = 0i64;
+    if p.clock.audio_clock_calibrated.load(Ordering::Acquire) && dk_shim_aq_get_sample_time(aq, &mut hw) {
+        p.clock.audio_clock_base_sample_time.store(hw, Ordering::Release);
+        p.clock.audio_underrun_samples.store(0, Ordering::Release);
+        store_f64(&p.clock.audio_clock_base_pts_bits, cur);
+    } else {
+        store_f64(&p.clock.audio_clock_base_pts_bits, cur);
+        p.clock.audio_underrun_samples.store(0, Ordering::Release);
+        p.clock.audio_clock_calibrated.store(false, Ordering::Release);
+    }
+    store_f64(&p.clock.fallback_audio_clock_bits, cur);
+    p.clock.fallback_clock_ns.store(steady_now_ns(), Ordering::Relaxed);
 }
 
 pub(crate) fn barrier(player: &DKPlayer) {

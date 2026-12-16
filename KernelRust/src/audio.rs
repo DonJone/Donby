@@ -7,7 +7,7 @@ use crate::emit_log;
 use crate::ffi::{
     dk_shim_aq_commit_and_enqueue, dk_shim_aq_create, dk_shim_aq_fill_and_enqueue,
     dk_shim_aq_get_sample_time, dk_shim_aq_prime_and_start, dk_shim_aq_reset_only,
-    dk_shim_aq_set_rate, dk_shim_aq_set_volume, dk_shim_aq_stop_dispose, dk_shim_aq_stop_reset,
+    dk_shim_aq_set_volume, dk_shim_aq_stop_dispose, dk_shim_aq_stop_reset,
     dk_shim_audio_frame_convert, dk_shim_audio_frame_prepare, dk_shim_is_eagain, dk_shim_is_eof,
     dk_shim_receive_frame, dk_shim_send_packet, AvFrame,
 };
@@ -66,9 +66,11 @@ impl DKPlayer {
     }
 
     pub(crate) unsafe fn stop_dispose_audio_queue(&self) {
-        audio_control::shutdown(self);
+        // Unpublish the queue before joining donby-aq-ctrl: an op already in flight finishes first,
+        // and any later op (or a re-spawned worker) loads null instead of a queue about to be disposed.
         let mut aq = self.audio_queue_ptr.swap(ptr::null_mut(), Ordering::AcqRel);
         let mut tr = self.audio_trampoline_ptr.swap(ptr::null_mut(), Ordering::AcqRel);
+        audio_control::shutdown(self);
         if !aq.is_null() || !tr.is_null() {
             while self.audio_queue_starting.load(Ordering::Acquire) {
                 std::thread::yield_now();
@@ -186,6 +188,7 @@ impl DKPlayer {
         let mut aq: *mut c_void = ptr::null_mut();
         let mut tr: *mut c_void = ptr::null_mut();
         let mut bufs = [ptr::null_mut(); 4];
+        let mut pitch_status = 0i32;
         let ok = unsafe {
             dk_shim_aq_create(
                 aq_callback_trampoline,
@@ -195,11 +198,13 @@ impl DKPlayer {
                 &mut aq,
                 &mut tr,
                 bufs.as_mut_ptr(),
+                &mut pitch_status,
             )
         };
         if !ok || aq.is_null() {
             return false;
         }
+        audio_control::log_aq_status("time-pitch setup", pitch_status);
         self.audio_queue_ptr.store(aq, Ordering::Release);
         self.audio_trampoline_ptr.store(tr, Ordering::Release);
         if let Ok(mut guard) = self.audio_buffers.lock() {
@@ -368,6 +373,7 @@ impl DKPlayer {
 
         if self.get_state() == DKPlayerState::Playing && !self.is_seeking() {
             self.audio_queue_started.store(true, Ordering::Release);
+            unsafe { audio_control::reapply_rate(self, aq) };
             let status = unsafe { dk_shim_aq_prime_and_start(aq) };
             if status == 0 {
                 if self.is_seeking()
@@ -765,18 +771,21 @@ impl DKPlayer {
     }
 
     pub(crate) unsafe fn set_rate(&self, rate: f32) {
-        let cur = self.get_master_clock();
-        let clamped = rate.clamp(0.25, 4.0);
-        self.rate_bits.store(clamped.to_bits(), Ordering::Release);
-        let aq = self.audio_queue_ptr.load(Ordering::Acquire);
-        if !aq.is_null() {
-            dk_shim_aq_set_rate(aq, clamped);
+        if !rate.is_finite() {
+            return;
         }
+        let cur = self.get_master_clock();
+        // PlayRate range 0.5..=2.0. Anchors first, rate_bits last (Release): no old_elapsed * new_rate.
+        let clamped = rate.clamp(0.5, 2.0);
         let now_ns = steady_now_ns();
         store_f64(&self.clock.ext_clock_base_pts_bits, cur);
         self.clock.ext_clock_start_ns.store(now_ns, Ordering::Relaxed);
         store_f64(&self.clock.fallback_audio_clock_bits, cur);
         self.clock.fallback_clock_ns.store(now_ns, Ordering::Relaxed);
+        self.rate_bits.store(clamped.to_bits(), Ordering::Release);
+        if !self.audio_queue_ptr.load(Ordering::Acquire).is_null() {
+            audio_control::enqueue_rate(self);
+        }
     }
 
     pub(crate) unsafe fn set_volume(&self, volume: f32, muted: bool) {

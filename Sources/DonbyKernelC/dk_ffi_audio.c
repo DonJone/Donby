@@ -240,8 +240,10 @@ bool dk_shim_aq_create(
     float effective_vol,
     void** out_aq,
     void** out_trampoline,
-    void* out_bufs[4]
+    void* out_bufs[4],
+    int32_t* out_pitch_status
 ) {
+    if (out_pitch_status) *out_pitch_status = 0;
     if (!out_aq || !out_trampoline || !out_bufs) return false;
     *out_aq = NULL;
     *out_trampoline = NULL;
@@ -270,10 +272,15 @@ bool dk_shim_aq_create(
         return false;
     }
 
-    if (fabsf(rate - 1.0f) > 0.001f) {
-        UInt32 timePitch = 1;
-        AudioQueueSetProperty(aq, kAudioQueueProperty_EnableTimePitch, &timePitch, sizeof(timePitch));
-        AudioQueueSetParameter(aq, kAudioQueueParam_PlayRate, rate);
+    // Time-pitch can only be configured before Prime/Start, so enable it unconditionally here;
+    // later rate changes only touch kAudioQueueParam_PlayRate (see dk_shim_aq_set_rate).
+    UInt32 timePitch = 1;
+    OSStatus pst = AudioQueueSetProperty(aq, kAudioQueueProperty_EnableTimePitch, &timePitch, sizeof(timePitch));
+    UInt32 algo = kAudioQueueTimePitchAlgorithm_Spectral;
+    OSStatus ast = AudioQueueSetProperty(aq, kAudioQueueProperty_TimePitchAlgorithm, &algo, sizeof(algo));
+    OSStatus rst = AudioQueueSetParameter(aq, kAudioQueueParam_PlayRate, rate);
+    if (out_pitch_status) {
+        *out_pitch_status = (int32_t)(pst != noErr ? pst : (ast != noErr ? ast : rst));
     }
     AudioQueueSetParameter(aq, kAudioQueueParam_Volume, effective_vol);
 
@@ -355,14 +362,10 @@ void dk_shim_aq_stop_dispose(void** aq_ptr, void** trampoline_ptr) {
     }
 }
 
-void dk_shim_aq_set_rate(void* aq_raw, float rate) {
-    if (!aq_raw) return;
-    AudioQueueRef aq = (AudioQueueRef)aq_raw;
-    if (fabsf(rate - 1.0f) > 0.001f) {
-        UInt32 timePitch = 1;
-        AudioQueueSetProperty(aq, kAudioQueueProperty_EnableTimePitch, &timePitch, sizeof(timePitch));
-    }
-    AudioQueueSetParameter(aq, kAudioQueueParam_PlayRate, rate);
+int32_t dk_shim_aq_set_rate(void* aq_raw, float rate) {
+    if (!aq_raw) return -1;
+    // Never toggle EnableTimePitch on a live queue; it is enabled once in dk_shim_aq_create.
+    return (int32_t)AudioQueueSetParameter((AudioQueueRef)aq_raw, kAudioQueueParam_PlayRate, rate);
 }
 
 void dk_shim_aq_set_volume(void* aq_raw, float vol) {

@@ -122,3 +122,44 @@ impl SpeedTracker {
         self.instant_mbs.max(0.0)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reset_to_rebases_every_anchor() {
+        let c = ClockState::default();
+        c.audio_clock_calibrated.store(true, Ordering::Release);
+        c.audio_underrun_samples.store(99, Ordering::Release);
+        let _ = steady_now_ns();
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        c.reset_to(42.5);
+        for a in [&c.current_pos_bits, &c.audio_clock_base_pts_bits, &c.fallback_audio_clock_bits, &c.ext_clock_base_pts_bits] {
+            assert_eq!(load_f64(a), 42.5);
+        }
+        assert!(!c.audio_clock_calibrated.load(Ordering::Acquire));
+        assert_eq!(c.audio_underrun_samples.load(Ordering::Acquire), 0);
+        assert!(c.ext_clock_start_ns.load(Ordering::Acquire) > 0);
+    }
+
+    #[test]
+    fn elapsed_scaled_by_rate() {
+        let _ = steady_now_ns();
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        for rate in [0.5f64, 1.5, 2.0] {
+            let start = steady_now_ns() - 1_000_000_000;
+            let v = 10.0 + elapsed_since_ns(start) * rate;
+            assert!((v - (10.0 + rate)).abs() < 0.05, "rate {rate}: {v}");
+        }
+    }
+
+    #[test]
+    fn speed_tracker_reports_mb_per_s() {
+        let mut t = SpeedTracker::default();
+        t.reset(0);
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let v = t.sample(3 * 1024 * 1024);
+        assert!(v > 5.0 && v < 12.0, "{v}");
+    }
+}

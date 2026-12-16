@@ -402,7 +402,8 @@ public struct PlayerView: View {
                 .tint(appState.accentColor)
         }
         .onAppear {
-            playbackSpeed = Float(appState.defaultPlaySpeed)
+            let defaultSpeed = Float(appState.defaultPlaySpeed)
+            playbackSpeed = defaultSpeed.isFinite ? min(max(defaultSpeed, 0.5), 2.0) : 1.0
             isWindowPinned = PlayerWindowController.shared.isPinnedOnTop
             PlayerWindowController.shared.onWindowCloseRequested = {
                 exitPlayer()
