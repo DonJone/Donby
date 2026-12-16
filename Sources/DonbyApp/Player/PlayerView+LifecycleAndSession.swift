@@ -576,9 +576,11 @@ extension PlayerView {
                 seekTo(sec, accurate: true)
             },
             setRate: { rate in
-                playbackSpeed = rate
                 if let handle = playerHandle {
                     dk_player_set_rate(handle, rate)
+                    playbackSpeed = dk_player_get_rate(handle)
+                } else if rate.isFinite {
+                    playbackSpeed = min(max(rate, 0.5), 2.0)
                 }
             },
             switchMedia: { item, res, startSec in

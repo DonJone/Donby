@@ -1,6 +1,6 @@
 # Module Map: Player Surface & Playback UI (`Sources/DonbyApp/Player/*`)
 
-> Last synced: `v2.2.22`. Load this index for any task inside `Sources/DonbyApp/Player/`, then load ONLY the relevant sub-doc below.
+> Last synced: `v2.2.24`. Load this index for any task inside `Sources/DonbyApp/Player/`, then load ONLY the relevant sub-doc below.
 
 ## 1. Sub-Doc Routing
 
@@ -20,7 +20,7 @@
 - `PlayerTimelinePreviewEngine.swift` — `PlayerTimelinePreviewEngine` (serial background `DKThumbnailer` coordinator for local/downloaded paths and Turbo-backed `TieredAssetChunkStore` streams with 120-entry LRU cache, pre-warmed index/connection, `40ms` debounced on-demand streaming Range fetch via `TurboStreamByteHandle`, unindexed cache-only probe guard, latest-wins coalescing, and uncached cooldown) and leaf `PlayerScrubberPreviewOverlayView` (rounded dark cinema preview frame card with timestamp scrim, falling back to compact timestamp pill on uncached segments).
 - `PlayerHUDTelemetryStores.swift` — Narrow `ObservableObject` slices (`PlayerTimelineClockStore`, `PlayerWireSpeedStore`, `PlayerMediaStatsStore`), compatibility `PlayerHUDTelemetry`, non-observable `PlayerTelemetryBox` (also hosting `PlayerTimelinePreviewEngine` and track-option snapshot caches), and `PlayerMediaSpecFormatter`.
 - `PlayerOverlays.swift` — stateless overlays: `PlayerLoadingOverlayView`, `PlayerBufferingOverlayView`, `PlayerErrorOverlayView`, `PlayerSkipBannerView`.
-- `PlayerView+HUD.swift` — `topBarTitleString`, `topOSDBar`, `cachedAudioOptions`/`cachedSubtitleOptions`, `bottomControlBar`, isolated `PlayerTimelineClockSectionView`, `PlayerTopSpeedView`, `PlayerSpecBadgeHostView`, and bottom circular dropdown menus (`audio`, `subtitle`, `decoder`, `speed`, `more`).
+- `PlayerView+HUD.swift` — `topBarTitleString`, `topOSDBar`, `cachedAudioOptions`/`cachedSubtitleOptions`, `bottomControlBar`, isolated `PlayerTimelineClockSectionView`, `PlayerTopSpeedView`, `PlayerSpecBadgeHostView`, and bottom circular dropdown menus (`audio`, `subtitle`, `decoder`, `speed` with `dk_player_get_rate` effective-rate read-back, `more`).
 - `PlayerDecoderMenuView.swift` — Extracted `PlayerDecoderCircleMenu` (`D` button) with accent-highlighted active state when `!colorPipelineState.isDefault`, media info summary, decode/line actions, and 4-stage `色彩管理` submenus (`动态范围`, `动态范围提升`, `色彩模式`, `画面纹理` + `纹理强度`, conditional `恢复默认色彩`).
 - `PlayerView+Drawers.swift` — `rightDrawerPanel(tab:)`, drawer chrome helpers, `PlayerDrawerCloseButton`, `PlayerDrawerPrimaryTabBar`, `PlayerDrawerSegmentedPill`, `.playlist`, `.tracks` (track-picker tab), `.mediaInfo` (including read-only `色彩管理` summary row), `.watchParty`, `osdInfoRow`.
 - `PlayerSubtitleStyleDrawerView.swift` — standalone `.tracks` -> `"样式与对齐"` view (owns `@State private var showMoreSubtitleOptions`, AI alignment buttons, delay steppers, style sliders).

@@ -197,7 +197,7 @@ int32_t dk_shim_audio_frame_convert(
 );
 bool dk_shim_aq_create(
     DKShimAqCallbackFn cb, void* rust_ctx, float rate, float effective_vol,
-    void** out_aq, void** out_trampoline, void* out_bufs[4]
+    void** out_aq, void** out_trampoline, void* out_bufs[4], int32_t* out_pitch_status
 );
 void dk_shim_aq_fill_and_enqueue(
     void* aq_raw, void* buf_raw,
@@ -210,7 +210,7 @@ void dk_shim_aq_pause(void* aq_raw);
 void dk_shim_aq_stop_reset(void* aq_raw);
 void dk_shim_aq_reset_only(void* aq_raw);
 void dk_shim_aq_stop_dispose(void** aq_ptr, void** trampoline_ptr);
-void dk_shim_aq_set_rate(void* aq_raw, float rate);
+int32_t dk_shim_aq_set_rate(void* aq_raw, float rate);
 void dk_shim_aq_set_volume(void* aq_raw, float vol);
 bool dk_shim_aq_get_sample_time(void* aq_raw, int64_t* out_sample_time);
 

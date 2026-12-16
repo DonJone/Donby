@@ -124,6 +124,14 @@ pub unsafe extern "C" fn dk_player_set_rate(player: *mut DKPlayer, rate: f32) {
     p.set_rate(rate);
 }
 
+/// Effective (clamped) playback rate; this is the value the kernel applies to the AudioQueue.
+#[no_mangle]
+pub unsafe extern "C" fn dk_player_get_rate(player: *mut DKPlayer) -> f32 {
+    let guard = ReaderGuard::acquire(player);
+    let Some(p) = guard.player else { return 1.0 };
+    p.rate()
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn dk_player_set_volume(player: *mut DKPlayer, volume: f32, muted: bool) {
     let guard = ReaderGuard::acquire(player);
