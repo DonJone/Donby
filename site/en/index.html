@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Inter:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="../styles.css?v=7" />
+  <link rel="stylesheet" href="../styles.css?v=8" />
 
   <script type="application/ld+json">
   {
@@ -144,10 +144,10 @@
         <span class="brand-wordmark">DONBY</span>
       </a>
       <nav class="nav-links" aria-label="Primary navigation">
-        <a href="#overview">LIBRARY</a>
-        <a href="#subtitles">HDR</a>
+        <a href="#overview">OVERVIEW</a>
         <a href="#specs">SPECS</a>
         <a href="#download">DOWNLOAD</a>
+        <a href="#faq">FAQ</a>
         <a href="https://github.com/DonJone/Donby" rel="noopener">GITHUB</a>
         <a class="lang-switch" href="../" hreflang="zh-CN" lang="zh-CN">中文</a>
       </nav>
@@ -162,11 +162,10 @@
 
   <div id="mobile-drawer" class="mobile-drawer" inert>
     <nav aria-label="Mobile navigation">
-      <a href="#overview">LIBRARY</a>
-      <a href="#subtitles">HDR &amp; SUBTITLES</a>
-      <a href="#kernel">KERNEL</a>
+      <a href="#overview">OVERVIEW</a>
       <a href="#specs">SPECIFICATIONS</a>
       <a href="#download">DOWNLOAD</a>
+      <a href="#faq">FAQ</a>
       <a href="https://github.com/DonJone/Donby" rel="noopener">GITHUB</a>
       <a href="../" hreflang="zh-CN" lang="zh-CN">中文</a>
     </nav>
@@ -213,102 +212,87 @@
 
     <section id="overview" class="band band-night">
       <div class="container">
-        <div class="feature-split" data-reveal>
-          <div class="feature-split-copy">
-            <p class="micro-cap band-eyebrow">01 / LIBRARY</p>
-            <h2 class="display-lg">NATIVE 120HZ LIBRARY</h2>
-            <p class="body-lg feature-split-lead">
-              Native SwiftUI and AppKit interface with series collections, zero-config multi-platform ratings, Trakt sync, and custom sidebar pinning.
-            </p>
-            <div class="telemetry-strip telemetry-compact">
-              <div class="telemetry-cell">
-                <p class="telemetry-value">120HZ</p>
-                <p class="telemetry-label">NATIVE UI</p>
-              </div>
-              <div class="telemetry-cell">
-                <p class="telemetry-value">27 LOCALES</p>
-                <p class="telemetry-label">LIVE HOT-SWITCH</p>
-              </div>
-              <div class="telemetry-cell">
-                <p class="telemetry-value">RUST / C11</p>
-                <p class="telemetry-label">CUSTOM KERNEL</p>
-              </div>
-              <div class="telemetry-cell">
-                <p class="telemetry-value">ARM64 &middot; X64</p>
-                <p class="telemetry-label">MACOS 13+</p>
-              </div>
-            </div>
-          </div>
-
-          <figure class="stage-card">
-            <button class="stage-trigger" type="button" data-lightbox-src="../assets/preview.webp" data-lightbox-caption="Native 120Hz Library Home — Light, Dark & Monochrome themes · 27 native languages" aria-label="Expand Donby library home screenshot">
-              <span class="stage-frame">
-                <img src="../assets/preview.webp" alt="Donby native macOS library home screen" width="2322" height="1666" />
-              </span>
-              <span class="stage-zoom-hint" aria-hidden="true">EXPAND</span>
-            </button>
-            <figcaption class="stage-caption">
-              <span class="micro-cap">EMBY &middot; JELLYFIN &middot; UHDNOW &middot; IPTV &middot; BLU-RAY ISO &middot; LOCAL</span>
-              <span class="caption">Light, Dark &amp; Monochrome themes</span>
-            </figcaption>
-          </figure>
-        </div>
-      </div>
-    </section>
-
-    <section id="subtitles" class="band band-soft">
-      <div class="container">
-        <div class="band-head band-head-compact" data-reveal>
+        <div class="band-head" data-reveal>
           <div>
-            <p class="micro-cap band-eyebrow">02 / PLAYBACK &amp; KERNEL</p>
-            <h2 class="display-lg">PLAYBACK &amp; KERNEL</h2>
+            <p class="micro-cap band-eyebrow">01 / OVERVIEW</p>
+            <h2 class="display-xl">LIBRARY, HDR &amp; KERNEL</h2>
           </div>
           <p class="body-lg band-head-copy">
-            Metal EDR 4K HDR10 and Dolby Vision output paired with a zero-dependency Rust/C11 kernel for Blu-ray ISO streaming and multi-source detail.
+            Built natively with SwiftUI and AppKit, powered by a custom Rust/C11 kernel for 4K HDR10, Dolby Vision, dual subtitles, and 27 languages.
           </p>
         </div>
 
-        <div class="showcase-grid" data-reveal>
-          <article class="showcase-card">
-            <figure class="stage-card">
-              <button class="stage-trigger" type="button" data-lightbox-src="../assets/dual-subtitles.webp" data-lightbox-caption="Metal EDR 4K HDR & Dual Subtitles — libass embedded fonts · Silero VAD · GPU danmaku · 0.5x–2.0x speed" aria-label="Expand Donby dual-subtitle rendering screenshot">
-                <span class="stage-frame">
-                  <img src="../assets/dual-subtitles.webp" alt="Donby player dual-subtitle rendering preview" width="2322" height="1666" loading="lazy" />
-                </span>
-                <span class="stage-zoom-hint" aria-hidden="true">EXPAND</span>
-              </button>
-            </figure>
-            <div class="showcase-copy">
-              <p class="micro-cap">METAL EDR &middot; LIBASS &middot; SILERO VAD &middot; GPU DANMAKU</p>
-              <h3>METAL EDR &amp; DUAL SUBTITLES</h3>
-              <p>4K HDR10 and Dolby Vision output, libass embedded fonts, PGS bilingual compositing, Silero VAD sync, CoreText GPU danmaku, and 0.5x&ndash;2.0x TimePitch speed.</p>
-            </div>
-          </article>
+        <div class="telemetry-strip" data-reveal>
+          <div class="telemetry-cell">
+            <p class="telemetry-value">120HZ</p>
+            <p class="telemetry-label">NATIVE UI</p>
+          </div>
+          <div class="telemetry-cell">
+            <p class="telemetry-value">27 LOCALES</p>
+            <p class="telemetry-label">LIVE HOT-SWITCH</p>
+          </div>
+          <div class="telemetry-cell">
+            <p class="telemetry-value">RUST / C11</p>
+            <p class="telemetry-label">CUSTOM KERNEL</p>
+          </div>
+          <div class="telemetry-cell">
+            <p class="telemetry-value">ARM64 &middot; X64</p>
+            <p class="telemetry-label">MACOS 13+</p>
+          </div>
+        </div>
 
-          <article id="kernel" class="showcase-card">
-            <figure class="stage-card">
-              <button class="stage-trigger" type="button" data-lightbox-src="../assets/detail.webp" data-lightbox-caption="Media Detail & Rust/C11 Kernel — Zero-config ratings · Trakt sync · 4K Dolby Vision stream specs" aria-label="Expand Donby media detail screenshot">
-                <span class="stage-frame">
-                  <img src="../assets/detail.webp" alt="Donby media detail view" width="2322" height="1666" loading="lazy" />
-                </span>
-                <span class="stage-zoom-hint" aria-hidden="true">EXPAND</span>
-              </button>
-            </figure>
-            <div class="showcase-copy">
-              <p class="micro-cap">KERNELRUST &middot; LIBBLURAY &middot; MULTI-PLATFORM RATINGS</p>
-              <h3>ZERO-DEPENDENCY KERNEL</h3>
-              <p>FFmpeg demuxing, direct libbluray ISO streaming, and VideoToolbox decoding (with software fallback) over HTTP/2 multi-lane Range and APFS sparse cache for instant 4K Remux playback.</p>
+        <div class="stage-showcase" data-stage-tabs data-reveal>
+          <div class="stage-panels">
+            <div class="stage-panel" id="panel-library" role="tabpanel" aria-labelledby="tab-library" tabindex="0">
+              <div class="stage-frame">
+                <img src="../assets/preview.webp" alt="Donby native macOS library home screen" width="2322" height="1666" />
+              </div>
+              <p class="stage-panel-mobile-desc">Native SwiftUI and AppKit library wall with series collections, zero-config multi-platform ratings, Trakt sync, and 27 live-switched languages.</p>
             </div>
-          </article>
+
+            <div class="stage-panel" id="panel-playback" role="tabpanel" aria-labelledby="tab-playback" hidden="until-found">
+              <div class="stage-frame">
+                <img src="../assets/dual-subtitles.webp" alt="Donby player dual-subtitle rendering preview" width="2322" height="1666" loading="lazy" />
+              </div>
+              <p class="stage-panel-mobile-desc">Metal EDR 4K HDR10 and Dolby Vision output, libass embedded fonts, PGS bilingual compositing, Silero VAD sync, GPU danmaku, and 0.5x&ndash;2.0x speed.</p>
+            </div>
+
+            <div class="stage-panel" id="panel-kernel" role="tabpanel" aria-labelledby="tab-kernel" hidden="until-found">
+              <div class="stage-frame">
+                <img src="../assets/detail.webp" alt="Donby media detail view" width="2322" height="1666" loading="lazy" />
+              </div>
+              <p class="stage-panel-mobile-desc">FFmpeg demuxing, direct libbluray ISO streaming, and VideoToolbox decoding over HTTP/2 multi-lane Range and APFS sparse cache for instant 4K Remux playback.</p>
+            </div>
+          </div>
+
+          <div class="stage-tablist" role="tablist" aria-label="Interface showcase switcher">
+            <button class="stage-tab" type="button" role="tab" id="tab-library" data-panel="panel-library" aria-selected="true" tabindex="0">
+              <span class="stage-tab-meta micro-cap">01 / LIBRARY</span>
+              <span class="stage-tab-title">NATIVE 120HZ LIBRARY</span>
+              <span class="stage-tab-desc">Series collections, zero-config multi-platform ratings, Trakt sync, and 27 live-switched languages.</span>
+            </button>
+
+            <button class="stage-tab" type="button" role="tab" id="tab-playback" data-panel="panel-playback" aria-selected="false" tabindex="-1">
+              <span class="stage-tab-meta micro-cap">02 / PLAYBACK</span>
+              <span class="stage-tab-title">METAL EDR &amp; DUAL SUBTITLES</span>
+              <span class="stage-tab-desc">4K HDR10 and Dolby Vision, libass embedded fonts, Silero VAD sync, GPU danmaku, and 0.5x&ndash;2.0x speed.</span>
+            </button>
+
+            <button class="stage-tab" type="button" role="tab" id="tab-kernel" data-panel="panel-kernel" aria-selected="false" tabindex="-1">
+              <span class="stage-tab-meta micro-cap">03 / KERNEL</span>
+              <span class="stage-tab-title">ZERO-DEPENDENCY KERNEL</span>
+              <span class="stage-tab-desc">FFmpeg and libbluray ISO streaming, VideoToolbox decode, HTTP/2 multi-lane Range, and APFS cache.</span>
+            </button>
+          </div>
         </div>
       </div>
     </section>
 
-    <section id="specs" class="band band-night" aria-labelledby="specs-heading">
+    <section id="specs" class="band band-soft" aria-labelledby="specs-heading">
       <div class="container">
         <div class="band-head" data-reveal>
           <div>
-            <p class="micro-cap band-eyebrow">03 / SPECIFICATIONS</p>
+            <p class="micro-cap band-eyebrow">02 / SPECIFICATIONS</p>
             <h2 id="specs-heading" class="display-lg">SPECIFICATIONS</h2>
           </div>
         </div>
@@ -354,11 +338,11 @@
       </div>
     </section>
 
-    <section id="download" class="band band-soft">
+    <section id="download" class="band band-night">
       <div class="container">
         <div class="band-head" data-reveal>
           <div>
-            <p class="micro-cap band-eyebrow">04 / DOWNLOAD</p>
+            <p class="micro-cap band-eyebrow">03 / DOWNLOAD</p>
             <h2 class="display-lg">DOWNLOAD &amp; BUILD</h2>
           </div>
         </div>
@@ -407,11 +391,11 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
       </div>
     </section>
 
-    <section id="faq" class="band band-night" aria-labelledby="faq-heading">
+    <section id="faq" class="band band-soft" aria-labelledby="faq-heading">
       <div class="container">
         <div class="band-head" data-reveal>
           <div>
-            <p class="micro-cap band-eyebrow">05 / FAQ</p>
+            <p class="micro-cap band-eyebrow">04 / FAQ</p>
             <h2 id="faq-heading" class="display-lg">FAQ</h2>
           </div>
         </div>
@@ -493,18 +477,6 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
     </div>
   </footer>
 
-  <dialog id="lightbox-dialog" class="lightbox-dialog" closedby="any" aria-label="Screenshot preview">
-    <div class="lightbox-shell">
-      <div class="lightbox-bar">
-        <p class="lightbox-caption caption"></p>
-        <button class="lightbox-close" type="button" aria-label="Close preview">&times;</button>
-      </div>
-      <div class="lightbox-frame">
-        <img class="lightbox-img" src="" alt="" />
-      </div>
-    </div>
-  </dialog>
-
-  <script src="../site.js?v=5" defer></script>
+  <script src="../site.js?v=6" defer></script>
 </body>
 </html>

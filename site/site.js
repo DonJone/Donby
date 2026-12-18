@@ -497,44 +497,73 @@
     });
   });
 
-  // Native modal lightbox for product screenshots
-  const lightbox = document.getElementById("lightbox-dialog");
-  if (lightbox && typeof lightbox.showModal === "function") {
-    const lightboxImg = lightbox.querySelector(".lightbox-img");
-    const lightboxCaption = lightbox.querySelector(".lightbox-caption");
-    const lightboxClose = lightbox.querySelector(".lightbox-close");
+  // Unified showcase stage tabs (selection follows focus + beforematch sync)
+  document.querySelectorAll("[data-stage-tabs]").forEach((rootTabs) => {
+    const tabs = Array.from(rootTabs.querySelectorAll('[role="tab"]'));
+    const panels = Array.from(rootTabs.querySelectorAll('[role="tabpanel"]'));
+    if (tabs.length === 0 || panels.length === 0) return;
 
-    document.querySelectorAll("[data-lightbox-src]").forEach((trigger) => {
-      trigger.addEventListener("click", () => {
-        const src = trigger.getAttribute("data-lightbox-src");
-        const caption = trigger.getAttribute("data-lightbox-caption") || "";
-        const innerImg = trigger.querySelector("img");
-        if (!src || !lightboxImg) return;
-        lightboxImg.src = src;
-        lightboxImg.alt = innerImg ? innerImg.alt : caption;
-        if (lightboxCaption) lightboxCaption.textContent = caption;
-        lightbox.showModal();
+    const activate = (targetTab, moveFocus = false) => {
+      const panelId = targetTab.getAttribute("data-panel");
+      tabs.forEach((tab) => {
+        const selected = tab === targetTab;
+        tab.setAttribute("aria-selected", String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+      });
+      panels.forEach((panel) => {
+        const active = panel.id === panelId;
+        if (active) {
+          panel.hidden = false;
+          panel.tabIndex = 0;
+        } else {
+          panel.setAttribute("hidden", "until-found");
+          panel.removeAttribute("tabindex");
+        }
+      });
+      if (moveFocus) targetTab.focus();
+    };
+
+    tabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => activate(tab));
+      tab.addEventListener("keydown", (event) => {
+        let nextIndex = null;
+        if (event.key === "ArrowRight") {
+          nextIndex = (index + 1) % tabs.length;
+        } else if (event.key === "ArrowLeft") {
+          nextIndex = (index - 1 + tabs.length) % tabs.length;
+        } else if (event.key === "Home") {
+          nextIndex = 0;
+        } else if (event.key === "End") {
+          nextIndex = tabs.length - 1;
+        }
+        if (nextIndex !== null) {
+          event.preventDefault();
+          activate(tabs[nextIndex], true);
+        }
       });
     });
 
-    if (lightboxClose) {
-      lightboxClose.addEventListener("click", () => lightbox.close());
-    }
-
-    // Light-dismiss fallback for browsers without <dialog closedby="any">
-    if (!("closedBy" in HTMLDialogElement.prototype)) {
-      lightbox.addEventListener("click", (event) => {
-        if (event.target !== lightbox) return;
-        const rect = lightbox.getBoundingClientRect();
-        const inside =
-          rect.top <= event.clientY &&
-          event.clientY <= rect.top + rect.height &&
-          rect.left <= event.clientX &&
-          event.clientX <= rect.left + rect.width;
-        if (!inside) lightbox.close();
+    panels.forEach((panel) => {
+      panel.addEventListener("beforematch", () => {
+        const matchingTab = tabs.find((tab) => tab.getAttribute("data-panel") === panel.id);
+        if (matchingTab) activate(matchingTab);
       });
-    }
-  }
+    });
+
+    // Support legacy #subtitles / #kernel hash deep links
+    const syncHash = () => {
+      const hash = window.location.hash.replace("#", "").toLowerCase();
+      if (hash === "subtitles" || hash === "playback") {
+        const t = rootTabs.querySelector("#tab-playback");
+        if (t) activate(t);
+      } else if (hash === "kernel") {
+        const t = rootTabs.querySelector("#tab-kernel");
+        if (t) activate(t);
+      }
+    };
+    syncHash();
+    window.addEventListener("hashchange", syncHash);
+  });
 
   // Subtle reveal on scroll (progressive enhancement)
   if (!reducedMotion && "IntersectionObserver" in window) {
