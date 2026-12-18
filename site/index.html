@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Inter:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=7" />
 
   <script type="application/ld+json">
   {
@@ -213,94 +213,102 @@
 
     <section id="overview" class="band band-night">
       <div class="container">
-        <div class="band-head" data-reveal>
-          <div>
+        <div class="feature-split" data-reveal>
+          <div class="feature-split-copy">
             <p class="micro-cap band-eyebrow">01 / LIBRARY</p>
-            <h2 class="display-xl">原生 120HZ 影库</h2>
+            <h2 class="display-lg">原生 120HZ 影库</h2>
+            <p class="body-lg feature-split-lead">
+              SwiftUI 与 AppKit 原生构建，支持系列合集、零配置多平台评分、Trakt 双向同步与侧栏自定义置顶排序。
+            </p>
+            <div class="telemetry-strip telemetry-compact">
+              <div class="telemetry-cell">
+                <p class="telemetry-value">120HZ</p>
+                <p class="telemetry-label">NATIVE UI</p>
+              </div>
+              <div class="telemetry-cell">
+                <p class="telemetry-value">27 LOCALES</p>
+                <p class="telemetry-label">LIVE HOT-SWITCH</p>
+              </div>
+              <div class="telemetry-cell">
+                <p class="telemetry-value">RUST / C11</p>
+                <p class="telemetry-label">CUSTOM KERNEL</p>
+              </div>
+              <div class="telemetry-cell">
+                <p class="telemetry-value">ARM64 &middot; X64</p>
+                <p class="telemetry-label">MACOS 13+</p>
+              </div>
+            </div>
           </div>
-          <p class="body-lg band-head-copy">
-            SwiftUI 与 AppKit 原生构建，支持系列合集、零配置多平台评分、Trakt 双向同步与侧栏自定义置顶排序。
-          </p>
-        </div>
 
-        <div class="telemetry-strip" data-reveal>
-          <div class="telemetry-cell">
-            <p class="telemetry-value">120HZ</p>
-            <p class="telemetry-label">NATIVE UI</p>
-          </div>
-          <div class="telemetry-cell">
-            <p class="telemetry-value">27 LOCALES</p>
-            <p class="telemetry-label">LIVE HOT-SWITCH</p>
-          </div>
-          <div class="telemetry-cell">
-            <p class="telemetry-value">RUST / C11</p>
-            <p class="telemetry-label">CUSTOM KERNEL</p>
-          </div>
-          <div class="telemetry-cell">
-            <p class="telemetry-value">ARM64 &middot; X64</p>
-            <p class="telemetry-label">MACOS 13+</p>
-          </div>
+          <figure class="stage-card">
+            <button class="stage-trigger" type="button" data-lightbox-src="assets/preview.webp" data-lightbox-caption="原生 120Hz 影库首页 — 浅色 / 深色 / 极简黑白主题 · 原生 27 国语言实时切换" aria-label="放大预览 Donby 媒体库首页截图">
+              <span class="stage-frame">
+                <img src="assets/preview.webp" alt="Donby macOS 媒体库首页海报墙界面" width="2322" height="1666" />
+              </span>
+              <span class="stage-zoom-hint" aria-hidden="true">放大预览</span>
+            </button>
+            <figcaption class="stage-caption">
+              <span class="micro-cap">EMBY &middot; JELLYFIN &middot; UHDNOW &middot; IPTV &middot; BLU-RAY ISO &middot; LOCAL</span>
+              <span class="caption">浅色 / 深色 / 极简黑白主题</span>
+            </figcaption>
+          </figure>
         </div>
       </div>
-
-      <figure class="stage-figure" data-reveal>
-        <img src="assets/preview.webp" alt="Donby macOS 媒体库首页海报墙界面" width="2322" height="1666" />
-        <figcaption class="stage-caption">
-          <span class="micro-cap">LIBRARY HOME // EMBY &middot; JELLYFIN &middot; UHDNOW &middot; IPTV &middot; BLU-RAY ISO &middot; LOCAL</span>
-          <span class="caption">浅色 / 深色 / 极简黑白主题 &middot; 原生 27 国语言实时切换</span>
-        </figcaption>
-      </figure>
     </section>
 
     <section id="subtitles" class="band band-soft">
       <div class="container">
-        <div class="band-head" data-reveal>
+        <div class="band-head band-head-compact" data-reveal>
           <div>
-            <p class="micro-cap band-eyebrow">02 / PLAYBACK</p>
-            <h2 class="display-xl">METAL EDR 与双语字幕</h2>
+            <p class="micro-cap band-eyebrow">02 / PLAYBACK &amp; KERNEL</p>
+            <h2 class="display-lg">渲染、字幕与内核</h2>
           </div>
           <p class="body-lg band-head-copy">
-            4K HDR10 / 杜比视界直出，libass 内嵌字体与 PGS 双语合成，内置 Silero VAD 对齐、GPU 弹幕与进度条硬件帧预览。
+            Metal EDR 直出 4K HDR10 与杜比视界，零依赖 Rust/C11 内核驱动蓝光原盘流媒体、多源详情与高码率秒开。
           </p>
         </div>
-      </div>
 
-      <figure class="stage-figure" data-reveal>
-        <img src="assets/dual-subtitles.webp" alt="Donby 播放器双语字幕合成渲染预览" width="2322" height="1666" loading="lazy" />
-        <figcaption class="stage-caption">
-          <span class="micro-cap">PLAYBACK // ASS &middot; SRT &middot; PGS + SILERO VAD + GPU DANMAKU</span>
-          <span class="caption">上简中 + 下外语实时合成 &middot; 弹幕平台优先级 &middot; 0.5x&ndash;2.0x 变速播放</span>
-        </figcaption>
-      </figure>
+        <div class="showcase-grid" data-reveal>
+          <article class="showcase-card">
+            <figure class="stage-card">
+              <button class="stage-trigger" type="button" data-lightbox-src="assets/dual-subtitles.webp" data-lightbox-caption="Metal EDR 4K HDR 与双语字幕合成 — libass 内嵌字体 · Silero VAD · GPU 弹幕 · 0.5x–2.0x 变速" aria-label="放大预览 Donby 双语字幕渲染截图">
+                <span class="stage-frame">
+                  <img src="assets/dual-subtitles.webp" alt="Donby 播放器双语字幕合成渲染预览" width="2322" height="1666" loading="lazy" />
+                </span>
+                <span class="stage-zoom-hint" aria-hidden="true">放大预览</span>
+              </button>
+            </figure>
+            <div class="showcase-copy">
+              <p class="micro-cap">METAL EDR &middot; LIBASS &middot; SILERO VAD &middot; GPU DANMAKU</p>
+              <h3>METAL EDR 与双语字幕</h3>
+              <p>4K HDR10 / 杜比视界直出，libass 内嵌字体与 PGS 双语合成，内置 Silero VAD 自动对齐、CoreText GPU 弹幕与 0.5x&ndash;2.0x 实时变速。</p>
+            </div>
+          </article>
+
+          <article id="kernel" class="showcase-card">
+            <figure class="stage-card">
+              <button class="stage-trigger" type="button" data-lightbox-src="assets/detail.webp" data-lightbox-caption="影视详情页与 Rust/C11 播放内核 — 多平台零配置评分 · Trakt 同步 · 4K 杜比视界流规格" aria-label="放大预览 Donby 影视详情页截图">
+                <span class="stage-frame">
+                  <img src="assets/detail.webp" alt="Donby 影视详情页界面" width="2322" height="1666" loading="lazy" />
+                </span>
+                <span class="stage-zoom-hint" aria-hidden="true">放大预览</span>
+              </button>
+            </figure>
+            <div class="showcase-copy">
+              <p class="micro-cap">KERNELRUST &middot; LIBBLURAY &middot; MULTI-PLATFORM RATINGS</p>
+              <h3>零依赖 RUST / C11 内核</h3>
+              <p>FFmpeg 解封装结合 libbluray 原盘直读与 VideoToolbox 硬解（自动软解回退），HTTP/2 多路 Range 调度与 APFS 稀疏缓存实现 4K Remux 秒开与流畅拖动。</p>
+            </div>
+          </article>
+        </div>
+      </div>
     </section>
 
-    <section id="kernel" class="band band-night">
+    <section id="specs" class="band band-night" aria-labelledby="specs-heading">
       <div class="container">
         <div class="band-head" data-reveal>
           <div>
-            <p class="micro-cap band-eyebrow">03 / KERNEL</p>
-            <h2 class="display-xl">零依赖 RUST / C11 内核</h2>
-          </div>
-          <p class="body-lg band-head-copy">
-            FFmpeg 解封装结合 libbluray 原盘直读与 VideoToolbox 硬解（自动软解回退），HTTP/2 多路 Range 调度配合 APFS 稀疏缓存实现 4K Remux 秒开与流畅拖动。
-          </p>
-        </div>
-      </div>
-
-      <figure class="stage-figure" data-reveal>
-        <img src="assets/detail.webp" alt="Donby 影视详情页界面" width="2322" height="1666" loading="lazy" />
-        <figcaption class="stage-caption">
-          <span class="micro-cap">MEDIA DETAIL // MULTI-PLATFORM RATINGS &middot; TRAKT &middot; STREAM SPECS</span>
-          <span class="caption">多源选集、IMDb / TMDB / 豆瓣评分、音视频流规格与离线缓存</span>
-        </figcaption>
-      </figure>
-    </section>
-
-    <section id="specs" class="band band-soft" aria-labelledby="specs-heading">
-      <div class="container">
-        <div class="band-head" data-reveal>
-          <div>
-            <p class="micro-cap band-eyebrow">04 / SPECIFICATIONS</p>
+            <p class="micro-cap band-eyebrow">03 / SPECIFICATIONS</p>
             <h2 id="specs-heading" class="display-lg">技术规格</h2>
           </div>
         </div>
@@ -346,11 +354,11 @@
       </div>
     </section>
 
-    <section id="download" class="band band-night">
+    <section id="download" class="band band-soft">
       <div class="container">
         <div class="band-head" data-reveal>
           <div>
-            <p class="micro-cap band-eyebrow">05 / DOWNLOAD</p>
+            <p class="micro-cap band-eyebrow">04 / DOWNLOAD</p>
             <h2 class="display-lg">下载与构建</h2>
           </div>
         </div>
@@ -399,11 +407,11 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
       </div>
     </section>
 
-    <section id="faq" class="band band-soft" aria-labelledby="faq-heading">
+    <section id="faq" class="band band-night" aria-labelledby="faq-heading">
       <div class="container">
         <div class="band-head" data-reveal>
           <div>
-            <p class="micro-cap band-eyebrow">06 / FAQ</p>
+            <p class="micro-cap band-eyebrow">05 / FAQ</p>
             <h2 id="faq-heading" class="display-lg">常见问题</h2>
           </div>
         </div>
@@ -485,6 +493,18 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
     </div>
   </footer>
 
-  <script src="site.js?v=4" defer></script>
+  <dialog id="lightbox-dialog" class="lightbox-dialog" closedby="any" aria-label="截图放大预览">
+    <div class="lightbox-shell">
+      <div class="lightbox-bar">
+        <p class="lightbox-caption caption"></p>
+        <button class="lightbox-close" type="button" aria-label="关闭预览">&times;</button>
+      </div>
+      <div class="lightbox-frame">
+        <img class="lightbox-img" src="" alt="" />
+      </div>
+    </div>
+  </dialog>
+
+  <script src="site.js?v=5" defer></script>
 </body>
 </html>

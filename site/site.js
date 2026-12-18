@@ -497,6 +497,45 @@
     });
   });
 
+  // Native modal lightbox for product screenshots
+  const lightbox = document.getElementById("lightbox-dialog");
+  if (lightbox && typeof lightbox.showModal === "function") {
+    const lightboxImg = lightbox.querySelector(".lightbox-img");
+    const lightboxCaption = lightbox.querySelector(".lightbox-caption");
+    const lightboxClose = lightbox.querySelector(".lightbox-close");
+
+    document.querySelectorAll("[data-lightbox-src]").forEach((trigger) => {
+      trigger.addEventListener("click", () => {
+        const src = trigger.getAttribute("data-lightbox-src");
+        const caption = trigger.getAttribute("data-lightbox-caption") || "";
+        const innerImg = trigger.querySelector("img");
+        if (!src || !lightboxImg) return;
+        lightboxImg.src = src;
+        lightboxImg.alt = innerImg ? innerImg.alt : caption;
+        if (lightboxCaption) lightboxCaption.textContent = caption;
+        lightbox.showModal();
+      });
+    });
+
+    if (lightboxClose) {
+      lightboxClose.addEventListener("click", () => lightbox.close());
+    }
+
+    // Light-dismiss fallback for browsers without <dialog closedby="any">
+    if (!("closedBy" in HTMLDialogElement.prototype)) {
+      lightbox.addEventListener("click", (event) => {
+        if (event.target !== lightbox) return;
+        const rect = lightbox.getBoundingClientRect();
+        const inside =
+          rect.top <= event.clientY &&
+          event.clientY <= rect.top + rect.height &&
+          rect.left <= event.clientX &&
+          event.clientX <= rect.left + rect.width;
+        if (!inside) lightbox.close();
+      });
+    }
+  }
+
   // Subtle reveal on scroll (progressive enhancement)
   if (!reducedMotion && "IntersectionObserver" in window) {
     const nodes = document.querySelectorAll("[data-reveal]");
