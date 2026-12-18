@@ -29,6 +29,7 @@
 - [decisions/005-zero-crate-rust-media-data-plane-2a.md](decisions/005-zero-crate-rust-media-data-plane-2a.md) — Architecture 2A: `URLSession` thin transport + zero-crate `KernelRust` `GlobalSlabPool`, full APFS sparse `media.bin` store, `4..8`-lane BDP scheduler, and companion pacer.
 - [decisions/006-intel-x64-and-hackintosh-support.md](decisions/006-intel-x64-and-hackintosh-support.md) — Intel older Mac & `x86_64` Hackintosh support: macOS 13 floor, discrete/iGPU Metal fixes, VT fallback + keyframe resync, strict multi-arch updater, and dual-arch CI.
 - [decisions/007-libbluray-udfread-and-strm-playback.md](decisions/007-libbluray-udfread-and-strm-playback.md) — Direct `libbluray`/`libudfread` linkage with 2048B custom-AVIO block streaming over Turbo and local `.strm` origin-path identity.
+- [decisions/008-windows-port-ui-layer-and-platform-abstraction.md](decisions/008-windows-port-ui-layer-and-platform-abstraction.md) — Windows port: C#/WinUI 3 UI over the frozen kernel C ABI (not Swift, not sink-to-Rust-first), P0 platform-abstraction extraction sequencing.
 
 ## 4. Changelog Shards (L2)
 - [changelog/v2.2.md](changelog/v2.2.md) — Active shard (`v2.2.20` onward: macOS screen-saver & display-sleep inhibition during active playback).
