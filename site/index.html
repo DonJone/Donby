@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#000000" />
   <title>Donby — macOS 原生 Emby / Jellyfin 4K HDR 媒体播放器</title>
-  <meta name="description" content="Donby 是专为 macOS 13+（Apple Silicon 与 Intel x64）打造的原生媒体播放器，支持 Emby、Jellyfin、UHDNow API、IPTV 与本地影库，自研 Rust/C11 内核与 Metal EDR 渲染，流畅支持 4K HDR10、杜比视界与双语字幕对齐。" />
+  <meta name="description" content="Donby 是专为 macOS 13+（Apple Silicon 与 Intel x64）打造的原生媒体播放器，支持 Emby、Jellyfin、UHDNow API、IPTV、蓝光 ISO / BDMV 与本地影库，自研 Rust/C11 内核与 Metal EDR 渲染，支持 4K HDR10、杜比视界、双语字幕、GPU 弹幕、Trakt 同步与 27 种原生语言。" />
   <link rel="canonical" href="https://donjone.github.io/Donby/" />
   <link rel="alternate" hreflang="zh-CN" href="https://donjone.github.io/Donby/" />
   <link rel="alternate" hreflang="en" href="https://donjone.github.io/Donby/en/" />
@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Inter:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 
   <script type="application/ld+json">
   {
@@ -52,11 +52,11 @@
         "@id": "https://donjone.github.io/Donby/#software",
         "name": "Donby",
         "alternateName": ["Donby Player", "Donby macOS", "Donby 播放器"],
-        "description": "Donby 是一款面向 macOS 13+ 的原生媒体播放器客户端，支持 Emby、Jellyfin、UHDNow API、IPTV 与本地影库，内置自研 Rust/C11 播放内核、Metal EDR 4K HDR10/杜比视界渲染与双语字幕对齐。",
+        "description": "Donby 是一款面向 macOS 13+ 的原生媒体播放器客户端，支持 Emby、Jellyfin、UHDNow API、IPTV、蓝光 ISO/BDMV 与本地影库，内置自研 Rust/C11 播放内核、Metal EDR 4K HDR10/杜比视界渲染、双语字幕对齐、CoreText GPU 弹幕、Trakt 同步与 27 种原生语言界面。",
         "operatingSystem": "macOS 13.0 or later (Apple Silicon & Intel x64)",
         "applicationCategory": "MultimediaApplication",
         "applicationSubCategory": "Video Player",
-        "softwareVersion": "2.1.21",
+        "softwareVersion": "2.2.24",
         "license": "https://github.com/DonJone/Donby/blob/main/LICENSE",
         "url": "https://donjone.github.io/Donby/",
         "downloadUrl": "https://github.com/DonJone/Donby/releases",
@@ -95,7 +95,7 @@
             "name": "Donby 支持哪些媒体源？",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "原生支持 Emby、Jellyfin、UHDNow API（可选模块）、IPTV 与 macOS 本地文件夹，支持多服务器管理、离线缓存与跨端进度同步。"
+              "text": "原生支持 Emby、Jellyfin、UHDNow API（可选模块）、IPTV、蓝光 ISO / BDMV 原盘与 macOS 本地文件夹（含 .strm），支持多服务器管理、离线缓存、多平台零配置评分与 Trakt 双向进度同步。"
             }
           },
           {
@@ -108,10 +108,10 @@
           },
           {
             "@type": "Question",
-            "name": "支持哪些 HDR 与字幕能力？",
+            "name": "支持哪些 HDR、字幕与弹幕能力？",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "通过 Metal EDR 与 VideoToolbox 硬解（自动回退多线程软解）直出 4K HDR10 与杜比视界；基于 libass/PGS 渲染 ASS、SRT 与 PGS 双语字幕，并支持本地 Silero VAD 自动对齐时间轴。"
+              "text": "通过 Metal EDR 与 VideoToolbox 硬解（自动回退多线程软解）直出 4K HDR10 与杜比视界；支持 libass 内嵌字体与 ASS/SRT/PGS 双语字幕合成、本地 Silero VAD 自动对齐、CoreText GPU 弹幕、进度条帧预览及 0.5x–2.0x 实时变速。"
             }
           },
           {
@@ -120,6 +120,14 @@
             "acceptedAnswer": {
               "@type": "Answer",
               "text": "开源版本未经 Apple 商业公证，将 Donby.app 拖入应用程序目录后在终端执行：sudo xattr -rd com.apple.quarantine /Applications/Donby.app"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "支持哪些界面语言？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "内置 27 种原生本地化语言，覆盖简体中文、繁体中文、英语、日语、韩语、欧洲主流语言、阿拉伯语（RTL 布局）及 11 种独联体与区域语言，可在设置中即时热切换。"
             }
           }
         ]
@@ -152,7 +160,7 @@
     </div>
   </header>
 
-  <div id="mobile-drawer" class="mobile-drawer" aria-hidden="true">
+  <div id="mobile-drawer" class="mobile-drawer" inert>
     <nav aria-label="移动端导航">
       <a href="#overview">影库</a>
       <a href="#subtitles">渲染与字幕</a>
@@ -174,10 +182,10 @@
       </div>
       <div class="container hero-content">
         <div class="hero-stack">
-          <p class="micro-cap hero-eyebrow">DONBY V2.1.21 &middot; MACOS 13+</p>
+          <p class="micro-cap hero-eyebrow">DONBY V2.2.24 &middot; MACOS 13+</p>
           <h1 class="display-xxl hero-title">MACOS 原生 4K HDR 播放器</h1>
           <p class="body-lg hero-lead">
-            支持 Emby、Jellyfin、IPTV 与本地影库。自研 Rust 内核，Metal EDR 直出 4K HDR10 与杜比视界。
+            支持 Emby、Jellyfin、IPTV、蓝光 ISO 与本地影库。自研 Rust 内核，Metal EDR 直出 4K HDR10 与杜比视界，原生 27 种语言界面。
           </p>
           <div class="hero-action">
             <a class="btn-ghost" href="https://github.com/DonJone/Donby/releases" rel="noopener">
@@ -211,7 +219,7 @@
             <h2 class="display-xl">原生 120HZ 影库</h2>
           </div>
           <p class="body-lg band-head-copy">
-            SwiftUI 与 AppKit 原生构建，HTTP/2 多路 Range 预取配合 APFS 稀疏缓存。
+            SwiftUI 与 AppKit 原生构建，支持系列合集、零配置多平台评分、Trakt 双向同步与侧栏自定义置顶排序。
           </p>
         </div>
 
@@ -221,8 +229,8 @@
             <p class="telemetry-label">NATIVE UI</p>
           </div>
           <div class="telemetry-cell">
-            <p class="telemetry-value">HTTP/2</p>
-            <p class="telemetry-label">MULTI-LANE RANGE</p>
+            <p class="telemetry-value">27 LOCALES</p>
+            <p class="telemetry-label">LIVE HOT-SWITCH</p>
           </div>
           <div class="telemetry-cell">
             <p class="telemetry-value">RUST / C11</p>
@@ -238,8 +246,8 @@
       <figure class="stage-figure" data-reveal>
         <img src="assets/preview.webp" alt="Donby macOS 媒体库首页海报墙界面" width="2322" height="1666" />
         <figcaption class="stage-caption">
-          <span class="micro-cap">LIBRARY HOME // EMBY &middot; JELLYFIN &middot; UHDNOW &middot; IPTV &middot; LOCAL</span>
-          <span class="caption">浅色 / 深色 / 极简黑白主题</span>
+          <span class="micro-cap">LIBRARY HOME // EMBY &middot; JELLYFIN &middot; UHDNOW &middot; IPTV &middot; BLU-RAY ISO &middot; LOCAL</span>
+          <span class="caption">浅色 / 深色 / 极简黑白主题 &middot; 原生 27 国语言实时切换</span>
         </figcaption>
       </figure>
     </section>
@@ -252,16 +260,35 @@
             <h2 class="display-xl">METAL EDR 与双语字幕</h2>
           </div>
           <p class="body-lg band-head-copy">
-            4K HDR10 / 杜比视界直出，libass + PGS 双语合成，内置 Silero VAD 自动对齐。
+            4K HDR10 / 杜比视界直出，libass 内嵌字体与 PGS 双语合成，内置 Silero VAD 对齐、GPU 弹幕与进度条硬件帧预览。
           </p>
+        </div>
+
+        <div class="telemetry-strip" data-reveal>
+          <div class="telemetry-cell">
+            <p class="telemetry-value">4K HDR &middot; DV</p>
+            <p class="telemetry-label">METAL EDR OUTPUT</p>
+          </div>
+          <div class="telemetry-cell">
+            <p class="telemetry-value">BLU-RAY ISO</p>
+            <p class="telemetry-label">LIBBLURAY &middot; UDF</p>
+          </div>
+          <div class="telemetry-cell">
+            <p class="telemetry-value">SILERO VAD</p>
+            <p class="telemetry-label">DUAL SUBTITLES</p>
+          </div>
+          <div class="telemetry-cell">
+            <p class="telemetry-value">GPU DANMAKU</p>
+            <p class="telemetry-label">CORETEXT &middot; 0.5&ndash;2X</p>
+          </div>
         </div>
       </div>
 
       <figure class="stage-figure" data-reveal>
         <img src="assets/dual-subtitles.webp" alt="Donby 播放器双语字幕合成渲染预览" width="2322" height="1666" loading="lazy" />
         <figcaption class="stage-caption">
-          <span class="micro-cap">DUAL SUBTITLES // ASS &middot; SRT &middot; PGS + SILERO VAD</span>
-          <span class="caption">上简中 + 下外语原文实时合成</span>
+          <span class="micro-cap">PLAYBACK // ASS &middot; SRT &middot; PGS + SILERO VAD + GPU DANMAKU</span>
+          <span class="caption">上简中 + 下外语实时合成 &middot; 弹幕平台优先级 &middot; 0.5x&ndash;2.0x 变速播放</span>
         </figcaption>
       </figure>
     </section>
@@ -274,7 +301,7 @@
             <h2 class="display-xl">零依赖 RUST / C11 内核</h2>
           </div>
           <p class="body-lg band-head-copy">
-            FFmpeg 解封装结合 VideoToolbox 硬解（自动软解回退），面向高码率 4K Remux 打造。
+            FFmpeg 解封装结合 libbluray 原盘直读与 VideoToolbox 硬解（自动软解回退），HTTP/2 多路 Range 调度配合 APFS 稀疏缓存实现 4K Remux 秒开与流畅拖动。
           </p>
         </div>
       </div>
@@ -282,46 +309,54 @@
       <figure class="stage-figure" data-reveal>
         <img src="assets/detail.webp" alt="Donby 影视详情页界面" width="2322" height="1666" loading="lazy" />
         <figcaption class="stage-caption">
-          <span class="micro-cap">MEDIA DETAIL // 4K DOLBY VISION &amp; STREAM SPECS</span>
-          <span class="caption">多源选集、音视频流规格与离线缓存</span>
+          <span class="micro-cap">MEDIA DETAIL // MULTI-PLATFORM RATINGS &middot; TRAKT &middot; STREAM SPECS</span>
+          <span class="caption">多源选集、IMDb / TMDB / 豆瓣评分、音视频流规格与离线缓存</span>
         </figcaption>
       </figure>
     </section>
 
-    <section id="specs" class="band band-soft">
+    <section id="specs" class="band band-soft" aria-labelledby="specs-heading">
       <div class="container">
         <div class="band-head" data-reveal>
           <div>
             <p class="micro-cap band-eyebrow">04 / SPECIFICATIONS</p>
-            <h2 class="display-lg">技术规格</h2>
+            <h2 id="specs-heading" class="display-lg">技术规格</h2>
           </div>
         </div>
 
-        <div class="spec-table-wrap" data-reveal>
+        <div class="spec-table-wrap" role="region" aria-labelledby="specs-heading" tabindex="0" data-reveal>
           <table class="spec-table">
             <tbody>
               <tr>
-                <td>平台</td>
+                <th scope="row">平台</th>
                 <td>macOS 13.0+ &middot; Apple Silicon (arm64) / Intel x64 (x86_64)</td>
               </tr>
               <tr>
-                <td>媒体源</td>
-                <td>Emby &middot; Jellyfin &middot; UHDNow API（可选）&middot; IPTV &middot; 本地文件夹</td>
+                <th scope="row">媒体源</th>
+                <td>Emby &middot; Jellyfin &middot; UHDNow API（可选）&middot; IPTV &middot; 蓝光 ISO / BDMV &middot; 本地文件夹 &amp; .strm</td>
               </tr>
               <tr>
-                <td>内核</td>
-                <td>KernelRust + DonbyKernelC (C11) &middot; FFmpeg &middot; VideoToolbox</td>
+                <th scope="row">内核</th>
+                <td>KernelRust + DonbyKernelC (C11) &middot; FFmpeg &middot; libbluray / libudfread &middot; HTTP/2 多路 Range &middot; APFS 稀疏缓存</td>
               </tr>
               <tr>
-                <td>渲染</td>
-                <td>CVDisplayLink &middot; Metal EDR (4K HDR10 / Dolby Vision)</td>
+                <th scope="row">渲染与预览</th>
+                <td>CVDisplayLink &middot; Metal EDR (4K HDR10 / Dolby Vision) &middot; VideoToolbox 进度条帧预览</td>
               </tr>
               <tr>
-                <td>字幕音频</td>
-                <td>libass &middot; ASS / SRT / PGS 双语合成 &middot; Silero VAD &middot; AudioToolbox</td>
+                <th scope="row">字幕弹幕音频</th>
+                <td>libass（内嵌字体）&middot; ASS / SRT / PGS 双语合成 &middot; Silero VAD &middot; CoreText GPU 弹幕 &middot; AudioToolbox (0.5x&ndash;2.0x TimePitch)</td>
               </tr>
               <tr>
-                <td>协议</td>
+                <th scope="row">生态与同步</th>
+                <td>Trakt PKCE OAuth 实时 Scrobble 与双向同步 &middot; 零配置多平台评分（IMDb / TMDB / 豆瓣 / RT / MC / Letterboxd）&middot; 系列合集</td>
+              </tr>
+              <tr>
+                <th scope="row">语言与界面</th>
+                <td>27 种原生本地化语言（含 16 种全球语言与 11 种独联体语言，支持阿拉伯语 RTL 实时切换）&middot; 浅色 / 深色 / 极简黑白主题</td>
+              </tr>
+              <tr>
+                <th scope="row">协议</th>
                 <td>GNU AGPL-3.0 + Commons Clause v1.0</td>
               </tr>
             </tbody>
@@ -341,7 +376,7 @@
 
         <div class="deploy-cta-row" data-reveal>
           <a class="btn-ghost" href="https://github.com/DonJone/Donby/releases" rel="noopener">
-            <span>GITHUB RELEASES (V2.1.21)</span>
+            <span>GITHUB RELEASES (V2.2.24)</span>
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
               <path d="M3 8h10M9 4l4 4-4 4" />
             </svg>
@@ -362,7 +397,7 @@
                 <span class="cmd-label">GATEKEEPER</span>
                 <button class="copy-btn" type="button" data-copy-target="cmd-quarantine" data-label="复制" data-copied-label="已复制">复制</button>
               </div>
-              <pre><code id="cmd-quarantine">sudo xattr -rd com.apple.quarantine /Applications/Donby.app</code></pre>
+              <pre role="region" aria-label="解除 Gatekeeper 隔离命令" tabindex="0"><code id="cmd-quarantine">sudo xattr -rd com.apple.quarantine /Applications/Donby.app</code></pre>
             </div>
           </div>
 
@@ -374,7 +409,7 @@
                 <span class="cmd-label">ZSH</span>
                 <button class="copy-btn" type="button" data-copy-target="cmd-build" data-label="复制" data-copied-label="已复制">复制</button>
               </div>
-              <pre><code id="cmd-build">brew install ffmpeg libass
+              <pre role="region" aria-label="从源码构建命令" tabindex="0"><code id="cmd-build">brew install ffmpeg libass libbluray libudfread
 git clone https://github.com/DonJone/Donby.git
 cd Donby &amp;&amp; ./build_app.sh</code></pre>
             </div>
@@ -383,12 +418,12 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
       </div>
     </section>
 
-    <section id="faq" class="band band-soft">
+    <section id="faq" class="band band-soft" aria-labelledby="faq-heading">
       <div class="container">
         <div class="band-head" data-reveal>
           <div>
             <p class="micro-cap band-eyebrow">06 / FAQ</p>
-            <h2 class="display-lg">常见问题</h2>
+            <h2 id="faq-heading" class="display-lg">常见问题</h2>
           </div>
         </div>
 
@@ -400,7 +435,7 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
               <span class="faq-toggle" aria-hidden="true"></span>
             </summary>
             <div class="faq-answer">
-              <p>原生支持 Emby、Jellyfin、UHDNow API（可选模块）、IPTV 与 macOS 本地文件夹，支持多服务器管理、离线缓存与跨端进度同步。</p>
+              <p>原生支持 Emby、Jellyfin、UHDNow API（可选模块）、IPTV、蓝光 ISO / BDMV 原盘与 macOS 本地文件夹（含 .strm），支持多服务器管理、离线缓存、多平台零配置评分与 Trakt 双向进度同步。</p>
             </div>
           </details>
 
@@ -418,11 +453,11 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
           <details class="faq-item">
             <summary>
               <span class="faq-num">03</span>
-              <span>支持哪些 HDR 与字幕能力？</span>
+              <span>支持哪些 HDR、字幕与弹幕能力？</span>
               <span class="faq-toggle" aria-hidden="true"></span>
             </summary>
             <div class="faq-answer">
-              <p>通过 Metal EDR 与 VideoToolbox 硬解（自动回退多线程软解）直出 4K HDR10 与杜比视界；基于 libass/PGS 渲染 ASS、SRT 与 PGS 双语字幕，并支持本地 Silero VAD 自动对齐时间轴。</p>
+              <p>通过 Metal EDR 与 VideoToolbox 硬解（自动回退多线程软解）直出 4K HDR10 与杜比视界；支持 libass 内嵌字体与 ASS/SRT/PGS 双语字幕合成、本地 Silero VAD 自动对齐、CoreText GPU 弹幕、进度条帧预览及 0.5x–2.0x 实时变速。</p>
             </div>
           </details>
 
@@ -434,6 +469,17 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
             </summary>
             <div class="faq-answer">
               <p>开源版本未经 Apple 商业公证，将 Donby.app 拖入应用程序目录后在终端执行：<code>sudo xattr -rd com.apple.quarantine /Applications/Donby.app</code></p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span class="faq-num">05</span>
+              <span>支持哪些界面语言？</span>
+              <span class="faq-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="faq-answer">
+              <p>内置 27 种原生本地化语言，覆盖简体中文、繁体中文、英语、日语、韩语、欧洲主流语言、阿拉伯语（RTL 布局）及 11 种独联体与区域语言，可在设置中即时热切换。</p>
             </div>
           </details>
         </div>
@@ -458,6 +504,6 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
     </div>
   </footer>
 
-  <script src="site.js?v=3" defer></script>
+  <script src="site.js?v=4" defer></script>
 </body>
 </html>

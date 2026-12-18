@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#000000" />
   <title>Donby — Native macOS Media Player for Emby, Jellyfin &amp; 4K HDR</title>
-  <meta name="description" content="Donby is a native macOS 13+ media player for Emby, Jellyfin, IPTV &amp; local libraries. Custom Rust/C11 kernel, Metal EDR 4K HDR10/Dolby Vision &amp; dual subtitles." />
+  <meta name="description" content="Donby is a native macOS 13+ media player for Emby, Jellyfin, IPTV, Blu-ray ISO, and local libraries. Custom Rust/C11 kernel, Metal EDR 4K HDR10/Dolby Vision, dual subtitles, GPU danmaku, Trakt sync, and 27 languages." />
   <link rel="canonical" href="https://donjone.github.io/Donby/en/" />
   <link rel="alternate" hreflang="zh-CN" href="https://donjone.github.io/Donby/" />
   <link rel="alternate" hreflang="en" href="https://donjone.github.io/Donby/en/" />
@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Inter:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="../styles.css?v=3" />
+  <link rel="stylesheet" href="../styles.css?v=4" />
 
   <script type="application/ld+json">
   {
@@ -52,11 +52,11 @@
         "@id": "https://donjone.github.io/Donby/#software",
         "name": "Donby",
         "alternateName": ["Donby Player", "Donby macOS", "Donby 播放器"],
-        "description": "Donby is a native macOS 13+ media player client for Emby, Jellyfin, UHDNow API, IPTV, and local libraries, with a custom Rust/C11 kernel, Metal EDR 4K HDR10/Dolby Vision output, and dual-subtitle sync.",
+        "description": "Donby is a native macOS 13+ media player client for Emby, Jellyfin, UHDNow API, IPTV, Blu-ray ISO/BDMV, and local libraries, with a custom Rust/C11 kernel, Metal EDR 4K HDR10/Dolby Vision output, dual subtitles, GPU danmaku, Trakt sync, and 27 native languages.",
         "operatingSystem": "macOS 13.0 or later (Apple Silicon & Intel x64)",
         "applicationCategory": "MultimediaApplication",
         "applicationSubCategory": "Video Player",
-        "softwareVersion": "2.1.21",
+        "softwareVersion": "2.2.24",
         "license": "https://github.com/DonJone/Donby/blob/main/LICENSE",
         "url": "https://donjone.github.io/Donby/en/",
         "downloadUrl": "https://github.com/DonJone/Donby/releases",
@@ -95,7 +95,7 @@
             "name": "Which media sources are supported?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Emby, Jellyfin, UHDNow API (optional module), IPTV streams, and local macOS folders, with multi-server switching, offline cache, and progress sync."
+              "text": "Emby, Jellyfin, UHDNow API (optional module), IPTV streams, Blu-ray ISO / BDMV discs, and local macOS folders (including .strm), with multi-server switching, offline cache, zero-config multi-platform ratings, and Trakt two-way sync."
             }
           },
           {
@@ -108,10 +108,10 @@
           },
           {
             "@type": "Question",
-            "name": "What HDR and subtitle features are built in?",
+            "name": "What HDR, subtitle, and playback features are built in?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Metal EDR and VideoToolbox (with automatic software fallback) output 4K HDR10 and Dolby Vision. libass and PGS render bilingual subtitles with on-device Silero VAD timeline sync."
+              "text": "Metal EDR and VideoToolbox (with automatic software fallback) output 4K HDR10 and Dolby Vision. Built-in playback features include libass embedded fonts, ASS/SRT/PGS bilingual compositing, on-device Silero VAD sync, CoreText GPU danmaku, scrubber frame previews, and 0.5x-2.0x live speed control."
             }
           },
           {
@@ -120,6 +120,14 @@
             "acceptedAnswer": {
               "@type": "Answer",
               "text": "Community builds are not Apple-notarized. After moving Donby.app to Applications, run: sudo xattr -rd com.apple.quarantine /Applications/Donby.app"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which interface languages are supported?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Donby includes 27 native localizations covering Simplified and Traditional Chinese, English, Japanese, Korean, major European languages, Arabic (with RTL layout), and 11 CIS and regional languages, with instant hot switching in Settings."
             }
           }
         ]
@@ -152,7 +160,7 @@
     </div>
   </header>
 
-  <div id="mobile-drawer" class="mobile-drawer" aria-hidden="true">
+  <div id="mobile-drawer" class="mobile-drawer" inert>
     <nav aria-label="Mobile navigation">
       <a href="#overview">LIBRARY</a>
       <a href="#subtitles">HDR &amp; SUBTITLES</a>
@@ -174,10 +182,10 @@
       </div>
       <div class="container hero-content">
         <div class="hero-stack">
-          <p class="micro-cap hero-eyebrow">DONBY V2.1.21 &middot; MACOS 13+</p>
+          <p class="micro-cap hero-eyebrow">DONBY V2.2.24 &middot; MACOS 13+</p>
           <h1 class="display-xxl hero-title">NATIVE MACOS 4K HDR PLAYER</h1>
           <p class="body-lg hero-lead">
-            For Emby, Jellyfin, IPTV, and local libraries. Custom Rust kernel with Metal EDR 4K HDR10 and Dolby Vision.
+            For Emby, Jellyfin, IPTV, Blu-ray ISO, and local libraries. Custom Rust kernel with Metal EDR 4K HDR10, Dolby Vision, and 27 native languages.
           </p>
           <div class="hero-action">
             <a class="btn-ghost" href="https://github.com/DonJone/Donby/releases" rel="noopener">
@@ -211,7 +219,7 @@
             <h2 class="display-xl">NATIVE 120HZ LIBRARY</h2>
           </div>
           <p class="body-lg band-head-copy">
-            SwiftUI and AppKit interface with HTTP/2 multi-lane prefetch and APFS sparse caching.
+            Native SwiftUI and AppKit interface with series collections, zero-config multi-platform ratings, Trakt sync, and custom sidebar pinning.
           </p>
         </div>
 
@@ -221,8 +229,8 @@
             <p class="telemetry-label">NATIVE UI</p>
           </div>
           <div class="telemetry-cell">
-            <p class="telemetry-value">HTTP/2</p>
-            <p class="telemetry-label">MULTI-LANE RANGE</p>
+            <p class="telemetry-value">27 LOCALES</p>
+            <p class="telemetry-label">LIVE HOT-SWITCH</p>
           </div>
           <div class="telemetry-cell">
             <p class="telemetry-value">RUST / C11</p>
@@ -238,8 +246,8 @@
       <figure class="stage-figure" data-reveal>
         <img src="../assets/preview.webp" alt="Donby native macOS library home screen" width="2322" height="1666" />
         <figcaption class="stage-caption">
-          <span class="micro-cap">LIBRARY HOME // EMBY &middot; JELLYFIN &middot; UHDNOW &middot; IPTV &middot; LOCAL</span>
-          <span class="caption">Light, Dark, and Monochrome themes</span>
+          <span class="micro-cap">LIBRARY HOME // EMBY &middot; JELLYFIN &middot; UHDNOW &middot; IPTV &middot; BLU-RAY ISO &middot; LOCAL</span>
+          <span class="caption">Light, Dark, and Monochrome themes &middot; 27 native languages</span>
         </figcaption>
       </figure>
     </section>
@@ -252,16 +260,35 @@
             <h2 class="display-xl">METAL EDR &amp; DUAL SUBTITLES</h2>
           </div>
           <p class="body-lg band-head-copy">
-            4K HDR10 and Dolby Vision output, libass/PGS bilingual compositing, and Silero VAD sync.
+            4K HDR10 and Dolby Vision output, libass embedded fonts, PGS bilingual compositing, Silero VAD sync, GPU danmaku, and scrubber frame previews.
           </p>
+        </div>
+
+        <div class="telemetry-strip" data-reveal>
+          <div class="telemetry-cell">
+            <p class="telemetry-value">4K HDR &middot; DV</p>
+            <p class="telemetry-label">METAL EDR OUTPUT</p>
+          </div>
+          <div class="telemetry-cell">
+            <p class="telemetry-value">BLU-RAY ISO</p>
+            <p class="telemetry-label">LIBBLURAY &middot; UDF</p>
+          </div>
+          <div class="telemetry-cell">
+            <p class="telemetry-value">SILERO VAD</p>
+            <p class="telemetry-label">DUAL SUBTITLES</p>
+          </div>
+          <div class="telemetry-cell">
+            <p class="telemetry-value">GPU DANMAKU</p>
+            <p class="telemetry-label">CORETEXT &middot; 0.5&ndash;2X</p>
+          </div>
         </div>
       </div>
 
       <figure class="stage-figure" data-reveal>
         <img src="../assets/dual-subtitles.webp" alt="Donby player dual-subtitle rendering preview" width="2322" height="1666" loading="lazy" />
         <figcaption class="stage-caption">
-          <span class="micro-cap">DUAL SUBTITLES // ASS &middot; SRT &middot; PGS + SILERO VAD</span>
-          <span class="caption">Live bilingual subtitle compositing</span>
+          <span class="micro-cap">PLAYBACK // ASS &middot; SRT &middot; PGS + SILERO VAD + GPU DANMAKU</span>
+          <span class="caption">Live bilingual compositing &middot; Danmaku priority &middot; 0.5x&ndash;2.0x TimePitch speed</span>
         </figcaption>
       </figure>
     </section>
@@ -274,7 +301,7 @@
             <h2 class="display-xl">ZERO-DEPENDENCY KERNEL</h2>
           </div>
           <p class="body-lg band-head-copy">
-            FFmpeg demuxing and VideoToolbox decoding with automatic software fallback for 4K Remux.
+            FFmpeg demuxing, direct libbluray ISO streaming, and VideoToolbox decoding (with software fallback) over HTTP/2 multi-lane Range and APFS sparse cache for instant 4K Remux playback.
           </p>
         </div>
       </div>
@@ -282,46 +309,54 @@
       <figure class="stage-figure" data-reveal>
         <img src="../assets/detail.webp" alt="Donby media detail view" width="2322" height="1666" loading="lazy" />
         <figcaption class="stage-caption">
-          <span class="micro-cap">MEDIA DETAIL // 4K DOLBY VISION &amp; STREAM SPECS</span>
-          <span class="caption">Episodes, stream specs, and offline downloads</span>
+          <span class="micro-cap">MEDIA DETAIL // MULTI-PLATFORM RATINGS &middot; TRAKT &middot; STREAM SPECS</span>
+          <span class="caption">Multi-source episodes, IMDb / TMDB / Douban ratings, stream specs &amp; offline cache</span>
         </figcaption>
       </figure>
     </section>
 
-    <section id="specs" class="band band-soft">
+    <section id="specs" class="band band-soft" aria-labelledby="specs-heading">
       <div class="container">
         <div class="band-head" data-reveal>
           <div>
             <p class="micro-cap band-eyebrow">04 / SPECIFICATIONS</p>
-            <h2 class="display-lg">SPECIFICATIONS</h2>
+            <h2 id="specs-heading" class="display-lg">SPECIFICATIONS</h2>
           </div>
         </div>
 
-        <div class="spec-table-wrap" data-reveal>
+        <div class="spec-table-wrap" role="region" aria-labelledby="specs-heading" tabindex="0" data-reveal>
           <table class="spec-table">
             <tbody>
               <tr>
-                <td>Platforms</td>
+                <th scope="row">Platforms</th>
                 <td>macOS 13.0+ &middot; Apple Silicon (arm64) / Intel x64 (x86_64)</td>
               </tr>
               <tr>
-                <td>Sources</td>
-                <td>Emby &middot; Jellyfin &middot; UHDNow API (optional) &middot; IPTV &middot; Local folders</td>
+                <th scope="row">Sources</th>
+                <td>Emby &middot; Jellyfin &middot; UHDNow API (optional) &middot; IPTV &middot; Blu-ray ISO / BDMV &middot; Local folders &amp; .strm</td>
               </tr>
               <tr>
-                <td>Kernel</td>
-                <td>KernelRust + DonbyKernelC (C11) &middot; FFmpeg &middot; VideoToolbox</td>
+                <th scope="row">Kernel</th>
+                <td>KernelRust + DonbyKernelC (C11) &middot; FFmpeg &middot; libbluray / libudfread &middot; HTTP/2 multi-lane Range &middot; APFS sparse cache</td>
               </tr>
               <tr>
-                <td>Rendering</td>
-                <td>CVDisplayLink &middot; Metal EDR (4K HDR10 / Dolby Vision)</td>
+                <th scope="row">Rendering</th>
+                <td>CVDisplayLink &middot; Metal EDR (4K HDR10 / Dolby Vision) &middot; VideoToolbox scrubber frame previews</td>
               </tr>
               <tr>
-                <td>Subtitles</td>
-                <td>libass &middot; ASS / SRT / PGS dual compositing &middot; Silero VAD &middot; AudioToolbox</td>
+                <th scope="row">Subtitles &amp; Audio</th>
+                <td>libass (embedded fonts) &middot; ASS / SRT / PGS dual compositing &middot; Silero VAD &middot; CoreText GPU danmaku &middot; AudioToolbox (0.5x&ndash;2.0x TimePitch)</td>
               </tr>
               <tr>
-                <td>License</td>
+                <th scope="row">Ecosystem</th>
+                <td>Trakt PKCE OAuth real-time Scrobble &amp; two-way sync &middot; Zero-config multi-platform ratings (IMDb / TMDB / Douban / RT / MC / Letterboxd) &middot; Series collections</td>
+              </tr>
+              <tr>
+                <th scope="row">Localization</th>
+                <td>27 native languages (16 global + 11 CIS locales, Arabic RTL, live hot-switch) &middot; Light, Dark &amp; Monochrome themes</td>
+              </tr>
+              <tr>
+                <th scope="row">License</th>
                 <td>GNU AGPL-3.0 + Commons Clause v1.0</td>
               </tr>
             </tbody>
@@ -341,7 +376,7 @@
 
         <div class="deploy-cta-row" data-reveal>
           <a class="btn-ghost" href="https://github.com/DonJone/Donby/releases" rel="noopener">
-            <span>GITHUB RELEASES (V2.1.21)</span>
+            <span>GITHUB RELEASES (V2.2.24)</span>
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
               <path d="M3 8h10M9 4l4 4-4 4" />
             </svg>
@@ -362,7 +397,7 @@
                 <span class="cmd-label">GATEKEEPER</span>
                 <button class="copy-btn" type="button" data-copy-target="cmd-quarantine-en" data-label="COPY" data-copied-label="COPIED">COPY</button>
               </div>
-              <pre><code id="cmd-quarantine-en">sudo xattr -rd com.apple.quarantine /Applications/Donby.app</code></pre>
+              <pre role="region" aria-label="Gatekeeper quarantine command" tabindex="0"><code id="cmd-quarantine-en">sudo xattr -rd com.apple.quarantine /Applications/Donby.app</code></pre>
             </div>
           </div>
 
@@ -374,7 +409,7 @@
                 <span class="cmd-label">ZSH</span>
                 <button class="copy-btn" type="button" data-copy-target="cmd-build-en" data-label="COPY" data-copied-label="COPIED">COPY</button>
               </div>
-              <pre><code id="cmd-build-en">brew install ffmpeg libass
+              <pre role="region" aria-label="Build from source commands" tabindex="0"><code id="cmd-build-en">brew install ffmpeg libass libbluray libudfread
 git clone https://github.com/DonJone/Donby.git
 cd Donby &amp;&amp; ./build_app.sh</code></pre>
             </div>
@@ -383,12 +418,12 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
       </div>
     </section>
 
-    <section id="faq" class="band band-soft">
+    <section id="faq" class="band band-soft" aria-labelledby="faq-heading">
       <div class="container">
         <div class="band-head" data-reveal>
           <div>
             <p class="micro-cap band-eyebrow">06 / FAQ</p>
-            <h2 class="display-lg">FAQ</h2>
+            <h2 id="faq-heading" class="display-lg">FAQ</h2>
           </div>
         </div>
 
@@ -400,7 +435,7 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
               <span class="faq-toggle" aria-hidden="true"></span>
             </summary>
             <div class="faq-answer">
-              <p>Emby, Jellyfin, UHDNow API (optional module), IPTV streams, and local macOS folders, with multi-server switching, offline cache, and progress sync.</p>
+              <p>Emby, Jellyfin, UHDNow API (optional module), IPTV streams, Blu-ray ISO / BDMV discs, and local macOS folders (including .strm), with multi-server switching, offline cache, zero-config multi-platform ratings, and Trakt two-way sync.</p>
             </div>
           </details>
 
@@ -418,11 +453,11 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
           <details class="faq-item">
             <summary>
               <span class="faq-num">03</span>
-              <span>What HDR and subtitle features are built in?</span>
+              <span>What HDR, subtitle, and playback features are built in?</span>
               <span class="faq-toggle" aria-hidden="true"></span>
             </summary>
             <div class="faq-answer">
-              <p>Metal EDR and VideoToolbox (with automatic software fallback) output 4K HDR10 and Dolby Vision. libass and PGS render bilingual subtitles with on-device Silero VAD timeline sync.</p>
+              <p>Metal EDR and VideoToolbox (with automatic software fallback) output 4K HDR10 and Dolby Vision. Built-in playback features include libass embedded fonts, ASS/SRT/PGS bilingual compositing, on-device Silero VAD sync, CoreText GPU danmaku, scrubber frame previews, and 0.5x-2.0x live speed control.</p>
             </div>
           </details>
 
@@ -434,6 +469,17 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
             </summary>
             <div class="faq-answer">
               <p>Community builds are not Apple-notarized. After moving Donby.app to Applications, run: <code>sudo xattr -rd com.apple.quarantine /Applications/Donby.app</code></p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span class="faq-num">05</span>
+              <span>Which interface languages are supported?</span>
+              <span class="faq-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="faq-answer">
+              <p>Donby includes 27 native localizations covering Simplified and Traditional Chinese, English, Japanese, Korean, major European languages, Arabic (with RTL layout), and 11 CIS and regional languages, with instant hot switching in Settings.</p>
             </div>
           </details>
         </div>
@@ -458,6 +504,6 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
     </div>
   </footer>
 
-  <script src="../site.js?v=3" defer></script>
+  <script src="../site.js?v=4" defer></script>
 </body>
 </html>
