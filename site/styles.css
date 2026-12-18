@@ -14,6 +14,7 @@
   --color-canvas-light: #ffffff;
   --color-canvas-cool: #f0f0fa;
   --color-hairline-on-dark: rgba(255, 255, 255, 0.08);
+  --color-section-divider: rgba(255, 255, 255, 0.16);
   --color-surface-subtle: rgba(255, 255, 255, 0.05);
   --color-scrollbar-thumb: rgba(255, 255, 255, 0.22);
   --color-link-on-dark: #ffffff;
@@ -299,7 +300,7 @@ body:has(.ua-webview-bar) .site-header {
   background: rgba(0, 0, 0, 0.84);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border-bottom-color: transparent;
+  border-bottom-color: var(--color-section-divider);
 }
 
 .site-header.is-scrolled::before {
@@ -717,6 +718,7 @@ code.is-recommended {
   position: relative;
   width: 100%;
   padding: 104px 0;
+  border-top: 1px solid var(--color-section-divider);
 }
 
 .band-night {
@@ -1068,6 +1070,7 @@ code {
 /* Footer */
 .site-footer {
   background: var(--color-canvas-night);
+  border-top: 1px solid var(--color-section-divider);
   padding: var(--space-huge) calc(var(--space-xl) + env(safe-area-inset-right, 0px)) calc(var(--space-huge) + env(safe-area-inset-bottom, 0px)) calc(var(--space-xl) + env(safe-area-inset-left, 0px));
   color: var(--color-on-primary);
 }
