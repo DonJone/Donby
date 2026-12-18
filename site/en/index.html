@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-changelog-src="../changelog.json">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Inter:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="../styles.css?v=14" />
+  <link rel="stylesheet" href="../styles.css?v=15" />
 
   <script type="application/ld+json">
   {
@@ -202,7 +202,6 @@
               <a class="link-on-dark" href="https://t.me/+IOVwvBk_ydsyMWRl" rel="noopener">Telegram Group</a>
               <span>AGPL-3.0</span>
             </p>
-            <div data-ua-hero-note hidden></div>
           </div>
         </div>
       </div>
@@ -407,12 +406,10 @@
           <a class="link-on-dark caption" href="https://t.me/+IOVwvBk_ydsyMWRl" rel="noopener">Telegram Group</a>
         </div>
 
-        <div data-ua-download-note hidden></div>
-
         <div class="deploy-grid" data-reveal>
           <div class="deploy-panel">
             <h3>PRE-BUILT DMG</h3>
-            <p>Install the <code data-arch-token="arm64">arm64</code> or <code data-arch-token="x86_64">x86_64</code> DMG into Applications. Clear Gatekeeper if prompted:</p>
+            <p>Install the <code>arm64</code> or <code>x86_64</code> DMG into Applications. Clear Gatekeeper if prompted:</p>
             <div class="cmd-block">
               <div class="cmd-header">
                 <span class="cmd-label">GATEKEEPER</span>
@@ -449,7 +446,9 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
         </div>
 
         <div class="changelog-list" data-changelog-list data-reveal>
-          <p class="changelog-status">Loading release notes…</p>
+          <!-- CHANGELOG:START -->
+          <p class="changelog-paragraph"><a class="link-on-dark" href="https://github.com/DonJone/Donby/releases" rel="noopener">View GitHub Releases</a></p>
+          <!-- CHANGELOG:END -->
         </div>
 
         <div class="changelog-footer" data-reveal>
@@ -548,6 +547,6 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
     </div>
   </footer>
 
-  <script src="../site.js?v=6" defer></script>
+  <script src="../site.js?v=7" defer></script>
 </body>
 </html>

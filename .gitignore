@@ -12,3 +12,4 @@ docs/agent/local/
 .DS_Store
 **/.DS_Store
 *.xcuserdata
+_site/

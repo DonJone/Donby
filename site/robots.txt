@@ -2,4 +2,3 @@ User-agent: *
 Allow: /
 
 Sitemap: https://donjone.github.io/Donby/sitemap.xml
-Sitemap: https://donjone.github.io/Donby/sitemap.txt
