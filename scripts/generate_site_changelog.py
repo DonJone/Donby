@@ -116,11 +116,10 @@ def render_body_html(body: str, empty_copy: str) -> str:
 def render_changelog_html(releases: list[dict[str, str]], is_zh: bool) -> str:
     empty_copy = "本次更新暂无更多说明。" if is_zh else "No additional notes for this release."
     items: list[str] = []
-    for idx, rel in enumerate(releases):
-        open_attr = " open" if idx == 0 else ""
+    for rel in releases:
         body_html = render_body_html(rel["body"], empty_copy)
         items.append(
-            f'<details class="acc-item changelog-item"{open_attr}>'
+            f'<details class="acc-item changelog-item">'
             f"<summary>"
             f'<span class="changelog-meta">'
             f'<span class="changelog-tag">{html.escape(rel["tag"])}</span>'
