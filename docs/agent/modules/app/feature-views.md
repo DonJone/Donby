@@ -1,6 +1,6 @@
 # App Sub-Map: Server, Files, Settings, Downloads & Utility Views
 
-> Last synced: `v2.2.23`. Parent: [app/INDEX.md](INDEX.md). Covers 20 files (`ServerViews.swift`, `ServerConfigSheet.swift`, and 18 files under `Sources/DonbyApp/Views/`).
+> Last synced: `v2.2.25`. Parent: [app/INDEX.md](INDEX.md). Covers `ServerViews.swift`, `ServerConfigSheet.swift`, `Sources/DonbyApp/Views/*`, and `Sources/DonbyApp/WatchParty/*`.
 
 ## 1. File Inventory & Responsibilities
 - **Servers & Line Switching**:
@@ -17,6 +17,7 @@
   - `Views/DanmakuPrioritySettingsCard.swift` — `DanmakuPrioritySettingsCard`, hosted by `DanmakuSettingsView` between the sources and style cards: `DanmakuSourcePriorityMode` segmented picker with hint, per-platform enable toggle (last enabled platform cannot be turned off) and up/down reorder, reset to default. Mutates only via `DanmakuSettingsStore.setPriorityMode` / `movePlatform` / `setPlatformEnabled` / `resetPriority`; persistence (`donby.danmakuPriority.v1`) is owned by the store.
   - `Views/SettingsView+About.swift` — `aboutSettingsTab`, `shortcutRow`, `softwareUpdateCard`, `updateStateBanner`, `updateDateFormatter` (`AppUpdateManager.shared`).
   - `Views/SettingsView+Language.swift` — `DonbyInterfaceLanguageRow` General-settings picker bound to `DonbyLocaleManager.shared.selectedLanguage` (`DonbyLanguage.allCases` autonyms; switching updates UI text immediately via `revision`).
+  - `Views/SettingsView+WatchParty.swift` — `WatchPartySettingsSection` hosted inside Settings for configuring Universal Watch Party display nickname, relay endpoint override, and default room control/sync preferences (`WatchPartySettings`).
   - `Views/TraktSettingsView.swift` — `TraktSettingsView` Liquid Glass settings tab featuring default one-click browser OAuth login (via the thin OAuth proxy) in the account status card, collapsible advanced custom `Client ID`/`Client Secret` + 8-digit Device OAuth fallback section, sync behavior toggles, and cloud sync stats + manual sync button.
 - **Downloads & Offline Library**:
   - `Views/DownloadsView.swift` — 3-scope Downloads hub (`已下载 | 传输队列 | 播放缓存`), 54pt header bar, offline library poster grid, series-grouped transfer queue with batch controls & confirmation alerts, streaming cache management, structural snapshot diffing, and token-guarded async reconciliation/disk scan (`scheduleRefreshDiskUsage`).
@@ -30,6 +31,13 @@
   - `Views/SeriesCollectionDetailView+Hero.swift` — DetailView-aligned 2-column collection hero (`440...680` responsive height, single-direction canvas dissolve keeping title/metadata/overview in high-contrast lower band while expanding overview downward onto `canvasCol`), `ClearLogoHeaderView` (BoxSet Emby ClearLogo + fallback rounded title/subtitle), sculpted `LiquidGlassCircleButton` / `LiquidGlassVectorCircleButton` / frosted `LiquidGlassCapsuleButton` actions (restart from part 1, BoxSet favorite, refresh, play/resume), aggregate `TMDBStackedBadgeIcon` average score, source emblem pill (`EmbyVectorMark` / TMDB), downloaded count badge, and year span summary.
   - `Views/IPTVModuleView.swift` — M3U / IPTV channel list (memoized `filteredChannels`, `channelListToken` hash observer, dynamic `group-title` group extraction, background `Task.detached` M3U parsing) & live playback launcher.
   - `Views/RecordsView.swift` — Watch history records grid (memoized `DisplayWatchRecord` with pre-parsed titles on snapshot/hydration, zero `MediaTitleParser.parse` or scroll-time `watchHistory` write-backs in `body`) with resume/replay actions.
+- **Universal Watch Party (`Sources/DonbyApp/WatchParty/`)**:
+  - `Sources/DonbyApp/WatchParty/WatchPartySessionManager.swift` — `@MainActor ObservableObject` `WatchPartySessionManager` coordinating room lifecycle (Relay & Jellyfin SyncPlay), `WatchPartySyncEngine` 4-tier drift control, cross-server `WatchPartyMediaMatcher` episode/movie resolution, member state, and live chat history.
+  - `Sources/DonbyApp/WatchParty/UniversalWatchPartyCompanion.swift` — `UniversalWatchPartyCompanion` (`DonbyPlayerCompanion` impl) bridging `WatchPartySessionManager` with `DonbyPlayerHostDriver` play/pause/seek/rate hooks and injecting the top-bar pill and drawer into the player via `CompositePlayerCompanion`.
+  - `Sources/DonbyApp/WatchParty/WatchPartyTopBarPill.swift` — `WatchPartyTopBarPill` compact Liquid Glass player HUD status pill showing connection state, member count, drift/sync indicator, and unread chat badge.
+  - `Sources/DonbyApp/WatchParty/WatchPartyDrawerView.swift` — `WatchPartyDrawerView` Liquid Glass player side drawer displaying room invite code/copy actions, member list with role/sync badges, control mode toggles, host transfer, and embedded chat.
+  - `Sources/DonbyApp/WatchParty/WatchPartyChatPanel.swift` — `WatchPartyChatPanel` live room chat timeline and message composer for Watch Party participants.
+  - `Sources/DonbyApp/WatchParty/WatchPartyLobbySheet.swift` — `WatchPartyLobbySheet` Liquid Glass modal for creating or joining Universal Watch Party rooms (Relay invite code/URL or Jellyfin SyncPlay group picker) from `DetailView` or main navigation.
 
 ## 2. Critical Invariants (DO NOT BREAK)
 1. **Settings Card Width & Traffic-Light Clearance (`v1.4.32`)**: Always wrap cards in `SettingsView` with `settingsCard(...)` enforcing `.frame(maxWidth: .infinity)`. Never place collapsed-sidebar buttons inside macOS's top-left `0...74pt` traffic-light zone (right-align `[sidebar.left]` inside the 190px settings sidebar header row).

@@ -1,0 +1,468 @@
+import SwiftUI
+import AppKit
+import DonbyCore
+import DonbyNetwork
+
+public struct WatchPartyDrawerView: View {
+    @EnvironmentObject private var appState: AppState
+    @ObservedObject public var manager: WatchPartySessionManager
+    public let onDismiss: () -> Void
+
+    @State private var copiedInviteRecently: Bool = false
+
+    public init(
+        manager: WatchPartySessionManager,
+        onDismiss: @escaping () -> Void
+    ) {
+        self.manager = manager
+        self.onDismiss = onDismiss
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let error = manager.lastError, !error.isEmpty {
+                errorBanner(error)
+            }
+
+            if let snapshot = manager.activeSnapshot {
+                roomHeaderCard(snapshot)
+                if snapshot.isHost && snapshot.backend == .universalRelay {
+                    hostControlsCard(snapshot)
+                }
+                membersCard(snapshot)
+                syncControlsCard(snapshot)
+                PlayerDrawerGlassCard {
+                    WatchPartyChatPanel(manager: manager)
+                }
+            } else {
+                PlayerDrawerGlassCard {
+                    Text(L10n.t("watchparty.drawer.empty", "当前未加入观影房"))
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(.white.opacity(0.68))
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.vertical, 16)
+                }
+            }
+        }
+    }
+
+    private func errorBanner(_ message: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 11.5))
+                .foregroundStyle(.orange)
+            Text(message)
+                .font(.system(size: 11.5))
+                .foregroundStyle(.white.opacity(0.92))
+                .lineLimit(3)
+            Spacer()
+            Button {
+                manager.clearError()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.70))
+                    .frame(width: 20, height: 20)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.red.opacity(0.22))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.red.opacity(0.40), lineWidth: 0.65)
+        )
+    }
+
+    private func roomHeaderCard(_ snapshot: WatchPartyRoomSnapshot) -> some View {
+        PlayerDrawerGlassCard {
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(statusColor)
+                    .frame(width: 7, height: 7)
+                Text(localizedConnectionState)
+                    .font(.system(size: 12.5, weight: .bold))
+                    .foregroundStyle(.white)
+                Spacer()
+                Text(snapshot.isHost
+                     ? L10n.t("watchparty.drawer.role.host", "房主")
+                     : L10n.t("watchparty.drawer.role.member", "成员"))
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(
+                        Capsule().fill(snapshot.isHost ? appState.accentColor.opacity(0.65) : Color.white.opacity(0.14))
+                    )
+            }
+
+            if !snapshot.inviteCode.isEmpty {
+                HStack(spacing: 8) {
+                    Text(snapshot.inviteCode)
+                        .font(.system(size: 15, weight: .bold, design: .monospaced))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer()
+                    Button {
+                        copyInvite(snapshot.inviteCode)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: copiedInviteRecently ? "checkmark" : "doc.on.doc")
+                                .font(.system(size: 10.5, weight: .semibold))
+                            Text(copiedInviteRecently
+                                 ? L10n.t("watchparty.copied", "已复制")
+                                 : L10n.t("watchparty.copy_code", "复制邀请码"))
+                                .font(.system(size: 11, weight: .semibold))
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Color.white.opacity(0.14)))
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            Button {
+                Task {
+                    await manager.leaveOrEndRoom()
+                    onDismiss()
+                }
+            } label: {
+                Text(snapshot.isHost
+                     ? L10n.t("watchparty.drawer.end", "结束房间")
+                     : L10n.t("watchparty.drawer.leave", "离开房间"))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(snapshot.isHost ? Color.red : Color.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 7)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(snapshot.isHost ? Color.red.opacity(0.18) : Color.white.opacity(0.10))
+                    )
+                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func hostControlsCard(_ snapshot: WatchPartyRoomSnapshot) -> some View {
+        PlayerDrawerGlassCard {
+            Text(L10n.t("watchparty.drawer.host_controls", "房主控制"))
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.68))
+
+            HStack(spacing: 6) {
+                controlModePill(
+                    title: L10n.t("watchparty.lobby.control_mode.shared", "共同控制"),
+                    mode: .shared,
+                    current: snapshot.controlMode
+                )
+                controlModePill(
+                    title: L10n.t("watchparty.lobby.control_mode.host_only", "仅房主"),
+                    mode: .hostOnly,
+                    current: snapshot.controlMode
+                )
+            }
+
+            HStack {
+                Toggle(
+                    L10n.t("watchparty.lobby.pause_on_buffering", "成员缓冲时自动暂停"),
+                    isOn: Binding(
+                        get: { snapshot.pauseOnMemberBuffering },
+                        set: { newValue in
+                            Task { await manager.setPauseOnBuffering(newValue) }
+                        }
+                    )
+                )
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .font(.system(size: 11.5))
+                .foregroundStyle(.white.opacity(0.88))
+            }
+
+            Button {
+                Task { await manager.setLocked(!snapshot.isLocked) }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: snapshot.isLocked ? "lock.open.fill" : "lock.fill")
+                        .font(.system(size: 11))
+                    Text(snapshot.isLocked
+                         ? L10n.t("watchparty.drawer.unlock_room", "解锁房间")
+                         : L10n.t("watchparty.drawer.lock_room", "锁定房间"))
+                        .font(.system(size: 11.5, weight: .semibold))
+                }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(snapshot.isLocked ? Color.orange.opacity(0.35) : Color.white.opacity(0.10))
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func controlModePill(
+        title: String,
+        mode: WatchPartyControlMode,
+        current: WatchPartyControlMode
+    ) -> some View {
+        let isSelected = (mode == current)
+        return Button {
+            guard !isSelected else { return }
+            Task { await manager.setControlMode(mode) }
+        } label: {
+            Text(title)
+                .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 5)
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(isSelected ? appState.accentColor.opacity(0.75) : Color.white.opacity(0.08))
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func membersCard(_ snapshot: WatchPartyRoomSnapshot) -> some View {
+        PlayerDrawerGlassCard {
+            Text(L10n.f("watchparty.drawer.members_header", "成员 (%lld)", Int(snapshot.members.count)))
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.68))
+
+            ForEach(snapshot.members) { member in
+                let isHostMember = (member.id == snapshot.hostMemberId)
+                HStack(spacing: 8) {
+                    Circle()
+                        .fill(member.isConnected ? (member.isBuffering ? Color.orange : Color.green) : Color.gray)
+                        .frame(width: 6.5, height: 6.5)
+
+                    Text(member.displayName)
+                        .font(.system(size: 12, weight: isHostMember ? .bold : .medium))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+
+                    if isHostMember {
+                        Image(systemName: "crown.fill")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.yellow)
+                    }
+
+                    Spacer()
+
+                    Text(memberStatusText(member))
+                        .font(.system(size: 10.5, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.62))
+
+                    if snapshot.isHost && member.id != snapshot.localMemberId && snapshot.backend == .universalRelay {
+                        Menu {
+                            Button(L10n.t("watchparty.drawer.transfer_host", "移交房主")) {
+                                Task { await manager.transferHost(to: member.id) }
+                            }
+                            Button(L10n.t("watchparty.drawer.kick_member", "移出房间"), role: .destructive) {
+                                Task { await manager.kickMember(member.id) }
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis.circle")
+                                .font(.system(size: 13))
+                                .foregroundStyle(.white.opacity(0.72))
+                                .frame(width: 22, height: 22)
+                                .contentShape(Circle())
+                        }
+                        .menuStyle(.button)
+                        .buttonStyle(.plain)
+                        .menuIndicator(.hidden)
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+        }
+    }
+
+    private func syncControlsCard(_ snapshot: WatchPartyRoomSnapshot) -> some View {
+        PlayerDrawerGlassCard {
+            HStack {
+                Text(L10n.t("watchparty.drawer.sync_section", "同步调整"))
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.68))
+                Spacer()
+                Text(L10n.f("watchparty.drawer.drift_label", "本地偏差 %@ ms", "\(manager.localDriftMs)"))
+                    .font(.system(size: 10.5, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.60))
+            }
+
+            HStack(spacing: 8) {
+                Text(L10n.t("watchparty.drawer.personal_offset", "个人偏移"))
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.88))
+                Spacer()
+                HStack(spacing: 8) {
+                    Button {
+                        let next = max(-10.0, (manager.personalOffsetSeconds - 0.5).roundedToHalf())
+                        manager.setPersonalOffset(next)
+                    } label: {
+                        Image(systemName: "minus")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 22, height: 22)
+                            .background(Circle().fill(Color.white.opacity(0.14)))
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(manager.personalOffsetSeconds <= -10.0)
+
+                    Button {
+                        manager.setPersonalOffset(0)
+                    } label: {
+                        Text(formattedOffset(manager.personalOffsetSeconds))
+                            .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(.white)
+                            .frame(minWidth: 48)
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        let next = min(10.0, (manager.personalOffsetSeconds + 0.5).roundedToHalf())
+                        manager.setPersonalOffset(next)
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 22, height: 22)
+                            .background(Circle().fill(Color.white.opacity(0.14)))
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(manager.personalOffsetSeconds >= 10.0)
+                }
+            }
+
+            HStack(spacing: 8) {
+                Button {
+                    manager.forceResync()
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text(L10n.t("watchparty.drawer.resync", "立即同步"))
+                            .font(.system(size: 11.5, weight: .semibold))
+                    }
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6.5)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(Color.white.opacity(0.12))
+                    )
+                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                .buttonStyle(.plain)
+
+                if snapshot.canControlPlayback, let active = appState.activePlayback {
+                    Button {
+                        let descriptor = makeMediaDescriptor(item: active.item, server: active.server)
+                        Task { await manager.bindCurrentMedia(descriptor) }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "film")
+                                .font(.system(size: 11, weight: .semibold))
+                            Text(L10n.t("watchparty.drawer.bind_media", "绑定当前影片"))
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6.5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(appState.accentColor.opacity(0.55))
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private var statusColor: Color {
+        switch manager.connectionState {
+        case .connected: return .green
+        case .connecting, .reconnecting: return .orange
+        case .disconnected: return .gray
+        }
+    }
+
+    private var localizedConnectionState: String {
+        switch manager.connectionState {
+        case .connected: return L10n.t("watchparty.state.connected", "已连接")
+        case .connecting: return L10n.t("watchparty.state.connecting", "连接中")
+        case .reconnecting: return L10n.t("watchparty.state.reconnecting", "重连中")
+        case .disconnected: return L10n.t("watchparty.state.disconnected", "已断开")
+        }
+    }
+
+    private func memberStatusText(_ member: WatchPartyMember) -> String {
+        if !member.isConnected {
+            return L10n.t("watchparty.drawer.member.offline", "离线")
+        }
+        if member.isBuffering {
+            return L10n.t("watchparty.drawer.member.buffering", "缓冲中")
+        }
+        if abs(member.driftMs) >= 100 {
+            return "\(member.driftMs > 0 ? "+" : "")\(member.driftMs)ms"
+        }
+        return L10n.t("watchparty.drawer.member.synced", "已同步")
+    }
+
+    private func formattedOffset(_ seconds: Double) -> String {
+        if abs(seconds) < 0.05 { return "0.0s" }
+        return String(format: "%+.1fs", seconds)
+    }
+
+    private func copyInvite(_ code: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(code, forType: .string)
+        copiedInviteRecently = true
+        appState.showToast(
+            L10n.f("watchparty.toast.code_copied", "已复制邀请码 %@", code),
+            icon: "doc.on.doc.fill"
+        )
+        Task {
+            try? await Task.sleep(nanoseconds: 1_800_000_000)
+            copiedInviteRecently = false
+        }
+    }
+
+    private func makeMediaDescriptor(item: EmbyItem, server: EmbyServerConfig) -> WatchPartyMediaDescriptor {
+        let filename = item.path.flatMap { URL(fileURLWithPath: $0).lastPathComponent }
+        return WatchPartyMediaDescriptor(
+            serverFingerprint: WatchPartyMediaDescriptor.normalizeServerFingerprint(server.activeBaseURL),
+            itemId: item.id,
+            providerIds: WatchPartyMediaDescriptor.normalizedProviderIds(item.providerIds),
+            seriesName: item.seriesName,
+            seasonNumber: item.parentIndexNumber,
+            episodeNumber: item.indexNumber,
+            title: item.name,
+            runtimeTicks: item.runTimeTicks,
+            localFilename: filename
+        )
+    }
+}
+
+private extension Double {
+    func roundedToHalf() -> Double {
+        (self * 2.0).rounded() / 2.0
+    }
+}

@@ -1,0 +1,326 @@
+import SwiftUI
+import Combine
+import DonbyCore
+import DonbyNetwork
+
+@MainActor
+final class UniversalWatchPartyCompanion: DonbyPlayerCompanion {
+    let server: EmbyServerConfig
+    weak var appState: AppState?
+    private let notifyHost: () -> Void
+    private let manager = WatchPartySessionManager.shared
+
+    private var pauseAndGetPosition: (() -> Double)?
+    private var playDriver: (() -> Void)?
+    private var pauseDriver: (() -> Void)?
+    private var seekAccurateDriver: ((Double) -> Void)?
+    private var setRateDriver: ((Float) -> Void)?
+    private var switchMediaDriver: ((EmbyItem, ResolvedPlaybackResource, Double) -> Void)?
+    private var snapshotProvider: (() -> DonbyPlayerStateSnapshot)?
+
+    private var currentItem: EmbyItem?
+    private var currentMediaSource: MediaSourceInfo?
+    private var lastNotifiedDescriptor: WatchPartyMediaDescriptor?
+    private var resolveTask: Task<Void, Never>?
+    private var managerSub: AnyCancellable?
+
+    init(server: EmbyServerConfig, appState: AppState, notifyHost: @escaping () -> Void) {
+        self.server = server
+        self.appState = appState
+        self.notifyHost = notifyHost
+        self.managerSub = Publishers.CombineLatest(
+            manager.$activeSnapshot.map { $0?.roomCode }.removeDuplicates(),
+            manager.$unreadChatCount.removeDuplicates()
+        )
+        .dropFirst()
+        .sink { [weak self] _, _ in
+            MainActor.assumeIsolated {
+                self?.notifyHost()
+            }
+        }
+    }
+
+    var showsCompanionDrawerTab: Bool { true }
+
+    func bindDriver(
+        pauseAndGetPosition: @escaping () -> Double,
+        play: @escaping () -> Void,
+        pause: @escaping () -> Void,
+        seekAccurate: @escaping (Double) -> Void,
+        setRate: @escaping (Float) -> Void,
+        switchMedia: @escaping (EmbyItem, ResolvedPlaybackResource, Double) -> Void,
+        snapshot: @escaping () -> DonbyPlayerStateSnapshot
+    ) {
+        self.pauseAndGetPosition = pauseAndGetPosition
+        self.playDriver = play
+        self.pauseDriver = pause
+        self.seekAccurateDriver = seekAccurate
+        self.setRateDriver = setRate
+        self.switchMediaDriver = switchMedia
+        self.snapshotProvider = snapshot
+        wireManagerCallbacks()
+    }
+
+    func onAppear() {
+        wireManagerCallbacks()
+    }
+
+    func onMediaOrFirstFrameChanged(
+        item: EmbyItem,
+        mediaSource: MediaSourceInfo,
+        enableDanmaku: Bool,
+        hasRenderedFirstFrame: Bool
+    ) async {
+        currentItem = item
+        currentMediaSource = mediaSource
+        let descriptor = makeDescriptor(for: item)
+        if manager.isInRoom && hasRenderedFirstFrame && descriptor != lastNotifiedDescriptor {
+            lastNotifiedDescriptor = descriptor
+            if manager.pendingManualMatch != nil {
+                manager.pendingManualMatch = nil
+            }
+            manager.handleLocalMediaChanged(descriptor: descriptor)
+        }
+    }
+
+    func onProgressTick(
+        nowUptime: TimeInterval,
+        livePos: Double,
+        isPlaying: Bool,
+        hasRenderedFirstFrame: Bool,
+        isOpeningMedia: Bool,
+        isWaitingForSeekOrBuffer: Bool,
+        didHandlePlaybackEnded: Bool,
+        playbackSpeed: Float
+    ) {
+        guard manager.isInRoom,
+              hasRenderedFirstFrame,
+              !isOpeningMedia,
+              !didHandlePlaybackEnded else { return }
+        manager.handleProgressTick(
+            position: livePos,
+            rate: Double(playbackSpeed),
+            isPlaying: isPlaying,
+            isBuffering: isWaitingForSeekOrBuffer
+        )
+    }
+
+    func onPlaybackEnded(livePos: Double, playbackSpeed: Float) {
+        guard manager.isInRoom else { return }
+        manager.handleLocalPlayPause(isPlaying: false, position: livePos)
+    }
+
+    func onLocalPlayPauseChanged(isPlaying: Bool, livePos: Double, playbackSpeed: Float) {
+        guard manager.isInRoom else { return }
+        manager.handleLocalPlayPause(isPlaying: isPlaying, position: livePos)
+    }
+
+    func onLocalSeek(seconds: Double, isPlaying: Bool, playbackSpeed: Float) {
+        guard manager.isInRoom else { return }
+        manager.handleLocalSeek(position: seconds)
+    }
+
+    func onLocalRateChanged(rate: Double, isPlaying: Bool, livePos: Double) {
+        guard manager.isInRoom else { return }
+        manager.handleLocalRateChanged(rate: rate)
+    }
+
+    func onLocalEpisodeSwitched(assetId: String, positionSeconds: Double, playbackSpeed: Float) {
+        guard manager.isInRoom, let item = currentItem else { return }
+        let descriptor = makeDescriptor(for: item)
+        lastNotifiedDescriptor = descriptor
+        manager.handleLocalMediaChanged(descriptor: descriptor)
+    }
+
+    func onPlayerClose() {
+        resolveTask?.cancel()
+        resolveTask = nil
+        manager.onApplyRemoteActions = nil
+        manager.onRequestResolveMedia = nil
+        if manager.isInRoom {
+            Task { [manager] in
+                await manager.leaveOrEndRoom()
+            }
+        }
+    }
+
+    func makeVideoOverlay(
+        isEnabled: Bool,
+        isPlaying: Bool,
+        playbackRate: Double,
+        timeProvider: @escaping () -> (Double, TimeInterval)
+    ) -> AnyView {
+        AnyView(EmptyView())
+    }
+
+    func makeTopBarControls(activeDrawer: Binding<PlayerDrawerTab?>) -> AnyView {
+        AnyView(
+            WatchPartyTopBarPill(
+                manager: manager,
+                isDrawerActive: activeDrawer.wrappedValue == .watchParty,
+                onTap: {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        activeDrawer.wrappedValue = (activeDrawer.wrappedValue == .watchParty) ? nil : .watchParty
+                    }
+                }
+            )
+        )
+    }
+
+    func makeContextMenuItems(activeDrawer: Binding<PlayerDrawerTab?>) -> AnyView {
+        AnyView(
+            Button(
+                manager.isInRoom
+                    ? L10n.t("watch_party.open_panel", "打开同看面板")
+                    : L10n.t("watch_party.room_menu", "同看房间...")
+            ) {
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    activeDrawer.wrappedValue = .watchParty
+                }
+            }
+        )
+    }
+
+    func makeDrawerContent(accentTint: Color) -> AnyView {
+        AnyView(
+            WatchPartyDrawerView(
+                manager: manager,
+                onDismiss: { [weak self] in
+                    self?.notifyHost()
+                }
+            )
+        )
+    }
+
+    func wrapPlayerSheets(_ content: AnyView, currentItem: EmbyItem, currentMediaSource: MediaSourceInfo) -> AnyView {
+        content
+    }
+
+    // MARK: - Private Sync & Media Resolution
+
+    private func wireManagerCallbacks() {
+        manager.onApplyRemoteActions = { [weak self] actions, _ in
+            self?.applySyncActions(actions)
+        }
+        manager.onRequestResolveMedia = { [weak self] descriptor in
+            self?.resolveAndSwitchMedia(descriptor)
+        }
+    }
+
+    private func applySyncActions(_ actions: WatchPartySyncActions) {
+        guard let snap = snapshotProvider?(),
+              snap.hasRenderedFirstFrame,
+              !snap.isOpeningMedia else { return }
+
+        manager.isApplyingRemoteState = true
+        defer { manager.isApplyingRemoteState = false }
+
+        if let newRate = actions.targetRate {
+            let clamped = Float(max(0.25, min(3.0, newRate)))
+            if abs(snap.playbackSpeed - clamped) > 0.02 {
+                setRateDriver?(clamped)
+            }
+        }
+        if let seekTarget = actions.seekTarget {
+            seekAccurateDriver?(max(0, seekTarget))
+        }
+        if let playState = actions.playStateChange {
+            if playState && !snap.isPlaying {
+                playDriver?()
+            } else if !playState && snap.isPlaying {
+                pauseDriver?()
+            }
+        }
+    }
+
+    private func resolveAndSwitchMedia(_ descriptor: WatchPartyMediaDescriptor) {
+        if let current = currentItem, isItemMatchingDescriptor(current, descriptor: descriptor) {
+            lastNotifiedDescriptor = descriptor
+            manager.pendingManualMatch = nil
+            return
+        }
+
+        resolveTask?.cancel()
+        let targetServer = server
+        let preset = appState?.preferredVersionPreset ?? .higherBitrate
+        let targetPos = manager.activeSnapshot?.extrapolatedPositionSeconds() ?? 0
+
+        resolveTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            guard !targetServer.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                self.manager.pendingManualMatch = descriptor
+                return
+            }
+
+            let matchResult = await WatchPartyMediaMatcher.resolve(
+                descriptor,
+                using: EmbyClient.shared,
+                server: targetServer,
+                serverURL: targetServer.mainLineURL
+            )
+            guard !Task.isCancelled else { return }
+
+            guard case .matched(let matchedItem) = matchResult else {
+                self.manager.pendingManualMatch = descriptor
+                return
+            }
+
+            do {
+                let resource = try await EmbyClient.shared.resolvePlaybackResource(
+                    server: targetServer,
+                    item: matchedItem,
+                    preferredPreset: preset
+                )
+                guard !Task.isCancelled else { return }
+                self.manager.pendingManualMatch = nil
+                self.lastNotifiedDescriptor = descriptor
+                self.manager.isApplyingRemoteState = true
+                self.switchMediaDriver?(matchedItem, resource, max(0, targetPos))
+                self.manager.isApplyingRemoteState = false
+            } catch {
+                self.manager.pendingManualMatch = descriptor
+                DonbyLogger.shared.log(
+                    "WatchParty media resolution failed: \(error.localizedDescription)",
+                    level: .warning,
+                    subsystem: "WatchParty"
+                )
+            }
+        }
+    }
+
+    private func makeDescriptor(for item: EmbyItem) -> WatchPartyMediaDescriptor {
+        let localFilename = item.path.map { URL(fileURLWithPath: $0).lastPathComponent }
+        return WatchPartyMediaDescriptor(
+            serverFingerprint: WatchPartyMediaDescriptor.normalizeServerFingerprint(server.mainLineURL),
+            itemId: item.id,
+            providerIds: WatchPartyMediaDescriptor.normalizedProviderIds(item.providerIds),
+            seriesName: item.seriesName,
+            seasonNumber: item.parentIndexNumber,
+            episodeNumber: item.indexNumber,
+            title: item.name,
+            runtimeTicks: item.runTimeTicks,
+            localFilename: localFilename
+        )
+    }
+
+    private func isItemMatchingDescriptor(_ item: EmbyItem, descriptor: WatchPartyMediaDescriptor) -> Bool {
+        let localFP = WatchPartyMediaDescriptor.normalizeServerFingerprint(server.mainLineURL)
+        if let itemId = descriptor.itemId, !itemId.isEmpty,
+           item.id == itemId,
+           descriptor.serverFingerprint == nil || descriptor.serverFingerprint == localFP {
+            return true
+        }
+        let localProviders = WatchPartyMediaDescriptor.normalizedProviderIds(item.providerIds)
+        if !descriptor.providerIds.isEmpty && !localProviders.isEmpty {
+            for (k, v) in descriptor.providerIds {
+                if localProviders[k]?.caseInsensitiveCompare(v) == .orderedSame {
+                    if descriptor.seasonNumber == item.parentIndexNumber &&
+                        descriptor.episodeNumber == item.indexNumber {
+                        return true
+                    }
+                }
+            }
+        }
+        return false
+    }
+}

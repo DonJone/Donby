@@ -480,6 +480,8 @@ public struct SettingsView: View {
                 Toggle(L10n.t("settings.toggle.045", "控制栏显示时上移字幕"), isOn: $appState.subtitleStyle.antiOcclusionEnabled)
                 Toggle(L10n.t("settings.toggle.046", "记忆剧集字幕选择"), isOn: $appState.rememberSubtitleSelection)
             }
+
+            WatchPartySettingsSection()
         }
     }
 
