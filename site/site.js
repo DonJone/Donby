@@ -177,6 +177,12 @@
           downloadMobileHint: "建议复制当前链接到 Mac 浏览器打开，直接获取对应芯片架构的 DMG 安装包。",
           menuOpen: "打开导航菜单",
           menuClose: "关闭导航菜单",
+          changelogEmpty: "暂无发版记录，请前往 GitHub Releases 查看。",
+          changelogError: "未能加载发版记录，请直接前往 GitHub Releases 查看。",
+          changelogNoBody: "本次发版未附带额外提交说明。",
+          changelogShowMore: (remaining) => `展开更多版本（剩余 ${remaining} 个）`,
+          changelogReleaseLink: "GitHub Release",
+          changelogCommitLink: (sha) => `Commit ${sha}`,
         }
       : {
           copyLink: "COPY LINK",
@@ -201,6 +207,12 @@
           downloadMobileHint: "Copy or share this page to your Mac to download the native DMG installer.",
           menuOpen: "Open navigation menu",
           menuClose: "Close navigation menu",
+          changelogEmpty: "No tagged releases found. View releases on GitHub.",
+          changelogError: "Unable to load release history. View releases on GitHub.",
+          changelogNoBody: "No additional commit notes for this release.",
+          changelogShowMore: (remaining) => `SHOW MORE RELEASES (${remaining} MORE)`,
+          changelogReleaseLink: "GitHub Release",
+          changelogCommitLink: (sha) => `Commit ${sha}`,
         };
 
   const getCanonicalUrl = () => {
@@ -496,6 +508,215 @@
       }
     });
   });
+
+  // Dynamic version & build-time release changelog loader
+  const INITIAL_CHANGELOG_COUNT = 6;
+  const SECTION_HEADING_RE = /^(Why|What|Invariants|Verified|Notes|Breaking|Fixes|Changes):$/i;
+
+  const appendCommitBody = (container, rawBody, dict) => {
+    const body = typeof rawBody === "string" ? rawBody.trim() : "";
+    if (!body) {
+      const emptyP = document.createElement("p");
+      emptyP.className = "changelog-paragraph";
+      emptyP.textContent = dict.changelogNoBody;
+      container.appendChild(emptyP);
+      return;
+    }
+
+    const lines = body.split("\n");
+    let currentList = null;
+    let paragraphLines = [];
+
+    const flushParagraph = () => {
+      if (paragraphLines.length === 0) return;
+      const p = document.createElement("p");
+      p.className = "changelog-paragraph";
+      p.textContent = paragraphLines.join(" ");
+      container.appendChild(p);
+      paragraphLines = [];
+    };
+
+    const flushList = () => {
+      if (!currentList) return;
+      container.appendChild(currentList);
+      currentList = null;
+    };
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line) {
+        flushParagraph();
+        flushList();
+        continue;
+      }
+
+      if (SECTION_HEADING_RE.test(line)) {
+        flushParagraph();
+        flushList();
+        const label = document.createElement("p");
+        label.className = "changelog-section-label";
+        label.textContent = line.slice(0, -1);
+        container.appendChild(label);
+        continue;
+      }
+
+      if (line.startsWith("- ") || line.startsWith("* ")) {
+        flushParagraph();
+        if (!currentList) {
+          currentList = document.createElement("ul");
+          currentList.className = "changelog-bullets";
+        }
+        const li = document.createElement("li");
+        li.textContent = line.slice(2).trim();
+        currentList.appendChild(li);
+        continue;
+      }
+
+      if (currentList && currentList.lastElementChild) {
+        currentList.lastElementChild.textContent += ` ${line}`;
+      } else {
+        paragraphLines.push(line);
+      }
+    }
+
+    flushParagraph();
+    flushList();
+  };
+
+  const createChangelogItem = (release, isFirst, dict) => {
+    const details = document.createElement("details");
+    details.className = "changelog-item";
+    if (isFirst) details.open = true;
+
+    const summary = document.createElement("summary");
+
+    const meta = document.createElement("span");
+    meta.className = "changelog-meta";
+
+    const tag = document.createElement("span");
+    tag.className = "changelog-tag";
+    tag.textContent = release.tag || (release.version ? `v${release.version}` : "");
+    meta.appendChild(tag);
+
+    if (release.date) {
+      const date = document.createElement("span");
+      date.className = "changelog-date";
+      date.textContent = release.date;
+      meta.appendChild(date);
+    }
+
+    const title = document.createElement("span");
+    title.className = "changelog-title";
+    title.textContent = release.title || release.tag || "";
+
+    const toggleIcon = document.createElement("span");
+    toggleIcon.className = "changelog-toggle";
+    toggleIcon.setAttribute("aria-hidden", "true");
+
+    summary.appendChild(meta);
+    summary.appendChild(title);
+    summary.appendChild(toggleIcon);
+    details.appendChild(summary);
+
+    const bodyWrap = document.createElement("div");
+    bodyWrap.className = "changelog-body";
+    appendCommitBody(bodyWrap, release.body, dict);
+
+    if (release.url || release.commitUrl) {
+      const links = document.createElement("div");
+      links.className = "changelog-links";
+      if (release.url) {
+        const releaseLink = document.createElement("a");
+        releaseLink.className = "link-on-dark";
+        releaseLink.href = release.url;
+        releaseLink.rel = "noopener";
+        releaseLink.textContent = dict.changelogReleaseLink;
+        links.appendChild(releaseLink);
+      }
+      if (release.commitUrl && release.sha) {
+        const commitLink = document.createElement("a");
+        commitLink.className = "link-on-dark";
+        commitLink.href = release.commitUrl;
+        commitLink.rel = "noopener";
+        commitLink.textContent = dict.changelogCommitLink(release.sha);
+        links.appendChild(commitLink);
+      }
+      bodyWrap.appendChild(links);
+    }
+
+    details.appendChild(bodyWrap);
+    return details;
+  };
+
+  const initDynamicChangelog = async (dict) => {
+    const src = root.dataset.changelogSrc || "changelog.json";
+    const listEl = document.querySelector("[data-changelog-list]");
+    const moreBtn = document.querySelector("[data-changelog-more]");
+
+    try {
+      const res = await fetch(src, { cache: "no-cache" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+
+      if (data && data.latest && data.latest.version) {
+        const version = String(data.latest.version).trim();
+        document.querySelectorAll("[data-latest-version]").forEach((el) => {
+          const prefix = el.getAttribute("data-version-prefix") || "";
+          el.textContent = `${prefix}${version}`;
+        });
+        if (data.latest.url) {
+          document.querySelectorAll("[data-latest-release-link]").forEach((el) => {
+            el.setAttribute("href", data.latest.url);
+          });
+        }
+      }
+
+      if (!listEl) return;
+      const releases = Array.isArray(data && data.releases) ? data.releases : [];
+      listEl.textContent = "";
+
+      if (releases.length === 0) {
+        const p = document.createElement("p");
+        p.className = "changelog-status";
+        p.textContent = dict.changelogEmpty;
+        listEl.appendChild(p);
+        return;
+      }
+
+      const initialSlice = releases.slice(0, INITIAL_CHANGELOG_COUNT);
+      const restSlice = releases.slice(INITIAL_CHANGELOG_COUNT);
+
+      initialSlice.forEach((rel, idx) => {
+        listEl.appendChild(createChangelogItem(rel, idx === 0, dict));
+      });
+
+      if (moreBtn && restSlice.length > 0) {
+        const labelEl = moreBtn.querySelector("span") || moreBtn;
+        labelEl.textContent = dict.changelogShowMore(restSlice.length);
+        moreBtn.hidden = false;
+        moreBtn.addEventListener(
+          "click",
+          () => {
+            restSlice.forEach((rel) => {
+              listEl.appendChild(createChangelogItem(rel, false, dict));
+            });
+            moreBtn.hidden = true;
+          },
+          { once: true }
+        );
+      }
+    } catch {
+      if (listEl) {
+        listEl.textContent = "";
+        const p = document.createElement("p");
+        p.className = "changelog-status";
+        p.textContent = dict.changelogError;
+        listEl.appendChild(p);
+      }
+    }
+  };
+
+  initDynamicChangelog(dict);
 
   // Subtle reveal on scroll (progressive enhancement)
   if (!reducedMotion && "IntersectionObserver" in window) {
