@@ -541,6 +541,66 @@ extension PlayerView {
         }
     }
 
+    /// Drives the kernel + local state only — never fires companionBox.onLocal* (used for remote-applied actions via the companion driver, and internally by togglePlayPause).
+    func applyRemotePlayPause(paused: Bool) {
+        guard let handle = playerHandle else { return }
+        if paused {
+            dk_player_pause(handle)
+            isPlaying = false
+            saveCurrentWatchProgress(isFinal: false)
+            appState.flushWatchHistory()
+        } else {
+            if dk_player_get_state(handle) == DK_STATE_ENDED {
+                didHandlePlaybackEnded = false
+                finishedItemPendingCleanup = nil
+                autoHideBox.liveCurrentTime = 0
+                autoHideBox.lastObservedPos = 0
+                autoHideBox.lastObservedPosUptime = ProcessInfo.processInfo.systemUptime
+                isWaitingForSeekOrBuffer = false
+                telemetryBox.updateCurrentTime(0, force: true, syncLegacy: activeDrawer == .mediaInfo)
+                dk_player_seek(handle, 0, true)
+            } else {
+                autoHideBox.lastObservedPos = dk_player_get_position(handle)
+                autoHideBox.lastObservedPosUptime = ProcessInfo.processInfo.systemUptime
+                isWaitingForSeekOrBuffer = false
+            }
+            dk_player_play(handle)
+            isPlaying = true
+        }
+        syncDisplaySleepInhibition()
+    }
+
+    /// Drives the kernel + local state only — never fires companionBox.onLocal* (used for remote-applied seeks via the companion driver).
+    func applyRemoteSeek(to seconds: Double, accurate: Bool = false) {
+        autoHideBox.coalescedSeekTask?.cancel()
+        autoHideBox.coalescedSeekTask = nil
+        autoHideBox.pendingCoalescedSeekTarget = nil
+        didHandlePlaybackEnded = false
+        seekGeneration += 1
+        lastSeekCommitUptime = ProcessInfo.processInfo.systemUptime
+        lastSeekCommitTarget = seconds
+        autoHideBox.lastObservedPos = seconds
+        autoHideBox.lastObservedPosUptime = lastSeekCommitUptime
+        autoHideBox.liveCurrentTime = seconds
+        telemetryBox.updateCurrentTime(seconds, force: true, syncLegacy: activeDrawer == .mediaInfo)
+        if let handle = playerHandle {
+            let curPos = dk_player_get_position(handle) // uncached seek: show buffering now, not after 0.48s stall
+            if isPlaying, !currentResource.isLocalOrOfflineMedia, seconds < curPos - 0.5 || seconds > curPos + autoHideBox.liveBufferedAheadSeconds { isWaitingForSeekOrBuffer = true }
+            dk_player_seek(handle, seconds, accurate)
+            activeTurboHandle?.wakeWaitingReads()
+        }
+    }
+
+    /// Drives the kernel rate only — never fires companionBox.onLocal* (used for remote-applied rate changes via the companion driver).
+    func applyRemoteRate(_ rate: Double) {
+        if let handle = playerHandle {
+            dk_player_set_rate(handle, Float(rate))
+            playbackSpeed = dk_player_get_rate(handle)
+        } else if rate.isFinite {
+            playbackSpeed = Float(min(max(rate, 0.5), 2.0))
+        }
+    }
+
     func configureAndBindCompanionIfNeeded() {
         companionBox.configureIfNeeded(server: resolvedServer, appState: appState)
         guard let companion = companionBox.companion else { return }
@@ -556,32 +616,16 @@ extension PlayerView {
                 return exactPos
             },
             play: {
-                if let handle = playerHandle {
-                    autoHideBox.lastObservedPos = dk_player_get_position(handle)
-                    autoHideBox.lastObservedPosUptime = ProcessInfo.processInfo.systemUptime
-                    isWaitingForSeekOrBuffer = false
-                    dk_player_play(handle)
-                    isPlaying = true
-                    syncDisplaySleepInhibition()
-                }
+                applyRemotePlayPause(paused: false)
             },
             pause: {
-                if let handle = playerHandle {
-                    dk_player_pause(handle)
-                    isPlaying = false
-                    syncDisplaySleepInhibition()
-                }
+                applyRemotePlayPause(paused: true)
             },
             seekAccurate: { sec in
-                seekTo(sec, accurate: true)
+                applyRemoteSeek(to: sec, accurate: true)
             },
             setRate: { rate in
-                if let handle = playerHandle {
-                    dk_player_set_rate(handle, rate)
-                    playbackSpeed = dk_player_get_rate(handle)
-                } else if rate.isFinite {
-                    playbackSpeed = min(max(rate, 0.5), 2.0)
-                }
+                applyRemoteRate(Double(rate))
             },
             switchMedia: { item, res, startSec in
                 currentItem = item

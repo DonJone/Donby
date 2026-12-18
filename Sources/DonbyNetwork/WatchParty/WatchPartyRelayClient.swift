@@ -13,17 +13,31 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
     private var roomCode: String?
     private var memberId: String?
     private var memberToken: String?
+    private var isProtocolV2: Bool = false
     private var connectionState: WatchPartyConnectionState = .disconnected
 
     private var webSocketTask: URLSessionWebSocketTask?
     private var receiveTask: Task<Void, Never>?
     private var heartbeatTask: Task<Void, Never>?
+    private var watchdogTask: Task<Void, Never>?
     private var reconnectTask: Task<Void, Never>?
     private var reconnectAttempt: Int = 0
     private var isManualDisconnect: Bool = false
+    /// Set once a terminal close code or a room:ended message is observed for the
+    /// current connection; blocks any further reconnect attempt or state churn
+    /// until a fresh user-initiated connect() resets it.
+    private var isTerminallyClosed: Bool = false
 
-    private static let heartbeatIntervalNanoseconds: UInt64 = 15_000_000_000
-    private static let maxReconnectBackoffSeconds: Double = 30.0
+    private var lastInboundAtMonotonicMs: Int64 = 0
+    private var lastPingSentAtMs: Int64 = 0
+    private var sendChainTail: Task<Result<Void, Error>, Never>?
+
+    private static let heartbeatIntervalNanoseconds: UInt64 = 5_000_000_000
+    private static let watchdogIntervalNanoseconds: UInt64 = 5_000_000_000
+    private static let deadSocketTimeoutMs: Int64 = 16_000
+    private static let maxReconnectAttempts: Int = 8
+    private static let minReconnectBackoffSeconds: Double = 1.0
+    private static let maxReconnectBackoffSeconds: Double = 15.0
 
     public init(session: URLSession? = nil) {
         let (stream, continuation) = AsyncStream.makeStream(of: WatchPartyTransportEvent.self)
@@ -44,17 +58,13 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
     deinit {
         receiveTask?.cancel()
         heartbeatTask?.cancel()
+        watchdogTask?.cancel()
         reconnectTask?.cancel()
         webSocketTask?.cancel(with: .goingAway, reason: nil)
         eventContinuation.finish()
     }
 
     // MARK: - Static Health Check
-
-    private struct HealthResponse: Decodable {
-        let ok: Bool
-        let runtime: String?
-    }
 
     public static func checkHealth(relayURL: String) async throws -> (ok: Bool, runtime: String, latencyMs: Int) {
         let base = try normalizeBaseURL(relayURL)
@@ -83,33 +93,6 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
 
     // MARK: - Room Lifecycle (REST + WS Upgrade)
 
-    private struct CreateRoomPayload: Encodable {
-        let displayName: String
-        let controlMode: WatchPartyControlMode
-        let pauseOnMemberBuffering: Bool
-        let media: WatchPartyMediaDescriptor?
-    }
-
-    private struct CreateRoomResponse: Decodable {
-        let roomCode: String
-        let joinToken: String
-        let inviteCode: String
-        let memberId: String
-        let memberToken: String
-        let snapshot: WatchPartyRoomSnapshot
-    }
-
-    private struct JoinRoomPayload: Encodable {
-        let joinToken: String
-        let displayName: String
-    }
-
-    private struct JoinRoomResponse: Decodable {
-        let memberId: String
-        let memberToken: String
-        let snapshot: WatchPartyRoomSnapshot
-    }
-
     public func createRoom(
         relayURL: String,
         displayName: String,
@@ -131,7 +114,7 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
                 displayName: displayName,
                 controlMode: controlMode,
                 pauseOnMemberBuffering: pauseOnMemberBuffering,
-                media: media
+                media: media?.peerSafeCopy()
             )
         )
 
@@ -144,7 +127,9 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
         self.roomCode = decoded.roomCode
         self.memberId = decoded.memberId
         self.memberToken = decoded.memberToken
+        self.isProtocolV2 = Self.isV2Protocol(decoded.protocolVersion)
         self.isManualDisconnect = false
+        self.isTerminallyClosed = false
         self.reconnectAttempt = 0
 
         openWebSocket()
@@ -185,41 +170,22 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
         self.roomCode = parsed.roomCode
         self.memberId = decoded.memberId
         self.memberToken = decoded.memberToken
+        self.isProtocolV2 = Self.isV2Protocol(decoded.protocolVersion)
         self.isManualDisconnect = false
+        self.isTerminallyClosed = false
         self.reconnectAttempt = 0
 
         openWebSocket()
         return decoded.snapshot
     }
 
+    private static func isV2Protocol(_ raw: String?) -> Bool {
+        guard let raw, !raw.isEmpty else { return false }
+        if let intVal = Int(raw) { return intVal >= 2 }
+        return false
+    }
+
     // MARK: - WatchPartyTransport Outbound Messages
-
-    private struct PlaybackUpdateMessage: Encodable {
-        let type = "state:update"
-        let action: String
-        let positionSeconds: Double?
-        let playbackRate: Double?
-        let isBuffering: Bool?
-    }
-
-    private struct ChatSendMessage: Encodable {
-        let type = "chat:send"
-        let text: String
-    }
-
-    private struct RoomControlMessage: Encodable {
-        let type = "room:control"
-        let action: String
-        let controlMode: WatchPartyControlMode?
-        let isLocked: Bool?
-        let memberId: String?
-        let pauseOnMemberBuffering: Bool?
-        let media: WatchPartyMediaDescriptor?
-    }
-
-    private struct SimpleTypeMessage: Encodable {
-        let type: String
-    }
 
     public func sendPlaybackUpdate(
         action: String,
@@ -227,6 +193,24 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
         playbackRate: Double?,
         media: WatchPartyMediaDescriptor?,
         isBuffering: Bool?
+    ) async throws {
+        try await sendPlaybackUpdate(
+            action: action,
+            positionSeconds: positionSeconds,
+            playbackRate: playbackRate,
+            media: media,
+            isBuffering: isBuffering,
+            baseEpoch: nil
+        )
+    }
+
+    public func sendPlaybackUpdate(
+        action: String,
+        positionSeconds: Double?,
+        playbackRate: Double?,
+        media: WatchPartyMediaDescriptor?,
+        isBuffering: Bool?,
+        baseEpoch: Int64?
     ) async throws {
         if action == "setMedia" || action == "media" {
             guard let media else { return }
@@ -237,7 +221,8 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
                     isLocked: nil,
                     memberId: nil,
                     pauseOnMemberBuffering: nil,
-                    media: media
+                    media: media.peerSafeCopy(),
+                    baseEpoch: baseEpoch
                 )
             )
             return
@@ -247,7 +232,8 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
                 action: action,
                 positionSeconds: positionSeconds,
                 playbackRate: playbackRate,
-                isBuffering: isBuffering
+                isBuffering: isBuffering,
+                baseEpoch: baseEpoch
             )
         )
     }
@@ -263,6 +249,24 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
         targetMemberId: String?,
         pauseOnMemberBuffering: Bool?
     ) async throws {
+        try await sendRoomControl(
+            action: action,
+            controlMode: controlMode,
+            locked: locked,
+            targetMemberId: targetMemberId,
+            pauseOnMemberBuffering: pauseOnMemberBuffering,
+            baseEpoch: nil
+        )
+    }
+
+    public func sendRoomControl(
+        action: String,
+        controlMode: WatchPartyControlMode?,
+        locked: Bool?,
+        targetMemberId: String?,
+        pauseOnMemberBuffering: Bool?,
+        baseEpoch: Int64?
+    ) async throws {
         try await sendJSON(
             RoomControlMessage(
                 action: action,
@@ -270,9 +274,18 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
                 isLocked: locked,
                 memberId: targetMemberId,
                 pauseOnMemberBuffering: pauseOnMemberBuffering,
-                media: nil
+                media: nil,
+                baseEpoch: baseEpoch
             )
         )
+    }
+
+    public func resumeAnyway() async throws {
+        try await sendJSON(SimpleTypeMessage(type: "room:resume_anyway"))
+    }
+
+    public func reportLocalMediaKey(_ mediaKey: String?) async throws {
+        try await sendJSON(MediaKeyMessage(mediaKey: mediaKey))
     }
 
     public func leaveRoom() async {
@@ -292,6 +305,7 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
         roomCode = nil
         memberId = nil
         memberToken = nil
+        isProtocolV2 = false
         reconnectAttempt = 0
         setConnectionState(.disconnected)
     }
@@ -303,7 +317,12 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
             setConnectionState(.disconnected)
             return
         }
-        guard let wsURL = buildWebSocketURL(baseURL: relayBaseURL, roomCode: roomCode, memberToken: memberToken) else {
+        guard let wsURL = buildWebSocketURL(
+            baseURL: relayBaseURL,
+            roomCode: roomCode,
+            memberToken: memberToken,
+            includeTokenQuery: !isProtocolV2
+        ) else {
             eventContinuation.yield(.error("Invalid Watch Party WebSocket URL"))
             setConnectionState(.disconnected)
             return
@@ -311,6 +330,7 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
 
         teardownSocketOnly()
         setConnectionState(reconnectAttempt > 0 ? .reconnecting : .connecting)
+        lastInboundAtMonotonicMs = nowMonotonicMs()
 
         let task = session.webSocketTask(with: wsURL)
         self.webSocketTask = task
@@ -318,16 +338,40 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
 
         startReceiveLoop(for: task)
         startHeartbeatLoop(for: task)
+        startWatchdogLoop(for: task)
 
+        let usesV2Auth = isProtocolV2
         Task { [weak self] in
             guard let self else { return }
             do {
-                try await task.send(.string("ping"))
+                if usesV2Auth {
+                    let authText = await self.buildAuthFramePayload(token: memberToken)
+                    try await task.send(.string(authText))
+                }
+                let pingText = await self.buildPingPayload()
+                try await task.send(.string(pingText))
                 await self.markConnectedIfCurrent(task)
             } catch {
                 // Receive loop handles reconnect on socket failure.
             }
         }
+    }
+
+    private func buildAuthFramePayload(token: String) -> String {
+        let frame = AuthFrame(token: token)
+        guard let data = try? encoder.encode(frame), let text = String(data: data, encoding: .utf8) else {
+            return "{\"type\":\"auth\",\"token\":\"\(token)\"}"
+        }
+        return text
+    }
+
+    private func buildPingPayload() -> String {
+        lastPingSentAtMs = nowWallMs()
+        let msg = PingMessage(clientTimeMs: lastPingSentAtMs)
+        guard let data = try? encoder.encode(msg), let text = String(data: data, encoding: .utf8) else {
+            return "ping"
+        }
+        return text
     }
 
     private func startReceiveLoop(for task: URLSessionWebSocketTask) {
@@ -353,11 +397,11 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
         heartbeatTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: Self.heartbeatIntervalNanoseconds)
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, let self else { return }
                 do {
-                    try await task.send(.string("ping"))
+                    let payload = await self.buildPingPayload()
+                    try await task.send(.string(payload))
                 } catch {
-                    guard let self else { return }
                     await self.handleSocketFailure(error, from: task)
                     return
                 }
@@ -365,14 +409,66 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
         }
     }
 
+    private func startWatchdogLoop(for task: URLSessionWebSocketTask) {
+        watchdogTask?.cancel()
+        watchdogTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: Self.watchdogIntervalNanoseconds)
+                guard !Task.isCancelled, let self else { return }
+                await self.checkWatchdog(for: task)
+            }
+        }
+    }
+
+    private func checkWatchdog(for task: URLSessionWebSocketTask) {
+        guard webSocketTask === task else { return }
+        let elapsed = nowMonotonicMs() - lastInboundAtMonotonicMs
+        guard elapsed > Self.deadSocketTimeoutMs else { return }
+        DonbyLogger.shared.log(
+            "WatchParty relay WebSocket watchdog: no inbound for \(elapsed)ms, forcing reconnect",
+            level: .warning,
+            subsystem: "WatchParty"
+        )
+        task.cancel(with: .abnormalClosure, reason: nil)
+        handleSocketFailure(WatchPartyTransportError.notConnected, from: task)
+    }
+
     private func markConnectedIfCurrent(_ task: URLSessionWebSocketTask) {
         guard webSocketTask === task else { return }
         reconnectAttempt = 0
+        lastInboundAtMonotonicMs = nowMonotonicMs()
         setConnectionState(.connected)
     }
 
     private func handleSocketFailure(_ error: Error, from task: URLSessionWebSocketTask) {
         guard webSocketTask === task else { return }
+
+        // A room:ended message (kick/replace/etc.) already tore this connection
+        // down and is terminal; the subsequent WS close/error callback must not
+        // re-enter reconnect logic or re-emit state churn.
+        if isTerminallyClosed {
+            return
+        }
+
+        let rawCloseCode = task.closeCode.rawValue
+        if rawCloseCode != 0, let terminalCode = WatchPartyCloseCode(closeCode: rawCloseCode) {
+            let reasonText = task.closeReason.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+            isTerminallyClosed = true
+            teardownSocketOnly()
+            isManualDisconnect = true
+            setConnectionState(.disconnected)
+            eventContinuation.yield(.closed(code: terminalCode, reason: reasonText))
+            switch terminalCode {
+            case .roomEnded, .kicked, .roomNotFound:
+                eventContinuation.yield(
+                    .roomEnded(reason: reasonText.isEmpty ? Self.defaultReason(for: terminalCode) : reasonText)
+                )
+            default:
+                break
+            }
+            return
+        }
+
         teardownSocketOnly()
 
         if isManualDisconnect || memberToken == nil || roomCode == nil || relayBaseURL == nil {
@@ -380,12 +476,25 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
             return
         }
 
-        let delaySeconds = min(Self.maxReconnectBackoffSeconds, pow(2.0, Double(reconnectAttempt)))
+        guard reconnectAttempt < Self.maxReconnectAttempts else {
+            isManualDisconnect = true
+            setConnectionState(.disconnected)
+            eventContinuation.yield(.error("Watch Party connection lost after \(Self.maxReconnectAttempts) reconnect attempts"))
+            return
+        }
+
+        let base = min(
+            Self.maxReconnectBackoffSeconds,
+            Self.minReconnectBackoffSeconds * pow(2.0, Double(reconnectAttempt))
+        )
+        let jitter = Double.random(in: 0...(base * 0.3))
+        let delaySeconds = min(Self.maxReconnectBackoffSeconds, base + jitter)
         reconnectAttempt += 1
         setConnectionState(.reconnecting)
 
+        let delayText = String(format: "%.1f", delaySeconds)
         DonbyLogger.shared.log(
-            "WatchParty relay WebSocket disconnected (\(error.localizedDescription)); reconnecting in \(Int(delaySeconds))s",
+            "WatchParty relay WebSocket disconnected (\(error.localizedDescription)); reconnecting in \(delayText)s (attempt \(reconnectAttempt)/\(Self.maxReconnectAttempts))",
             level: .warning,
             subsystem: "WatchParty"
         )
@@ -399,8 +508,29 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
         }
     }
 
+    private static func closeCode(forRoomEndedReason reason: String?) -> WatchPartyCloseCode {
+        switch reason {
+        case "kicked": return .kicked
+        case "replaced": return .replaced
+        case "room_not_found": return .roomNotFound
+        case "room_locked", "room_full": return .roomLockedOrFull
+        default: return .roomEnded
+        }
+    }
+
+    private static func defaultReason(for code: WatchPartyCloseCode) -> String {
+        switch code {
+        case .replaced: return "Replaced by a new connection"
+        case .roomEnded: return "Room ended"
+        case .kicked: return "Removed from the room"
+        case .roomNotFound: return "Room not found"
+        case .unauthorized: return "Unauthorized"
+        case .roomLockedOrFull: return "Room is locked or full"
+        }
+    }
+
     private func attemptReconnectIfNeeded() {
-        guard !isManualDisconnect, relayBaseURL != nil, roomCode != nil, memberToken != nil else {
+        guard !isTerminallyClosed, !isManualDisconnect, relayBaseURL != nil, roomCode != nil, memberToken != nil else {
             return
         }
         openWebSocket()
@@ -411,10 +541,13 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
         reconnectTask = nil
         heartbeatTask?.cancel()
         heartbeatTask = nil
+        watchdogTask?.cancel()
+        watchdogTask = nil
         receiveTask?.cancel()
         receiveTask = nil
         webSocketTask?.cancel(with: .goingAway, reason: nil)
         webSocketTask = nil
+        sendChainTail = nil
     }
 
     private func setConnectionState(_ next: WatchPartyConnectionState) {
@@ -423,43 +556,61 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
         eventContinuation.yield(.connectionStateChanged(next))
     }
 
+    private func nowMonotonicMs() -> Int64 {
+        Int64(ProcessInfo.processInfo.systemUptime * 1000.0)
+    }
+
+    private func nowWallMs() -> Int64 {
+        Int64(Date().timeIntervalSince1970 * 1000.0)
+    }
+
+    /// All outbound sends funnel through here so state:update / chat:send / room:control /
+    /// room:resume_anyway / member:media frames are strictly ordered on the wire, even if two
+    /// callers race to send concurrently.
     private func sendJSON<T: Encodable>(_ payload: T) async throws {
-        guard let webSocketTask else {
+        guard webSocketTask != nil else {
             throw WatchPartyTransportError.notConnected
         }
         let data = try encoder.encode(payload)
         guard let text = String(data: data, encoding: .utf8) else {
             throw WatchPartyTransportError.decodingError("Failed to encode UTF-8 payload")
         }
+        try await sendSerialized(text)
+    }
+
+    private func sendSerialized(_ text: String) async throws {
+        let previousTail = sendChainTail
+        let currentTask = Task<Result<Void, Error>, Never> { [weak self] in
+            _ = await previousTail?.value
+            guard let self else { return .success(()) }
+            do {
+                try await self.rawSend(text)
+                return .success(())
+            } catch {
+                return .failure(error)
+            }
+        }
+        sendChainTail = currentTask
+        switch await currentTask.value {
+        case .success:
+            return
+        case .failure(let error):
+            throw error
+        }
+    }
+
+    private func rawSend(_ text: String) async throws {
+        guard let webSocketTask else {
+            throw WatchPartyTransportError.notConnected
+        }
         try await webSocketTask.send(.string(text))
     }
 
     // MARK: - Wire Decoding
 
-    private struct InboundEnvelope: Decodable {
-        let type: String
-    }
-
-    private struct StateSnapshotEnvelope: Decodable {
-        let snapshot: WatchPartyRoomSnapshot
-        let relayElapsedMs: Int64?
-        let explicitSeek: Bool?
-    }
-
-    private struct ChatMessageEnvelope: Decodable {
-        let message: WatchPartyChatMessage
-    }
-
-    private struct RoomEndedEnvelope: Decodable {
-        let reason: String?
-    }
-
-    private struct ErrorEnvelope: Decodable {
-        let code: String?
-        let message: String?
-    }
-
     private func handleWebSocketMessage(_ message: URLSessionWebSocketTask.Message) {
+        lastInboundAtMonotonicMs = nowMonotonicMs()
+
         let data: Data
         switch message {
         case .string(let text):
@@ -480,6 +631,18 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
         }
 
         switch envelope.type {
+        case "pong":
+            if let payload = try? decoder.decode(PongEnvelope.self, from: data) {
+                let clientSend = payload.clientTimeMs ?? lastPingSentAtMs
+                eventContinuation.yield(
+                    .clockSync(
+                        clientSendMs: clientSend,
+                        serverNowMs: payload.serverTimeMs ?? clientSend,
+                        clientReceiveMs: nowWallMs()
+                    )
+                )
+            }
+
         case "state:snapshot":
             do {
                 let payload = try decoder.decode(StateSnapshotEnvelope.self, from: data)
@@ -501,15 +664,22 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
 
         case "room:ended":
             let payload = try? decoder.decode(RoomEndedEnvelope.self, from: data)
+            let reasonText = payload?.reason ?? "Room ended"
+            isTerminallyClosed = true
             isManualDisconnect = true
             teardownSocketOnly()
             setConnectionState(.disconnected)
-            eventContinuation.yield(.roomEnded(reason: payload?.reason ?? "Room ended"))
+            eventContinuation.yield(.closed(code: Self.closeCode(forRoomEndedReason: payload?.reason), reason: reasonText))
+            eventContinuation.yield(.roomEnded(reason: reasonText))
 
         case "error":
             if let payload = try? decoder.decode(ErrorEnvelope.self, from: data) {
-                let text = payload.message ?? payload.code ?? "Relay error"
-                eventContinuation.yield(.error(text))
+                if payload.code == "stale_epoch" {
+                    eventContinuation.yield(.staleEpoch(currentEpoch: payload.currentEpoch ?? 0))
+                } else {
+                    let text = payload.message ?? payload.code ?? "Relay error"
+                    eventContinuation.yield(.error(text))
+                }
             }
 
         default:
@@ -544,7 +714,12 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
         return normalized
     }
 
-    private func buildWebSocketURL(baseURL: String, roomCode: String, memberToken: String) -> URL? {
+    private func buildWebSocketURL(
+        baseURL: String,
+        roomCode: String,
+        memberToken: String,
+        includeTokenQuery: Bool
+    ) -> URL? {
         guard var components = URLComponents(string: baseURL) else { return nil }
         switch components.scheme?.lowercased() {
         case "https":
@@ -559,17 +734,12 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
         let encodedCode = roomCode.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? roomCode
         let basePath = components.path.hasSuffix("/") ? String(components.path.dropLast()) : components.path
         components.path = "\(basePath)/v1/rooms/\(encodedCode)/ws"
-        components.queryItems = [URLQueryItem(name: "token", value: memberToken)]
-        return components.url
-    }
-
-    private struct ApiErrorEnvelope: Decodable {
-        struct Inner: Decodable {
-            let code: String?
-            let message: String?
+        if includeTokenQuery {
+            components.queryItems = [URLQueryItem(name: "token", value: memberToken)]
+        } else {
+            components.queryItems = nil
         }
-        let error: Inner?
-        let message: String?
+        return components.url
     }
 
     private static func validateHTTPResponse(_ response: URLResponse, data: Data) throws {

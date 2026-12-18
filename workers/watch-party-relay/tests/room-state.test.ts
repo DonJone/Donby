@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  BUFFERING_OVERRIDE_DURATION_MS,
   CHAT_RATE_LIMIT_WINDOW_MS,
   ERROR_CODES,
+  HOST_FAILOVER_GRACE_MS,
   MAX_CHAT_MESSAGE_LENGTH,
   MAX_CHAT_MESSAGES_PER_WINDOW,
   MAX_MEMBERS_PER_ROOM,
@@ -337,5 +339,191 @@ describe("RoomState chat sanitization, length, rate-limit, and ring buffer", () 
     assert.equal(recent.length, MAX_RECENT_CHAT_MESSAGES);
     assert.equal(recent[0]?.text, `msg-${totalToSend - MAX_RECENT_CHAT_MESSAGES}`);
     assert.equal(recent[recent.length - 1]?.text, `msg-${totalToSend - 1}`);
+  });
+});
+
+describe("RoomState v2: media sanitization, baseEpoch guard, host failover, resumeAnyway, mediaKey", () => {
+  it("strips localFilename, keeps tvdbId, and sanitizes serverFingerprint on create and setMedia", () => {
+    const t0 = 1_700_000_000_000;
+    const dirtyMedia: WatchPartyMediaDescriptor = {
+      ...SAMPLE_MEDIA,
+      localFilename: "/Users/alice/secret/path.mkv",
+      tvdbId: "tvdb-99",
+      serverFingerprint: "https://media.example.com\u0000\n",
+    } as WatchPartyMediaDescriptor;
+
+    const { room, hostMemberId } = RoomState.create({ displayName: "Host", media: dirtyMedia }, t0);
+    const snap0 = room.buildSnapshot(hostMemberId, t0);
+    assert.equal((snap0.media as any)?.localFilename, undefined);
+    assert.equal(snap0.media?.tvdbId, "tvdb-99");
+    assert.equal(snap0.media?.serverFingerprint, "https://media.example.com");
+
+    const res = room.applyControl(
+      hostMemberId,
+      { action: "setMedia", media: dirtyMedia },
+      t0 + 1000,
+    );
+    assert.equal(res.applied, true);
+    const snap1 = room.buildSnapshot(hostMemberId, t0 + 1000);
+    assert.equal((snap1.media as any)?.localFilename, undefined);
+    assert.equal(snap1.media?.tvdbId, "tvdb-99");
+  });
+
+  it("rejects stale baseEpoch on applyStateUpdate and on setMedia/setControlMode/setLocked", () => {
+    const t0 = 1_700_000_000_000;
+    const { room, hostMemberId } = RoomState.create({ displayName: "Host" }, t0);
+    room.applyControl(hostMemberId, { action: "play", positionSeconds: 1 }, t0 + 10); // epoch -> 1
+    room.applyControl(hostMemberId, { action: "pause" }, t0 + 20); // epoch -> 2
+    const currentEpoch = room.buildSnapshot(hostMemberId, t0 + 20).epoch;
+    assert.equal(currentEpoch, 2);
+
+    const staleUpdate = room.applyStateUpdate(
+      hostMemberId,
+      { positionSeconds: 5, baseEpoch: currentEpoch - 1 },
+      t0 + 30,
+    );
+    assert.equal(staleUpdate.ok, false);
+    assert.equal(staleUpdate.code, ERROR_CODES.staleEpoch);
+    assert.equal(staleUpdate.currentEpoch, currentEpoch);
+    assert.equal(staleUpdate.applied, false);
+
+    const staleLock = room.applyControl(
+      hostMemberId,
+      { action: "setLocked", isLocked: true },
+      t0 + 40,
+      currentEpoch - 1,
+    );
+    assert.equal(staleLock.ok, false);
+    assert.equal(staleLock.code, ERROR_CODES.staleEpoch);
+    assert.equal(staleLock.currentEpoch, currentEpoch);
+
+    const staleMode = room.applyControl(
+      hostMemberId,
+      { action: "setControlMode", controlMode: "hostOnly" },
+      t0 + 50,
+      currentEpoch - 1,
+    );
+    assert.equal(staleMode.ok, false);
+
+    const staleMedia = room.applyControl(
+      hostMemberId,
+      { action: "setMedia", media: SAMPLE_MEDIA },
+      t0 + 60,
+      currentEpoch - 1,
+    );
+    assert.equal(staleMedia.ok, false);
+
+    // Fresh baseEpoch succeeds.
+    const fresh = room.applyControl(
+      hostMemberId,
+      { action: "setLocked", isLocked: true },
+      t0 + 70,
+      currentEpoch,
+    );
+    assert.equal(fresh.applied, true);
+    assert.equal(fresh.ok, undefined);
+  });
+
+  it("auto-fails-over to a new host after the grace period when the host disconnects", () => {
+    const t0 = 1_700_000_000_000;
+    const { room, hostMemberId } = RoomState.create({ displayName: "Host" }, t0);
+    const bob = room.join("Bob", room.joinToken, t0 + 10);
+    room.markConnected(hostMemberId, true, t0 + 10);
+    room.markConnected(bob.memberId, true, t0 + 10);
+
+    room.markConnected(hostMemberId, false, t0 + 20);
+    assert.equal(room.getNextDeadlineMs(), t0 + 20 + HOST_FAILOVER_GRACE_MS);
+
+    // Not yet past the grace period: no failover.
+    const tooEarly = room.checkHostFailover(t0 + 20 + HOST_FAILOVER_GRACE_MS - 1);
+    assert.equal(tooEarly.changed, false);
+    assert.equal(room.hostMemberId, hostMemberId);
+
+    const result = room.checkHostFailover(t0 + 20 + HOST_FAILOVER_GRACE_MS);
+    assert.equal(result.changed, true);
+    assert.equal(result.previousHostId, hostMemberId);
+    assert.equal(result.newHostId, bob.memberId);
+    assert.equal(room.hostMemberId, bob.memberId);
+    assert.equal(room.findMember(bob.memberId)?.role, "host");
+    assert.equal(room.getNextDeadlineMs(), null);
+
+    // Reconnecting the old host clears any pending deadline and does not revert role.
+    room.markConnected(hostMemberId, true, t0 + 30);
+    assert.equal(room.hostMemberId, bob.memberId);
+  });
+
+  it("resumeAnyway overrides pauseOnMemberBuffering for BUFFERING_OVERRIDE_DURATION_MS", () => {
+    const t0 = 1_700_000_000_000;
+    const { room, hostMemberId } = RoomState.create(
+      { displayName: "Host", pauseOnMemberBuffering: true },
+      t0,
+    );
+    const bob = room.join("Bob", room.joinToken, t0 + 10);
+    room.markConnected(hostMemberId, true, t0 + 10);
+    room.markConnected(bob.memberId, true, t0 + 10);
+    room.applyControl(hostMemberId, { action: "play", positionSeconds: 0 }, t0 + 1000);
+
+    room.applyStateUpdate(bob.memberId, { isBuffering: true }, t0 + 2000);
+    assert.equal(room.buildSnapshot(hostMemberId, t0 + 2000).playbackState, "buffering");
+
+    const res = room.resumeAnyway(hostMemberId, t0 + 2500);
+    assert.equal(res.applied, true);
+    assert.equal(room.buildSnapshot(hostMemberId, t0 + 2500).playbackState, "playing");
+    assert.equal(room.getNextDeadlineMs(), t0 + 2500 + BUFFERING_OVERRIDE_DURATION_MS);
+
+    // Bob buffers again during the override window: room does NOT re-pause.
+    room.applyStateUpdate(bob.memberId, { isBuffering: true }, t0 + 2600);
+    assert.equal(room.buildSnapshot(hostMemberId, t0 + 2600).playbackState, "playing");
+
+    // After the override window expires, buffering pauses again.
+    room.applyStateUpdate(bob.memberId, { isBuffering: true }, t0 + 2500 + BUFFERING_OVERRIDE_DURATION_MS + 10);
+    assert.equal(
+      room.buildSnapshot(hostMemberId, t0 + 2500 + BUFFERING_OVERRIDE_DURATION_MS + 10).playbackState,
+      "buffering",
+    );
+
+    // Non-host cannot resumeAnyway.
+    assert.throws(
+      () => room.resumeAnyway(bob.memberId, t0 + 3000),
+      (err: unknown) => err instanceof RelayError && err.code === ERROR_CODES.notHost,
+    );
+  });
+
+  it("tracks member mediaKey via updateMemberMediaKey and state:update, reflected in snapshot", () => {
+    const t0 = 1_700_000_000_000;
+    const { room, hostMemberId } = RoomState.create({ displayName: "Host" }, t0);
+    const bob = room.join("Bob", room.joinToken, t0 + 10);
+
+    const ok = room.updateMemberMediaKey(bob.memberId, "key-abc", t0 + 20);
+    assert.equal(ok, true);
+    let snap = room.buildSnapshot(hostMemberId, t0 + 20);
+    assert.equal(snap.members.find((m) => m.id === bob.memberId)?.mediaKey, "key-abc");
+
+    room.applyStateUpdate(bob.memberId, { mediaKey: "key-xyz" }, t0 + 30);
+    snap = room.buildSnapshot(hostMemberId, t0 + 30);
+    assert.equal(snap.members.find((m) => m.id === bob.memberId)?.mediaKey, "key-xyz");
+
+    room.applyStateUpdate(bob.memberId, { mediaKey: null }, t0 + 40);
+    snap = room.buildSnapshot(hostMemberId, t0 + 40);
+    assert.equal(snap.members.find((m) => m.id === bob.memberId)?.mediaKey, null);
+
+    assert.equal(room.updateMemberMediaKey("nonexistent", "x", t0 + 50), false);
+  });
+
+  it("applyStateUpdate reports structuralChange=false for pure heartbeats", () => {
+    const t0 = 1_700_000_000_000;
+    const { room, hostMemberId } = RoomState.create({ displayName: "Host" }, t0);
+    room.markConnected(hostMemberId, true, t0 + 10);
+
+    const heartbeat = room.applyStateUpdate(
+      hostMemberId,
+      { positionSeconds: 0, clientTimeMs: t0 + 100 },
+      t0 + 100,
+    );
+    assert.equal(heartbeat.structuralChange, false);
+    assert.equal(heartbeat.broadcast, false);
+
+    const bufferingStart = room.applyStateUpdate(hostMemberId, { isBuffering: true }, t0 + 200);
+    assert.equal(bufferingStart.structuralChange, true);
   });
 });

@@ -8,8 +8,10 @@
 // the two runtimes cannot drift apart.
 
 import {
+  BUFFERING_OVERRIDE_DURATION_MS,
   CHAT_RATE_LIMIT_WINDOW_MS,
   ERROR_CODES,
+  HOST_FAILOVER_GRACE_MS,
   MAX_CHAT_MESSAGE_LENGTH,
   MAX_CHAT_MESSAGES_PER_WINDOW,
   MAX_DISPLAY_NAME_LENGTH,
@@ -61,6 +63,7 @@ export interface Member {
   reportedPositionSeconds: number;
   reportedAtMs: number;
   chatTimestampsMs: number[];
+  mediaKey?: string | null;
 }
 
 export interface RoomStateData {
@@ -81,18 +84,29 @@ export interface RoomStateData {
   members: Member[];
   recentChat: ChatMessageSnapshot[];
   ended: boolean;
+  hostDisconnectDeadlineMs: number | null;
+  bufferingOverrideUntilMs: number | null;
 }
 
 export interface ControlApplyResult {
   readonly applied: boolean;
   readonly explicitSeek: boolean;
   readonly kickedMemberId: string | null;
+  readonly ok?: boolean;
+  readonly code?: string;
+  readonly message?: string;
+  readonly currentEpoch?: number;
 }
 
 export interface StateUpdateResult {
   readonly applied: boolean;
   readonly explicitSeek: boolean;
   readonly broadcast: boolean;
+  readonly structuralChange: boolean;
+  readonly ok?: boolean;
+  readonly code?: string;
+  readonly message?: string;
+  readonly currentEpoch?: number;
 }
 
 // Strip ASCII control characters (except \t, \n, \r which are normalized to spaces).
@@ -105,6 +119,39 @@ export function sanitizeText(text: string, maxLength: number): string {
     .replace(LINE_BREAK_OR_TAB_RE, " ")
     .trim();
   return cleaned.length > maxLength ? cleaned.slice(0, maxLength) : cleaned;
+}
+
+/**
+ * Normalizes an incoming media descriptor AND applies server-side storage
+ * policy: `localFilename` is a client-local filesystem path and must never
+ * be persisted or broadcast to other members. `tvdbId` is kept (protocol v2).
+ * `serverFingerprint` is sanitized as plain text (defense in depth beyond
+ * the trim() already done in normalizeMediaDescriptor).
+ */
+function sanitizeMediaDescriptor(raw: unknown): WatchPartyMediaDescriptor | null {
+  const normalized = normalizeMediaDescriptor(raw);
+  if (!normalized) return null;
+  const { localFilename: _drop, ...rest } = normalized;
+  const sanitized: { -readonly [K in keyof WatchPartyMediaDescriptor]: WatchPartyMediaDescriptor[K] } = {
+    ...rest,
+  };
+  if (sanitized.serverFingerprint) {
+    sanitized.serverFingerprint = sanitizeText(sanitized.serverFingerprint, 2048);
+  }
+  return sanitized;
+}
+
+function staleEpochResult<T extends Record<string, unknown>>(
+  currentEpoch: number,
+  extra: T,
+): T & { ok: false; code: string; message: string; currentEpoch: number } {
+  return {
+    ...extra,
+    ok: false,
+    code: ERROR_CODES.staleEpoch,
+    message: "State is stale",
+    currentEpoch,
+  };
 }
 
 export class RoomState {
@@ -124,7 +171,7 @@ export class RoomState {
       throw new RelayError(ERROR_CODES.invalidRequest, "Invalid controlMode.");
     }
 
-    const media = request.media ? normalizeMediaDescriptor(request.media) : null;
+    const media = request.media ? sanitizeMediaDescriptor(request.media) : null;
     if (request.media !== undefined && request.media !== null && media === null) {
       throw new RelayError(ERROR_CODES.invalidRequest, "Invalid media descriptor.");
     }
@@ -144,6 +191,7 @@ export class RoomState {
       reportedPositionSeconds: 0,
       reportedAtMs: now,
       chatTimestampsMs: [],
+      mediaKey: null,
     };
 
     const room = new RoomState({
@@ -164,13 +212,20 @@ export class RoomState {
       members: [host],
       recentChat: [],
       ended: false,
+      hostDisconnectDeadlineMs: null,
+      bufferingOverrideUntilMs: null,
     });
 
     return { room, hostMemberId, hostToken };
   }
 
   static fromData(data: RoomStateData): RoomState {
-    return new RoomState(data);
+    // Legacy blobs may not have the newer fields; default them.
+    return new RoomState({
+      ...data,
+      hostDisconnectDeadlineMs: data.hostDisconnectDeadlineMs ?? null,
+      bufferingOverrideUntilMs: data.bufferingOverrideUntilMs ?? null,
+    });
   }
 
   toData(): RoomStateData {
@@ -239,6 +294,9 @@ export class RoomState {
         if (sanitized) {
           existing.displayName = sanitized;
         }
+        if (existing.id === this.data.hostMemberId) {
+          this.data.hostDisconnectDeadlineMs = null;
+        }
         return { memberId: existing.id, token: existing.token, reconnected: true };
       }
     }
@@ -265,6 +323,7 @@ export class RoomState {
       reportedPositionSeconds: this.projectPositionSeconds(now),
       reportedAtMs: now,
       chatTimestampsMs: [],
+      mediaKey: null,
     });
     return { memberId, token, reconnected: false };
   }
@@ -272,10 +331,20 @@ export class RoomState {
   markConnected(memberId: string, isConnected: boolean, now?: number): boolean {
     const member = this.findMember(memberId);
     if (!member) return false;
+    const effectiveNow = now ?? Date.now();
     member.isConnected = isConnected;
+
+    if (member.id === this.data.hostMemberId) {
+      if (!isConnected) {
+        this.data.hostDisconnectDeadlineMs = effectiveNow + HOST_FAILOVER_GRACE_MS;
+      } else {
+        this.data.hostDisconnectDeadlineMs = null;
+      }
+    }
+
     if (!isConnected) {
       member.isBuffering = false;
-      return this.recomputeBuffering(now ?? Date.now());
+      return this.recomputeBuffering(effectiveNow);
     }
     return false;
   }
@@ -286,6 +355,7 @@ export class RoomState {
     const wasHost = this.data.members[index]!.role === "host";
     this.data.members.splice(index, 1);
     if (wasHost) {
+      this.data.hostDisconnectDeadlineMs = null;
       const next = this.data.members.find((m) => m.isConnected) ?? this.data.members[0];
       if (next) {
         next.role = "host";
@@ -295,6 +365,69 @@ export class RoomState {
       }
     }
     this.recomputeBuffering(now);
+  }
+
+  // -- host failover ---------------------------------------------------------
+
+  /**
+   * Checks whether the host disconnect grace period has elapsed and, if so,
+   * promotes a connected member (or the next remaining member) to host.
+   * Idempotent / safe to call repeatedly (e.g. from a DO alarm).
+   */
+  checkHostFailover(nowMs?: number): {
+    changed: boolean;
+    previousHostId?: string;
+    newHostId?: string;
+    snapshot?: WatchPartyRoomSnapshot;
+  } {
+    const now = nowMs ?? Date.now();
+    if (
+      this.data.ended ||
+      this.data.hostDisconnectDeadlineMs === null ||
+      now < this.data.hostDisconnectDeadlineMs
+    ) {
+      return { changed: false };
+    }
+
+    const previousHostId = this.data.hostMemberId;
+    const previousHost = this.findMember(previousHostId);
+    const candidate =
+      this.data.members.find((m) => m.id !== previousHostId && m.isConnected) ??
+      this.data.members.find((m) => m.id !== previousHostId);
+
+    this.data.hostDisconnectDeadlineMs = null;
+
+    if (!candidate) {
+      if (!previousHost || !previousHost.isConnected) {
+        this.data.ended = true;
+      }
+      return { changed: false };
+    }
+
+    if (previousHost) previousHost.role = "member";
+    candidate.role = "host";
+    this.data.hostMemberId = candidate.id;
+    this.data.epoch += 1;
+
+    return {
+      changed: true,
+      previousHostId,
+      newHostId: candidate.id,
+      snapshot: this.buildSnapshot(candidate.id, now),
+    };
+  }
+
+  /** Earliest upcoming timer deadline this room needs a wakeup for, if any. */
+  getNextDeadlineMs(): number | null {
+    const deadlines: number[] = [];
+    if (this.data.hostDisconnectDeadlineMs !== null) {
+      deadlines.push(this.data.hostDisconnectDeadlineMs);
+    }
+    if (this.data.bufferingOverrideUntilMs !== null) {
+      deadlines.push(this.data.bufferingOverrideUntilMs);
+    }
+    if (deadlines.length === 0) return null;
+    return Math.min(...deadlines);
   }
 
   // -- playback projection ---------------------------------------------------
@@ -325,11 +458,29 @@ export class RoomState {
       throw new RelayError(ERROR_CODES.invalidMember, "Unknown member.");
     }
 
+    if (
+      typeof update.baseEpoch === "number" &&
+      Number.isFinite(update.baseEpoch) &&
+      update.baseEpoch < this.data.epoch
+    ) {
+      return staleEpochResult(this.data.epoch, {
+        applied: false,
+        explicitSeek: false,
+        broadcast: false,
+        structuralChange: false,
+      });
+    }
+
     if (typeof update.positionSeconds === "number" && Number.isFinite(update.positionSeconds)) {
       member.reportedPositionSeconds = Math.max(0, update.positionSeconds);
       member.reportedAtMs = now;
     }
 
+    if (typeof update.mediaKey !== "undefined") {
+      member.mediaKey = update.mediaKey;
+    }
+
+    const wasBuffering = member.isBuffering;
     if (typeof update.isBuffering === "boolean") {
       member.isBuffering = update.isBuffering;
     } else if (update.action === "buffering" || update.playbackState === "buffering") {
@@ -370,19 +521,28 @@ export class RoomState {
         applied: res.applied,
         explicitSeek: res.explicitSeek,
         broadcast: res.applied,
+        structuralChange: res.applied,
       };
     }
 
     const bufferingChanged = this.recomputeBuffering(now);
+    const structuralChange = bufferingChanged || member.isBuffering !== wasBuffering;
     return {
       applied: true,
       explicitSeek: false,
       broadcast: bufferingChanged,
+      structuralChange,
     };
   }
 
   private recomputeBuffering(now: number): boolean {
     if (!this.data.pauseOnMemberBuffering) return false;
+    if (this.data.bufferingOverrideUntilMs !== null && now < this.data.bufferingOverrideUntilMs) {
+      return false;
+    }
+    if (this.data.bufferingOverrideUntilMs !== null && now >= this.data.bufferingOverrideUntilMs) {
+      this.data.bufferingOverrideUntilMs = null;
+    }
     const anyBuffering = this.data.members.some((m) => m.isConnected && m.isBuffering);
     if (anyBuffering && this.data.playbackState === "playing") {
       this.freezeAt(now);
@@ -397,6 +557,30 @@ export class RoomState {
       return true;
     }
     return false;
+  }
+
+  /** Host-only: force-resume playback, overriding pauseOnMemberBuffering for a short window. */
+  resumeAnyway(memberId: string, nowMs: number): ControlApplyResult {
+    this.assertIsHost(memberId);
+    this.data.bufferingOverrideUntilMs = nowMs + BUFFERING_OVERRIDE_DURATION_MS;
+    for (const m of this.data.members) {
+      m.isBuffering = false;
+    }
+    if (this.data.playbackState === "buffering") {
+      this.data.lastUpdateAtMs = nowMs;
+      this.data.playbackState = "playing";
+    }
+    this.data.epoch += 1;
+    return { applied: true, explicitSeek: false, kickedMemberId: null };
+  }
+
+  /** Reports (or clears) which media a member is actually watching locally. */
+  updateMemberMediaKey(memberId: string, mediaKey: string | null | undefined, nowMs: number): boolean {
+    const member = this.findMember(memberId);
+    if (!member) return false;
+    member.mediaKey = mediaKey ?? null;
+    member.reportedAtMs = nowMs;
+    return true;
   }
 
   // -- chat -----------------------------------------------------------------
@@ -481,12 +665,28 @@ export class RoomState {
     memberId: string,
     action: RoomControlAction,
     now: number,
+    baseEpoch?: number,
   ): ControlApplyResult {
     if (this.data.ended) {
       throw new RelayError(ERROR_CODES.roomEnded, "This room has ended.");
     }
     if (!this.findMember(memberId)) {
       throw new RelayError(ERROR_CODES.invalidMember, "Unknown member.");
+    }
+
+    const needsEpochGuard =
+      action.action === "setMedia" || action.action === "setControlMode" || action.action === "setLocked";
+    if (
+      needsEpochGuard &&
+      typeof baseEpoch === "number" &&
+      Number.isFinite(baseEpoch) &&
+      baseEpoch < this.data.epoch
+    ) {
+      return staleEpochResult(this.data.epoch, {
+        applied: false,
+        explicitSeek: false,
+        kickedMemberId: null,
+      });
     }
 
     switch (action.action) {
@@ -589,7 +789,7 @@ export class RoomState {
       }
       case "setMedia": {
         this.assertIsHost(memberId);
-        const media = normalizeMediaDescriptor(action.media);
+        const media = sanitizeMediaDescriptor(action.media);
         if (!media) {
           throw new RelayError(ERROR_CODES.invalidRequest, "Invalid media descriptor.");
         }
@@ -613,6 +813,7 @@ export class RoomState {
         if (previousHost) previousHost.role = "member";
         target.role = "host";
         this.data.hostMemberId = target.id;
+        this.data.hostDisconnectDeadlineMs = null;
         this.data.epoch += 1;
         return { applied: true, explicitSeek: false, kickedMemberId: null };
       }
@@ -660,6 +861,7 @@ export class RoomState {
       positionSeconds: m.reportedPositionSeconds,
       driftMs: Math.round((m.reportedPositionSeconds - projected) * 1000),
       isConnected: m.isConnected,
+      mediaKey: m.mediaKey ?? null,
     }));
 
     return {

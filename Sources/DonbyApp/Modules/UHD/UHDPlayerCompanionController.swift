@@ -55,7 +55,7 @@ final class UHDPlayerCompanionController: ObservableObject, DonbyPlayerCompanion
     }
 
     var showsCompanionDrawerTab: Bool {
-        UHDModuleManager.shared.isActive(for: server) || UHDModuleManager.shared.activeWatchPartySession != nil
+        UHDModuleManager.shared.activeWatchPartySession != nil
     }
 
     func bindDriver(

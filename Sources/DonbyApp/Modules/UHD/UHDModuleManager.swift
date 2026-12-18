@@ -670,6 +670,7 @@ public final class UHDModuleManager: ObservableObject {
             enable302Cache: appState.enable302Cache && freshServer.cache302Request
         )
         let assetId = resource.mediaSource.id
+        await DonbyAppExtensionCenter.shared.notifyBeforeStartExtensionWatchParty()
         let created = try await UHDWatchPartyClient.shared.createRoom(
             server: freshServer,
             assetId: assetId,
@@ -712,6 +713,7 @@ public final class UHDModuleManager: ObservableObject {
         }
         await refreshAccountSnapshot(for: server, appState: appState)
         let freshServer = appState.servers.first(where: { $0.id == server.id }) ?? server
+        await DonbyAppExtensionCenter.shared.notifyBeforeStartExtensionWatchParty()
         let roomId = try await UHDWatchPartyClient.shared.joinRoom(server: freshServer, inviteCode: rawInvite)
 
         leaveOrEndActiveWatchParty(endRoom: false, notifyServer: false)

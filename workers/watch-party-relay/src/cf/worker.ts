@@ -1,9 +1,14 @@
 import {
   ERROR_CODES,
   MAX_BODY_BYTES,
+  MIN_CLIENT_PROTOCOL_VERSION,
   PROTOCOL_VERSION,
+  RATE_LIMIT_CREATE_MAX,
+  RATE_LIMIT_JOIN_MAX,
+  RATE_LIMIT_WINDOW_MS,
 } from "../core/constants.js";
 import type { ApiErrorBody, HealthResponse } from "../core/protocol.js";
+import { SimpleRateLimiter } from "../core/protocol.js";
 import { generateRoomCode, normalizeRoomCode } from "../core/tokens.js";
 import { WatchPartyRoomDO, type Env } from "./room-durable-object.js";
 
@@ -18,6 +23,15 @@ const CORS_HEADERS: Record<string, string> = {
 
 const JOIN_ROUTE_RE = /^\/v1\/rooms\/([A-Za-z0-9]{4,16})\/join$/;
 const WS_ROUTE_RE = /^\/v1\/rooms\/([A-Za-z0-9]{4,16})\/ws$/;
+
+// Per-IP rate limiters for room creation / join, shared across requests to
+// this Worker isolate (best-effort; each isolate has its own buckets).
+const createRateLimiter = new SimpleRateLimiter(RATE_LIMIT_WINDOW_MS, RATE_LIMIT_CREATE_MAX);
+const joinRateLimiter = new SimpleRateLimiter(RATE_LIMIT_WINDOW_MS, RATE_LIMIT_JOIN_MAX);
+
+function clientIp(request: Request): string {
+  return request.headers.get("CF-Connecting-IP") ?? request.headers.get("X-Forwarded-For") ?? "unknown";
+}
 
 function withCors(response: Response): Response {
   const headers = new Headers(response.headers);
@@ -131,11 +145,18 @@ export default {
         ok: true,
         version: PROTOCOL_VERSION,
         runtime: "cloudflare-do",
+        protocolVersion: PROTOCOL_VERSION,
+        minClientVersion: MIN_CLIENT_PROTOCOL_VERSION,
       };
       return jsonResponse(health, 200);
     }
 
     if (request.method === "POST" && pathname === "/v1/rooms") {
+      const ip = clientIp(request);
+      if (!createRateLimiter.tryConsume(ip, Date.now())) {
+        return errorResponse(ERROR_CODES.rateLimited, "Too many room creations. Please slow down.", 429);
+      }
+
       const bodyResult = await readBoundedJson(request);
       if (!bodyResult.ok) return bodyResult.response;
 
@@ -156,6 +177,11 @@ export default {
 
     const joinMatch = pathname.match(JOIN_ROUTE_RE);
     if (request.method === "POST" && joinMatch) {
+      const ip = clientIp(request);
+      if (!joinRateLimiter.tryConsume(ip, Date.now())) {
+        return errorResponse(ERROR_CODES.rateLimited, "Too many join attempts. Please slow down.", 429);
+      }
+
       const bodyResult = await readBoundedJson(request);
       if (!bodyResult.ok) return bodyResult.response;
 

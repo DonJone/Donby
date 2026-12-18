@@ -86,10 +86,26 @@ struct WatchPartySyncEngineTests {
         #expect(actions.targetRate == nil)
     }
 
-    @Test func multiSampleDebounceAndRateNudgeWithHysteresis() {
+    @Test func sustainedModerateDriftEngagesProportionalRateControllerThenConverges() {
         var engine = WatchPartySyncEngine()
 
-        // First sample in rate-nudge band (drift = +0.6s) is debounced
+        // Prime the engine's epoch/baseline tracking (legacy wrapper treats the very first call
+        // as an initial sync) so subsequent assertions exercise steady-state drift handling.
+        _ = engine.reconcile(
+            localPosition: 10.0,
+            localRate: 1.0,
+            localIsPlaying: true,
+            localIsBuffering: false,
+            targetPosition: 10.0,
+            targetRate: 1.0,
+            targetIsPlaying: true,
+            explicitSeek: true,
+            nowMs: 0
+        )
+
+        // Drift (+0.6s) is above deadband (0.25s) but below hardSeekThreshold (2.0s): the v2
+        // engine must sustain it for driftSustainMs (450ms) before nudging rate — no immediate
+        // action on the very first sample.
         let first = engine.reconcile(
             localPosition: 10.0,
             localRate: 1.0,
@@ -101,11 +117,12 @@ struct WatchPartySyncEngineTests {
             explicitSeek: false,
             nowMs: 1000
         )
-        #expect(first.isEmpty)
+        #expect(first.seekTarget == nil)
         #expect(!engine.isCatchingUp)
 
-        // Second consecutive sample engages rate nudge (+0.05)
-        let second = engine.reconcile(
+        // After the sustain window elapses with drift still present, the engine engages a
+        // proportional rate nudge (no hard seek, since we're below hardSeekThreshold).
+        let sustained = engine.reconcile(
             localPosition: 10.0,
             localRate: 1.0,
             localIsPlaying: true,
@@ -114,89 +131,88 @@ struct WatchPartySyncEngineTests {
             targetRate: 1.0,
             targetIsPlaying: true,
             explicitSeek: false,
-            nowMs: 2000
+            nowMs: 1600
         )
-        #expect(second.seekTarget == nil)
-        #expect(second.targetRate != nil)
-        #expect(abs((second.targetRate ?? 0) - 1.05) < 0.0001)
+        #expect(sustained.seekTarget == nil)
+        #expect(sustained.targetRate != nil)
+        #expect((sustained.targetRate ?? 0) > 1.0)
         #expect(engine.isCatchingUp)
 
-        // Inside ignore band (0.2s) but still above hysteresis (0.05s): keeps nudging
-        let stillCatchingUp = engine.reconcile(
-            localPosition: 10.4,
-            localRate: 1.05,
+        // Once local position catches up and stays caught up across further samples, the
+        // smoothed (EMA) drift decays below the release deadband (0.14s), catch-up stops, and
+        // rate is restored to the remote rate.
+        _ = engine.reconcile(
+            localPosition: 10.6,
+            localRate: sustained.targetRate ?? 1.0,
             localIsPlaying: true,
             localIsBuffering: false,
             targetPosition: 10.6,
             targetRate: 1.0,
             targetIsPlaying: true,
             explicitSeek: false,
-            nowMs: 3000
+            nowMs: 2200
         )
-        #expect(engine.isCatchingUp)
-        #expect(abs((stillCatchingUp.targetRate ?? 0) - 1.05) < 0.0001)
-
-        // Inside hysteresis band (0.02s): exits catchup and restores targetRate
         let converged = engine.reconcile(
-            localPosition: 10.58,
-            localRate: 1.05,
+            localPosition: 10.6,
+            localRate: 1.0586,
             localIsPlaying: true,
             localIsBuffering: false,
             targetPosition: 10.6,
             targetRate: 1.0,
             targetIsPlaying: true,
             explicitSeek: false,
-            nowMs: 4000
+            nowMs: 2800
         )
         #expect(!engine.isCatchingUp)
         #expect(converged.targetRate == 1.0)
     }
 
-    @Test func softApplyRateNudgeAndHardSeekCooldown() {
+    @Test func hardDriftSeeksImmediatelyAndRespectsCooldown() {
         var engine = WatchPartySyncEngine()
 
-        // Soft-apply band: drift = -1.0s (between 0.90 and 1.20)
+        // Prime the engine's epoch/baseline tracking (legacy wrapper treats the very first call
+        // as an initial sync) so subsequent assertions exercise steady-state drift handling.
         _ = engine.reconcile(
-            localPosition: 21.0,
-            localRate: 1.0,
-            localIsPlaying: true,
-            localIsBuffering: false,
-            targetPosition: 20.0,
-            targetRate: 1.0,
-            targetIsPlaying: true,
-            explicitSeek: false,
-            nowMs: 1000
-        )
-        let softApply = engine.reconcile(
-            localPosition: 21.0,
-            localRate: 1.0,
-            localIsPlaying: true,
-            localIsBuffering: false,
-            targetPosition: 20.0,
-            targetRate: 1.0,
-            targetIsPlaying: true,
-            explicitSeek: false,
-            nowMs: 1500
-        )
-        #expect(softApply.seekTarget == nil)
-        #expect(abs((softApply.targetRate ?? 0) - 0.90) < 0.0001)
-
-        // Hard seek band: drift = +3.0s (>= 1.20s) triggers seek immediately on 2nd sample
-        let hardSeek = engine.reconcile(
             localPosition: 20.0,
-            localRate: 0.90,
+            localRate: 1.0,
+            localIsPlaying: true,
+            localIsBuffering: false,
+            targetPosition: 20.0,
+            targetRate: 1.0,
+            targetIsPlaying: true,
+            explicitSeek: true,
+            nowMs: 0
+        )
+
+        // Drift of +3.0s is at/above hardSeekThresholdSeconds (2.0s): first sample starts the
+        // sustain window, second sample (after driftSustainMs) triggers an immediate seek.
+        _ = engine.reconcile(
+            localPosition: 20.0,
+            localRate: 1.0,
             localIsPlaying: true,
             localIsBuffering: false,
             targetPosition: 23.0,
             targetRate: 1.0,
             targetIsPlaying: true,
             explicitSeek: false,
-            nowMs: 2000
+            nowMs: 1000
+        )
+        let hardSeek = engine.reconcile(
+            localPosition: 20.0,
+            localRate: 1.0,
+            localIsPlaying: true,
+            localIsBuffering: false,
+            targetPosition: 23.0,
+            targetRate: 1.0,
+            targetIsPlaying: true,
+            explicitSeek: false,
+            nowMs: 1600
         )
         #expect(hardSeek.seekTarget == 23.0)
-        #expect(hardSeek.targetRate == 1.0)
+        #expect(hardSeek.targetRate == nil)
 
-        // Within seekCooldownSeconds (2000ms): another large drift after 2 samples is suppressed
+        // Within seekCooldownSeconds (2.0s) of the last seek, another large, sustained drift is
+        // suppressed even though it clears the sustain window.
         _ = engine.reconcile(
             localPosition: 20.0,
             localRate: 1.0,
@@ -206,7 +222,7 @@ struct WatchPartySyncEngineTests {
             targetRate: 1.0,
             targetIsPlaying: true,
             explicitSeek: false,
-            nowMs: 2500
+            nowMs: 2200
         )
         let cooledBlocked = engine.reconcile(
             localPosition: 20.0,
@@ -217,11 +233,12 @@ struct WatchPartySyncEngineTests {
             targetRate: 1.0,
             targetIsPlaying: true,
             explicitSeek: false,
-            nowMs: 3000
+            nowMs: 2800
         )
         #expect(cooledBlocked.seekTarget == nil)
 
-        // After cooldown (>= 4000ms): seek is allowed again
+        // After the cooldown fully elapses (>= 2.0s since the 1600ms seek) and the drift has
+        // stayed sustained, the next sample is allowed to seek again.
         let cooledAllowed = engine.reconcile(
             localPosition: 20.0,
             localRate: 1.0,
@@ -231,7 +248,7 @@ struct WatchPartySyncEngineTests {
             targetRate: 1.0,
             targetIsPlaying: true,
             explicitSeek: false,
-            nowMs: 4100
+            nowMs: 3700
         )
         #expect(cooledAllowed.seekTarget == 25.0)
     }

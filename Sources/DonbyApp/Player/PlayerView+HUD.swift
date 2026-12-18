@@ -359,18 +359,21 @@ extension PlayerView {
         }
     }
 
+    private var canChangeSpeedInRoom: Bool {
+        WatchPartySessionManager.shared.activeSnapshot?.canControlPlayback ?? true
+    }
+
     @ViewBuilder
     private var speedMenuContent: some View {
         Text(L10n.t("player.menu.speed.title", "选择播放倍速"))
         Divider()
+        if !canChangeSpeedInRoom {
+            Text(L10n.t("player.menu.speed.room_locked", "房间由房主控制播放速度"))
+        }
         ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { spd in
             Button {
-                if let handle = playerHandle {
-                    dk_player_set_rate(handle, Float(spd))
-                    playbackSpeed = dk_player_get_rate(handle)
-                } else {
-                    playbackSpeed = Float(spd)
-                }
+                guard canChangeSpeedInRoom else { return }
+                applyRemoteRate(spd)
                 companionBox.companion?.onLocalRateChanged(rate: Double(playbackSpeed), isPlaying: isPlaying, livePos: autoHideBox.liveCurrentTime)
             } label: {
                 let isSel = abs(playbackSpeed - Float(spd)) < 0.05

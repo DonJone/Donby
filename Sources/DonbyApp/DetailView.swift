@@ -404,24 +404,18 @@ public struct DetailView: View {
                         } label: {
                             Label(L10n.f("detail.label.002", "切换线路 (%@)", "\(server.activeLineName)"), systemImage: "arrow.triangle.swap")
                         }
-                        if DonbyAppExtensionCenter.shared.isActive(for: server) {
-                            Button {
-                                showWatchPartyCreateSheet = true
-                            } label: {
-                                Label(L10n.t("detail.label.003", "发起同看"), systemImage: "person.2.wave.2")
-                            }
-                        } else {
-                            Button {
-                                showWatchPartyLobbySheet = true
-                            } label: {
-                                Label(L10n.t("watchparty.button.watch_party", "观影房"), systemImage: "person.2.wave.2")
-                            }
+                        Button {
+                            WatchPartySessionManager.shared.bindAppState(appState)
+                            WatchPartySessionManager.shared.openLobby(tab: .create, item: heroResolvedPlayTarget, server: server)
+                        } label: {
+                            Label(L10n.t("watchparty.entry.watch_together", "Watch Together"), systemImage: "person.2")
                         }
                     } else {
                         Button {
-                            showWatchPartyLobbySheet = true
+                            WatchPartySessionManager.shared.bindAppState(appState)
+                            WatchPartySessionManager.shared.openLobby(tab: .create, item: heroResolvedPlayTarget)
                         } label: {
-                            Label(L10n.t("watchparty.button.watch_party", "观影房"), systemImage: "person.2.wave.2")
+                            Label(L10n.t("watchparty.entry.watch_together", "Watch Together"), systemImage: "person.2")
                         }
                     }
 

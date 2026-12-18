@@ -389,7 +389,12 @@ public struct PlayerView: View {
                         }
                 }
             }
+
+            WatchPartyPlayerFloatingOverlay(onOpenDrawer: {
+                withAnimation(.easeInOut(duration: 0.18)) { activeDrawer = .watchParty }
+            })
         }
+        .withWatchPartyGlobalSheets()
         .background(
             PlayerHostWindowFinder { win in
                 autoHideBox.hostWindow = win
@@ -439,7 +444,13 @@ public struct PlayerView: View {
                 guard event.window == hostWin else { return event }
                 guard event.window?.sheetParent == nil, event.window?.attachedSheet == nil else { return event }
                 let hasSheet = showLogSheet || appState.showLogViewer || appState.serverEditorRequest != nil || appState.linePickerServer != nil || NSApp.modalWindow != nil
-                if hasSheet || (hostWin?.firstResponder is NSTextView) || (NSApp.keyWindow?.firstResponder is NSTextView) {
+                let hostResponder = hostWin?.firstResponder
+                let keyResponder = NSApp.keyWindow?.firstResponder
+                let isTypingInTextField = hostResponder is NSTextView || keyResponder is NSTextView
+                    || hostResponder is NSTextField || keyResponder is NSTextField
+                    || hostResponder is NSText || keyResponder is NSText
+                if hasSheet || isTypingInTextField {
+                    // Never let Space/Arrow/etc. shortcuts fire while typing in Watch Party chat, lobby, or any search field.
                     return event
                 }
                 let mods = event.modifierFlags.intersection([.command, .control, .option])

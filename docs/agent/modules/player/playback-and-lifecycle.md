@@ -1,6 +1,6 @@
 # Player Sub-Map: Playback Engine, Timers & Session Lifecycle
 
-> Last synced: `v2.2.13`. Parent: [player/INDEX.md](INDEX.md). Covers `PlayerView+PlaybackEngine.swift`, `PlayerView+TurboSetup.swift`, and `PlayerView+LifecycleAndSession.swift`.
+> Last synced: `v2.2.26`. Parent: [player/INDEX.md](INDEX.md). Covers `PlayerView+PlaybackEngine.swift`, `PlayerView+TurboSetup.swift`, and `PlayerView+LifecycleAndSession.swift`.
 
 ## 1. Native Kernel & Turbo Bridge (`PlayerView+PlaybackEngine.swift` & `PlayerView+TurboSetup.swift`)
 - `PlayerView+PlaybackEngine.swift` — C-ABI callbacks, kernel open/stop/seek, 0.25s progress loop, health recovery.
@@ -25,7 +25,7 @@
   - `switchToEpisode(_:)`: Performs a `0ms` synchronous `@MainActor` cut whenever `prefetchedNextEpisodeResource`, offline entry, or `PlaybackIntentCoordinator.shared.cachedResolvedResource` hits; otherwise resolves asynchronously, reports `stopped` in background, resets per-item flags, notifies `companionBox.companion?.onLocalEpisodeSwitched(...)`, and optionally cleans up finished auto-archived cache entries.
   - `exitPlayer()` cancels `autoHideBox.autoHideTask`, removes `mouseMonitor`/`keyMonitor`, reports final stopped progress, syncs `DetailView` focused episode, notifies `companionBox.companion?.onPlayerClose()`, calls `stopNativeKernel()`, and clears `appState.activePlayback`.
 - **Companion & GPU Danmu Gate**:
-  - `configureAndBindCompanionIfNeeded()` binds `DonbyPlayerCompanion` (`UHDPlayerCompanionController` when UHD is active) via `DonbyPlayerHostDriver`.
+  - `configureAndBindCompanionIfNeeded()` binds `DonbyPlayerCompanion` (`CompositePlayerCompanion` over Universal Watch Party + optional UHD extension) via `DonbyPlayerHostDriver` wired strictly to remote-safe mutators (`applyRemotePlayPause`, `applyRemoteSeek`, `applyRemoteRate`) so remote sync commands never echo back into `onLocal*` hooks.
   - Danmu loading is strictly gated until after `hasRenderedFirstFrame == true` (`PlayerView.swift` `.task(id:)`), rendered via reference-type `UHDDanmuTrack` into `DanmuSpriteHostView` (36 `CATextLayer` GPU pool, 5Hz spawn).
 
 ## 3. Concurrency Invariants

@@ -699,33 +699,14 @@ extension PlayerView {
     }
 
     func togglePlayPause() {
-        guard let handle = playerHandle else { return }
-        if dk_player_get_state(handle) == DK_STATE_ENDED {
-            didHandlePlaybackEnded = false
-            finishedItemPendingCleanup = nil
-            autoHideBox.liveCurrentTime = 0
-            autoHideBox.lastObservedPos = 0
-            autoHideBox.lastObservedPosUptime = ProcessInfo.processInfo.systemUptime
-            isWaitingForSeekOrBuffer = false
-            telemetryBox.updateCurrentTime(0, force: true, syncLegacy: activeDrawer == .mediaInfo)
-            dk_player_seek(handle, 0, true)
-            dk_player_play(handle)
-            isPlaying = true
-            return
-        }
-        if isPlaying {
-            dk_player_pause(handle)
-            isPlaying = false
-            saveCurrentWatchProgress(isFinal: false)
-            appState.flushWatchHistory()
-        } else {
-            autoHideBox.lastObservedPos = dk_player_get_position(handle)
-            autoHideBox.lastObservedPosUptime = ProcessInfo.processInfo.systemUptime
-            isWaitingForSeekOrBuffer = false
-            dk_player_play(handle)
-            isPlaying = true
-        }
+        guard playerHandle != nil else { return }
+        let wasEnded = dk_player_get_state(playerHandle!) == DK_STATE_ENDED
+        applyRemotePlayPause(paused: isPlaying)
         traktNotifyPlayPauseChanged(isPlaying: isPlaying)
+        if wasEnded {
+            // Ended-replay restarts from 0 — make sure the room/companion follows the restart, not just the pause state.
+            companionBox.companion?.onLocalSeek(seconds: 0, isPlaying: isPlaying, playbackSpeed: playbackSpeed)
+        }
         companionBox.companion?.onLocalPlayPauseChanged(
             isPlaying: isPlaying,
             livePos: autoHideBox.liveCurrentTime,
@@ -754,23 +735,7 @@ extension PlayerView {
     }
 
     func seekTo(_ seconds: Double, accurate: Bool = false) {
-        autoHideBox.coalescedSeekTask?.cancel()
-        autoHideBox.coalescedSeekTask = nil
-        autoHideBox.pendingCoalescedSeekTarget = nil
-        didHandlePlaybackEnded = false
-        seekGeneration += 1
-        lastSeekCommitUptime = ProcessInfo.processInfo.systemUptime
-        lastSeekCommitTarget = seconds
-        autoHideBox.lastObservedPos = seconds
-        autoHideBox.lastObservedPosUptime = lastSeekCommitUptime
-        autoHideBox.liveCurrentTime = seconds
-        telemetryBox.updateCurrentTime(seconds, force: true, syncLegacy: activeDrawer == .mediaInfo)
-        if let handle = playerHandle {
-            let curPos = dk_player_get_position(handle) // uncached seek: show buffering now, not after 0.48s stall
-            if isPlaying, !currentResource.isLocalOrOfflineMedia, seconds < curPos - 0.5 || seconds > curPos + autoHideBox.liveBufferedAheadSeconds { isWaitingForSeekOrBuffer = true }
-            dk_player_seek(handle, seconds, accurate)
-            activeTurboHandle?.wakeWaitingReads()
-        }
+        applyRemoteSeek(to: seconds, accurate: accurate)
         companionBox.companion?.onLocalSeek(seconds: seconds, isPlaying: isPlaying, playbackSpeed: playbackSpeed)
     }
 

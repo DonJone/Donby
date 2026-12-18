@@ -32,11 +32,60 @@ public actor JellyfinSyncPlayClient: WatchPartyTransport {
 
     private static let heartbeatIntervalNanoseconds: UInt64 = 30_000_000_000
     private static let maxReconnectBackoffSeconds: Double = 30.0
+    private static let maxReconnectAttempts: Int = 8
     private static let ticksPerSecond: Double = 10_000_000.0
 
     public static func isJellyfinServer(productName: String?) -> Bool {
         guard let productName else { return false }
         return productName.lowercased().contains("jellyfin")
+    }
+
+    /// Actor-isolated per-server detection cache so repeated lookups (e.g. from the lobby
+    /// or backend-selection UI) don't re-hit the network every time.
+    private actor ServerDetectionCache {
+        static let shared = ServerDetectionCache()
+        private var results: [UUID: Bool] = [:]
+
+        func cached(for id: UUID) -> Bool? { results[id] }
+        func store(_ value: Bool, for id: UUID) { results[id] = value }
+    }
+
+    /// Queries `/System/Info/Public` (short timeout, no auth required) to determine whether
+    /// the given server is actually Jellyfin, caching the result per server id. Used to gate
+    /// native SyncPlay selection so it's never offered/forced against a non-Jellyfin (Emby) server.
+    public static func detectIsJellyfinServer(server: EmbyServerConfig) async -> Bool {
+        if let cached = await ServerDetectionCache.shared.cached(for: server.id) {
+            return cached
+        }
+        let detected = await Self.queryIsJellyfinServer(server: server)
+        await ServerDetectionCache.shared.store(detected, for: server.id)
+        return detected
+    }
+
+    private static func queryIsJellyfinServer(server: EmbyServerConfig) async -> Bool {
+        let base = ServerLineInfo.normalizeBaseURL(server.activeBaseURL)
+        guard let url = URL(string: base + "/System/Info/Public") else { return false }
+        var req = URLRequest(url: url, timeoutInterval: 4)
+        req.httpMethod = "GET"
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        req.setValue(EmbyClient.shared.standardUserAgent, forHTTPHeaderField: "User-Agent")
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 4
+        config.timeoutIntervalForResource = 6
+        let detectionSession = URLSession(configuration: config)
+        do {
+            let (data, response) = try await detectionSession.data(for: req)
+            guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+                return false
+            }
+            guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                return false
+            }
+            let productName = (json["ProductName"] as? String) ?? (json["productName"] as? String)
+            return isJellyfinServer(productName: productName)
+        } catch {
+            return false
+        }
     }
 
     public init(
@@ -87,8 +136,17 @@ public actor JellyfinSyncPlayClient: WatchPartyTransport {
         let (data, response) = try await session.data(for: req)
         try Self.validateHTTPResponse(response, data: data)
         currentGroupName = name
-        if let summary = try? decoder.decode(JellyfinSyncPlayGroupSummary.self, from: data) {
+        do {
+            let summary = try decoder.decode(JellyfinSyncPlayGroupSummary.self, from: data)
             applyGroupSummary(summary)
+        } catch {
+            DonbyLogger.shared.log(
+                "Jellyfin SyncPlay: failed to parse group summary after create: \(error.localizedDescription)",
+                level: .warning,
+                subsystem: "WatchParty"
+            )
+            eventContinuation.yield(.error("Jellyfin SyncPlay: created group but failed to parse its state: \(error.localizedDescription)"))
+            throw WatchPartyTransportError.decodingError("createGroup response: \(error.localizedDescription)")
         }
     }
 
@@ -193,7 +251,16 @@ public actor JellyfinSyncPlayClient: WatchPartyTransport {
     }
 
     public func leaveRoom() async {
-        try? await postEmpty(path: "/SyncPlay/Leave")
+        do {
+            try await postEmpty(path: "/SyncPlay/Leave")
+        } catch {
+            DonbyLogger.shared.log(
+                "Jellyfin SyncPlay: leave request failed, resetting local state anyway: \(error.localizedDescription)",
+                level: .warning,
+                subsystem: "WatchParty"
+            )
+            eventContinuation.yield(.error("Jellyfin SyncPlay: leave request failed (local state reset locally): \(error.localizedDescription)"))
+        }
         currentGroupId = ""
         currentGroupName = ""
         participants = []
@@ -306,12 +373,24 @@ public actor JellyfinSyncPlayClient: WatchPartyTransport {
             return
         }
 
+        guard reconnectAttempt < Self.maxReconnectAttempts else {
+            DonbyLogger.shared.log(
+                "Jellyfin SyncPlay WebSocket: giving up after \(Self.maxReconnectAttempts) reconnect attempts (\(error.localizedDescription))",
+                level: .error,
+                subsystem: "WatchParty"
+            )
+            eventContinuation.yield(.error("Jellyfin SyncPlay: lost connection after \(Self.maxReconnectAttempts) reconnect attempts"))
+            reconnectAttempt = 0
+            setConnectionState(.disconnected)
+            return
+        }
+
         let delaySeconds = min(Self.maxReconnectBackoffSeconds, pow(2.0, Double(reconnectAttempt)))
         reconnectAttempt += 1
         setConnectionState(.reconnecting)
 
         DonbyLogger.shared.log(
-            "Jellyfin SyncPlay WebSocket disconnected (\(error.localizedDescription)); reconnecting in \(Int(delaySeconds))s",
+            "Jellyfin SyncPlay WebSocket disconnected (\(error.localizedDescription)); reconnecting in \(Int(delaySeconds))s (attempt \(reconnectAttempt)/\(Self.maxReconnectAttempts))",
             level: .warning,
             subsystem: "WatchParty"
         )
@@ -328,6 +407,41 @@ public actor JellyfinSyncPlayClient: WatchPartyTransport {
     private func attemptReconnectIfNeeded() {
         guard !isManualDisconnect else { return }
         openWebSocket()
+        guard !currentGroupId.isEmpty else { return }
+        let groupIdToRejoin = currentGroupId
+        Task { [weak self] in
+            guard let self else { return }
+            await self.rejoinGroupAfterReconnect(groupId: groupIdToRejoin)
+        }
+    }
+
+    /// After the WebSocket reconnects, the server-side SyncPlay session binding is not
+    /// guaranteed to have survived — explicitly re-POST /SyncPlay/Join and refresh group
+    /// state instead of assuming the prior group membership is still intact.
+    private func rejoinGroupAfterReconnect(groupId: String) async {
+        do {
+            struct JoinGroupBody: Encodable {
+                let GroupId: String
+            }
+            let body = try encoder.encode(JoinGroupBody(GroupId: groupId))
+            let req = try buildRequest(path: "/SyncPlay/Join", method: "POST", bodyData: body)
+            let (data, response) = try await session.data(for: req)
+            try Self.validateHTTPResponse(response, data: data)
+            currentGroupId = groupId
+            if let groups = try? await listGroups(), let match = groups.first(where: { $0.id == groupId }) {
+                applyGroupSummary(match)
+            } else {
+                epoch += 1
+                emitSnapshot(relayElapsedMs: 0, explicitSeek: false)
+            }
+        } catch {
+            DonbyLogger.shared.log(
+                "Jellyfin SyncPlay: failed to re-join group \(groupId) after reconnect: \(error.localizedDescription)",
+                level: .warning,
+                subsystem: "WatchParty"
+            )
+            eventContinuation.yield(.error("Jellyfin SyncPlay: failed to resume group session after reconnect: \(error.localizedDescription)"))
+        }
     }
 
     private func teardownSocketOnly() {

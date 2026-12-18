@@ -148,6 +148,12 @@ public struct MainWindowView: View {
             )
             .zIndex(100)
         }
+        .overlay(alignment: .bottomLeading) {
+            WatchPartyActiveReturnBanner()
+                .padding(.horizontal, 24)
+                .padding(.bottom, 22)
+        }
+        .withWatchPartyGlobalSheets()
         .task(id: appState.isStartingPlayback) {
             if appState.isStartingPlayback {
                 showDelayedResolvePill = false
@@ -165,6 +171,7 @@ public struct MainWindowView: View {
             _ = handleBrowseEscape()
         }
         .onAppear {
+            WatchPartySessionManager.shared.bindAppState(appState)
             if let win = NSApp.windows.first(where: { !($0 is DonbyPlayerWindow) && $0.isVisible }) ?? NSApp.mainWindow {
                 appState.isWindowFullScreen = win.styleMask.contains(.fullScreen)
             }
@@ -259,6 +266,20 @@ public struct MainWindowView: View {
         return false
     }
 
+    private var watchTogetherSidebarButton: some View {
+        Button {
+            WatchPartySessionManager.shared.bindAppState(appState)
+            WatchPartySessionManager.shared.openLobby(tab: .join, server: appState.activeServer)
+        } label: {
+            DonbyToolbarCircleView(systemName: "person.2")
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .contentShape(Circle())
+        .focusable(false)
+        .help(L10n.t("watchparty.entry.watch_together", "Watch Together"))
+    }
+
     private var appSidebarView: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
@@ -270,6 +291,7 @@ public struct MainWindowView: View {
                         .padding(.top, 4)
                 }
                 Spacer()
+                watchTogetherSidebarButton
                 Button {
                     withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
                         appState.isSidebarCollapsed = true

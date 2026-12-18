@@ -9,6 +9,8 @@ public struct WatchPartyDrawerView: View {
     public let onDismiss: () -> Void
 
     @State private var copiedInviteRecently: Bool = false
+    @State private var pendingKickMember: WatchPartyMember?
+    @State private var pendingTransferMember: WatchPartyMember?
 
     public init(
         manager: WatchPartySessionManager,
@@ -109,7 +111,7 @@ public struct WatchPartyDrawerView: View {
                         .truncationMode(.middle)
                     Spacer()
                     Button {
-                        copyInvite(snapshot.inviteCode)
+                        copyInvite(manager.shareableInviteText ?? manager.shareableDeepLink ?? snapshot.inviteCode)
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: copiedInviteRecently ? "checkmark" : "doc.on.doc")
@@ -241,52 +243,103 @@ public struct WatchPartyDrawerView: View {
                 .font(.system(size: 11.5, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.68))
 
-            ForEach(snapshot.members) { member in
-                let isHostMember = (member.id == snapshot.hostMemberId)
-                HStack(spacing: 8) {
-                    Circle()
-                        .fill(member.isConnected ? (member.isBuffering ? Color.orange : Color.green) : Color.gray)
-                        .frame(width: 6.5, height: 6.5)
-
-                    Text(member.displayName)
-                        .font(.system(size: 12, weight: isHostMember ? .bold : .medium))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-
-                    if isHostMember {
-                        Image(systemName: "crown.fill")
-                            .font(.system(size: 10))
-                            .foregroundStyle(.yellow)
-                    }
-
-                    Spacer()
-
-                    Text(memberStatusText(member))
-                        .font(.system(size: 10.5, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.62))
-
-                    if snapshot.isHost && member.id != snapshot.localMemberId && snapshot.backend == .universalRelay {
-                        Menu {
-                            Button(L10n.t("watchparty.drawer.transfer_host", "移交房主")) {
-                                Task { await manager.transferHost(to: member.id) }
-                            }
-                            Button(L10n.t("watchparty.drawer.kick_member", "移出房间"), role: .destructive) {
-                                Task { await manager.kickMember(member.id) }
-                            }
-                        } label: {
-                            Image(systemName: "ellipsis.circle")
-                                .font(.system(size: 13))
-                                .foregroundStyle(.white.opacity(0.72))
-                                .frame(width: 22, height: 22)
-                                .contentShape(Circle())
-                        }
-                        .menuStyle(.button)
-                        .buttonStyle(.plain)
-                        .menuIndicator(.hidden)
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(snapshot.members) { member in
+                        memberRow(member, snapshot: snapshot)
                     }
                 }
-                .padding(.vertical, 2)
             }
+            .frame(maxHeight: 220)
+        }
+    }
+
+    @ViewBuilder
+    private func memberRow(_ member: WatchPartyMember, snapshot: WatchPartyRoomSnapshot) -> some View {
+        let isHostMember = (member.id == snapshot.hostMemberId)
+        let isDifferentMedia: Bool = {
+            guard let mk = member.mediaKey, !mk.isEmpty else { return false }
+            return mk != snapshot.media?.canonicalMediaKey
+        }()
+        HStack(spacing: 8) {
+            Circle()
+                .fill(member.isConnected ? (member.isBuffering ? Color.orange : Color.green) : Color.gray)
+                .frame(width: 6.5, height: 6.5)
+
+            Text(member.displayName)
+                .font(.system(size: 12, weight: isHostMember ? .bold : .medium))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+
+            if isHostMember {
+                Image(systemName: "crown.fill")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.yellow)
+            }
+
+            if isDifferentMedia {
+                Text(L10n.t("watchparty.member.different_media", "观看内容不同"))
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1.5)
+                    .background(Capsule().fill(Color.orange.opacity(0.55)))
+            }
+
+            Spacer()
+
+            Text(memberStatusText(member))
+                .font(.system(size: 10.5, design: .monospaced))
+                .foregroundStyle(.white.opacity(0.62))
+
+            if snapshot.isHost && member.id != snapshot.localMemberId && snapshot.backend == .universalRelay {
+                Menu {
+                    Button(L10n.t("watchparty.drawer.transfer_host", "移交房主")) {
+                        pendingTransferMember = member
+                    }
+                    Button(L10n.t("watchparty.drawer.kick_member", "移出房间"), role: .destructive) {
+                        pendingKickMember = member
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.white.opacity(0.72))
+                        .frame(width: 22, height: 22)
+                        .contentShape(Circle())
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+            }
+        }
+        .padding(.vertical, 2)
+        .confirmationDialog(
+            L10n.t("watchparty.member.kick_confirm_title", "移出成员？"),
+            isPresented: Binding(
+                get: { pendingKickMember?.id == member.id },
+                set: { if !$0 { pendingKickMember = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button(L10n.t("watchparty.member.kick_confirm_action", "移出房间"), role: .destructive) {
+                Task { await manager.kickMember(member.id) }
+                pendingKickMember = nil
+            }
+            Button(L10n.t("watchparty.cancel", "取消"), role: .cancel) { pendingKickMember = nil }
+        }
+        .confirmationDialog(
+            L10n.t("watchparty.member.transfer_confirm_title", "移交房主？"),
+            isPresented: Binding(
+                get: { pendingTransferMember?.id == member.id },
+                set: { if !$0 { pendingTransferMember = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button(L10n.t("watchparty.member.transfer_confirm_action", "移交房主")) {
+                Task { await manager.transferHost(to: member.id) }
+                pendingTransferMember = nil
+            }
+            Button(L10n.t("watchparty.cancel", "取消"), role: .cancel) { pendingTransferMember = nil }
         }
     }
 
@@ -297,9 +350,33 @@ public struct WatchPartyDrawerView: View {
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.68))
                 Spacer()
-                Text(L10n.f("watchparty.drawer.drift_label", "本地偏差 %@ ms", "\(manager.localDriftMs)"))
-                    .font(.system(size: 10.5, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.60))
+                WatchPartyDriftTelemetryRow(telemetryStore: manager.telemetryStore)
+            }
+
+            if !manager.bufferingMemberNames.isEmpty && snapshot.isHost {
+                HStack(spacing: 8) {
+                    Image(systemName: "hourglass")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.orange)
+                    Text(String(format: L10n.t("watchparty.buffering.waiting_for", "等待 %@ 缓冲中…"), manager.bufferingMemberNames.joined(separator: ", ")))
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .lineLimit(2)
+                    Spacer()
+                    Button {
+                        manager.resumeAnyway()
+                    } label: {
+                        Text(L10n.t("watchparty.buffering.resume_anyway", "仍要继续"))
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(Color.white.opacity(0.16)))
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(8)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.orange.opacity(0.14)))
             }
 
             HStack(spacing: 8) {
@@ -464,5 +541,17 @@ public struct WatchPartyDrawerView: View {
 private extension Double {
     func roundedToHalf() -> Double {
         (self * 2.0).rounded() / 2.0
+    }
+}
+
+/// Leaf view isolated so the 4Hz drift/RTT/clock-offset updates only redraw this single row,
+/// never the rest of the drawer.
+private struct WatchPartyDriftTelemetryRow: View {
+    @ObservedObject var telemetryStore: WatchPartyTelemetryStore
+
+    var body: some View {
+        Text(L10n.f("watchparty.drawer.drift_label", "本地偏差 %@ ms", "\(telemetryStore.localDriftMs)"))
+            .font(.system(size: 10.5, design: .monospaced))
+            .foregroundStyle(.white.opacity(0.60))
     }
 }

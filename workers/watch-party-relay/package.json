@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "tsc -p tsconfig.build.json",
     "test": "tsx --test tests/*.test.ts",
     "dev:cf": "wrangler dev",
     "deploy:cf": "wrangler deploy",
