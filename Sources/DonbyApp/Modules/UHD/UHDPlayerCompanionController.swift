@@ -21,10 +21,10 @@ final class UHDPlayerCompanionController: ObservableObject, DonbyPlayerCompanion
     private var lastWatchPartyEpoch: Int = -1
     private var lastWatchPartyHostReportUptime: TimeInterval = 0
     private var lastWatchPartyMemberStatus: String = ""
-    private var lastFollowSeekUptime: TimeInterval = 0
     private var lastHostAlignToastRevision: Int = -1
     private var boundRoomId: String? = nil
     private var uhdSub: AnyCancellable?
+    private var syncEngine = WatchPartySyncEngine()
 
     private var pauseAndGetPosition: (() -> Double)?
     private var playDriver: (() -> Void)?
@@ -158,9 +158,13 @@ final class UHDPlayerCompanionController: ObservableObject, DonbyPlayerCompanion
     private func bindActiveWatchPartyCallbacksIfNeeded() {
         guard let wp = UHDModuleManager.shared.activeWatchPartySession else {
             boundRoomId = nil
+            syncEngine.reset()
             return
         }
         guard boundRoomId != wp.roomId || wp.onRoomSnapshot == nil else { return }
+        if boundRoomId != wp.roomId {
+            syncEngine.reset()
+        }
         boundRoomId = wp.roomId
 
         wp.onRoomSnapshot = { [weak self] room in
@@ -209,6 +213,7 @@ final class UHDPlayerCompanionController: ObservableObject, DonbyPlayerCompanion
 
         if room.media.assetId != snap.currentMediaSourceId && room.epoch != lastWatchPartyEpoch {
             lastWatchPartyEpoch = room.epoch
+            _ = syncEngine.consumeEpochIfNew(room.epoch)
             let srv = wp.server
             let targetPos = room.extrapolatedPositionSeconds(estimatedServerNowMs: wp.estimatedServerNowMs)
             let preset = appState?.preferredVersionPreset ?? .higherBitrate
@@ -241,23 +246,38 @@ final class UHDPlayerCompanionController: ObservableObject, DonbyPlayerCompanion
         isApplyingWatchPartyRemoteState = true
         defer { isApplyingWatchPartyRemoteState = false }
 
-        let targetRate = Float(max(0.25, min(3.0, room.rate)))
-        if abs(snap.playbackSpeed - targetRate) > 0.04 {
-            setRateDriver?(targetRate)
-        }
-
+        let targetRate = max(0.25, min(3.0, room.rate))
         let targetPos = room.extrapolatedPositionSeconds(estimatedServerNowMs: wp.estimatedServerNowMs)
-        let nowUptime = ProcessInfo.processInfo.systemUptime
-        if abs(targetPos - snap.liveCurrentTime) > 1.25 && (nowUptime - lastFollowSeekUptime) >= 2.0 {
-            lastFollowSeekUptime = nowUptime
-            seekAccurateDriver?(targetPos)
-        }
-
         let shouldPlay = (room.phase == "playing")
-        if shouldPlay && !snap.isPlaying {
-            playDriver?()
-        } else if !shouldPlay && snap.isPlaying {
-            pauseDriver?()
+        let nowMs = Int64(ProcessInfo.processInfo.systemUptime * 1000)
+
+        let actions = syncEngine.reconcile(
+            localPosition: snap.liveCurrentTime,
+            localRate: Double(snap.playbackSpeed),
+            localIsPlaying: snap.isPlaying,
+            localIsBuffering: lastWatchPartyMemberStatus == "buffering",
+            targetPosition: targetPos,
+            targetRate: targetRate,
+            targetIsPlaying: shouldPlay,
+            explicitSeek: false,
+            nowMs: nowMs
+        )
+
+        if let newRate = actions.targetRate {
+            let clamped = Float(max(0.25, min(3.0, newRate)))
+            if abs(snap.playbackSpeed - clamped) > 0.02 {
+                setRateDriver?(clamped)
+            }
+        }
+        if let seekTarget = actions.seekTarget {
+            seekAccurateDriver?(max(0, seekTarget))
+        }
+        if let playState = actions.playStateChange {
+            if playState {
+                playDriver?()
+            } else {
+                pauseDriver?()
+            }
         }
     }
 

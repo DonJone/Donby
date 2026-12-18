@@ -1,0 +1,26 @@
+{
+  "name": "@donby/watch-party-relay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Watch Party relay server: Cloudflare Durable Object + self-hostable Node.js, shared TypeScript core.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "tsx --test tests/*.test.ts",
+    "dev:cf": "wrangler dev",
+    "deploy:cf": "wrangler deploy",
+    "start:node": "tsx src/node/index.ts"
+  },
+  "dependencies": {
+    "@cloudflare/workerd-darwin-arm64": "^1.20261217.1",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260101.0",
+    "@types/node": "^22.10.0",
+    "@types/ws": "^8.5.13",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "wrangler": "^3.99.0"
+  }
+}

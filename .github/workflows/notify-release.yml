@@ -67,7 +67,7 @@ jobs:
           import urllib.request
 
           API = "https://api.github.com"
-          MAX_LEN = 1200
+          MAX_LEN = 2400
           ARCHS = (
               ("arm64", "Apple Silicon (arm64)"),
               ("x86_64", "Intel (x86_64)"),
@@ -96,7 +96,18 @@ jobs:
               raise RuntimeError("no published release found")
 
 
-          def normalize(rel):
+          def fetch_commit_message(repo, ref):
+              if not ref:
+                  return ""
+              try:
+                  data = gh_get(f"/repos/{repo}/commits/{urllib.parse.quote(ref, safe='')}")
+                  return ((data.get("commit") or {}).get("message") or "").strip()
+              except (urllib.error.URLError, RuntimeError, ValueError, KeyError) as e:
+                  print(f"::warning::GitHub commit fetch failed for {ref}: {e}")
+                  return ""
+
+
+          def normalize(rel, commit_message=""):
               # Accepts both the REST API shape and `gh release view --json` shape.
               assets = []
               for a in rel.get("assets") or []:
@@ -106,8 +117,10 @@ jobs:
                   assets.append({"name": a.get("name") or "", "url": url})
               return {
                   "tag": rel.get("tag_name") or rel.get("tagName") or "",
+                  "target": rel.get("target_commitish") or "",
                   "pre": bool(rel.get("prerelease", rel.get("isPrerelease", False))),
                   "body": rel.get("body") or "",
+                  "commit_message": (commit_message or rel.get("commit_message") or "").strip(),
                   "page": rel.get("html_url") or rel.get("url") or "",
                   "assets": assets,
               }
@@ -166,6 +179,19 @@ jobs:
               return lines
 
 
+          def commit_lines(msg):
+              raw_lines = msg.replace("\r\n", "\n").strip().split("\n")
+              if not raw_lines or not raw_lines[0].strip():
+                  return []
+              title = re.sub(r"\s*\[local-release\]\s*$", "", raw_lines[0].strip())
+              out = [f"<b>{html.escape(title)}</b>"]
+              body_lines = notes_lines("\n".join(raw_lines[1:]))
+              if body_lines:
+                  out.append("")
+                  out.extend(body_lines)
+              return out
+
+
           def compose(rel, links):
               kind = "Pre-release" if rel["pre"] else "Stable"
               head = f'<b>Donby {html.escape(rel["tag"])} [{kind}]</b>'
@@ -175,8 +201,9 @@ jobs:
               if rel["page"]:
                   more = f'... <a href="{html.escape(rel["page"], quote=True)}">完整说明</a>'
               budget = MAX_LEN - len(head) - len(dl) - len(notes_head) - 4 - len(more) - 1
+              source_lines = commit_lines(rel.get("commit_message", "")) or notes_lines(rel["body"])
               kept, used, truncated = [], 0, False
-              for ln in notes_lines(rel["body"]):
+              for ln in source_lines:
                   if used + len(ln) + 1 > budget:
                       truncated = True
                       break
@@ -253,7 +280,11 @@ jobs:
                   rel, links = None, []
                   for i in range(attempts + 1):
                       try:
-                          rel = normalize(fetch_release(repo, tag))
+                          raw_rel = fetch_release(repo, tag)
+                          rel_tag = raw_rel.get("tag_name") or raw_rel.get("tagName") or tag
+                          commit_ref = raw_rel.get("target_commitish") or rel_tag
+                          commit_msg = fetch_commit_message(repo, commit_ref)
+                          rel = normalize(raw_rel, commit_message=commit_msg)
                           tag = rel["tag"]
                           links = dmg_links(rel)
                       except (urllib.error.URLError, RuntimeError, ValueError) as e:

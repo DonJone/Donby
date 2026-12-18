@@ -117,9 +117,19 @@ if [ -n "$BRANCH" ]; then
     git push origin "HEAD:${BRANCH}"
 fi
 
+COMMIT_SUBJECT="$(git log -1 --format=%s "$TARGET_SHA" | sed 's/ *\[local-release\]$//')"
+COMMIT_BODY="$(git log -1 --format=%b "$TARGET_SHA" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')"
+
 NOTES_FILE="$(mktemp "${TMPDIR:-/tmp}/donby-release-notes.XXXXXX")"
 trap 'rm -f "$NOTES_FILE"' EXIT
-cat > "$NOTES_FILE" <<'MD'
+{
+    echo "### ${COMMIT_SUBJECT}"
+    if [ -n "$COMMIT_BODY" ]; then
+        echo ""
+        echo "$COMMIT_BODY"
+    fi
+    echo ""
+    cat <<'MD'
 ### 安装说明 (macOS 13.0+ · Apple Silicon & Intel x64)
 1. 请按设备架构选择下载下方安装包（或通过应用内“关于 -> 检查更新”自动匹配升级）：
    - **Apple Silicon (`arm64`)**：`Donby-*-macOS-arm64.dmg`（M1 / M2 / M3 / M4 及更新机型）
@@ -130,6 +140,7 @@ cat > "$NOTES_FILE" <<'MD'
    sudo xattr -rd com.apple.quarantine /Applications/Donby.app
    ```
 MD
+} > "$NOTES_FILE"
 
 echo "==> [3/4] Publishing GitHub Release ${TAG} (channel=${CHANNEL}, ci_binaries=${CI_RELEASE})..."
 if [ "$CHANNEL" = "stable" ]; then

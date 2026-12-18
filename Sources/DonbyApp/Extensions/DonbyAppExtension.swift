@@ -113,6 +113,184 @@ public protocol DonbyPlayerCompanion: AnyObject {
 }
 
 @MainActor
+public final class CompositePlayerCompanion: DonbyPlayerCompanion {
+    private let core: any DonbyPlayerCompanion
+    private let extensionCompanion: (any DonbyPlayerCompanion)?
+    private let notifyHost: () -> Void
+
+    public init(
+        core: any DonbyPlayerCompanion,
+        extensionCompanion: (any DonbyPlayerCompanion)?,
+        notifyHost: @escaping () -> Void
+    ) {
+        self.core = core
+        self.extensionCompanion = extensionCompanion
+        self.notifyHost = notifyHost
+    }
+
+    private var activeVisualCompanion: any DonbyPlayerCompanion {
+        if let ext = extensionCompanion, ext.showsCompanionDrawerTab {
+            return ext
+        }
+        return core
+    }
+
+    public var showsCompanionDrawerTab: Bool {
+        (extensionCompanion?.showsCompanionDrawerTab == true) || core.showsCompanionDrawerTab
+    }
+
+    public func bindDriver(
+        pauseAndGetPosition: @escaping () -> Double,
+        play: @escaping () -> Void,
+        pause: @escaping () -> Void,
+        seekAccurate: @escaping (Double) -> Void,
+        setRate: @escaping (Float) -> Void,
+        switchMedia: @escaping (EmbyItem, ResolvedPlaybackResource, Double) -> Void,
+        snapshot: @escaping () -> DonbyPlayerStateSnapshot
+    ) {
+        core.bindDriver(
+            pauseAndGetPosition: pauseAndGetPosition,
+            play: play,
+            pause: pause,
+            seekAccurate: seekAccurate,
+            setRate: setRate,
+            switchMedia: switchMedia,
+            snapshot: snapshot
+        )
+        extensionCompanion?.bindDriver(
+            pauseAndGetPosition: pauseAndGetPosition,
+            play: play,
+            pause: pause,
+            seekAccurate: seekAccurate,
+            setRate: setRate,
+            switchMedia: switchMedia,
+            snapshot: snapshot
+        )
+    }
+
+    public func onAppear() {
+        core.onAppear()
+        extensionCompanion?.onAppear()
+    }
+
+    public func onMediaOrFirstFrameChanged(
+        item: EmbyItem,
+        mediaSource: MediaSourceInfo,
+        enableDanmaku: Bool,
+        hasRenderedFirstFrame: Bool
+    ) async {
+        await core.onMediaOrFirstFrameChanged(
+            item: item,
+            mediaSource: mediaSource,
+            enableDanmaku: enableDanmaku,
+            hasRenderedFirstFrame: hasRenderedFirstFrame
+        )
+        await extensionCompanion?.onMediaOrFirstFrameChanged(
+            item: item,
+            mediaSource: mediaSource,
+            enableDanmaku: enableDanmaku,
+            hasRenderedFirstFrame: hasRenderedFirstFrame
+        )
+    }
+
+    public func onProgressTick(
+        nowUptime: TimeInterval,
+        livePos: Double,
+        isPlaying: Bool,
+        hasRenderedFirstFrame: Bool,
+        isOpeningMedia: Bool,
+        isWaitingForSeekOrBuffer: Bool,
+        didHandlePlaybackEnded: Bool,
+        playbackSpeed: Float
+    ) {
+        core.onProgressTick(
+            nowUptime: nowUptime,
+            livePos: livePos,
+            isPlaying: isPlaying,
+            hasRenderedFirstFrame: hasRenderedFirstFrame,
+            isOpeningMedia: isOpeningMedia,
+            isWaitingForSeekOrBuffer: isWaitingForSeekOrBuffer,
+            didHandlePlaybackEnded: didHandlePlaybackEnded,
+            playbackSpeed: playbackSpeed
+        )
+        extensionCompanion?.onProgressTick(
+            nowUptime: nowUptime,
+            livePos: livePos,
+            isPlaying: isPlaying,
+            hasRenderedFirstFrame: hasRenderedFirstFrame,
+            isOpeningMedia: isOpeningMedia,
+            isWaitingForSeekOrBuffer: isWaitingForSeekOrBuffer,
+            didHandlePlaybackEnded: didHandlePlaybackEnded,
+            playbackSpeed: playbackSpeed
+        )
+    }
+
+    public func onPlaybackEnded(livePos: Double, playbackSpeed: Float) {
+        core.onPlaybackEnded(livePos: livePos, playbackSpeed: playbackSpeed)
+        extensionCompanion?.onPlaybackEnded(livePos: livePos, playbackSpeed: playbackSpeed)
+    }
+
+    public func onLocalPlayPauseChanged(isPlaying: Bool, livePos: Double, playbackSpeed: Float) {
+        core.onLocalPlayPauseChanged(isPlaying: isPlaying, livePos: livePos, playbackSpeed: playbackSpeed)
+        extensionCompanion?.onLocalPlayPauseChanged(isPlaying: isPlaying, livePos: livePos, playbackSpeed: playbackSpeed)
+    }
+
+    public func onLocalSeek(seconds: Double, isPlaying: Bool, playbackSpeed: Float) {
+        core.onLocalSeek(seconds: seconds, isPlaying: isPlaying, playbackSpeed: playbackSpeed)
+        extensionCompanion?.onLocalSeek(seconds: seconds, isPlaying: isPlaying, playbackSpeed: playbackSpeed)
+    }
+
+    public func onLocalRateChanged(rate: Double, isPlaying: Bool, livePos: Double) {
+        core.onLocalRateChanged(rate: rate, isPlaying: isPlaying, livePos: livePos)
+        extensionCompanion?.onLocalRateChanged(rate: rate, isPlaying: isPlaying, livePos: livePos)
+    }
+
+    public func onLocalEpisodeSwitched(assetId: String, positionSeconds: Double, playbackSpeed: Float) {
+        core.onLocalEpisodeSwitched(assetId: assetId, positionSeconds: positionSeconds, playbackSpeed: playbackSpeed)
+        extensionCompanion?.onLocalEpisodeSwitched(assetId: assetId, positionSeconds: positionSeconds, playbackSpeed: playbackSpeed)
+    }
+
+    public func onPlayerClose() {
+        core.onPlayerClose()
+        extensionCompanion?.onPlayerClose()
+    }
+
+    public func makeVideoOverlay(
+        isEnabled: Bool,
+        isPlaying: Bool,
+        playbackRate: Double,
+        timeProvider: @escaping () -> (Double, TimeInterval)
+    ) -> AnyView {
+        activeVisualCompanion.makeVideoOverlay(
+            isEnabled: isEnabled,
+            isPlaying: isPlaying,
+            playbackRate: playbackRate,
+            timeProvider: timeProvider
+        )
+    }
+
+    public func makeTopBarControls(activeDrawer: Binding<PlayerDrawerTab?>) -> AnyView {
+        activeVisualCompanion.makeTopBarControls(activeDrawer: activeDrawer)
+    }
+
+    public func makeContextMenuItems(activeDrawer: Binding<PlayerDrawerTab?>) -> AnyView {
+        activeVisualCompanion.makeContextMenuItems(activeDrawer: activeDrawer)
+    }
+
+    public func makeDrawerContent(accentTint: Color) -> AnyView {
+        activeVisualCompanion.makeDrawerContent(accentTint: accentTint)
+    }
+
+    public func wrapPlayerSheets(_ content: AnyView, currentItem: EmbyItem, currentMediaSource: MediaSourceInfo) -> AnyView {
+        let coreWrapped = core.wrapPlayerSheets(content, currentItem: currentItem, currentMediaSource: currentMediaSource)
+        if let ext = extensionCompanion {
+            return ext.wrapPlayerSheets(coreWrapped, currentItem: currentItem, currentMediaSource: currentMediaSource)
+        }
+        return coreWrapped
+    }
+}
+
+@MainActor
 public final class DonbyPlayerCompanionBox: ObservableObject {
     public private(set) var companion: (any DonbyPlayerCompanion)?
 
@@ -120,16 +298,25 @@ public final class DonbyPlayerCompanionBox: ObservableObject {
 
     public func configureIfNeeded(server: EmbyServerConfig, appState: AppState) {
         guard companion == nil else { return }
-        if let created = DonbyAppExtensionCenter.shared.plugin?.makePlayerCompanion(
+        let notify: () -> Void = { [weak self] in
+            self?.objectWillChange.send()
+        }
+        let core = UniversalWatchPartyCompanion(
             server: server,
             appState: appState,
-            notifyHost: { [weak self] in
-                self?.objectWillChange.send()
-            }
-        ) {
-            companion = created
-            objectWillChange.send()
-        }
+            notifyHost: notify
+        )
+        let ext = DonbyAppExtensionCenter.shared.plugin?.makePlayerCompanion(
+            server: server,
+            appState: appState,
+            notifyHost: notify
+        )
+        companion = CompositePlayerCompanion(
+            core: core,
+            extensionCompanion: ext,
+            notifyHost: notify
+        )
+        objectWillChange.send()
     }
 }
 

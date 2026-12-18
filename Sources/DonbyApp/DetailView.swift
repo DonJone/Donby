@@ -38,6 +38,7 @@ public struct DetailView: View {
     @State var cachedOfflineGroup: OfflineLibraryGroup? = nil
     @State var cachedUnpinnedAssets: [CachedMediaSummary] = []
     @State var showWatchPartyCreateSheet: Bool = false
+    @State var showWatchPartyLobbySheet: Bool = false
     @State var multiPlatformRatings: MultiPlatformRatings? = nil
     @State private var relevantWatchedSignature: String = ""
 
@@ -188,6 +189,14 @@ public struct DetailView: View {
                 .environmentObject(appState)
                 .preferredColorScheme(appState.colorScheme)
             }
+        }
+        .sheet(isPresented: $showWatchPartyLobbySheet) {
+            WatchPartyLobbySheet(
+                initialItem: heroResolvedPlayTarget,
+                server: effectiveDetailServer
+            )
+            .environmentObject(appState)
+            .preferredColorScheme(appState.colorScheme)
         }
         .donbyOnChange(of: selectedSourceId) { _ in
             syncStreamsForSelectedSource()
@@ -401,6 +410,18 @@ public struct DetailView: View {
                             } label: {
                                 Label(L10n.t("detail.label.003", "发起同看"), systemImage: "person.2.wave.2")
                             }
+                        } else {
+                            Button {
+                                showWatchPartyLobbySheet = true
+                            } label: {
+                                Label(L10n.t("watchparty.button.watch_party", "观影房"), systemImage: "person.2.wave.2")
+                            }
+                        }
+                    } else {
+                        Button {
+                            showWatchPartyLobbySheet = true
+                        } label: {
+                            Label(L10n.t("watchparty.button.watch_party", "观影房"), systemImage: "person.2.wave.2")
                         }
                     }
 
