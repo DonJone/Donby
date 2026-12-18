@@ -742,7 +742,7 @@ code.is-recommended {
 }
 
 .band-head-copy {
-  padding-top: 34px;
+  padding-top: 50px;
 }
 
 .band-eyebrow {
@@ -754,7 +754,7 @@ code.is-recommended {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-xl) var(--space-xxl);
-  margin-bottom: var(--space-huge);
+  margin-top: var(--space-huge);
 }
 
 .telemetry-cell {
