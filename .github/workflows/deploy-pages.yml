@@ -31,8 +31,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Generate version and changelog data
-        run: python3 scripts/generate_site_changelog.py --sync-html
+      - name: Build static site with version and changelog
+        run: python3 scripts/generate_site_changelog.py --out-dir _site
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
@@ -42,7 +42,7 @@ jobs:
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: _site
 
   deploy:
     name: Deploy static site to GitHub Pages
