@@ -1,0 +1,262 @@
+{
+  "generatedAt": "2026-12-18T03:08:09Z",
+  "latest": {
+    "version": "2.2.24",
+    "tag": "v2.2.24",
+    "date": "2026-12-17",
+    "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.24"
+  },
+  "total": 25,
+  "releases": [
+    {
+      "version": "2.2.24",
+      "tag": "v2.2.24",
+      "date": "2026-12-17",
+      "sha": "b1f3dff",
+      "title": "fix(kernel): enable AudioQueue TimePitch at creation so live playback speed takes effect (v2.2.24)",
+      "body": "Why:\nChanging playback speed during active playback was a no-op because dk_shim_aq_create only enabled kAudioQueueProperty_EnableTimePitch when initial rate != 1.0. Toggling EnableTimePitch on a running AudioQueue fails in CoreAudio (OSStatus was ignored), leaving kAudioQueueParam_PlayRate ineffective and keeping the audio master clock at 1.0x.\n\nWhat:\n- Always enable kAudioQueueProperty_EnableTimePitch=1 and kAudioQueueTimePitchAlgorithm_Spectral in dk_shim_aq_create before prime/start, and simplify dk_shim_aq_set_rate to set PlayRate only and return OSStatus.\n- Add float dk_player_get_rate(DKPlayer*) C ABI, clamp set_rate to 0.5..=2.0 with anchor-first clock rebase, dispatch PlayRate via an independent rate_dirty slot on donby-aq-ctrl (including before first start), re-apply PlayRate before prime_and_start, and null-swap audio_queue before audio_control::shutdown on dispose.\n- Read back dk_player_get_rate in PlayerView HUD/PlaybackEngine/LifecycleAndSession and clamp initial defaultPlaySpeed to 0.5...2.0.\n- Add Rust clock/rate unit tests in KernelRust/src/clock.rs and bump version to 2.2.24 across all 5 version sites and agent docs.\n\nInvariants:\n- CoreAudio mSampleTime empirically advances in source-content frames under TimePitch (dHW/dWall = 0.500/1.000/2.000), so hardware sample_diff is not scaled by rate.\n- CVDisplayLink acquire_frame remains pure; audio_queue_starting serialization and lock partial order are preserved.\n\nVerified:\n- CoreAudio empirical AudioQueue probe (48kHz stereo muted, 1.0x -> 2.0x -> 0.5x): OSStatus=0, dHW/dWall = 1.000 / 2.000 / 0.500.\n- ./scripts/dev.sh build, DONBY_TEST_MUTED=1 ./scripts/dev.sh test (Rust 40/40, Swift 194/194, check_agent_docs PASS), and DONBY_PURE=1 ./scripts/dev.sh build PASS.",
+      "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.24",
+      "commitUrl": "https://github.com/DonJone/Donby/commit/b1f3dffbde0e89b4fd2a6b20cae0b977381d8c73"
+    },
+    {
+      "version": "2.2.23",
+      "tag": "v2.2.23",
+      "date": "2026-12-16",
+      "sha": "78bded0",
+      "title": "feat(i18n): add 27-language native localization including 11 CIS locales (v2.2.23)",
+      "body": "Why:\n- Enable full native macOS localization and instant in-app language switching for global and CIS users without app restart.\n\nWhat:\n- Add DonbyLocalization runtime (DonbyLanguage, DonbyLocaleManager, L10n.t/L10n.f) in DonbyCore with thread-safe .strings caching, deterministic fallback (active -> en -> zh-Hans -> defaultValue -> key), Arabic RTL layoutDirection, and system-locale resolution (including CIS regional/script variants).\n- Refactor user-facing UI and status/error copy across DonbyApp, DonbyCore, DonbyNetwork, and DonbyUHDModule into 1,653 canonical keys and add Interface Language selector in Settings -> General.\n- Ship 27 native .lproj/Localizable.strings catalogs (44,631 entries: zh-Hans, zh-Hant, en, ja, ko, de, fr, es, pt-BR, it, ru, nl, tr, ar, vi, th + uk, be, kk, uz, az, hy, ka, ky, tg, tk, ro), bundled via Package.swift and build_app.sh.\n- Add scripts/verify_i18n.py and Tests/DonbyCoreTests/DonbyLocalizationTests.swift.\n\nInvariants:\n- Keep Bundle.main checked before Bundle.module so packaged .app bundles never access SwiftPM build-dir resource paths.\n- Keep persisted enum rawValues, routeNote sentinels, and subtitle language keyword lists untranslated.\n\nVerified:\n- python3 scripts/verify_i18n.py: 27/27 PASS (1,653 keys each, 0 errors).\n- DONBY_TEST_MUTED=1 ./scripts/dev.sh test: Rust 37/37, Swift 194/194, check_agent_docs.py PASS.\n- DONBY_PURE=1 ./scripts/dev.sh build: PASS.",
+      "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.23",
+      "commitUrl": "https://github.com/DonJone/Donby/commit/78bded0c5741f9083e708451074e67ae4eedbae9"
+    },
+    {
+      "version": "2.2.22",
+      "tag": "v2.2.22",
+      "date": "2026-12-14",
+      "sha": "23633ea",
+      "title": "perf(network): optimize instant-start, uncached seek, and add Telegram release notifier (v2.2.22)",
+      "body": "Why:\n- Reduce cold-start TTFF and uncached seek latency on high-TTFB / per-connection shaped HTTP/2 CDNs while preserving steady-state 4K HDR/DoVi throughput.\n- Automate Telegram channel (@donbyplayer) release notifications for both Stable and Pre-release with DMG-only architecture-labeled download links.\n\nWhat:\n- Instant-start: present first decoded video frame immediately with held clock (clock_held=1) until AudioQueueStart; add single-flight PlaybackIntentCoordinator & UHDNow /resolve+/assets deduplication + parallel cold resolution; tighten HEAD probe timeout (1.5s) and 2-way parallel 5xx fallback; remove serial MainActor open hops and promote Metal prewarm to .userInitiated.\n- Uncached seek & steady-state: unify streak>=2 scrub-gate & effectiveCap+1 ceiling with preTailProbeChunk MKV Cues-return exemption, 2-chunk single-click sprint, 8 KiB rewind cushion, ETA-aware progressing-stream guard, TTFB-aware body micro-hedge, and tie-break-only cold-lane (+30) / cancel-drain (+60) H2 lane scoring; add one-shot seek_preroll_window, [SeekTiming] telemetry, tighter TS probe caps (1.5MB/1s), and atomic/verified-bitmap/BTreeMap data-plane fast paths; make keyboard seekRelative leading-edge (0ms) and cancel hover preview on scrub commit.\n- Release automation: add .github/workflows/notify-release.yml triggered on release published, Build macOS DMG workflow_run completion, and workflow_dispatch.\n\nVerified:\n- ./scripts/dev.sh test (Rust 37/37, Swift 183/183, check_agent_docs.py PASS)\n- DONBY_PURE=1 ./scripts/dev.sh test (Rust 37/37, Swift 177/177)\n- netbench v3 (ROUNDS=5): Cold TTFF -17.1% @ 250ms, -36.3% @ 800ms; worst-case playhead stall -612ms; real-server 4K DV Remux 8.12 MB/s, 1262ms cold TTFF, rebuf=0.",
+      "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.22",
+      "commitUrl": "https://github.com/DonJone/Donby/commit/23633ea2d6b584c9df10459767e40fabc097d2e9"
+    },
+    {
+      "version": "2.2.21",
+      "tag": "v2.2.21",
+      "date": "2026-12-14",
+      "sha": "172e84b",
+      "title": "feat(danmaku): decompose danmaku API pipeline and add priority settings menu (v2.2.21)",
+      "body": "Why:\nDanmaku API search, episode matching, and comment fetching were coupled in DanmakuClient.swift, lacked danmu_api platform-tag parsing/ranking, cached season-less bangumi entries and empty comment responses, and had no Settings UI for matching strategy or video-platform priority.\n\nWhat:\n- Add DanmakuPriorityPolicy.swift in DonbyCore with 11 canonical platforms, danmu_api alias normalization (qq/tencent, qiyi/iqiyi, bilibili1/bilibili, imgo/mango, dandan/dandanplay), DanmakuSourcePriorityMode (sourceFirst/platformFirst), tolerant-decoding DanmakuPrioritySettings, DanmakuSourceTagExtractor, deterministic 64-bit FNV-1a sourcesFingerprint, and candidate ranking.\n- Extract auto-load orchestration into DonbyNetwork/DanmakuAutoLoader.swift with 6-attempt/30s candidate fallback, season-aware bangumi cache keys (S- vs S0/S2), empty-comment cache exclusion, episodeNumber/title-number episode selection without silent [0] series fallback, and optional source DTO decoding.\n- Wire priority persistence (donby.danmakuPriority.v1), hashed reload fingerprints, resolved picker ordering, and drawer platform labels in Player; add DanmakuPrioritySettingsCard.swift and shared DanmakuSettingsChrome.swift in Settings -> Danmaku.\n- Sync agent docs, bump version to v2.2.21 across all 5 locations, and add unit tests in DanmakuCoreTests.swift.\n\nInvariants:\n- Raw built-in baseURL values (which may contain path tokens) are never logged or embedded in .task(id:) keys.\n- DanmakuPriorityPolicy remains provider-agnostic with zero DonbyUHDModule imports (DONBY_PURE=1 clean).\n- Untagged candidates are never dropped when .other is disabled; SettingsView.swift remains untouched.\n\nVerified:\n- DONBY_TEST_MUTED=1 ./scripts/dev.sh test (Rust 37/37, Swift 185+ tests, check_agent_docs.py PASS)\n- DONBY_PURE=1 DONBY_TEST_MUTED=1 ./scripts/dev.sh test (177/177 PASS)",
+      "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.21",
+      "commitUrl": "https://github.com/DonJone/Donby/commit/172e84bf2f5fb0e3573b6c28dff94ddcb8984a2e"
+    },
+    {
+      "version": "2.2.20",
+      "tag": "v2.2.20",
+      "date": "2026-12-09",
+      "sha": "aa9efec",
+      "title": "fix(player): prevent macOS screen saver and display sleep during playback (v2.2.20)",
+      "body": "Why: Long uninterrupted playback triggered macOS Screen Saver and display sleep because the player never registered a PreventUserIdleDisplaySleep power assertion or ProcessInfo user-initiated activity token.\n\nWhat:\n- Sources/DonbyCore/PlaybackPolicies.swift: Add DisplaySleepAssertionGrant, DisplaySleepAssertionBackend, SystemDisplaySleepAssertionBackend (IOKit kIOPMAssertionTypePreventUserIdleDisplaySleep + ProcessInfo .userInitiated with .idleDisplaySleepDisabled fallback), and per-session idempotent PlaybackSleepInhibitor with deinit cleanup.\n- Sources/DonbyApp/Player/PlayerControls.swift, PlayerView.swift, PlayerView+LifecycleAndSession.swift: Attach per-session sleepInhibitor on PlayerAutoHideBox and synchronize across onAppear, shouldPreventDisplaySleep changes, 0.25s progressTimer, onDisappear, exitPlayer, episode-switch errors, and Watch Party play/pause callbacks.\n- Tests/DonbyCoreTests/PlaybackSleepInhibitorTests.swift: Add policy matrix, idempotency, deinit, overlapping-session isolation, and real IOKit assertion tests.\n- Bump version to v2.2.20 across all 5 locations, rotate v2.2.15-v2.2.19 changelog shard, and sync docs/agent.\n\nInvariants:\n- Keep sleepInhibitor held continuously across stopNativeKernel() calls during reconnects, line reloads, and auto-next episode handoffs so macOS never triggers the screen saver between episodes.\n- Scope PlaybackSleepInhibitor per PlayerAutoHideBox instance rather than a mutable singleton to prevent outgoing onDisappear from clobbering a new session.\n\nVerified:\n- DONBY_TEST_MUTED=1 ./scripts/dev.sh test (Rust 37/37, Swift 171/171, check_agent_docs.py PASS), DONBY_PURE=1 ./scripts/dev.sh build PASS, pmset -g assertions verified.",
+      "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.20",
+      "commitUrl": "https://github.com/DonJone/Donby/commit/aa9efec8b614175fae09de3795e9eab61a613621"
+    },
+    {
+      "version": "2.2.19",
+      "tag": "v2.2.19",
+      "date": "2026-12-08",
+      "sha": "a947a9c",
+      "title": "fix(player): redesign drawer header and keep panel opaque while adjusting (v2.2.19)",
+      "body": "Why:\n- Dragging subtitle layout sliders faded the right drawer panel to near-invisible (~5% background / 42% content), making controls and values unreadable over video.\n- Squeezing 4-5 full Chinese tab titles into a narrow top capsule next to the close button truncated labels and clashed visually with the Level-2 segmented pill.\n\nWhat:\n- Removed the isAdjustingSubtitleLayout drawer opacity fade and redundant root @State binding across PlayerView, PlayerView+Drawers, and PlayerSubtitleStyleDrawerView.\n- Replaced the cramped top capsule with a dedicated full-title header + PlayerDrawerCloseButton and a full-width PlayerDrawerPrimaryTabBar using distinct SF Symbols and uniform 2-character short titles across a 336pt panel.\n- Renamed TracksDrawerSection.tracks to 选择轨道, added horizontal padding to PlayerDrawerSegmentedPill, bumped version to v2.2.19, and synced player module docs and changelog.\n\nInvariants:\n- Keep the player drawer fully opaque during slider interaction; effectiveSubtitleOcclusionHeight already returns 0 whenever activeDrawer != nil.\n- Keep Level-1 drawer navigation visually distinct from Level-2 PlayerDrawerSegmentedPill without truncating CJK tab labels.\n\nVerified:\n- DONBY_TEST_MUTED=1 ./scripts/dev.sh test (37 Rust + 167 Swift tests PASS)\n- DONBY_PURE=1 ./scripts/dev.sh build PASS\n- python3 scripts/check_agent_docs.py PASS (v2.2.19)",
+      "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.19",
+      "commitUrl": "https://github.com/DonJone/Donby/commit/a947a9c0b8a04d9840288f12d153987640d449e1"
+    },
+    {
+      "version": "2.2.18",
+      "tag": "v2.2.18",
+      "date": "2026-12-08",
+      "sha": "d7ef6f2",
+      "title": "feat(ratings): zero-key multi-platform rating pipeline with TMDB public key and Douban/RT/MC/LB/Trakt sources (v2.2.18)",
+      "body": "Why: Settings previously asked users for an optional MDBList API key even though Emby already supplies CommunityRating/CriticRating/ProviderIds and Donby ships Emby/Kodi's public TMDB API key (TMDBPublicConfig.apiKey).\n\nWhat:\n- Removed the manual MDBList API Key field from SettingsView generalSettingsTab while retaining silent env override support.\n- Upgraded MultiPlatformRatingService and added MultiPlatformRatingService+Sources.swift to automatically enrich ratings via Emby built-ins, TMDB Public API (/find + external_ids), IMDbOfficialRatingsStore, Stremio Cinemeta, Wikidata batch API (P444 + verified P1258/P1712/P6127/P4529 slugs), Rotten Tomatoes (Tomatometer + Popcornmeter), Metacritic, Letterboxd, Douban, and Trakt API v2 (when connected).\n- Extended MultiPlatformRatings with douban, wikidataId, sourcesVersion=3, needsEnrichmentUpgrade, RatingPlatform.douban, and pure-vector DoubanBadgeIcon in RatingBadgesStripView.\n- Added offline MockURLProtocol end-to-end and badge/cache-upgrade unit tests; bumped v2.2.18 across all 5 version locations and synced docs/agent.\n\nInvariants:\n- Preserve multi_platform_ratings_v2.json path and upgrade legacy v2 entries automatically via sourcesVersion >= 3 only when at least one external source succeeds.\n- Keep cacheFileURL injectable for parallel test isolation and keep DONBY_PURE=1 builds green.\n\nVerified:\n- DONBY_TEST_MUTED=1 ./scripts/dev.sh test (Rust 37/37, Swift 167/167), DONBY_PURE=1 ./scripts/dev.sh build, and python3 scripts/check_agent_docs.py PASS.",
+      "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.18",
+      "commitUrl": "https://github.com/DonJone/Donby/commit/d7ef6f211011da99bb59947648b5b8d9bd210d49"
+    },
+    {
+      "version": "2.2.17",
+      "tag": "v2.2.17",
+      "date": "2026-12-06",
+      "sha": "461b2b6",
+      "title": "fix(search): disambiguate multi-account UHDNow servers and add search fallback (v2.2.17)",
+      "body": "Why:\nUsers with multiple UHDNow accounts saw duplicate indistinguishable labels in GlobalSearchView and could lose one account's results when concurrent search hit HTTP 429 or a stale active CDN route.\n\nWhat:\n- Add ServerType.shortBadgeName, EmbyServerConfig.disambiguationSubtitle(in:), and EmbyServerConfig.disambiguatedDisplayTitle(in:) to differentiate duplicate server titles by username first.\n- Update SearchServerPickerButton, SearchServerSectionHeader, and recommendedDiscoverSection to render account-disambiguated titles/badges, respect hideEncryptedServers, retry once on HTTP 429, and log remote search failures.\n- Fall back from activeBaseURL to mainLineURL in UHDStreamClient.searchWithMeta on non-auth/non-429 route errors.\n- Add unit tests in SidebarOrderingTests and sync v2.2.17 version/changelog/module docs.\n\nVerified:\n- DONBY_TEST_MUTED=1 ./scripts/dev.sh test (Rust 37/37, Swift 166/166)\n- DONBY_PURE=1 ./scripts/dev.sh build\n- python3 scripts/check_agent_docs.py PASS",
+      "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.17",
+      "commitUrl": "https://github.com/DonJone/Donby/commit/461b2b6c4f0f624bb5b6aac512448136291a8141"
+    },
+    {
+      "version": "2.2.16",
+      "tag": "v2.2.16",
+      "date": "2026-12-05",
+      "sha": "629b994",
+      "title": "feat(player): enable low-latency streaming preview for uncached timeline segments (v2.2.16)",
+      "body": "Why:\nUncached timeline scrub previews failed on large MKV streams because Matroska defers EOF Cues parsing until the first seek, a cache-only probe cleared cues_parsing_deferred on miss, has_index was not refreshed after extraction, and whole-burst blocking waits + cold TLS handshakes added 700ms-2200ms latency.\n\nWhat:\n- Add dk_shim_thumbnailer_load_index and Rust cues_poisoned recovery + post-extract has_index refresh in KernelRust/src/thumbnail.rs and DonbyKernelC/dk_ffi_thumbnail.c.\n- Add Sources/DonbyNetwork/TurboPreviewFetcher.swift with streaming URLSessionDataDelegate 4-chunk (2 MiB) Range bursts that wake FFmpeg on the first 512 KiB chunk and piggyback trailing chunks with zero extra RTT.\n- Guard unindexed cache-only probes, preconnect the preview session on prewarm, and tune debounce to 40ms in PlayerTimelinePreviewEngine.swift.\n- Bump version to v2.2.16 and sync docs/agent/ modules and changelog.\n\nInvariants:\n- Never run cache-only dk_thumbnailer_extract on a network stream before dk_thumbnailer_has_index(thumb) is true.\n- Preview streaming bursts stay on a dedicated URLSession isolated from active playback lane telemetry.\n\nVerified:\n- DONBY_TEST_MUTED=1 ./scripts/dev.sh test (Rust 37/37, Swift 164/164, check_agent_docs.py PASS).",
+      "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.16",
+      "commitUrl": "https://github.com/DonJone/Donby/commit/629b994419a715a2446889b93073e655ba73f4c0"
+    },
+    {
+      "version": "2.2.15",
+      "tag": "v2.2.15",
+      "date": "2026-12-05",
+      "sha": "75f3947",
+      "title": "fix(danmaku): remove decorative sparkles icon from built-in source row (v2.2.15)",
+      "body": "Why:\nThe decorative sparkles SF Symbol on built-in danmaku source rows felt overly stylized.\n\nWhat:\n- Removed the sparkles icon from built-in danmaku source rows in DanmakuSettingsView.swift.\n- Rotated docs/agent/changelog/v2.2.10-v2.2.14.md archive shard and bumped version to 2.2.15.\n\nVerified:\n- DONBY_TEST_MUTED=1 ./scripts/dev.sh test (36 Rust + 164 Swift tests) and check_agent_docs.py PASS.",
+      "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.15",
+      "commitUrl": "https://github.com/DonJone/Donby/commit/75f39478dd05afc907a17fd2d5bfb182c4b361f3"
+    },
+    {
+      "version": "2.2.14",
+      "tag": "v2.2.14",
+      "date": "2026-12-05",
+      "sha": "f909f2d",
+      "title": "feat(danmaku): decouple universal danmaku API & CoreText GPU renderer (v2.2.14)",
+      "body": "Why:\nDanmaku was previously coupled to DonbyUHDModule with no API configuration for standard Emby/Jellyfin/local media, and CATextLayer attributed stroke rendering caused CJK font fallback glitches and fuzzy outlines.\n\nWhat:\n- Promoted danmaku domain models, DandanPlay v2 URL normalizer, Bilibili XML parser, style settings, and DonbyDanmakuSourceRegistry into DonbyCore.\n- Replaced UHDDanmuClient with universal multi-source DanmakuClient in DonbyNetwork supporting priority fallback, live connection test, and manual series match memory.\n- Injected UHDNow's managed danmaku transparently via DonbyUHDDanmakuBuiltInSourceProvider (zero manual setup, zero core coupling).\n- Replaced CATextLayer text stroking with two-pass CoreText Retina outer-stroke + crisp fill GPU sprite renderer (default PingFangSC-Medium, physics-aware lane collision avoidance).\n- Added dedicated Danmaku Settings tab (source manager + neutral dark cinema style preview) and player .danmaku drawer tab with manual picker, local XML import, and time-offset sync.\n\nInvariants:\n- Zero #if canImport(DonbyUHDModule) inside core player/network layers; DONBY_PURE=1 builds keep full universal danmaku support.\n- Transparent CoreGraphics danmaku sprite contexts disable subpixel font smoothing.\n\nVerified:\n- ./scripts/dev.sh build, DONBY_TEST_MUTED=1 ./scripts/dev.sh test (36 Rust + 164 Swift tests), DONBY_PURE=1 ./scripts/dev.sh build, check_agent_docs.py PASS.",
+      "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.14",
+      "commitUrl": "https://github.com/DonJone/Donby/commit/f909f2d94af1b7a879effc5ffc2a0cea4a9c0a46"
+    },
+    {
+      "version": "2.2.13",
+      "tag": "v2.2.13",
+      "date": "2026-12-05",
+      "sha": "1872107",
+      "title": "feat(player): show contiguous Turbo cache buffer bar on scrubber and persist remaining-time toggle (v2.2.13)",
+      "body": "Why:\n- Remote Turbo playback only reported kernel demux packet queues (<= 16s) to the scrubber buffer bar, hiding hundreds of megabytes of ahead-of-playhead L1/L2 cache behind the playhead knob on long videos.\n- The player remaining-time toggle reset per session instead of persisting in user settings.\n\nWhat:\n- Add O(words) DKChunkStore::contiguous_cached_end_offset (dk_net_store_contiguous_cached_end_offset) and expose progressFast / contiguousCachedEndOffset / currentReadCursorOffset in DonbyNetwork.\n- Fuse kernel demux buffer with contiguous Turbo L1/L2 cache ahead of the AVIO read cursor in PlayerView+TurboSetup while preserving raw demux buffer for PlaybackHealthPolicy.\n- Refine PlayerTimelineScrubberView to render a crisp capsule-clipped track with a flat-ended high-contrast cached progress bar filling cleanly to the right edge at 100%.\n- Promote showRemainingTime to @AppStorage(\"donby.showRemainingTime\") on AppState with a toggle in SettingsView.\n\nVerified:\n- ./scripts/dev.sh build, DONBY_TEST_MUTED=1 ./scripts/dev.sh test (36 Rust + 159 Swift), DONBY_PURE=1 ./scripts/dev.sh build, and python3 scripts/check_agent_docs.py PASS.",
+      "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.13",
+      "commitUrl": "https://github.com/DonJone/Donby/commit/187210702fc5f742f4e27b5290138d7079709451"
+    },
+    {
+      "version": "2.2.12",
+      "tag": "v2.2.12",
+      "date": "2026-12-05",
+      "sha": "6c42ab0",
+      "title": "perf(player): accelerate timeline preview with VideoToolbox, single-keyframe drain, and pre-warm (v2.2.12)",
+      "body": "Why:\nv2.2.11 timeline preview decoded 4K 10-bit HEVC in CPU software without AVDISCARD_NONKEY or single-keyframe drain, ran 480px CPU sws_scale, opened lazily on first hover, and updated SwiftUI hover state at 120Hz while suppressing intermediate scrub frames.\n\nWhat:\n- Enable AV_HWDEVICE_TYPE_VIDEOTOOLBOX hardware decode + AVDISCARD_NONKEY + single-keyframe send-and-flush drain in dk_ffi_thumbnail.c.\n- Add reusable VTPixelTransferSession GPU downscale + BT.709 color conversion directly into a 320px 32BGRA CVPixelBuffer, bypassing 4K CPU sws_scale.\n- Fast-open local files with 2 MiB probesize and pre-probe non-video discard.\n- Add off-startup background pre-warm, 1-5s duration-proportional bucketing, MainActor 0-lock same-bucket fast path, 120-frame 320px LRU cache, .utility worker QoS, fluid intermediate scrub frame publishing, and 1.5pt hover throttling.\n\nVerified:\n- ./scripts/dev.sh build, DONBY_TEST_MUTED=1 ./scripts/dev.sh test, DONBY_PURE=1 ./scripts/dev.sh build, and check_agent_docs.py PASS.",
+      "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.12",
+      "commitUrl": "https://github.com/DonJone/Donby/commit/6c42ab04f412afaab8139039cd0b78aa3446db33"
+    },
+    {
+      "version": "2.2.11",
+      "tag": "v2.2.11",
+      "date": "2026-12-05",
+      "sha": "a15a56e",
+      "title": "feat(player): add timeline scrubber video frame preview for downloaded and cached media (v2.2.11)",
+      "body": "Why:\nHovering or scrubbing on the player progress bar only showed a timestamp capsule. Users need live frame preview thumbnails for downloaded/local files and already-cached Turbo segments without triggering network requests or stalling playback.\n\nWhat:\n- Add persistent native DKThumbnailer C ABI (dk_ffi_thumbnail.c, KernelRust/src/thumbnail.rs, donby_kernel.h) supporting both local/downloaded paths and zero-network cache-only Arc<DKChunkStore> AVIO with non-video discard, SAR correction, and PQ/HLG-to-sRGB LUT tone-mapping.\n- Expose TieredAssetChunkStore.createCacheOnlyThumbnailer() keeping rawStore encapsulated inside DonbyNetwork.\n- Add PlayerTimelinePreviewEngine (hosted on non-observable PlayerTelemetryBox) with 48-frame LRU cache, latest-wins serial coalescing, and uncached-bucket cooldown, plus leaf PlayerScrubberPreviewOverlayView rendering a floating cinema frame card with timestamp scrim and compact pill fallback.\n\nInvariants:\n- Cache-only thumbnailer never performs network I/O and rejects far-away keyframes via max_pts_delta_sec.\n- PlayerTimelinePreviewEngine is observed only by leaf PlayerScrubberPreviewOverlayView; stopNativeKernel() resets it to release chunk store readers immediately.\n\nVerified:\n- ./scripts/dev.sh build, DONBY_TEST_MUTED=1 ./scripts/dev.sh test, DONBY_PURE=1 ./scripts/dev.sh build, cargo test thumbnail, and check_agent_docs.py PASS.",
+      "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.11",
+      "commitUrl": "https://github.com/DonJone/Donby/commit/a15a56ef4f5dc6a56593fd5ce0babfdba9bc40d4"
+    },
+    {
+      "version": "2.2.10",
+      "tag": "v2.2.10",
+      "date": "2026-12-05",
+      "sha": "c256965",
+      "title": "feat(ui): add default blur mask for line URLs in line/speedtest sheets (v2.2.10)",
+      "body": "Why: Protect server line hostnames from accidental exposure when sharing screenshots or recordings of the Line & Speedtest and Line Switch sheets.\n\nWhat:\n- Add ServerLineMaskToggleButton and dual-layer spring cross-blur isURLMasked mode on ServerLineOptionRow in Sources/DonbyApp/ServerViews.swift (length-matched placeholder + radius 4.2 blur + frosted backing, real URL at opacity 0 when masked).\n- Enable default line-URL masking with top-bar eye/eye.slash toggle in UHDLineAndAccountSheetView (Sources/DonbyApp/Modules/UHD/UHDAppExtensionPlugin.swift) and ServerLinePickSheet (Sources/DonbyApp/ServerViews.swift).\n- Bump version to v2.2.10 across all 5 version locations, rotate v2.2.5-v2.2.9 changelog shard, and sync module maps.\n\nInvariants:\n- Keep ServerLineOptionRow and ServerLineMaskToggleButton internal in ServerViews.swift; zero DonbyUHDModule imports in core files (DONBY_PURE=1 green).\n- Keep all edited source files <= 800 lines (ServerViews.swift 734L, UHDAppExtensionPlugin.swift 795L).\n\nVerified:\n- ./scripts/dev.sh build, DONBY_TEST_MUTED=1 ./scripts/dev.sh test, DONBY_PURE=1 ./scripts/dev.sh build, and python3 scripts/check_agent_docs.py PASS.",
+      "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.10",
+      "commitUrl": "https://github.com/DonJone/Donby/commit/c256965cd7c89c0621c76f6b828b2f1e28cdbe50"
+    },
+    {
+      "version": "2.2.9",
+      "tag": "v2.2.9",
+      "date": "2026-12-05",
+      "sha": "6944eb2",
+      "title": "feat(trakt): one-click PKCE browser login and simplified settings UI (v2.2.9)",
+      "body": "Why:\nEliminate manual Trakt API app setup for normal users by adding one-click OAuth 2.0 + PKCE browser sign-in through the stateless OAuth redirect proxy, while keeping custom credentials available as a collapsible advanced option and cleaning up technical jargon in the Trakt Settings UI.\n\nWhat:\n- Add TraktOAuthDefaults, TraktAuthMode (.proxy/.custom), backward-compatible TraktAuthCredentials decoding, and optional client_id response field on TraktTokenResponse.\n- Add PKCE code exchange (exchangeAuthorizationCode) and auth-mode-aware refresh/revoke routing in TraktClient while keeping all Scrobble/Sync API traffic direct to api.trakt.tv.\n- Add TraktBrowserAuthCoordinator using ASWebAuthenticationSession + CryptoKit S256 PKCE + CSRF state verification and donby://trakt/callback handling.\n- Upgrade TraktSettingsView with default one-click login, collapsible advanced custom credentials + Device OAuth section, and concise user-centered copy.\n- Add unit tests for legacy vault decoding, proxy credential semantics, and mock URLProtocol proxy OAuth lifecycle.\n\nInvariants:\n- Never embed client_secret in the Donby client binary; store tokens strictly in AES-256-GCM trakt.vault.\n- Keep DONBY_PURE=1 free of DonbyUHDModule imports.\n\nVerified:\n- DONBY_TEST_MUTED=1 ./scripts/dev.sh test (34 Rust + 159 Swift tests PASS)\n- DONBY_PURE=1 ./scripts/dev.sh build PASS\n- python3 scripts/check_agent_docs.py PASS",
+      "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.9",
+      "commitUrl": "https://github.com/DonJone/Donby/commit/6944eb224539108daa8ad1539bf00b22d6dfc6a4"
+    },
+    {
+      "version": "2.2.8",
+      "tag": "v2.2.8",
+      "date": "2026-12-05",
+      "sha": "8cd09b9",
+      "title": "feat(trakt): add Trakt Device OAuth, real-time scrobble, and bidirectional sync (v2.2.8)",
+      "body": "Why:\nUsers needed native Trakt.tv tracking inside Donby for remote servers (Emby/Jellyfin/UHDNow) and offline downloads without Keychain prompts.\n\nWhat:\n- Add TraktModels and TraktCredentialStore (AES-256-GCM trakt.vault, DONBY_HOME-isolated) in DonbyCore.\n- Add TraktClient actor in DonbyNetwork covering Device OAuth, token auto-refresh with 401 retry, title/year search fallback, scrobble start/pause/stop, sync history add/remove, and concurrent watched/playback pull sync with disk snapshot caching.\n- Add TraktSyncManager and wire scrobble lifecycle, togglePlayed sync, startup pull sync, and resume progress reconciliation into PlayerView and AppState.\n- Add Liquid Glass TraktSettingsView tab in SettingsView with 8-digit Device OAuth flow, sync toggles, and manual sync status.\n- Add offline TraktSyncTests and sync agent docs / version to v2.2.8.\n\nInvariants:\n- Keep Trakt clientSecret and OAuth tokens exclusively in encrypted trakt.vault (zero Keychain prompts, zero plaintext UserDefaults, zero unredacted logging).\n- Keep SettingsView.swift <= 800 lines and DONBY_PURE=1 green.\n\nVerified:\n- ./scripts/dev.sh build\n- DONBY_TEST_MUTED=1 ./scripts/dev.sh test (34 Rust + 157 Swift tests)\n- DONBY_PURE=1 ./scripts/dev.sh build\n- python3 scripts/check_agent_docs.py",
+      "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.8",
+      "commitUrl": "https://github.com/DonJone/Donby/commit/8cd09b9b9f7280a968daca3b456c5e6944f965b1"
+    },
+    {
+      "version": "2.2.7",
+      "tag": "v2.2.7",
+      "date": "2026-12-04",
+      "sha": "0b7b896",
+      "title": "fix(core): replace SwiftUI-only Array.move in SidebarOrderingPolicy for macOS 15 CI (v2.2.7)",
+      "body": "Why:\nGitHub Actions macos-15 and macos-15-intel builds failed compiling DonbyCore/SidebarOrderingPolicy.swift because Array.move(fromOffsets:toOffset:) is SwiftUI-only on macOS 15 SDK.\n\nWhat:\n- Replace result.move(fromOffsets:toOffset:) with pure Swift stdlib remove(at:) + insert(_:at:) in SidebarOrderingPolicy.moveWithinPinZone.\n- Bump version to 2.2.7 and sync docs/agent/.\n\nInvariants:\n- DonbyCore imports Foundation only and must never depend on SwiftUI collection extensions.\n\nVerified:\n- ./scripts/dev.sh build PASS\n- DONBY_TEST_MUTED=1 ./scripts/dev.sh test PASS (34 Rust + 152 Swift tests)\n- DONBY_PURE=1 ./scripts/dev.sh build PASS\n- python3 scripts/check_agent_docs.py PASS (v2.2.7)",
+      "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.7",
+      "commitUrl": "https://github.com/DonJone/Donby/commit/0b7b896cacf24b8ab0c5cb537693fe55cf4856c7"
+    },
+    {
+      "version": "2.2.6",
+      "tag": "v2.2.6",
+      "date": "2026-12-04",
+      "sha": "1159d8b",
+      "title": "feat(sidebar): add drag reorder and pinning, refine series collections and site (v2.2.6)",
+      "body": "Why:\nUsers requested drag-to-reorder and pin/unpin controls for sidebar servers and navigation modules without AppKit .onDrag ghosting, cleaner series collection presentation without redundant suffixes/filter chrome, and client platform/architecture detection on the landing site.\n\nWhat:\n- Add backward-compatible EmbyServerConfig.isPinned and SidebarOrderingPolicy for pinned-first ordering, zone-clamped drag moves, encrypted-server preservation, and UserDefaults navigation tab layout persistence/reset.\n- Implement pure SwiftUI in-list DragGesture reordering in SidebarReorderSupport and MainWindowView with 100% opaque lifted row styling, dual-offset zero-jump 120Hz cursor tracking, 11pt pin-zone rubber-banding, and single deferred disk commit on drop, plus pin/unpin context menus and indicators in MainWindowView and ServerViews.\n- Clean up SeriesCollectionInfo.displayName / cleanedCollectionName (stripping trailing (系列) suffixes), simplify DetailView+Collections header and SeriesCollectionDetailView grid, and place unavailable badges at bottom-right.\n- Add client OS and Apple Silicon / Intel x64 detection, arch badges/download guidance, viewport-fit=cover, and responsive styles to site/.\n- Add 7 unit tests in SidebarOrderingTests and collection name cleanup assertions in SeriesCollectionTests; bump version to 2.2.6 and sync docs/agent/.\n\nInvariants:\n- Pure SwiftUI DragGesture with named container coordinate spaces avoids AppKit drag snapshot ghosting while keeping appSidebarView at .zIndex(2) isolated from right-pane drop zones.\n- DONBY_PURE=1 stays free of DonbyUHDModule imports.\n\nVerified:\n- ./scripts/dev.sh build PASS\n- DONBY_TEST_MUTED=1 ./scripts/dev.sh test PASS (34 Rust + 152 Swift tests)\n- DONBY_PURE=1 ./scripts/dev.sh build PASS\n- python3 scripts/check_agent_docs.py PASS (v2.2.6)",
+      "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.6",
+      "commitUrl": "https://github.com/DonJone/Donby/commit/1159d8b3aaded36245b48fc5269a42c048a49a7b"
+    },
+    {
+      "version": "2.2.5",
+      "tag": "v2.2.5",
+      "date": "2026-12-04",
+      "sha": "cdbb2fb",
+      "title": "feat(series): align series collection hero with DetailView emblems and contrast (v2.2.5)",
+      "body": "Why: SeriesCollectionDetailView previously stacked dark text over un-scrimmed upper backdrop artwork in Light Mode, lacked ClearLogo and TMDB rating emblem support, and used non-DetailView action buttons.\nWhat:\n- Split hero into SeriesCollectionDetailView+Hero.swift with DetailView-matched 440..680pt height, single-direction canvas dissolve, top-anchored content band (preventing overview expansion from pushing titles upward), sculpted LiquidGlassCircleButton/CapsuleButton controls, BoxSet favorite toggle, and clean metadata line without stray progress bar.\n- Exposed TMDBStackedBadgeIcon as public for series average score, fixed ClearLogoHeaderView HTTPS download when server is nil, and added Emby/TMDB source emblem pills and downloaded count badge.\n- Bumped version to 2.2.5 across all 5 locations and rotated v2.2.0-v2.2.4 changelog shard.\nInvariants: Single-direction canvas dissolve without white-halo glow on dark text; DONBY_PURE=1 isolation preserved; all source files <= 800 lines.\nVerified: ./scripts/dev.sh build, DONBY_TEST_MUTED=1 ./scripts/dev.sh test (34 Rust + 145 Swift), DONBY_PURE=1 ./scripts/dev.sh build, and check_agent_docs.py PASS.",
+      "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.5",
+      "commitUrl": "https://github.com/DonJone/Donby/commit/cdbb2fb78a9458012dc84157f1a553a4b040361c"
+    },
+    {
+      "version": "2.2.4",
+      "tag": "v2.2.4",
+      "date": "2026-12-04",
+      "sha": "9558597",
+      "title": "feat(series): add Emby BoxSet and TMDB cross-server series collections (v2.2.4)",
+      "body": "Why:\nUsers browsing Emby/Jellyfin BoxSet libraries or multi-movie franchises across Emby, Jellyfin, and UHDNow lacked native collection browsing, in-detail series navigation, and zero-config cross-server franchise aggregation.\n\nWhat:\n- Core: Add SeriesCollectionInfo/Part/ServerMatch, SeriesCollectionMatcher, TMDBPublicConfig (zero-config Emby public TMDB key with DONBY_TMDB_API_KEY override), EmbyItem BoxSet/TMDB helpers, and DonbyMediaServiceProvider.searchByTmdbId.\n- Network & UHD: Add EmbyClient+BoxSets (BoxSet children, membership-verified parent BoxSet lookup, TMDB provider ID lookup), collapseBoxSetItems in fetchItems, TMDBCollectionService with DONBY_HOME-isolated 14d/3d disk cache & cross-server Emby+UHDNow matching, DonbyUHDServiceProvider.searchByTmdbId, unified cache accounting, and same-origin auth header gating on EmbyClient.makeImageRequest.\n- UI: Add native SeriesCollectionDetailView (#03 HeroTopEdgeBackdrop, progress stats, play/continue CTA, filter bar, cross-server badges/menus, dimmed uncollected TMDB cards), DetailView+Collections horizontal series shelf, MLibListView BoxSet library browsing & collapse-by-collection toggle, BoxSet search support, and external direct-URL artwork loading.\n- Tests & Docs: Add 12 offline deterministic SeriesCollectionTests, bump v2.2.3 -> v2.2.4 across all 5 locations, and sync module maps and v2.2.md changelog.\n\nInvariants:\n- Emby auth headers never leak to external image.tmdb.org hosts in EmbyClient.makeImageRequest.\n- DONBY_PURE=1 stays completely free of DonbyUHDModule imports; all source files stay <= 800 lines.\n\nVerified:\n- ./scripts/dev.sh build & DONBY_PURE=1 ./scripts/dev.sh build PASS\n- DONBY_TEST_MUTED=1 ./scripts/dev.sh test (34 Rust + 145 Swift tests) PASS\n- DONBY_PURE=1 DONBY_TEST_MUTED=1 ./scripts/dev.sh test (139 Swift tests) PASS\n- python3 scripts/check_agent_docs.py PASS (218 owned files, 0 orphans)",
+      "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.4",
+      "commitUrl": "https://github.com/DonJone/Donby/commit/9558597e017188ab04a32398d9ae0d53ca986239"
+    },
+    {
+      "version": "2.2.3",
+      "tag": "v2.2.3",
+      "date": "2026-12-04",
+      "sha": "3183320",
+      "title": "fix(cache): enforce hard disk cache budget and reconcile orphan pinned caches (v2.2.3)",
+      "body": "Why:\n~/Library/Caches/DonbyMedia could grow unbounded (34 GB observed) due to orphan pinned=true offline caches escaping LRU and manual clear, Architecture 2A meta.completedChunks lagging 3-10x behind physical APFS blocks, launch-only LRU sweeps, uncapped single-asset streaming disk writes, and skipped corrupt directories.\n\nWhat:\n- Add dk_net_set_unpinned_disk_budget_bytes in KernelRust so unpinned streaming stores cap disk writes at the configured budget and fall back to L1 slab while exempting head/EOF anchors and pinned offline downloads.\n- Replace meta.completedChunks-first sizing with APFS physical block accounting (directoryPhysicalBytes), include metadata-less/corrupt dirs in LRU, and add startup reconcileOrphanPinnedAssets + activePinnedCacheAssetKeys.\n- Unpin active-reader cache copies immediately after successful materialization CoW copy; trigger throttled LRU sweeps on launch, store open, player close, and SettingsView budget change.\n- Enforce <= 5 patch entries per active changelog shard in AGENTS.md and scripts/check_agent_docs.py.\n\nVerified:\n- ./scripts/dev.sh build, DONBY_TEST_MUTED=1 ./scripts/dev.sh test (34 Rust + 133 Swift tests), DONBY_PURE=1 ./scripts/dev.sh build, and check_agent_docs.py PASS.",
+      "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.3",
+      "commitUrl": "https://github.com/DonJone/Donby/commit/318332043a61f54c883bf745d0c9110db3a2b3b5"
+    },
+    {
+      "version": "2.2.2",
+      "tag": "v2.2.2",
+      "date": "2026-12-04",
+      "sha": "90c18f6",
+      "title": "fix(detail): replace conditionally-awaited async let with TaskGroup to prevent LIFO dealloc crash (v2.2.2)",
+      "body": "Why: Opening a UHDNow detail view could crash on the main thread with SIGABRT inside asyncLet_finish_after_task_completion -> swift::_swift_task_dealloc_specific when conditionally unawaited async let bindings or cancelled early-return paths unwound the parent task LIFO allocator on Swift 6.4.\n\nWhat:\n- Move UHDAppExtensionPlugin.loadDetailPayload fan-out off @MainActor into nonisolated static loadDetailPayloadOffMain using withTaskGroup (collectDetailBundle) and spawn optional tasks only when needed.\n- Replace early-return async let bindings in DetailView.loadFullDetailData with explicit Task handles and defer cancellation.\n- Bump version to 2.2.2 across all 5 version locations and append Stable changelog entry.\n\nInvariants:\n- Keep UHDAppExtensionPlugin.swift (790L) and DetailView+DataLoading.swift (785L) within the <= 800L gate.\n- Preserve DONBY_PURE=1 extension isolation.\n\nVerified:\n- ./scripts/dev.sh build, DONBY_TEST_MUTED=1 ./scripts/dev.sh test (33 Rust + 132 Swift tests), DONBY_PURE=1 ./scripts/dev.sh build, and python3 scripts/check_agent_docs.py PASS.",
+      "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.2",
+      "commitUrl": "https://github.com/DonJone/Donby/commit/90c18f64667232f9dcd49335278bdbe2d8c15009"
+    },
+    {
+      "version": "2.2.1",
+      "tag": "v2.2.1",
+      "date": "2026-12-04",
+      "sha": "bdfe6d0",
+      "title": "feat(uhd): direct browser login with obfuscated bootstrap endpoints (v2.2.1)",
+      "body": "Why:\nRequiring manual UHD_BASE input before browser authorization disabled the primary login button on first open and added unnecessary friction.\n\nWhat:\n- Add keystream-obfuscated built-in bootstrap endpoints in UHDModuleEndpoints and UHDBrowserAuth so zero plaintext bootstrap domains appear in source, UI, logs, or binary strings.\n- Remove the mandatory server address input from the UHDNow ServerConfigSheet card and enable one-click browser authorization immediately; move optional custom API/web overrides into Advanced Options without pre-filling built-in endpoints.\n- Preserve three-tier dynamic domain routing (bootstrap -> /playback/domains API_BASE -> fresh /resolve MEDIA_BASE) and DONBY_PURE=1 isolation.\n\nInvariants:\n- Never expose built-in UHDNow bootstrap domains in plaintext source, UI fields, fallback logs, or tracked docs.\n\nVerified:\n- ./scripts/dev.sh build, DONBY_TEST_MUTED=1 ./scripts/dev.sh test (132 Swift + 33 Rust tests), DONBY_PURE=1 build & test (126 tests), strings zero-plaintext check, python3 scripts/check_agent_docs.py PASS.",
+      "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.1",
+      "commitUrl": "https://github.com/DonJone/Donby/commit/bdfe6d06bd086277bf60d40e6d0cc39c22355fbc"
+    },
+    {
+      "version": "2.2.0",
+      "tag": "v2.2.0",
+      "date": "2026-12-04",
+      "sha": "af031ab",
+      "title": "feat(uhd): support dynamic line discovery and delivery domain resolution (v2.2.0)",
+      "body": "Why:\nSupport dynamic line discovery and per-round delivery domain resolution following the UHDNow Streaming API three-tier routing model (UHD_BASE -> API_BASE -> MEDIA_BASE), and fix the GitHub Pages workflow artifact deployment race.\n\nWhat:\n- Support user-configured UHD_BASE in UHDNow server setup, authentication, and browser OAuth.\n- Dynamically fetch playback lines via /api/v1/stream/playback/domains (API_BASE with automatic UHD_BASE fallback) and route post-login APIs, artwork, Team Admin, Watch Party, and Danmu through the active line API_BASE.\n- Resolve MEDIA_BASE fresh per playback, download, and speed-test round via /api/v1/stream/playback/domains/{id}/resolve (Cache-Control: no-store), refreshing lines on 404/connectivity errors.\n- Generate proxy routing rules dynamically from live synced lines and resolved delivery hosts.\n- Split deploy-pages.yml into build and deploy jobs to prevent same-job artifact lookup failures.\n\nVerified:\n- ./scripts/dev.sh build\n- DONBY_TEST_MUTED=1 ./scripts/dev.sh test\n- DONBY_PURE=1 ./scripts/dev.sh build && DONBY_PURE=1 DONBY_TEST_MUTED=1 ./scripts/dev.sh test\n- python3 scripts/check_agent_docs.py",
+      "url": "https://github.com/DonJone/Donby/releases/tag/v2.2.0",
+      "commitUrl": "https://github.com/DonJone/Donby/commit/af031abbd0dd0fbdf6eeb2a4f73b97f0e9f06e01"
+    }
+  ]
+}

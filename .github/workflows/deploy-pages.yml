@@ -6,7 +6,10 @@ on:
       - main
     paths:
       - "site/**"
+      - "scripts/generate_site_changelog.py"
       - ".github/workflows/deploy-pages.yml"
+  release:
+    types: [published, edited]
   workflow_dispatch:
 
 permissions:
@@ -25,6 +28,11 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Generate version and changelog data
+        run: python3 scripts/generate_site_changelog.py --sync-html
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5

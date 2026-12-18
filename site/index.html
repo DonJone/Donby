@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-changelog-src="changelog.json">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Inter:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="styles.css?v=13" />
+  <link rel="stylesheet" href="styles.css?v=14" />
 
   <script type="application/ld+json">
   {
@@ -148,6 +148,7 @@
         <a href="#subtitles">渲染</a>
         <a href="#specs">规格</a>
         <a href="#download">下载</a>
+        <a href="#changelog">日志</a>
         <a href="https://github.com/DonJone/Donby" rel="noopener">GITHUB</a>
         <a class="lang-switch" href="en/" hreflang="en" lang="en">EN</a>
       </nav>
@@ -167,6 +168,7 @@
       <a href="#kernel">内核</a>
       <a href="#specs">规格</a>
       <a href="#download">下载</a>
+      <a href="#changelog">更新日志</a>
       <a href="https://github.com/DonJone/Donby" rel="noopener">GITHUB</a>
       <a href="en/" hreflang="en" lang="en">ENGLISH</a>
     </nav>
@@ -182,7 +184,7 @@
       </div>
       <div class="container hero-content">
         <div class="hero-stack">
-          <p class="micro-cap hero-eyebrow">DONBY V2.2.24 &middot; MACOS 13+</p>
+          <p class="micro-cap hero-eyebrow">DONBY <span data-latest-version data-version-prefix="V">V2.2.24</span> &middot; MACOS 13+</p>
           <h1 class="display-xxl hero-title">MACOS 原生 4K HDR 播放器</h1>
           <p class="body-lg hero-lead">
             支持 Emby、Jellyfin、IPTV、蓝光 ISO 与本地影库。自研 Rust 内核，Metal EDR 直出 4K HDR10 与杜比视界，原生 27 种语言界面。
@@ -394,8 +396,8 @@
         </div>
 
         <div class="deploy-cta-row" data-reveal>
-          <a class="btn-ghost" href="https://github.com/DonJone/Donby/releases" rel="noopener">
-            <span>GITHUB RELEASES (V2.2.24)</span>
+          <a class="btn-ghost" href="https://github.com/DonJone/Donby/releases" rel="noopener" data-latest-release-link>
+            <span>GITHUB RELEASES (<span data-latest-version data-version-prefix="V">V2.2.24</span>)</span>
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
               <path d="M3 8h10M9 4l4 4-4 4" />
             </svg>
@@ -437,11 +439,36 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
       </div>
     </section>
 
-    <section id="faq" class="band band-soft" aria-labelledby="faq-heading">
+    <section id="changelog" class="band band-soft" aria-labelledby="changelog-heading">
       <div class="container">
         <div class="band-head" data-reveal>
           <div>
-            <p class="micro-cap band-eyebrow">06 / FAQ</p>
+            <p class="micro-cap band-eyebrow">06 / CHANGELOG</p>
+            <h2 id="changelog-heading" class="display-lg">更新日志</h2>
+          </div>
+          <p class="body-md band-head-copy">
+            构建时自动采集 Git 发版标签（vX.Y.Z），每条记录直接展示对应发版提交的标题与说明。
+          </p>
+        </div>
+
+        <div class="changelog-list" data-changelog-list data-reveal>
+          <p class="changelog-status">正在加载发版记录…</p>
+        </div>
+
+        <div class="changelog-footer" data-reveal>
+          <button class="btn-ghost changelog-more-btn" type="button" data-changelog-more hidden>
+            <span>展开更多版本</span>
+          </button>
+          <a class="link-on-dark caption" href="https://github.com/DonJone/Donby/releases" rel="noopener">查看全部 GitHub Releases</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="band band-night" aria-labelledby="faq-heading">
+      <div class="container">
+        <div class="band-head" data-reveal>
+          <div>
+            <p class="micro-cap band-eyebrow">07 / FAQ</p>
             <h2 id="faq-heading" class="display-lg">常见问题</h2>
           </div>
         </div>
@@ -511,6 +538,7 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
       <nav class="footer-nav" aria-label="页脚链接">
         <a href="https://github.com/DonJone/Donby" rel="noopener">GITHUB</a>
         <a href="https://github.com/DonJone/Donby/releases" rel="noopener">RELEASES</a>
+        <a href="#changelog">更新日志</a>
         <a href="https://t.me/donbyplayer" rel="noopener">TG 频道</a>
         <a href="https://t.me/+IOVwvBk_ydsyMWRl" rel="noopener">TG 群聊</a>
         <a href="llms.txt">LLMS.TXT</a>
@@ -523,6 +551,6 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
     </div>
   </footer>
 
-  <script src="site.js?v=4" defer></script>
+  <script src="site.js?v=5" defer></script>
 </body>
 </html>

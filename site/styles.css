@@ -1083,6 +1083,190 @@ code {
   color: var(--color-on-primary-mute);
 }
 
+/* Changelog Accordion */
+.changelog-list {
+  margin: 0;
+}
+
+.changelog-status {
+  margin: 0;
+  padding: 20px 0;
+  font-size: 15px;
+  color: var(--color-on-primary-mute);
+}
+
+.changelog-item {
+  border-bottom: 1px solid var(--color-hairline-on-dark);
+}
+
+.changelog-item:last-child {
+  border-bottom: none;
+}
+
+.changelog-item summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 22px 0;
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr) 24px;
+  align-items: start;
+  gap: var(--space-md);
+  color: var(--color-on-primary);
+}
+
+.changelog-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.changelog-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 2px;
+}
+
+.changelog-tag {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: rgba(255, 255, 255, 0.72);
+  transition: color 0.18s ease;
+}
+
+.changelog-item[open] .changelog-tag {
+  color: var(--color-on-primary);
+}
+
+.changelog-date {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: rgba(240, 240, 250, 0.45);
+}
+
+.changelog-title {
+  font-family: var(--font-ui);
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--color-on-primary);
+  overflow-wrap: anywhere;
+}
+
+.changelog-toggle {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  margin-top: 4px;
+  justify-self: end;
+}
+
+.changelog-toggle::before,
+.changelog-toggle::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  background: var(--color-on-primary);
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.changelog-toggle::after {
+  transform: rotate(90deg);
+}
+
+.changelog-item[open] .changelog-toggle::after {
+  transform: rotate(0deg);
+  opacity: 0;
+}
+
+.changelog-item::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+.changelog-item:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .changelog-item::details-content {
+    transition: block-size 0.28s ease, content-visibility 0.28s ease, display 0.28s ease;
+    transition-behavior: allow-discrete;
+  }
+}
+
+.changelog-body {
+  padding: 0 36px 24px 132px;
+  max-width: 920px;
+}
+
+.changelog-section-label {
+  margin: 14px 0 6px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.96px;
+  text-transform: uppercase;
+  color: rgba(240, 240, 250, 0.54);
+}
+
+.changelog-section-label:first-child {
+  margin-top: 0;
+}
+
+.changelog-paragraph {
+  margin: 0 0 10px;
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: var(--color-on-primary-mute);
+  overflow-wrap: anywhere;
+}
+
+.changelog-bullets {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  color: var(--color-on-primary-mute);
+}
+
+.changelog-bullets li {
+  margin: 0 0 6px;
+  font-size: 14.5px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.changelog-bullets li:last-child {
+  margin-bottom: 0;
+}
+
+.changelog-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.changelog-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-lg);
+  margin-top: var(--space-xl);
+}
+
+.changelog-more-btn {
+  padding: 12px 22px;
+}
+
 /* Footer */
 .site-footer {
   background: var(--color-canvas-night);
@@ -1479,6 +1663,34 @@ code {
   .faq-answer {
     padding-left: 0;
   }
+
+  .changelog-item summary {
+    grid-template-columns: minmax(0, 1fr) 20px;
+    gap: 8px 12px;
+  }
+
+  .changelog-meta {
+    grid-column: 1 / 2;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 10px;
+    padding-top: 0;
+  }
+
+  .changelog-title {
+    grid-column: 1 / 2;
+    font-size: 15px;
+  }
+
+  .changelog-toggle {
+    grid-column: 2 / 3;
+    grid-row: 1 / 3;
+    margin-top: 2px;
+  }
+
+  .changelog-body {
+    padding: 0 0 20px 0;
+  }
 }
 
 @media (max-width: 420px) {
@@ -1487,7 +1699,8 @@ code {
   }
 
   .hero-action .btn-ghost,
-  .deploy-cta-row .btn-ghost {
+  .deploy-cta-row .btn-ghost,
+  .changelog-footer .btn-ghost {
     width: 100%;
   }
 

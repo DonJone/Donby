@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-changelog-src="../changelog.json">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Inter:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="../styles.css?v=13" />
+  <link rel="stylesheet" href="../styles.css?v=14" />
 
   <script type="application/ld+json">
   {
@@ -148,6 +148,7 @@
         <a href="#subtitles">HDR</a>
         <a href="#specs">SPECS</a>
         <a href="#download">DOWNLOAD</a>
+        <a href="#changelog">CHANGELOG</a>
         <a href="https://github.com/DonJone/Donby" rel="noopener">GITHUB</a>
         <a class="lang-switch" href="../" hreflang="zh-CN" lang="zh-CN">中文</a>
       </nav>
@@ -167,6 +168,7 @@
       <a href="#kernel">KERNEL</a>
       <a href="#specs">SPECIFICATIONS</a>
       <a href="#download">DOWNLOAD</a>
+      <a href="#changelog">CHANGELOG</a>
       <a href="https://github.com/DonJone/Donby" rel="noopener">GITHUB</a>
       <a href="../" hreflang="zh-CN" lang="zh-CN">中文</a>
     </nav>
@@ -182,7 +184,7 @@
       </div>
       <div class="container hero-content">
         <div class="hero-stack">
-          <p class="micro-cap hero-eyebrow">DONBY V2.2.24 &middot; MACOS 13+</p>
+          <p class="micro-cap hero-eyebrow">DONBY <span data-latest-version data-version-prefix="V">V2.2.24</span> &middot; MACOS 13+</p>
           <h1 class="display-xxl hero-title">NATIVE MACOS 4K HDR PLAYER</h1>
           <p class="body-lg hero-lead">
             For Emby, Jellyfin, IPTV, Blu-ray ISO, and local libraries. Custom Rust kernel with Metal EDR 4K HDR10, Dolby Vision, and 27 native languages.
@@ -394,8 +396,8 @@
         </div>
 
         <div class="deploy-cta-row" data-reveal>
-          <a class="btn-ghost" href="https://github.com/DonJone/Donby/releases" rel="noopener">
-            <span>GITHUB RELEASES (V2.2.24)</span>
+          <a class="btn-ghost" href="https://github.com/DonJone/Donby/releases" rel="noopener" data-latest-release-link>
+            <span>GITHUB RELEASES (<span data-latest-version data-version-prefix="V">V2.2.24</span>)</span>
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
               <path d="M3 8h10M9 4l4 4-4 4" />
             </svg>
@@ -437,11 +439,36 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
       </div>
     </section>
 
-    <section id="faq" class="band band-soft" aria-labelledby="faq-heading">
+    <section id="changelog" class="band band-soft" aria-labelledby="changelog-heading">
       <div class="container">
         <div class="band-head" data-reveal>
           <div>
-            <p class="micro-cap band-eyebrow">06 / FAQ</p>
+            <p class="micro-cap band-eyebrow">06 / CHANGELOG</p>
+            <h2 id="changelog-heading" class="display-lg">RELEASE HISTORY</h2>
+          </div>
+          <p class="body-md band-head-copy">
+            Generated at build time from version-tagged Git commits (vX.Y.Z), displaying each release commit title and full notes.
+          </p>
+        </div>
+
+        <div class="changelog-list" data-changelog-list data-reveal>
+          <p class="changelog-status">Loading release notes…</p>
+        </div>
+
+        <div class="changelog-footer" data-reveal>
+          <button class="btn-ghost changelog-more-btn" type="button" data-changelog-more hidden>
+            <span>SHOW MORE RELEASES</span>
+          </button>
+          <a class="link-on-dark caption" href="https://github.com/DonJone/Donby/releases" rel="noopener">View All GitHub Releases</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="band band-night" aria-labelledby="faq-heading">
+      <div class="container">
+        <div class="band-head" data-reveal>
+          <div>
+            <p class="micro-cap band-eyebrow">07 / FAQ</p>
             <h2 id="faq-heading" class="display-lg">FAQ</h2>
           </div>
         </div>
@@ -511,6 +538,7 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
       <nav class="footer-nav" aria-label="Footer links">
         <a href="https://github.com/DonJone/Donby" rel="noopener">GITHUB</a>
         <a href="https://github.com/DonJone/Donby/releases" rel="noopener">RELEASES</a>
+        <a href="#changelog">CHANGELOG</a>
         <a href="https://t.me/donbyplayer" rel="noopener">TG CHANNEL</a>
         <a href="https://t.me/+IOVwvBk_ydsyMWRl" rel="noopener">TG GROUP</a>
         <a href="../llms.txt">LLMS.TXT</a>
@@ -523,6 +551,6 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
     </div>
   </footer>
 
-  <script src="../site.js?v=4" defer></script>
+  <script src="../site.js?v=5" defer></script>
 </body>
 </html>
