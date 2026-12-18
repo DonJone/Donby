@@ -730,16 +730,19 @@ code.is-recommended {
 }
 
 .band-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-xl) var(--space-huge);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-lg) var(--space-huge);
   margin-bottom: var(--space-huge);
 }
 
+.band-head:has(.band-head-copy) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+}
+
 .band-head-copy {
-  max-width: 480px;
+  padding-top: 34px;
 }
 
 .band-eyebrow {
@@ -1272,6 +1275,15 @@ code {
 
   .band {
     padding: 72px 0;
+  }
+
+  .band-head:has(.band-head-copy) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .band-head-copy {
+    padding-top: 0;
+    max-width: 560px;
   }
 
   .telemetry-strip {
