@@ -96,15 +96,6 @@ public struct UHDEmbyToolbarButtons: View {
             }
 
             ToolbarVectorButton(
-                tooltip: L10n.t("uhd.watch_party.join.title", "加入同看"),
-                action: { uhd.showWatchPartyJoinSheet = true }
-            ) { hovered in
-                Image(systemName: "person.2.wave.2")
-                    .font(.system(size: 13.5, weight: .medium))
-                    .foregroundStyle(standardIconColor(hovered: hovered))
-            }
-
-            ToolbarVectorButton(
                 tooltip: L10n.t("uhd.account.title", "账户与流量"),
                 action: { uhd.accountSheetServer = server }
             ) { hovered in
@@ -384,6 +375,12 @@ public final class UHDAppExtensionPlugin: DonbyAppUIExtensionPlugin {
     public static func registerIfNeeded() {
         _ = UHDModuleManager.shared
         DonbyAppExtensionCenter.shared.register(shared)
+        DonbyAppExtensionCenter.shared.onBeforeStartUniversalWatchParty = {
+            UHDModuleManager.shared.leaveOrEndActiveWatchParty(endRoom: false, notifyServer: true)
+        }
+        DonbyAppExtensionCenter.shared.isExtensionWatchPartyActive = {
+            UHDModuleManager.shared.activeWatchPartySession != nil
+        }
     }
 
     public var isEnabled: Bool {

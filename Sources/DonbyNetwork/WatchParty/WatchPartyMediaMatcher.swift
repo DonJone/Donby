@@ -6,6 +6,26 @@ public enum WatchPartyMediaMatchResult: Sendable {
     case manualMatchRequired(WatchPartyMediaDescriptor)
 }
 
+public enum WatchPartyMatchTier: String, Sendable, Equatable {
+    case serverFingerprint
+    case providerId
+    case titleRuntime
+}
+
+public struct WatchPartyMultiServerMatch: Sendable {
+    public let server: EmbyServerConfig
+    public let item: EmbyItem
+    public let tier: WatchPartyMatchTier
+    public let confidence: Double
+
+    public init(server: EmbyServerConfig, item: EmbyItem, tier: WatchPartyMatchTier, confidence: Double) {
+        self.server = server
+        self.item = item
+        self.tier = tier
+        self.confidence = confidence
+    }
+}
+
 public struct WatchPartyMediaMatcher: Sendable {
     private static let ticksPerSecond: Int64 = 10_000_000
     private static let runtimeToleranceTicks: Int64 = 120 * 10_000_000
@@ -29,8 +49,31 @@ public struct WatchPartyMediaMatcher: Sendable {
             episodeNumber: item.indexNumber,
             title: item.name,
             runtimeTicks: item.runTimeTicks,
-            localFilename: localFilename
+            localFilename: localFilename,
+            tvdbId: extractTvdbId(from: item.providerIds)
         )
+    }
+
+    /// Hashed, stable server identity (prefers server GUID, falls back to normalized host).
+    public static func stableServerFingerprint(for server: EmbyServerConfig) -> String {
+        let serverId = server.serverId.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !serverId.isEmpty {
+            return WatchPartySecurity.hashServerFingerprint(serverId)
+        }
+        let normalizedHost = WatchPartyMediaDescriptor.normalizeServerFingerprint(server.activeBaseURL) ?? server.activeBaseURL.lowercased()
+        return WatchPartySecurity.hashServerFingerprint(normalizedHost)
+    }
+
+    private static func extractTvdbId(from providerIds: [String: String]?) -> String? {
+        guard let providerIds else { return nil }
+        for (key, value) in providerIds {
+            let lowerKey = key.lowercased()
+            if lowerKey == "tvdb" || lowerKey == "thetvdb" {
+                let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty { return trimmed }
+            }
+        }
+        return nil
     }
 
     public static func makeLocalDescriptor(
@@ -77,7 +120,7 @@ public struct WatchPartyMediaMatcher: Sendable {
 
     /// 3-tier resolution against an authenticated Emby/Jellyfin server:
     /// - Tier 1: normalized `serverFingerprint` match -> fetch `itemId`
-    /// - Tier 2: normalized TMDB/IMDb `providerIds` + Season/Episode query
+    /// - Tier 2: normalized TMDB/IMDb/TVDB `providerIds` + Season/Episode query
     /// - Tier 3: title + `runtimeTicks` (+/-120s tolerance)
     public static func resolve(
         _ descriptor: WatchPartyMediaDescriptor,
@@ -91,14 +134,19 @@ public struct WatchPartyMediaMatcher: Sendable {
 
         let effectiveServerURL = serverURL ?? server.activeBaseURL
         let localFingerprint = WatchPartyMediaDescriptor.normalizeServerFingerprint(effectiveServerURL)
+        let localStableFingerprint = stableServerFingerprint(for: server)
         let remoteFingerprint = descriptor.serverFingerprint.flatMap {
             WatchPartyMediaDescriptor.normalizeServerFingerprint($0) ?? $0.lowercased()
         }
+        let remoteIsHashed = descriptor.serverFingerprint.map {
+            $0.hasPrefix("sha256:") || isHexHash24($0)
+        } ?? false
 
-        // Tier 1: Same server fingerprint + direct itemId fetch
-        if let localFingerprint,
-           let remoteFingerprint,
-           localFingerprint == remoteFingerprint,
+        // Tier 1: Same server identity (hashed GUID or legacy host fingerprint) + direct itemId fetch
+        let fingerprintMatches = (remoteIsHashed && descriptor.serverFingerprint == "sha256:\(localStableFingerprint)")
+            || (remoteIsHashed && descriptor.serverFingerprint == localStableFingerprint)
+            || (!remoteIsHashed && localFingerprint != nil && remoteFingerprint != nil && localFingerprint == remoteFingerprint)
+        if fingerprintMatches,
            let itemId = descriptor.itemId?.trimmingCharacters(in: .whitespacesAndNewlines),
            !itemId.isEmpty,
            let item = try? await client.fetchItemDetail(server: server, itemId: itemId) {
@@ -108,13 +156,15 @@ public struct WatchPartyMediaMatcher: Sendable {
         let isEpisodeDescriptor = (descriptor.seasonNumber != nil && descriptor.episodeNumber != nil)
             || !(descriptor.seriesName?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
 
-        // Tier 2: Normalized TMDB / IMDb providerIds + Season/Episode lookup
+        // Tier 2: Normalized TMDB / IMDb / TVDB providerIds + Season/Episode lookup
         let normalizedProviders = WatchPartyMediaDescriptor.normalizedProviderIds(descriptor.providerIds)
         let traktIds = TraktMediaIDs.from(providerIds: normalizedProviders)
+        let tvdbId = descriptor.tvdbId?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmptyPublic ?? traktIds.tvdb.map { String($0) }
 
         if let matched = await resolveByProviderIds(
             descriptor: descriptor,
             ids: traktIds,
+            tvdbId: tvdbId,
             isEpisode: isEpisodeDescriptor,
             client: client,
             server: server
@@ -135,11 +185,136 @@ public struct WatchPartyMediaMatcher: Sendable {
         return .manualMatchRequired(descriptor)
     }
 
+    /// Scans multiple configured servers in priority order: `preferredServerId` -> server matching
+    /// `descriptor.serverFingerprint` -> remaining configured servers. Fails safe per-server.
+    public static func resolveAcrossServers(
+        descriptor: WatchPartyMediaDescriptor,
+        servers: [EmbyServerConfig],
+        preferredServerId: String?,
+        client: EmbyClient = .shared
+    ) async -> WatchPartyMultiServerMatch? {
+        let usableServers = servers.filter { $0.isLoggedIn && !$0.userId.isEmpty }
+        guard !usableServers.isEmpty else { return nil }
+
+        var orderedServers: [EmbyServerConfig] = []
+        var seenIds = Set<UUID>()
+
+        if let preferredServerId, let preferred = usableServers.first(where: { $0.id.uuidString == preferredServerId }) {
+            orderedServers.append(preferred)
+            seenIds.insert(preferred.id)
+        }
+
+        if let remoteFingerprint = descriptor.serverFingerprint, !remoteFingerprint.isEmpty {
+            for server in usableServers where !seenIds.contains(server.id) {
+                let stable = stableServerFingerprint(for: server)
+                let isHashed = remoteFingerprint.hasPrefix("sha256:") || isHexHash24(remoteFingerprint)
+                let matches = isHashed
+                    ? (remoteFingerprint == "sha256:\(stable)" || remoteFingerprint == stable)
+                    : (WatchPartyMediaDescriptor.normalizeServerFingerprint(server.activeBaseURL) == WatchPartyMediaDescriptor.normalizeServerFingerprint(remoteFingerprint))
+                if matches {
+                    orderedServers.append(server)
+                    seenIds.insert(server.id)
+                }
+            }
+        }
+
+        for server in usableServers where !seenIds.contains(server.id) {
+            orderedServers.append(server)
+            seenIds.insert(server.id)
+        }
+
+        for server in orderedServers {
+            let result = await resolve(descriptor, using: client, server: server)
+            if case .matched(let item) = result {
+                let tier: WatchPartyMatchTier
+                let confidence: Double
+                if item.id == descriptor.itemId {
+                    tier = .serverFingerprint
+                    confidence = 1.0
+                } else if !(descriptor.providerIds.isEmpty) || descriptor.tvdbId != nil {
+                    tier = .providerId
+                    confidence = 0.85
+                } else {
+                    tier = .titleRuntime
+                    confidence = 0.6
+                }
+                return WatchPartyMultiServerMatch(server: server, item: item, tier: tier, confidence: confidence)
+            }
+        }
+        return nil
+    }
+
+    /// Matches a descriptor against already-downloaded local items (provider IDs first, then
+    /// normalized title + season/episode + runtime tolerance).
+    public static func resolveOfflineMatch(
+        descriptor: WatchPartyMediaDescriptor,
+        offlineItems: [EmbyItem]
+    ) -> EmbyItem? {
+        guard !offlineItems.isEmpty else { return nil }
+
+        if let tvdbId = descriptor.tvdbId?.trimmingCharacters(in: .whitespacesAndNewlines), !tvdbId.isEmpty {
+            if let hit = offlineItems.first(where: { extractTvdbId(from: $0.providerIds) == tvdbId }) {
+                return hit
+            }
+        }
+        let traktIds = TraktMediaIDs.from(providerIds: descriptor.providerIds)
+        if traktIds.tmdb != nil || traktIds.imdb != nil {
+            if let hit = offlineItems.first(where: { TraktMediaIDs.from(providerIds: $0.providerIds) == traktIds }) {
+                return hit
+            }
+        }
+
+        let normalizedTargetTitle = normalizeTitle(descriptor.title)
+        let candidates = offlineItems.filter { item in
+            let nameMatches = normalizeTitle(item.name) == normalizedTargetTitle
+                || normalizeTitle(item.originalTitle ?? "") == normalizedTargetTitle
+            guard nameMatches else { return false }
+            if let targetSeason = descriptor.seasonNumber, let targetEpisode = descriptor.episodeNumber {
+                return item.parentIndexNumber == targetSeason && item.indexNumber == targetEpisode
+            }
+            return isWithinRuntimeTolerance(item.runTimeTicks, targetTicks: descriptor.runtimeTicks)
+        }
+        return pickBestRuntimeMatch(from: candidates, targetTicks: descriptor.runtimeTicks)
+    }
+
+    /// Searches across all configured servers for a manual-match picker, skipping disabled/unauthenticated servers.
+    public static func searchCandidates(
+        query: String,
+        servers: [EmbyServerConfig],
+        preferredServerId: String?,
+        limitPerServer: Int = 12,
+        client: EmbyClient = .shared
+    ) async -> [(server: EmbyServerConfig, item: EmbyItem)] {
+        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedQuery.isEmpty else { return [] }
+
+        var orderedServers = servers.filter { $0.isLoggedIn && !$0.userId.isEmpty }
+        if let preferredServerId, let idx = orderedServers.firstIndex(where: { $0.id.uuidString == preferredServerId }) {
+            let preferred = orderedServers.remove(at: idx)
+            orderedServers.insert(preferred, at: 0)
+        }
+
+        var results: [(server: EmbyServerConfig, item: EmbyItem)] = []
+        for server in orderedServers {
+            guard let response = try? await client.fetchItems(
+                server: server,
+                includeItemTypes: "Movie,Series,Episode,Video",
+                searchTerm: trimmedQuery,
+                limit: limitPerServer
+            ) else { continue }
+            for item in response.items {
+                results.append((server: server, item: item))
+            }
+        }
+        return results
+    }
+
     // MARK: - Tier 2 Helpers
 
     private static func resolveByProviderIds(
         descriptor: WatchPartyMediaDescriptor,
         ids: TraktMediaIDs,
+        tvdbId: String?,
         isEpisode: Bool,
         client: EmbyClient,
         server: EmbyServerConfig
@@ -186,6 +361,28 @@ public struct WatchPartyMediaMatcher: Sendable {
                     return hit
                 }
             }
+
+            if let tvdbId {
+                let directEpisodes = await fetchItemsByTvdbId(
+                    client: client,
+                    server: server,
+                    tvdbId: tvdbId,
+                    includeItemTypes: "Episode"
+                )
+                if let hit = pickBestEpisode(from: directEpisodes, descriptor: descriptor) {
+                    return hit
+                }
+
+                let seriesCandidates = await fetchItemsByTvdbId(
+                    client: client,
+                    server: server,
+                    tvdbId: tvdbId,
+                    includeItemTypes: "Series"
+                )
+                if let hit = await findEpisodeInSeries(seriesCandidates, descriptor: descriptor, client: client, server: server) {
+                    return hit
+                }
+            }
             return nil
         }
 
@@ -205,6 +402,18 @@ public struct WatchPartyMediaMatcher: Sendable {
                 client: client,
                 server: server,
                 imdbId: imdb,
+                includeItemTypes: "Movie"
+            )
+            if let hit = pickBestRuntimeMatch(from: movies, targetTicks: descriptor.runtimeTicks) {
+                return hit
+            }
+        }
+
+        if let tvdbId {
+            let movies = await fetchItemsByTvdbId(
+                client: client,
+                server: server,
+                tvdbId: tvdbId,
                 includeItemTypes: "Movie"
             )
             if let hit = pickBestRuntimeMatch(from: movies, targetTicks: descriptor.runtimeTicks) {
@@ -245,6 +454,39 @@ public struct WatchPartyMediaMatcher: Sendable {
         return resp.items.filter { item in
             let itemIds = TraktMediaIDs.from(providerIds: item.providerIds)
             return itemIds.imdb == normalizedTarget
+        }
+    }
+
+    private static func fetchItemsByTvdbId(
+        client: EmbyClient,
+        server: EmbyServerConfig,
+        tvdbId: String,
+        includeItemTypes: String
+    ) async -> [EmbyItem] {
+        let normalizedTarget = tvdbId.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalizedTarget.isEmpty else { return [] }
+        let query = [
+            URLQueryItem(name: "Recursive", value: "true"),
+            URLQueryItem(name: "IncludeItemTypes", value: includeItemTypes),
+            URLQueryItem(name: "AnyProviderIdEquals", value: "tvdb.\(normalizedTarget)"),
+            URLQueryItem(name: "Limit", value: "8")
+        ] + EmbyClient.standardBrowseQueryItems
+
+        guard let req = try? client.makeRequest(
+            baseURL: server.activeBaseURL,
+            path: "/Users/\(server.userId)/Items",
+            queryItems: query,
+            token: server.accessToken,
+            userId: server.userId,
+            serverType: server.type,
+            timeout: 10
+        ),
+              let resp = try? await client.requestJSON(EmbyItemsResponse.self, for: req) else {
+            return []
+        }
+
+        return resp.items.filter { item in
+            extractTvdbId(from: item.providerIds) == normalizedTarget
         }
     }
 
@@ -371,4 +613,16 @@ public struct WatchPartyMediaMatcher: Sendable {
             .lowercased()
             .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
     }
+}
+
+private extension String {
+    var nilIfEmptyPublic: String? {
+        let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+}
+
+private func isHexHash24(_ value: String) -> Bool {
+    guard value.count == 24 else { return false }
+    return value.allSatisfy { $0.isHexDigit && ($0.isNumber || $0.isLowercase) }
 }

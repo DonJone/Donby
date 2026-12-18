@@ -90,6 +90,21 @@ extension DetailView {
                                     Task { item = await appState.toggleFavorite(for: item, serverOverride: targetServer) }
                                 }
 
+                                LiquidGlassCircleButton(
+                                    systemImage: "person.2",
+                                    size: 38,
+                                    tooltip: L10n.t("watchparty.entry.watch_together", "Watch Together")
+                                ) {
+                                    let targetServer = effectiveDetailServer
+                                    let targetItem = heroResolvedPlayTarget
+                                    WatchPartySessionManager.shared.bindAppState(appState)
+                                    WatchPartySessionManager.shared.openLobby(
+                                        tab: .create,
+                                        item: targetItem,
+                                        server: targetServer
+                                    )
+                                }
+
                                 LiquidGlassCircleMenu(
                                     systemImage: "film.stack",
                                     size: 38,

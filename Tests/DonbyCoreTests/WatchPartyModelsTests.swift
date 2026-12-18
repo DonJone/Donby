@@ -96,6 +96,27 @@ struct WatchPartyModelsTests {
         #expect(WatchPartyInviteParser.parse("SINGLETOKEN") == nil)
     }
 
+    @Test func inviteParserPreservesHyphensInTokensAndSkipsTitleLines() {
+        // Regression for a P0 bug: multi-word titles must never false-match before the real
+        // invite line, and base64url join tokens containing '-' must never be truncated.
+        let shareText = WatchPartyInviteParser.makeShareText(
+            title: "Test Night Movie",
+            roomCode: "ABCD12",
+            joinToken: "abc-XYZ_123-def"
+        )
+        let roundTripped = WatchPartyInviteParser.parse(shareText)
+        #expect(roundTripped?.roomCode == "ABCD12")
+        #expect(roundTripped?.joinToken == "abc-XYZ_123-def")
+
+        let colonForm = WatchPartyInviteParser.parse("ABCD12:abc-XYZ_123-def")
+        #expect(colonForm?.roomCode == "ABCD12")
+        #expect(colonForm?.joinToken == "abc-XYZ_123-def")
+
+        let hyphenForm = WatchPartyInviteParser.parse("ABCD12-abc-XYZ_123-def")
+        #expect(hyphenForm?.roomCode == "ABCD12")
+        #expect(hyphenForm?.joinToken == "abc-XYZ_123-def")
+    }
+
     @Test func roomSnapshotCodableRoundTrip() throws {
         let media = WatchPartyMediaDescriptor(
             serverFingerprint: "https://media.example.com",
@@ -174,5 +195,21 @@ struct WatchPartyModelsTests {
 
         WatchPartySettings.pauseOnBuffering = false
         #expect(WatchPartySettings.pauseOnBuffering == false)
+    }
+
+    @Test func preferJellyfinSyncPlayDefaultsFalseAndRoundTrips() {
+        let prevPreferJellyfin = WatchPartySettings.preferJellyfinSyncPlay
+        defer {
+            WatchPartySettings.preferJellyfinSyncPlay = prevPreferJellyfin
+        }
+
+        UserDefaults.standard.removeObject(forKey: WatchPartySettings.preferJellyfinSyncPlayKey)
+        #expect(WatchPartySettings.preferJellyfinSyncPlay == false)
+
+        WatchPartySettings.preferJellyfinSyncPlay = true
+        #expect(WatchPartySettings.preferJellyfinSyncPlay == true)
+
+        WatchPartySettings.preferJellyfinSyncPlay = false
+        #expect(WatchPartySettings.preferJellyfinSyncPlay == false)
     }
 }

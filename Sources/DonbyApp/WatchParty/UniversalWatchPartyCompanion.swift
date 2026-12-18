@@ -10,7 +10,6 @@ final class UniversalWatchPartyCompanion: DonbyPlayerCompanion {
     private let notifyHost: () -> Void
     private let manager = WatchPartySessionManager.shared
 
-    private var pauseAndGetPosition: (() -> Double)?
     private var playDriver: (() -> Void)?
     private var pauseDriver: (() -> Void)?
     private var seekAccurateDriver: ((Double) -> Void)?
@@ -19,7 +18,6 @@ final class UniversalWatchPartyCompanion: DonbyPlayerCompanion {
     private var snapshotProvider: (() -> DonbyPlayerStateSnapshot)?
 
     private var currentItem: EmbyItem?
-    private var currentMediaSource: MediaSourceInfo?
     private var lastNotifiedDescriptor: WatchPartyMediaDescriptor?
     private var resolveTask: Task<Void, Never>?
     private var managerSub: AnyCancellable?
@@ -30,11 +28,12 @@ final class UniversalWatchPartyCompanion: DonbyPlayerCompanion {
         self.notifyHost = notifyHost
         self.managerSub = Publishers.CombineLatest(
             manager.$activeSnapshot.map { $0?.roomCode }.removeDuplicates(),
-            manager.$unreadChatCount.removeDuplicates()
+            manager.chatStore.$unreadCount.removeDuplicates()
         )
         .dropFirst()
+        .receive(on: RunLoop.main)
         .sink { [weak self] _, _ in
-            MainActor.assumeIsolated {
+            Task { @MainActor in
                 self?.notifyHost()
             }
         }
@@ -51,7 +50,6 @@ final class UniversalWatchPartyCompanion: DonbyPlayerCompanion {
         switchMedia: @escaping (EmbyItem, ResolvedPlaybackResource, Double) -> Void,
         snapshot: @escaping () -> DonbyPlayerStateSnapshot
     ) {
-        self.pauseAndGetPosition = pauseAndGetPosition
         self.playDriver = play
         self.pauseDriver = pause
         self.seekAccurateDriver = seekAccurate
@@ -72,7 +70,6 @@ final class UniversalWatchPartyCompanion: DonbyPlayerCompanion {
         hasRenderedFirstFrame: Bool
     ) async {
         currentItem = item
-        currentMediaSource = mediaSource
         let descriptor = makeDescriptor(for: item)
         if manager.isInRoom && hasRenderedFirstFrame && descriptor != lastNotifiedDescriptor {
             lastNotifiedDescriptor = descriptor
@@ -137,10 +134,10 @@ final class UniversalWatchPartyCompanion: DonbyPlayerCompanion {
         resolveTask = nil
         manager.onApplyRemoteActions = nil
         manager.onRequestResolveMedia = nil
+        // Closing the player keeps the room alive (MainWindow shows a "return to player" banner);
+        // only the explicit Leave Room action in the drawer should end/leave the session.
         if manager.isInRoom {
-            Task { [manager] in
-                await manager.leaveOrEndRoom()
-            }
+            manager.suspendPlayerWindow()
         }
     }
 
@@ -158,6 +155,8 @@ final class UniversalWatchPartyCompanion: DonbyPlayerCompanion {
             WatchPartyTopBarPill(
                 manager: manager,
                 isDrawerActive: activeDrawer.wrappedValue == .watchParty,
+                item: currentItem,
+                server: server,
                 onTap: {
                     withAnimation(.easeInOut(duration: 0.18)) {
                         activeDrawer.wrappedValue = (activeDrawer.wrappedValue == .watchParty) ? nil : .watchParty

@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 public enum WatchPartyRole: String, Codable, Sendable {
     case host
@@ -22,6 +23,52 @@ public enum WatchPartyPlaybackState: String, Codable, Sendable {
     case buffering
 }
 
+/// High-level client-visible phase of a Watch Party session (connection + playback lifecycle).
+public enum WatchPartyPhase: String, Codable, Sendable, Equatable {
+    case idle
+    case connecting
+    case waitingMedia
+    case playing
+    case buffering
+    case reconnecting
+    case ended
+    case error
+}
+
+/// Relay WebSocket close code taxonomy (protocol v2), mirrored from the relay's core/constants.
+public enum WatchPartyCloseCode: Int, Codable, Sendable, Equatable {
+    case replaced = 4000
+    case roomEnded = 4001
+    case kicked = 4003
+    case roomNotFound = 4004
+    case unauthorized = 4008
+    case roomLockedOrFull = 4009
+
+    /// All defined close codes represent a terminal state for the current connection.
+    public var isTerminal: Bool { true }
+
+    public init?(closeCode: Int) {
+        self.init(rawValue: closeCode)
+    }
+}
+
+/// Helpers for keeping sensitive identifiers out of peer-broadcast payloads.
+public enum WatchPartySecurity {
+    /// Returns a 24-hex-char SHA-256 prefix of `raw`, or "" if the trimmed input is empty.
+    public static func hashServerFingerprint(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "" }
+        let digest = SHA256.hash(data: Data(trimmed.utf8))
+        let hex = digest.map { String(format: "%02x", $0) }.joined()
+        return String(hex.prefix(24))
+    }
+
+    static func isHexHash24(_ value: String) -> Bool {
+        guard value.count == 24 else { return false }
+        return value.allSatisfy { $0.isHexDigit && ($0.isNumber || $0.isLowercase) }
+    }
+}
+
 public struct WatchPartyMediaDescriptor: Codable, Sendable, Equatable {
     public var serverFingerprint: String?
     public var itemId: String?
@@ -32,6 +79,7 @@ public struct WatchPartyMediaDescriptor: Codable, Sendable, Equatable {
     public var title: String
     public var runtimeTicks: Int64?
     public var localFilename: String?
+    public var tvdbId: String?
 
     public init(
         serverFingerprint: String? = nil,
@@ -42,7 +90,8 @@ public struct WatchPartyMediaDescriptor: Codable, Sendable, Equatable {
         episodeNumber: Int? = nil,
         title: String,
         runtimeTicks: Int64? = nil,
-        localFilename: String? = nil
+        localFilename: String? = nil,
+        tvdbId: String? = nil
     ) {
         self.serverFingerprint = serverFingerprint
         self.itemId = itemId
@@ -53,6 +102,7 @@ public struct WatchPartyMediaDescriptor: Codable, Sendable, Equatable {
         self.title = title
         self.runtimeTicks = runtimeTicks
         self.localFilename = localFilename
+        self.tvdbId = tvdbId
     }
 
     public static func normalizeServerFingerprint(_ urlString: String) -> String? {
@@ -81,6 +131,37 @@ public struct WatchPartyMediaDescriptor: Codable, Sendable, Equatable {
         }
         return result
     }
+
+    /// A copy with peer-unsafe fields removed/hashed before broadcasting to other room members.
+    public func peerSafeCopy() -> WatchPartyMediaDescriptor {
+        var copy = self
+        copy.localFilename = nil
+        if let fingerprint = copy.serverFingerprint, !fingerprint.isEmpty {
+            let alreadyHashed = fingerprint.hasPrefix("sha256:") || WatchPartySecurity.isHexHash24(fingerprint)
+            if !alreadyHashed {
+                copy.serverFingerprint = "sha256:" + WatchPartySecurity.hashServerFingerprint(fingerprint)
+            }
+        }
+        return copy
+    }
+
+    /// Deterministic key used to detect "different media" across members: prefers provider IDs,
+    /// falls back to normalized title + season/episode.
+    public var canonicalMediaKey: String {
+        let sortedProviders = providerIds.sorted { $0.key < $1.key }
+        if !sortedProviders.isEmpty {
+            let joined = sortedProviders.map { "\($0.key)=\($0.value)" }.joined(separator: "&")
+            return "p:" + joined
+        }
+        var key = "t:" + title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if let season = seasonNumber {
+            key += ":s\(season)"
+        }
+        if let episode = episodeNumber {
+            key += ":e\(episode)"
+        }
+        return key
+    }
 }
 
 public struct WatchPartyMember: Codable, Sendable, Equatable, Identifiable {
@@ -91,6 +172,7 @@ public struct WatchPartyMember: Codable, Sendable, Equatable, Identifiable {
     public var positionSeconds: Double
     public var driftMs: Int
     public var isConnected: Bool
+    public var mediaKey: String?
 
     public init(
         id: String,
@@ -99,7 +181,8 @@ public struct WatchPartyMember: Codable, Sendable, Equatable, Identifiable {
         isBuffering: Bool = false,
         positionSeconds: Double = 0,
         driftMs: Int = 0,
-        isConnected: Bool = true
+        isConnected: Bool = true,
+        mediaKey: String? = nil
     ) {
         self.id = id
         self.displayName = displayName
@@ -108,6 +191,7 @@ public struct WatchPartyMember: Codable, Sendable, Equatable, Identifiable {
         self.positionSeconds = positionSeconds
         self.driftMs = driftMs
         self.isConnected = isConnected
+        self.mediaKey = mediaKey
     }
 }
 
@@ -210,45 +294,145 @@ public struct WatchPartyRoomSnapshot: Codable, Sendable, Equatable {
 }
 
 public enum WatchPartyInviteParser {
+    /// Parses free-form invite text (a pasted deep link, a CODE:TOKEN/CODE TOKEN/CODE-TOKEN
+    /// pair, or multi-line share text containing any of those) into a room code + join token.
+    ///
+    /// Priority order:
+    /// 1. An embedded donby://watchparty/... or other invite URL (scanned line-by-line so a
+    ///    free-text title line above it never blocks the real link).
+    /// 2. An explicit CODE:TOKEN / CODE TOKEN / CODE-TOKEN pair, scanned line-by-line. Colon
+    ///    and space splits only ever split ONCE (on the first delimiter) and a lone-token line
+    ///    only ever splits on the FIRST hyphen, so a base64url join token that itself contains
+    ///    '-'/'_' is never truncated or mis-split.
     public static func parse(_ raw: String) -> (roomCode: String, joinToken: String)? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
 
-        if let url = URL(string: trimmed),
-           let components = URLComponents(url: url, resolvingAgainstBaseURL: false) {
-            var roomCode: String?
-            var joinToken: String?
-            if let queryItems = components.queryItems {
-                for item in queryItems {
-                    switch item.name.lowercased() {
-                    case "room", "roomcode", "code":
-                        roomCode = item.value
-                    case "token", "jointoken", "invite", "invitecode":
-                        joinToken = item.value
-                    default:
-                        break
-                    }
-                }
-            }
-            if roomCode == nil || joinToken == nil {
-                let pathParts = components.path.split(separator: "/").map(String.init)
-                if pathParts.count >= 2 {
-                    roomCode = roomCode ?? pathParts[pathParts.count - 2]
-                    joinToken = joinToken ?? pathParts[pathParts.count - 1]
-                }
-            }
-            if let roomCode, let joinToken, !roomCode.isEmpty, !joinToken.isEmpty {
-                return (roomCode.uppercased(), joinToken)
+        let lines = trimmed
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        guard !lines.isEmpty else { return nil }
+
+        for line in lines {
+            if let result = parseInviteURL(line) {
+                return result
             }
         }
 
-        let separators = CharacterSet(charactersIn: "-: ")
-        let parts = trimmed.components(separatedBy: separators).filter { !$0.isEmpty }
-        if parts.count >= 2 {
-            return (parts[0].uppercased(), parts[1])
+        for line in lines {
+            if let result = parseLineAsPair(line) {
+                return result
+            }
         }
 
         return nil
+    }
+
+    private static func isValidRoomCode(_ value: String) -> Bool {
+        (4...12).contains(value.count) && value.allSatisfy { ($0.isASCII && $0.isLetter) || $0.isNumber }
+    }
+
+    private static func isValidJoinToken(_ value: String) -> Bool {
+        guard !value.isEmpty else { return false }
+        return value.allSatisfy { ($0.isASCII && ($0.isLetter || $0.isNumber)) || $0 == "_" || $0 == "-" }
+    }
+
+    private static func parseCodeColonToken(_ candidate: String) -> (roomCode: String, joinToken: String)? {
+        guard let colonIndex = candidate.firstIndex(of: ":") else { return nil }
+        let code = String(candidate[candidate.startIndex..<colonIndex])
+        let token = String(candidate[candidate.index(after: colonIndex)...])
+        guard isValidRoomCode(code), isValidJoinToken(token) else { return nil }
+        return (code.uppercased(), token)
+    }
+
+    private static func parseCodeHyphenToken(_ candidate: String) -> (roomCode: String, joinToken: String)? {
+        let parts = candidate.split(separator: "-", maxSplits: 1, omittingEmptySubsequences: false)
+        guard parts.count == 2 else { return nil }
+        let code = String(parts[0])
+        let token = String(parts[1])
+        guard isValidRoomCode(code), isValidJoinToken(token) else { return nil }
+        return (code.uppercased(), token)
+    }
+
+    private static func parseLineAsPair(_ line: String) -> (roomCode: String, joinToken: String)? {
+        if line.contains(":") {
+            return parseCodeColonToken(line)
+        }
+        if line.contains(where: { $0.isWhitespace }) {
+            let tokens = line.components(separatedBy: .whitespaces).filter { !$0.isEmpty }
+            guard tokens.count == 2 else { return nil }
+            let code = tokens[0]
+            let token = tokens[1]
+            guard isValidRoomCode(code), isValidJoinToken(token) else { return nil }
+            return (code.uppercased(), token)
+        }
+        return parseCodeHyphenToken(line)
+    }
+
+    private static func parseInviteURL(_ candidate: String) -> (roomCode: String, joinToken: String)? {
+        guard let url = URL(string: candidate),
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return nil
+        }
+
+        var roomCode: String?
+        var joinToken: String?
+        if let queryItems = components.queryItems {
+            for item in queryItems {
+                switch item.name.lowercased() {
+                case "room", "roomcode", "code":
+                    roomCode = item.value
+                case "token", "jointoken", "invite", "invitecode":
+                    joinToken = item.value
+                default:
+                    break
+                }
+            }
+        }
+
+        if roomCode == nil || joinToken == nil {
+            let pathParts = components.path.split(separator: "/").map(String.init)
+            let hostIsWatchParty = components.host?.lowercased() == "watchparty"
+            if hostIsWatchParty, pathParts.count >= 2 {
+                roomCode = roomCode ?? pathParts[0]
+                joinToken = joinToken ?? pathParts[1]
+            } else if let wpIndex = pathParts.firstIndex(where: { $0.lowercased() == "watchparty" }),
+                      wpIndex + 2 < pathParts.count {
+                roomCode = roomCode ?? pathParts[wpIndex + 1]
+                joinToken = joinToken ?? pathParts[wpIndex + 2]
+            } else if pathParts.count >= 2 {
+                roomCode = roomCode ?? pathParts[pathParts.count - 2]
+                joinToken = joinToken ?? pathParts[pathParts.count - 1]
+            }
+        }
+
+        guard let roomCode, let joinToken, !roomCode.isEmpty, !joinToken.isEmpty else {
+            return nil
+        }
+        return (roomCode.uppercased(), joinToken)
+    }
+
+    /// Builds a `donby://watchparty/<CODE>/<TOKEN>` deep link, appending `?relay=` only when a
+    /// non-default relay URL is in use.
+    public static func makeDeepLink(roomCode: String, joinToken: String, relayURL: String? = nil) -> String {
+        var link = "donby://watchparty/\(roomCode)/\(joinToken)"
+        if let relayURL, !relayURL.isEmpty, relayURL != WatchPartySettings.defaultRelayURL {
+            let encoded = relayURL.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? relayURL
+            link += "?relay=\(encoded)"
+        }
+        return link
+    }
+
+    /// Clean, emoji-free plain-text invite suitable for pasting into chat apps.
+    public static func makeShareText(title: String?, roomCode: String, joinToken: String, relayURL: String? = nil) -> String {
+        var lines: [String] = []
+        if let title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            lines.append(title)
+        }
+        lines.append(makeDeepLink(roomCode: roomCode, joinToken: joinToken, relayURL: relayURL))
+        lines.append("\(roomCode):\(joinToken)")
+        return lines.joined(separator: "\n")
     }
 }
 
@@ -259,6 +443,8 @@ public enum WatchPartySettings {
     public static let displayNameKey = "donby.watchParty.displayName.v1"
     public static let defaultControlModeKey = "donby.watchParty.defaultControlMode.v1"
     public static let pauseOnBufferingKey = "donby.watchParty.pauseOnBuffering.v1"
+    private static let personalOffsetsKey = "donby.watchParty.personalOffsets.v1"
+    private static let maxPersonalOffsetEntries = 32
 
     public static let defaultRelayURL = "https://watchparty.donnny.dpdns.org"
 
@@ -298,5 +484,46 @@ public enum WatchPartySettings {
             return defaults.bool(forKey: pauseOnBufferingKey)
         }
         set { defaults.set(newValue, forKey: pauseOnBufferingKey) }
+    }
+
+    public static let preferJellyfinSyncPlayKey = "donby.watchParty.preferJellyfinSyncPlay.v1"
+
+    /// Canonical source of truth for whether the UI should prefer native Jellyfin SyncPlay over
+    /// the Universal Relay backend when connected to a Jellyfin server. Defaults to `false`.
+    public static var preferJellyfinSyncPlay: Bool {
+        get { defaults.bool(forKey: preferJellyfinSyncPlayKey) }
+        set { defaults.set(newValue, forKey: preferJellyfinSyncPlayKey) }
+    }
+
+    /// Resolves the display name to show other members: a saved override wins, then the
+    /// connected server's username, then the supplied localized guest fallback. Never derives
+    /// from the machine's hostname/computer name.
+    public static func resolveDisplayName(savedName: String?, serverUsername: String?, guestFallback: String) -> String {
+        if let savedName, !savedName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return savedName
+        }
+        if let serverUsername, !serverUsername.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return serverUsername
+        }
+        return guestFallback
+    }
+
+    /// Per-room personal A/V sync offset (seconds), persisted across reconnects/relaunches.
+    public static func personalOffset(for roomCode: String) -> Double {
+        guard let raw = defaults.dictionary(forKey: personalOffsetsKey) as? [String: Double] else { return 0 }
+        return raw[roomCode] ?? 0
+    }
+
+    public static func setPersonalOffset(_ offset: Double, for roomCode: String) {
+        let clamped = max(-30.0, min(30.0, offset))
+        var raw = (defaults.dictionary(forKey: personalOffsetsKey) as? [String: Double]) ?? [:]
+        raw[roomCode] = clamped
+        if raw.count > maxPersonalOffsetEntries {
+            let overflow = raw.count - maxPersonalOffsetEntries
+            for key in raw.keys.prefix(overflow) where key != roomCode {
+                raw.removeValue(forKey: key)
+            }
+        }
+        defaults.set(raw, forKey: personalOffsetsKey)
     }
 }

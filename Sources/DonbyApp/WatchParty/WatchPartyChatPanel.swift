@@ -3,7 +3,9 @@ import DonbyCore
 import DonbyNetwork
 
 public struct WatchPartyChatPanel: View {
+    @EnvironmentObject private var appState: AppState
     @ObservedObject public var manager: WatchPartySessionManager
+    @ObservedObject private var chatStore: WatchPartyChatStore
     @State private var draftMessage: String = ""
 
     private static let timeFormatter: DateFormatter = {
@@ -14,6 +16,7 @@ public struct WatchPartyChatPanel: View {
 
     public init(manager: WatchPartySessionManager) {
         self.manager = manager
+        self.chatStore = manager.chatStore
     }
 
     public var body: some View {
@@ -23,8 +26,8 @@ public struct WatchPartyChatPanel: View {
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.72))
                 Spacer()
-                if !manager.chatMessages.isEmpty {
-                    Text("\(manager.chatMessages.count)")
+                if !chatStore.messages.isEmpty {
+                    Text("\(chatStore.messages.count)")
                         .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                         .foregroundStyle(.white.opacity(0.65))
                         .padding(.horizontal, 6)
@@ -33,7 +36,7 @@ public struct WatchPartyChatPanel: View {
                 }
             }
 
-            if manager.chatMessages.isEmpty {
+            if chatStore.messages.isEmpty {
                 Text(L10n.t("watchparty.chat.empty", "暂无消息，发条消息打个招呼吧"))
                     .font(.system(size: 11.5))
                     .foregroundStyle(.white.opacity(0.50))
@@ -42,7 +45,7 @@ public struct WatchPartyChatPanel: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 7) {
-                            ForEach(manager.chatMessages) { msg in
+                            ForEach(chatStore.messages) { msg in
                                 messageRow(msg)
                                     .id(msg.id)
                             }
@@ -50,9 +53,8 @@ public struct WatchPartyChatPanel: View {
                         .padding(.vertical, 2)
                     }
                     .frame(minHeight: 110, maxHeight: 190)
-                    .onChange(of: manager.chatMessages.count) { _ in
-                        manager.markChatRead()
-                        if let lastId = manager.chatMessages.last?.id {
+                    .onChange(of: chatStore.messages.count) { _ in
+                        if let lastId = chatStore.messages.last?.id {
                             withAnimation(.easeOut(duration: 0.18)) {
                                 proxy.scrollTo(lastId, anchor: .bottom)
                             }
@@ -98,7 +100,10 @@ public struct WatchPartyChatPanel: View {
             }
         }
         .onAppear {
-            manager.markChatRead()
+            manager.setChatFocused(true)
+        }
+        .onDisappear {
+            manager.setChatFocused(false)
         }
     }
 
@@ -122,7 +127,7 @@ public struct WatchPartyChatPanel: View {
             HStack(spacing: 6) {
                 Text(msg.senderName)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(isLocal ? Color.accentColor : Color.white.opacity(0.86))
+                    .foregroundStyle(isLocal ? appState.accentColor : Color.white.opacity(0.86))
                     .lineLimit(1)
                 Spacer()
                 Text(formattedTime(msg.timestampMs))

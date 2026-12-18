@@ -438,6 +438,12 @@ extension AppState {
             return
         }
 
+        if url.host?.lowercased() == "watchparty" {
+            WatchPartySessionManager.shared.bindAppState(self)
+            _ = WatchPartySessionManager.shared.handleDeepLinkURL(url)
+            return
+        }
+
         if url.host?.lowercased() == "open",
            let comps = URLComponents(url: url, resolvingAgainstBaseURL: false),
            let viewName = comps.queryItems?.first(where: { $0.name == "view" })?.value {

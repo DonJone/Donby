@@ -74,6 +74,20 @@ public enum WatchPartyTransportEvent: Sendable {
     case roomEnded(reason: String)
     case connectionStateChanged(WatchPartyConnectionState)
     case error(String)
+
+    /// Protocol v2: emitted on every ping/pong round-trip so callers can maintain an
+    /// NTP-style clock offset estimate (client send time, server's reported now, client receive time).
+    case clockSync(clientSendMs: Int64, serverNowMs: Int64, clientReceiveMs: Int64)
+
+    /// Protocol v2: a mutation was rejected because its `baseEpoch` no longer matches the
+    /// room's current epoch (compare-and-swap miss). Callers should refresh from the latest
+    /// snapshot (already pushed alongside this error by the relay) before retrying.
+    case staleEpoch(currentEpoch: Int64)
+
+    /// Protocol v2: the WebSocket closed with a well-known taxonomy code. This is always a
+    /// terminal event for the current connection -- the transport will not attempt to reconnect
+    /// when one of these is observed.
+    case closed(code: WatchPartyCloseCode, reason: String)
 }
 
 public enum WatchPartyTransportError: LocalizedError, Sendable {
@@ -129,4 +143,82 @@ public protocol WatchPartyTransport: Sendable {
     func leaveRoom() async
     func endRoom() async
     func disconnect() async
+
+    // MARK: - Protocol v2 additions (default no-op implementations below keep every existing
+    // conformer, e.g. JellyfinSyncPlayClient, compiling without any changes).
+
+    /// Host-only: clears a server-side "paused by buffering" override so playback resumes even
+    /// though a guest is still buffering.
+    func resumeAnyway() async throws
+
+    /// Reports the local member's canonical media key (see `WatchPartyMediaDescriptor.canonicalMediaKey`)
+    /// so the relay/other members can detect "different media" without re-broadcasting the full descriptor.
+    func reportLocalMediaKey(_ mediaKey: String?) async throws
+
+    /// `baseEpoch`-aware overload for compare-and-swap semantics: when non-nil, the relay should
+    /// reject the mutation (emitting `.staleEpoch`) if the room's current epoch has moved past it.
+    func sendPlaybackUpdate(
+        action: String,
+        positionSeconds: Double?,
+        playbackRate: Double?,
+        media: WatchPartyMediaDescriptor?,
+        isBuffering: Bool?,
+        baseEpoch: Int64?
+    ) async throws
+
+    /// `baseEpoch`-aware overload, see `sendPlaybackUpdate(... baseEpoch:)`.
+    func sendRoomControl(
+        action: String,
+        controlMode: WatchPartyControlMode?,
+        locked: Bool?,
+        targetMemberId: String?,
+        pauseOnMemberBuffering: Bool?,
+        baseEpoch: Int64?
+    ) async throws
+}
+
+public extension WatchPartyTransport {
+    func resumeAnyway() async throws {
+        throw WatchPartyTransportError.unsupportedOperation("This Watch Party transport does not support resumeAnyway")
+    }
+
+    func reportLocalMediaKey(_ mediaKey: String?) async throws {
+        // No-op by default: transports that don't model a mediaKey (e.g. Jellyfin SyncPlay) simply ignore this.
+    }
+
+    func sendPlaybackUpdate(
+        action: String,
+        positionSeconds: Double?,
+        playbackRate: Double?,
+        media: WatchPartyMediaDescriptor?,
+        isBuffering: Bool?,
+        baseEpoch: Int64?
+    ) async throws {
+        // Default: ignore baseEpoch and fall back to the v1 signature.
+        try await sendPlaybackUpdate(
+            action: action,
+            positionSeconds: positionSeconds,
+            playbackRate: playbackRate,
+            media: media,
+            isBuffering: isBuffering
+        )
+    }
+
+    func sendRoomControl(
+        action: String,
+        controlMode: WatchPartyControlMode?,
+        locked: Bool?,
+        targetMemberId: String?,
+        pauseOnMemberBuffering: Bool?,
+        baseEpoch: Int64?
+    ) async throws {
+        // Default: ignore baseEpoch and fall back to the v1 signature.
+        try await sendRoomControl(
+            action: action,
+            controlMode: controlMode,
+            locked: locked,
+            targetMemberId: targetMemberId,
+            pauseOnMemberBuffering: pauseOnMemberBuffering
+        )
+    }
 }

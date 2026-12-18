@@ -9,7 +9,11 @@ import { WebSocketServer, type RawData, type WebSocket } from "ws";
 import {
   ERROR_CODES,
   MAX_BODY_BYTES,
+  MIN_CLIENT_PROTOCOL_VERSION,
   PROTOCOL_VERSION,
+  RATE_LIMIT_CREATE_MAX,
+  RATE_LIMIT_JOIN_MAX,
+  RATE_LIMIT_WINDOW_MS,
 } from "../core/constants.js";
 import type {
   ApiErrorBody,
@@ -17,6 +21,7 @@ import type {
   HealthResponse,
   JoinRoomRequest,
 } from "../core/protocol.js";
+import { SimpleRateLimiter } from "../core/protocol.js";
 import { RelayError } from "../core/room-state.js";
 import { RoomRegistry } from "./room-registry.js";
 
@@ -81,6 +86,19 @@ function rejectUpgrade(socket: Duplex, status: number, statusText: string, body:
       payload,
   );
   socket.destroy();
+}
+
+function rejectUpgradeForError(socket: Duplex, err: unknown): void {
+  if (err instanceof RelayError) {
+    const status = httpStatusForRelayError(err);
+    rejectUpgrade(socket, status, "Rejected", {
+      error: { code: err.code, message: err.message },
+    });
+  } else {
+    rejectUpgrade(socket, 500, "Internal Server Error", {
+      error: { code: ERROR_CODES.internal, message: "Internal server error." },
+    });
+  }
 }
 
 function readBoundedJson(req: IncomingMessage): Promise<Record<string, unknown>> {
@@ -156,16 +174,50 @@ function rawDataToString(data: RawData): string {
   return Buffer.from(data).toString("utf8");
 }
 
+function clientIp(req: IncomingMessage): string {
+  return req.socket.remoteAddress ?? "unknown";
+}
+
 export interface RelayServerHandle {
   readonly server: Server;
   readonly wss: WebSocketServer;
   readonly registry: RoomRegistry;
+  /** Convenience for tests/harnesses: binds (default ephemeral port) and resolves the bound address. */
+  listen(port?: number, host?: string): Promise<{ port: number; host: string }>;
   close(): Promise<void>;
 }
 
 export function createRelayServer(options?: { registry?: RoomRegistry }): RelayServerHandle {
   const registry = options?.registry ?? new RoomRegistry();
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_BODY_BYTES });
+  const createLimiter = new SimpleRateLimiter(RATE_LIMIT_WINDOW_MS, RATE_LIMIT_CREATE_MAX);
+  const joinLimiter = new SimpleRateLimiter(RATE_LIMIT_WINDOW_MS, RATE_LIMIT_JOIN_MAX);
+
+  function wireSocket(ws: WebSocket, roomCode: string): void {
+    ws.on("message", (data: RawData, isBinary: boolean) => {
+      if (isBinary) {
+        if (ws.readyState === ws.OPEN) {
+          ws.send(
+            JSON.stringify({
+              type: "error",
+              code: ERROR_CODES.invalidRequest,
+              message: "Binary WebSocket frames are not supported.",
+            }),
+          );
+        }
+        return;
+      }
+      registry.handleSocketMessage(roomCode, ws, rawDataToString(data));
+    });
+
+    ws.on("close", () => {
+      registry.handleDisconnect(roomCode, ws);
+    });
+
+    ws.on("error", () => {
+      registry.handleDisconnect(roomCode, ws);
+    });
+  }
 
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     const method = req.method ?? "GET";
@@ -184,12 +236,18 @@ export function createRelayServer(options?: { registry?: RoomRegistry }): RelayS
           ok: true,
           version: PROTOCOL_VERSION,
           runtime: "node",
+          protocolVersion: PROTOCOL_VERSION,
+          minClientVersion: MIN_CLIENT_PROTOCOL_VERSION,
         };
         sendJson(res, 200, health);
         return;
       }
 
       if (method === "POST" && pathname === "/v1/rooms") {
+        if (!createLimiter.tryConsume(clientIp(req), Date.now())) {
+          sendError(res, 429, ERROR_CODES.rateLimited, "Too many room-creation requests. Please slow down.");
+          return;
+        }
         const body = (await readBoundedJson(req)) as unknown as CreateRoomRequest;
         const created = registry.createRoom(body);
         sendJson(res, 201, created);
@@ -198,6 +256,10 @@ export function createRelayServer(options?: { registry?: RoomRegistry }): RelayS
 
       const joinMatch = pathname.match(JOIN_ROUTE_RE);
       if (method === "POST" && joinMatch) {
+        if (!joinLimiter.tryConsume(clientIp(req), Date.now())) {
+          sendError(res, 429, ERROR_CODES.rateLimited, "Too many join requests. Please slow down.");
+          return;
+        }
         const body = (await readBoundedJson(req)) as unknown as JoinRoomRequest;
         const joined = registry.joinRoom(joinMatch[1]!, body);
         sendJson(res, 200, joined);
@@ -230,51 +292,35 @@ export function createRelayServer(options?: { registry?: RoomRegistry }): RelayS
     }
 
     const rawCode = wsMatch[1]!;
-    const token = url.searchParams.get("token") ?? "";
+    const token = url.searchParams.get("token");
 
-    let auth: { roomCode: string; memberId: string };
-    try {
-      auth = registry.validateWsAuth(rawCode, token);
-    } catch (err) {
-      if (err instanceof RelayError) {
-        const status = httpStatusForRelayError(err);
-        rejectUpgrade(socket, status, "Rejected", {
-          error: { code: err.code, message: err.message },
-        });
-      } else {
-        rejectUpgrade(socket, 500, "Internal Server Error", {
-          error: { code: ERROR_CODES.internal, message: "Internal server error." },
-        });
+    if (token) {
+      // Protocol v1: eager auth via the `?token=` query param.
+      let auth: { roomCode: string; memberId: string };
+      try {
+        auth = registry.validateWsAuth(rawCode, token);
+      } catch (err) {
+        rejectUpgradeForError(socket, err);
+        return;
       }
+      wss.handleUpgrade(req, socket, head, (ws: WebSocket) => {
+        registry.attachSocket(auth.roomCode, auth.memberId, ws);
+        wireSocket(ws, auth.roomCode);
+      });
       return;
     }
 
+    // Protocol v2: no query token — upgrade, then require a {type:"auth",token}
+    // first frame within PENDING_AUTH_TIMEOUT_MS or the socket is closed.
+    try {
+      registry.checkRoomJoinableForPendingAuth(rawCode);
+    } catch (err) {
+      rejectUpgradeForError(socket, err);
+      return;
+    }
     wss.handleUpgrade(req, socket, head, (ws: WebSocket) => {
-      registry.attachSocket(auth.roomCode, auth.memberId, ws);
-
-      ws.on("message", (data: RawData, isBinary: boolean) => {
-        if (isBinary) {
-          if (ws.readyState === ws.OPEN) {
-            ws.send(
-              JSON.stringify({
-                type: "error",
-                code: ERROR_CODES.invalidRequest,
-                message: "Binary WebSocket frames are not supported.",
-              }),
-            );
-          }
-          return;
-        }
-        registry.handleMessage(auth.roomCode, auth.memberId, ws, rawDataToString(data));
-      });
-
-      ws.on("close", () => {
-        registry.handleDisconnect(auth.roomCode, auth.memberId, ws);
-      });
-
-      ws.on("error", () => {
-        registry.handleDisconnect(auth.roomCode, auth.memberId, ws);
-      });
+      registry.attachPendingSocket(rawCode, ws);
+      wireSocket(ws, rawCode);
     });
   });
 
@@ -282,6 +328,16 @@ export function createRelayServer(options?: { registry?: RoomRegistry }): RelayS
     server,
     wss,
     registry,
+    async listen(port = 0, host = "127.0.0.1"): Promise<{ port: number; host: string }> {
+      await new Promise<void>((resolve) => {
+        server.listen(port, host, resolve);
+      });
+      const addr = server.address();
+      if (addr && typeof addr === "object") {
+        return { port: addr.port, host };
+      }
+      throw new Error("Failed to bind relay server.");
+    },
     async close(): Promise<void> {
       registry.closeAll();
       await new Promise<void>((resolve) => {

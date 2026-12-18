@@ -6,9 +6,10 @@ const host = process.env.HOST ?? "0.0.0.0";
 
 const relay = createRelayServer();
 relay.registry.startSweepTimer(NODE_ROOM_SWEEP_INTERVAL_MS);
+relay.registry.startFailoverSweepTimer();
 
-relay.server.listen(port, host, () => {
-  console.log(`[watch-party-relay] Node runtime listening on http://${host}:${port}`);
+void relay.listen(port, host).then(({ port: boundPort, host: boundHost }) => {
+  console.log(`[watch-party-relay] Node runtime listening on http://${boundHost}:${boundPort}`);
 });
 
 function shutdown(signal: string): void {
