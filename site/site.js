@@ -423,12 +423,18 @@
   // Mobile navigation drawer
   const toggle = document.querySelector(".menu-toggle");
   const drawer = document.querySelector(".mobile-drawer");
+  const pageMain = document.querySelector("main");
+  const pageFooter = document.querySelector(".site-footer");
   if (toggle && drawer) {
+    drawer.inert = true;
+
     const setOpen = (open) => {
       drawer.classList.toggle("is-open", open);
+      drawer.inert = !open;
+      if (pageMain) pageMain.inert = open;
+      if (pageFooter) pageFooter.inert = open;
       toggle.classList.toggle("is-open", open);
       root.classList.toggle("drawer-open", open);
-      drawer.setAttribute("aria-hidden", String(!open));
       toggle.setAttribute("aria-expanded", String(open));
       toggle.setAttribute("aria-label", open ? dict.menuClose : dict.menuOpen);
       document.body.style.overflow = open ? "hidden" : "";
