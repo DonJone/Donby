@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Inter:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 
   <script type="application/ld+json">
   {
@@ -144,10 +144,10 @@
         <span class="brand-wordmark">DONBY</span>
       </a>
       <nav class="nav-links" aria-label="主导航">
-        <a href="#overview">概览</a>
+        <a href="#overview">影库</a>
+        <a href="#subtitles">渲染</a>
         <a href="#specs">规格</a>
         <a href="#download">下载</a>
-        <a href="#faq">FAQ</a>
         <a href="https://github.com/DonJone/Donby" rel="noopener">GITHUB</a>
         <a class="lang-switch" href="en/" hreflang="en" lang="en">EN</a>
       </nav>
@@ -162,10 +162,11 @@
 
   <div id="mobile-drawer" class="mobile-drawer" inert>
     <nav aria-label="移动端导航">
-      <a href="#overview">概览</a>
+      <a href="#overview">影库</a>
+      <a href="#subtitles">渲染与字幕</a>
+      <a href="#kernel">内核</a>
       <a href="#specs">规格</a>
       <a href="#download">下载</a>
-      <a href="#faq">常见问题</a>
       <a href="https://github.com/DonJone/Donby" rel="noopener">GITHUB</a>
       <a href="en/" hreflang="en" lang="en">ENGLISH</a>
     </nav>
@@ -214,11 +215,11 @@
       <div class="container">
         <div class="band-head" data-reveal>
           <div>
-            <p class="micro-cap band-eyebrow">01 / OVERVIEW</p>
-            <h2 class="display-xl">影库、渲染与内核</h2>
+            <p class="micro-cap band-eyebrow">01 / LIBRARY</p>
+            <h2 class="display-xl">原生 120HZ 影库</h2>
           </div>
           <p class="body-lg band-head-copy">
-            SwiftUI 与 AppKit 原生构建，自研 Rust/C11 内核驱动 4K HDR10、杜比视界、双语字幕与 27 种语言界面。
+            SwiftUI 与 AppKit 原生构建，支持系列合集、零配置多平台评分、Trakt 双向同步与侧栏自定义置顶排序。
           </p>
         </div>
 
@@ -240,59 +241,66 @@
             <p class="telemetry-label">MACOS 13+</p>
           </div>
         </div>
+      </div>
 
-        <div class="stage-showcase" data-stage-tabs data-reveal>
-          <div class="stage-panels">
-            <div class="stage-panel" id="panel-library" role="tabpanel" aria-labelledby="tab-library" tabindex="0">
-              <div class="stage-frame">
-                <img src="assets/preview.webp" alt="Donby macOS 媒体库首页海报墙界面" width="2322" height="1666" />
-              </div>
-              <p class="stage-panel-mobile-desc">SwiftUI 与 AppKit 原生海报墙，支持系列合集、零配置多平台评分、Trakt 双向同步与 27 国语言实时切换。</p>
-            </div>
+      <figure class="stage-figure" data-reveal>
+        <img src="assets/preview.webp" alt="Donby macOS 媒体库首页海报墙界面" width="2322" height="1666" />
+        <figcaption class="stage-caption">
+          <span class="micro-cap">LIBRARY HOME // EMBY &middot; JELLYFIN &middot; UHDNOW &middot; IPTV &middot; BLU-RAY ISO &middot; LOCAL</span>
+          <span class="caption">浅色 / 深色 / 极简黑白主题 &middot; 原生 27 国语言实时切换</span>
+        </figcaption>
+      </figure>
+    </section>
 
-            <div class="stage-panel" id="panel-playback" role="tabpanel" aria-labelledby="tab-playback" hidden="until-found">
-              <div class="stage-frame">
-                <img src="assets/dual-subtitles.webp" alt="Donby 播放器双语字幕合成渲染预览" width="2322" height="1666" loading="lazy" />
-              </div>
-              <p class="stage-panel-mobile-desc">Metal EDR 直出 4K HDR10 / 杜比视界，支持 libass 内嵌字体、PGS 双语合成、Silero VAD 对齐、GPU 弹幕与 0.5x&ndash;2.0x 变速。</p>
-            </div>
-
-            <div class="stage-panel" id="panel-kernel" role="tabpanel" aria-labelledby="tab-kernel" hidden="until-found">
-              <div class="stage-frame">
-                <img src="assets/detail.webp" alt="Donby 影视详情页界面" width="2322" height="1666" loading="lazy" />
-              </div>
-              <p class="stage-panel-mobile-desc">FFmpeg 与 libbluray 原盘直读，VideoToolbox 硬解自动回退，HTTP/2 多路 Range 调度配合 APFS 稀疏缓存实现 4K Remux 秒开。</p>
-            </div>
+    <section id="subtitles" class="band band-soft">
+      <div class="container">
+        <div class="band-head" data-reveal>
+          <div>
+            <p class="micro-cap band-eyebrow">02 / PLAYBACK</p>
+            <h2 class="display-xl">METAL EDR 与双语字幕</h2>
           </div>
-
-          <div class="stage-tablist" role="tablist" aria-label="界面与功能切换">
-            <button class="stage-tab" type="button" role="tab" id="tab-library" data-panel="panel-library" aria-selected="true" tabindex="0">
-              <span class="stage-tab-meta micro-cap">01 / LIBRARY</span>
-              <span class="stage-tab-title">原生 120HZ 影库</span>
-              <span class="stage-tab-desc">系列合集、零配置多平台评分、Trakt 双向同步与 27 国语言实时切换。</span>
-            </button>
-
-            <button class="stage-tab" type="button" role="tab" id="tab-playback" data-panel="panel-playback" aria-selected="false" tabindex="-1">
-              <span class="stage-tab-meta micro-cap">02 / PLAYBACK</span>
-              <span class="stage-tab-title">METAL EDR 与双语字幕</span>
-              <span class="stage-tab-desc">4K HDR10 / 杜比视界直出，libass 内嵌字体、Silero VAD、GPU 弹幕与 0.5x&ndash;2.0x 变速。</span>
-            </button>
-
-            <button class="stage-tab" type="button" role="tab" id="tab-kernel" data-panel="panel-kernel" aria-selected="false" tabindex="-1">
-              <span class="stage-tab-meta micro-cap">03 / KERNEL</span>
-              <span class="stage-tab-title">零依赖 RUST / C11 内核</span>
-              <span class="stage-tab-desc">FFmpeg 与 libbluray 原盘直读，VideoToolbox 硬解，HTTP/2 多路 Range 与 APFS 秒开缓存。</span>
-            </button>
-          </div>
+          <p class="body-lg band-head-copy">
+            4K HDR10 / 杜比视界直出，libass 内嵌字体与 PGS 双语合成，内置 Silero VAD 对齐、GPU 弹幕与进度条硬件帧预览。
+          </p>
         </div>
       </div>
+
+      <figure class="stage-figure" data-reveal>
+        <img src="assets/dual-subtitles.webp" alt="Donby 播放器双语字幕合成渲染预览" width="2322" height="1666" loading="lazy" />
+        <figcaption class="stage-caption">
+          <span class="micro-cap">PLAYBACK // ASS &middot; SRT &middot; PGS + SILERO VAD + GPU DANMAKU</span>
+          <span class="caption">上简中 + 下外语实时合成 &middot; 弹幕平台优先级 &middot; 0.5x&ndash;2.0x 变速播放</span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="kernel" class="band band-night">
+      <div class="container">
+        <div class="band-head" data-reveal>
+          <div>
+            <p class="micro-cap band-eyebrow">03 / KERNEL</p>
+            <h2 class="display-xl">零依赖 RUST / C11 内核</h2>
+          </div>
+          <p class="body-lg band-head-copy">
+            FFmpeg 解封装结合 libbluray 原盘直读与 VideoToolbox 硬解（自动软解回退），HTTP/2 多路 Range 调度配合 APFS 稀疏缓存实现 4K Remux 秒开与流畅拖动。
+          </p>
+        </div>
+      </div>
+
+      <figure class="stage-figure" data-reveal>
+        <img src="assets/detail.webp" alt="Donby 影视详情页界面" width="2322" height="1666" loading="lazy" />
+        <figcaption class="stage-caption">
+          <span class="micro-cap">MEDIA DETAIL // MULTI-PLATFORM RATINGS &middot; TRAKT &middot; STREAM SPECS</span>
+          <span class="caption">多源选集、IMDb / TMDB / 豆瓣评分、音视频流规格与离线缓存</span>
+        </figcaption>
+      </figure>
     </section>
 
     <section id="specs" class="band band-soft" aria-labelledby="specs-heading">
       <div class="container">
         <div class="band-head" data-reveal>
           <div>
-            <p class="micro-cap band-eyebrow">02 / SPECIFICATIONS</p>
+            <p class="micro-cap band-eyebrow">04 / SPECIFICATIONS</p>
             <h2 id="specs-heading" class="display-lg">技术规格</h2>
           </div>
         </div>
@@ -342,7 +350,7 @@
       <div class="container">
         <div class="band-head" data-reveal>
           <div>
-            <p class="micro-cap band-eyebrow">03 / DOWNLOAD</p>
+            <p class="micro-cap band-eyebrow">05 / DOWNLOAD</p>
             <h2 class="display-lg">下载与构建</h2>
           </div>
         </div>
@@ -395,7 +403,7 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
       <div class="container">
         <div class="band-head" data-reveal>
           <div>
-            <p class="micro-cap band-eyebrow">04 / FAQ</p>
+            <p class="micro-cap band-eyebrow">06 / FAQ</p>
             <h2 id="faq-heading" class="display-lg">常见问题</h2>
           </div>
         </div>
@@ -477,6 +485,6 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
     </div>
   </footer>
 
-  <script src="site.js?v=6" defer></script>
+  <script src="site.js?v=4" defer></script>
 </body>
 </html>
