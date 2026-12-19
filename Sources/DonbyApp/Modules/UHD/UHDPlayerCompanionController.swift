@@ -8,7 +8,7 @@ import DonbyUHDModule
 // MARK: - Player Companion Implementation (Watch Party Sync)
 
 @MainActor
-final class UHDPlayerCompanionController: ObservableObject, DonbyPlayerCompanion {
+final class UHDPlayerCompanionController: ObservableObject, DonbyPlayerCompanion, WatchPartyAutoAdvanceGating {
     let server: EmbyServerConfig
     weak var appState: AppState?
     private let notifyHost: () -> Void
@@ -43,19 +43,26 @@ final class UHDPlayerCompanionController: ObservableObject, DonbyPlayerCompanion
             UHDModuleManager.shared.$activeWatchPartySession.map { $0?.roomId }.removeDuplicates()
         )
         .dropFirst()
+        .receive(on: RunLoop.main)
         .sink { [weak self] _, _ in
-            MainActor.assumeIsolated {
+            Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.notifyHost()
-                Task { @MainActor [weak self] in
-                    self?.bindActiveWatchPartyCallbacksIfNeeded()
-                }
+                self.bindActiveWatchPartyCallbacksIfNeeded()
             }
         }
     }
 
     var showsCompanionDrawerTab: Bool {
         UHDModuleManager.shared.activeWatchPartySession != nil
+    }
+
+    /// Non-host guests must not let a local episode-end auto-advance silently diverge their
+    /// player from the room's media — mirrors `UniversalWatchPartyCompanion`'s guard, and is
+    /// consistent with the host-only gate already enforced in `onLocalEpisodeSwitched` below.
+    var allowsLocalEpisodeAutoAdvance: Bool {
+        guard let wp = UHDModuleManager.shared.activeWatchPartySession else { return true }
+        return wp.isHost
     }
 
     func bindDriver(

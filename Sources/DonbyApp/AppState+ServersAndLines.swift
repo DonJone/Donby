@@ -438,9 +438,11 @@ extension AppState {
             return
         }
 
-        if url.host?.lowercased() == "watchparty" {
+        if url.scheme?.lowercased() == "donby", url.host?.lowercased() == "watchparty" {
             WatchPartySessionManager.shared.bindAppState(self)
-            _ = WatchPartySessionManager.shared.handleDeepLinkURL(url)
+            if WatchPartySessionManager.shared.handleDeepLinkURL(url) == false {
+                showToast(L10n.t("watchparty.error.room_not_found", "Watch Party room not found or expired"), icon: "exclamationmark.triangle.fill", isError: true)
+            }
             return
         }
 

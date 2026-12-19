@@ -180,9 +180,16 @@ extension PlayerView {
                 if let idx = session.episodesQueue.firstIndex(where: { $0.id == currentItem.id }),
                    session.episodesQueue.indices.contains(idx + 1) {
                     let nextEp = session.episodesQueue[idx + 1]
-                    appState.showToast(L10n.f("player.toast.autoplay_next", "正在自动连播下一集: %@", String(describing: nextEp.name)), icon: "forward.end.fill")
-                    switchToEpisode(nextEp)
-                    return
+                    // In an active Watch Party, a non-host guest's natural episode-end must not
+                    // silently switch their local player away from the room's media — only the
+                    // host (or any member in shared-control mode) may drive auto-advance.
+                    let allowsAutoAdvance = (companionBox.companion as? WatchPartyAutoAdvanceGating)?
+                        .allowsLocalEpisodeAutoAdvance ?? true
+                    if allowsAutoAdvance {
+                        appState.showToast(L10n.f("player.toast.autoplay_next", "正在自动连播下一集: %@", String(describing: nextEp.name)), icon: "forward.end.fill")
+                        switchToEpisode(nextEp)
+                        return
+                    }
                 }
             } else if pState == DK_STATE_ERROR && openingErrorMessage == nil {
                 stopNativeKernel()

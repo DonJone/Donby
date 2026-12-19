@@ -6,6 +6,8 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
 
     private let eventContinuation: AsyncStream<WatchPartyTransportEvent>.Continuation
     private let session: URLSession
+    private let closeCodeBox = WatchPartyCloseCodeBox()
+    private let ownsSession: Bool
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
@@ -45,13 +47,16 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
         self.eventContinuation = continuation
         if let session {
             self.session = session
+            self.ownsSession = false
         } else {
             let config = URLSessionConfiguration.ephemeral
             config.timeoutIntervalForRequest = 15
             config.timeoutIntervalForResource = 30
             config.httpShouldSetCookies = false
             config.httpCookieAcceptPolicy = .never
-            self.session = URLSession(configuration: config)
+            let delegate = WatchPartySocketDelegate(box: closeCodeBox)
+            self.session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
+            self.ownsSession = true
         }
     }
 
@@ -61,6 +66,9 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
         watchdogTask?.cancel()
         reconnectTask?.cancel()
         webSocketTask?.cancel(with: .goingAway, reason: nil)
+        if ownsSession {
+            session.invalidateAndCancel()
+        }
         eventContinuation.finish()
     }
 
@@ -308,6 +316,9 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
         isProtocolV2 = false
         reconnectAttempt = 0
         setConnectionState(.disconnected)
+        // Keep `session` alive across disconnect() so the same client instance can
+        // create/join subsequent rooms; `WatchPartySocketDelegate` only holds
+        // `closeCodeBox` (no cycle back to `self`), and `deinit` invalidates `session`.
     }
 
     // MARK: - WebSocket Internals
@@ -329,6 +340,7 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
         }
 
         teardownSocketOnly()
+        closeCodeBox.reset()
         setConnectionState(reconnectAttempt > 0 ? .reconnecting : .connecting)
         lastInboundAtMonotonicMs = nowMonotonicMs()
 
@@ -420,7 +432,7 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
         }
     }
 
-    private func checkWatchdog(for task: URLSessionWebSocketTask) {
+    private func checkWatchdog(for task: URLSessionWebSocketTask) async {
         guard webSocketTask === task else { return }
         let elapsed = nowMonotonicMs() - lastInboundAtMonotonicMs
         guard elapsed > Self.deadSocketTimeoutMs else { return }
@@ -430,7 +442,7 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
             subsystem: "WatchParty"
         )
         task.cancel(with: .abnormalClosure, reason: nil)
-        handleSocketFailure(WatchPartyTransportError.notConnected, from: task)
+        await handleSocketFailure(WatchPartyTransportError.notConnected, from: task)
     }
 
     private func markConnectedIfCurrent(_ task: URLSessionWebSocketTask) {
@@ -440,7 +452,26 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
         setConnectionState(.connected)
     }
 
-    private func handleSocketFailure(_ error: Error, from task: URLSessionWebSocketTask) {
+    /// Prefers the close code captured by `URLSessionWebSocketDelegate.didCloseWith`
+    /// (authoritative, but delivered asynchronously). Falls back to the task's own
+    /// `closeCode` property, retrying briefly since it can still read `.invalid`(0)
+    /// for a moment after `receive()` throws even for a genuine terminal close.
+    private func resolveTerminalCloseCode(for task: URLSessionWebSocketTask) async -> (code: Int, reason: String)? {
+        if let boxed = closeCodeBox.current() {
+            return (boxed.code.rawValue, boxed.reason.flatMap { String(data: $0, encoding: .utf8) } ?? "")
+        }
+        if task.closeCode.rawValue != 0 {
+            return (task.closeCode.rawValue, task.closeReason.flatMap { String(data: $0, encoding: .utf8) } ?? "")
+        }
+        try? await Task.sleep(nanoseconds: 80_000_000)
+        if let boxed = closeCodeBox.current() {
+            return (boxed.code.rawValue, boxed.reason.flatMap { String(data: $0, encoding: .utf8) } ?? "")
+        }
+        guard task.closeCode.rawValue != 0 else { return nil }
+        return (task.closeCode.rawValue, task.closeReason.flatMap { String(data: $0, encoding: .utf8) } ?? "")
+    }
+
+    private func handleSocketFailure(_ error: Error, from task: URLSessionWebSocketTask) async {
         guard webSocketTask === task else { return }
 
         // A room:ended message (kick/replace/etc.) already tore this connection
@@ -450,9 +481,9 @@ public actor WatchPartyRelayClient: WatchPartyTransport {
             return
         }
 
-        let rawCloseCode = task.closeCode.rawValue
-        if rawCloseCode != 0, let terminalCode = WatchPartyCloseCode(closeCode: rawCloseCode) {
-            let reasonText = task.closeReason.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        if let resolved = await resolveTerminalCloseCode(for: task),
+           let terminalCode = WatchPartyCloseCode(closeCode: resolved.code) {
+            let reasonText = resolved.reason
             isTerminallyClosed = true
             teardownSocketOnly()
             isManualDisconnect = true

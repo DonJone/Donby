@@ -3,8 +3,17 @@ import Combine
 import DonbyCore
 import DonbyNetwork
 
+/// Lets `PlayerView+PlaybackEngine` ask any watch-party-aware companion whether a local,
+/// un-notified playback action (episode-end auto-advance) may proceed right now, without
+/// PlaybackEngine depending on a concrete companion type or on the optional UHD module —
+/// this keeps the `DONBY_PURE=1` compile-time seam intact.
 @MainActor
-final class UniversalWatchPartyCompanion: DonbyPlayerCompanion {
+public protocol WatchPartyAutoAdvanceGating: AnyObject {
+    var allowsLocalEpisodeAutoAdvance: Bool { get }
+}
+
+@MainActor
+final class UniversalWatchPartyCompanion: DonbyPlayerCompanion, WatchPartyAutoAdvanceGating {
     let server: EmbyServerConfig
     weak var appState: AppState?
     private let notifyHost: () -> Void
@@ -40,6 +49,13 @@ final class UniversalWatchPartyCompanion: DonbyPlayerCompanion {
     }
 
     var showsCompanionDrawerTab: Bool { true }
+
+    /// Non-host guests in `.hostOnly` rooms must not let a local episode-end auto-advance
+    /// silently diverge their player from the room's media — see `onLocalEpisodeSwitched`.
+    var allowsLocalEpisodeAutoAdvance: Bool {
+        guard manager.isInRoom else { return true }
+        return manager.activeSnapshot?.canControlPlayback ?? true
+    }
 
     func bindDriver(
         pauseAndGetPosition: @escaping () -> Double,
@@ -124,6 +140,10 @@ final class UniversalWatchPartyCompanion: DonbyPlayerCompanion {
 
     func onLocalEpisodeSwitched(assetId: String, positionSeconds: Double, playbackSpeed: Float) {
         guard manager.isInRoom, let item = currentItem else { return }
+        // Defense in depth: `handleLocalMediaChanged` already drops the broadcast internally
+        // when the caller lacks control permission, but gate here too so intent is explicit at
+        // the call site and mirrors the host-only check `UHDPlayerCompanionController` performs.
+        guard manager.activeSnapshot?.canControlPlayback ?? true else { return }
         let descriptor = makeDescriptor(for: item)
         lastNotifiedDescriptor = descriptor
         manager.handleLocalMediaChanged(descriptor: descriptor)
@@ -204,6 +224,28 @@ final class UniversalWatchPartyCompanion: DonbyPlayerCompanion {
         manager.onRequestResolveMedia = { [weak self] descriptor in
             self?.resolveAndSwitchMedia(descriptor)
         }
+        triggerImmediateCatchUpIfNeeded()
+    }
+
+    /// Forces an immediate reconciliation against the room's current state on (re)bind — e.g.
+    /// reopening a player window that was suspended mid Watch Party. Without this, a stale
+    /// position/rate/play-state only self-corrects on the next regular progress tick (or the
+    /// next incidental remote push), which can lag noticeably right after a resume.
+    /// `isBuffering: false` is a deliberate approximation: the one-shot snapshot available here
+    /// carries no live buffering flag, and it only affects heartbeat/buffering reporting, not
+    /// the position/rate/play-state reconciliation this call exists to trigger.
+    private func triggerImmediateCatchUpIfNeeded() {
+        guard manager.isInRoom,
+              manager.activeSnapshot != nil,
+              let snap = snapshotProvider?(),
+              snap.hasRenderedFirstFrame,
+              !snap.isOpeningMedia else { return }
+        manager.handleProgressTick(
+            position: snap.liveCurrentTime,
+            rate: Double(snap.playbackSpeed),
+            isPlaying: snap.isPlaying,
+            isBuffering: false
+        )
     }
 
     private func applySyncActions(_ actions: WatchPartySyncActions) {

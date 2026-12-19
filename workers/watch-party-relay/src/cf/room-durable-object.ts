@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import {
   DO_HEARTBEAT_PERSIST_INTERVAL_MS,
   ERROR_CODES,
+  MAX_BODY_BYTES,
   PENDING_AUTH_TIMEOUT_MS,
   PING_TEXT,
   PONG_TEXT,
@@ -142,6 +143,65 @@ export class WatchPartyRoomDO extends DurableObject<Env> {
     return this.room;
   }
 
+  /**
+   * Computes the next alarm deadline as the minimum of: the earliest
+   * pending-auth deadline among currently open unauthenticated sockets
+   * (read from each socket's hibernation-safe serialized attachment, not
+   * just the in-memory pendingAuthDeadlines map), the room's own next
+   * scheduled deadline (host failover / buffering override expiry), and
+   * the idle-room expiry. Ensures a short pending-auth timeout is never
+   * overwritten by a longer room/idle deadline.
+   */
+  /** Reads a pending socket's auth deadline from its hibernation-safe serialized attachment first, falling back to the in-memory pendingAuthDeadlines map. */
+  private getPendingAuthDeadlineMs(tag: string, ws: WebSocket): number | undefined {
+    try {
+      const attachment = ws.deserializeAttachment() as { authDeadlineMs?: number } | null;
+      if (attachment && typeof attachment.authDeadlineMs === "number") {
+        return attachment.authDeadlineMs;
+      }
+    } catch {
+      // Ignore.
+    }
+    return this.pendingAuthDeadlines.get(tag);
+  }
+
+  /**
+   * Computes the next alarm deadline as the minimum of: the earliest
+   * pending-auth deadline among currently open, still-unauthenticated
+   * sockets (`excludeSockets` lets a caller omit sockets it just closed in
+   * this same alarm invocation, which may still appear in
+   * `ctx.getWebSockets()` momentarily and would otherwise cause an
+   * immediate re-fire), the room's own next scheduled deadline (host
+   * failover / buffering override expiry), and the idle-room expiry. The
+   * idle deadline is floored at `now` so a long-lived connection whose
+   * lastActivityAtMs went stale (e.g. keepalive-only traffic) can never
+   * produce a past alarm target and cause a hot alarm loop. The final
+   * result is also clamped to at least `now + 250` for the same reason.
+   */
+  private computeNextAlarmMs(now: number, excludeSockets?: Set<WebSocket>): number {
+    let earliestPendingAuthMs: number | null = null;
+    for (const ws of this.ctx.getWebSockets()) {
+      if (excludeSockets?.has(ws)) continue;
+      if (this.resolveMemberId(ws)) continue;
+      const tag = this.ctx.getTags(ws)[0];
+      if (!tag) continue;
+      const deadline = this.getPendingAuthDeadlineMs(tag, ws);
+      if (typeof deadline === "number") {
+        if (earliestPendingAuthMs === null || deadline < earliestPendingAuthMs) {
+          earliestPendingAuthMs = deadline;
+        }
+      }
+    }
+
+    const roomDeadline = this.room?.getNextDeadlineMs() ?? null;
+    const idleDeadline = Math.max(this.lastActivityAtMs, now) + ROOM_IDLE_TIMEOUT_MS;
+
+    let alarmAt = idleDeadline;
+    if (earliestPendingAuthMs !== null) alarmAt = Math.min(alarmAt, earliestPendingAuthMs);
+    if (roomDeadline !== null) alarmAt = Math.min(alarmAt, roomDeadline);
+    return Math.max(alarmAt, now + 250);
+  }
+
   private async persist(now: number): Promise<void> {
     this.lastActivityAtMs = now;
     if (this.room) {
@@ -150,9 +210,7 @@ export class WatchPartyRoomDO extends DurableObject<Env> {
         [STORAGE_ACTIVITY_KEY]: now,
       });
     }
-    const nextDeadline = this.room?.getNextDeadlineMs() ?? null;
-    const alarmAt = nextDeadline !== null ? Math.min(nextDeadline, now + ROOM_IDLE_TIMEOUT_MS) : now + ROOM_IDLE_TIMEOUT_MS;
-    await this.ctx.storage.setAlarm(alarmAt);
+    await this.ctx.storage.setAlarm(this.computeNextAlarmMs(now));
   }
 
   private sendToSocket(ws: WebSocket, message: ServerMessage): void {
@@ -299,8 +357,15 @@ export class WatchPartyRoomDO extends DurableObject<Env> {
           const client = pair[0];
           const server = pair[1];
           const pendingTag = `pending:${crypto.randomUUID()}`;
+          const authDeadlineMs = now + PENDING_AUTH_TIMEOUT_MS;
           this.ctx.acceptWebSocket(server, [pendingTag]);
-          this.pendingAuthDeadlines.set(pendingTag, now + PENDING_AUTH_TIMEOUT_MS);
+          this.pendingAuthDeadlines.set(pendingTag, authDeadlineMs);
+          try {
+            server.serializeAttachment({ authDeadlineMs });
+          } catch {
+            // Ignore; falls back to the in-memory pendingAuthDeadlines map only.
+          }
+          await this.ctx.storage.setAlarm(this.computeNextAlarmMs(now));
           return new Response(null, { status: 101, webSocket: client });
         }
 
@@ -342,11 +407,42 @@ export class WatchPartyRoomDO extends DurableObject<Env> {
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     const now = Date.now();
     if (typeof message !== "string") {
+      if (message.byteLength > MAX_BODY_BYTES) {
+        this.sendToSocket(ws, {
+          type: "error",
+          code: ERROR_CODES.payloadTooLarge,
+          message: "Payload too large.",
+        });
+        try {
+          ws.close(1009, "Payload too large");
+        } catch {
+          // Ignore.
+        }
+        return;
+      }
       this.sendToSocket(ws, {
         type: "error",
         code: ERROR_CODES.invalidRequest,
         message: "Binary WebSocket frames are not supported.",
       });
+      return;
+    }
+
+    // Frame size cap parity with the Node runtime's `maxPayload: MAX_BODY_BYTES`
+    // (a `ws` library option on its WebSocketServer); CF hibernatable sockets
+    // have no equivalent built-in option, so this is enforced manually before
+    // any JSON.parse to avoid an unbounded-size parse on CF.
+    if (new TextEncoder().encode(message).byteLength > MAX_BODY_BYTES) {
+      this.sendToSocket(ws, {
+        type: "error",
+        code: ERROR_CODES.payloadTooLarge,
+        message: "Payload too large.",
+      });
+      try {
+        ws.close(1009, "Payload too large");
+      } catch {
+        // Ignore.
+      }
       return;
     }
 
@@ -362,7 +458,12 @@ export class WatchPartyRoomDO extends DurableObject<Env> {
     const room = await this.ensureHydrated();
     const tag = this.ctx.getTags(ws)[0];
 
-    if (tag && tag.startsWith("pending:")) {
+    // Tags are immutable post-accept, so a PROMOTED v2 socket still carries
+    // its original "pending:<id>" tag forever. Without the resolveMemberId
+    // guard below, every subsequent message from an already-authenticated
+    // v2 client would be misrouted into this auth-only branch and killed
+    // with 4008, since a normal message is never `{type:"auth"}`.
+    if (tag && tag.startsWith("pending:") && !this.resolveMemberId(ws)) {
       let authParsed: unknown;
       try {
         authParsed = JSON.parse(message);
@@ -374,7 +475,7 @@ export class WatchPartyRoomDO extends DurableObject<Env> {
         }
         return;
       }
-      const deadline = this.pendingAuthDeadlines.get(tag);
+      const deadline = this.getPendingAuthDeadlineMs(tag, ws);
       const expired = typeof deadline === "number" && now > deadline;
       if (
         expired ||
@@ -512,9 +613,16 @@ export class WatchPartyRoomDO extends DurableObject<Env> {
           break;
         }
         case "room:control": {
-          const result = room.applyControl(memberId, parsed, now);
+          const result = room.applyControl(memberId, parsed, now, parsed.baseEpoch);
           await this.persist(now);
-          if (!result.applied) {
+          if (result.ok === false) {
+            this.sendToSocket(ws, {
+              type: "error",
+              code: result.code ?? ERROR_CODES.staleEpoch,
+              message: result.message ?? "State is stale.",
+              currentEpoch: result.currentEpoch,
+            });
+          } else if (!result.applied) {
             this.sendSnapshotTo(ws, memberId, now);
           } else {
             if (result.kickedMemberId) {
@@ -591,15 +699,20 @@ export class WatchPartyRoomDO extends DurableObject<Env> {
   private async handleSocketClosed(ws: WebSocket): Promise<void> {
     const now = Date.now();
     const tag = this.ctx.getTags(ws)[0];
+    // Resolve memberId BEFORE clearing the pending-auth bookkeeping below: a
+    // promoted v2 client's CF tag stays immutably "pending:<id>" post-accept,
+    // so without this the early-return for pending tags below would swallow
+    // every promoted v2 client's disconnect, and markConnected(false) / host
+    // failover would never run for them.
+    const memberId = this.resolveMemberId(ws);
     if (tag && tag.startsWith("pending:")) {
       this.pendingAuthDeadlines.delete(tag);
       this.promotedMemberIds.delete(tag);
-      return;
     }
+    if (!memberId) return;
 
     const room = await this.ensureHydrated();
-    const memberId = this.resolveMemberId(ws);
-    if (!room || !memberId) return;
+    if (!room) return;
 
     // If the member already has a replacement socket open, stay connected.
     const stillOpen = this.socketsForMember(memberId).some((sock) => sock !== ws);
@@ -628,9 +741,43 @@ export class WatchPartyRoomDO extends DurableObject<Env> {
     const room = await this.ensureHydrated();
 
     if (!room || room.isEnded) {
+      for (const sock of this.ctx.getWebSockets()) {
+        try {
+          sock.close(WS_CLOSE_ROOM_ENDED, "Room ended");
+        } catch {
+          // Ignore.
+        }
+      }
       await this.ctx.storage.deleteAll();
       this.room = null;
       return;
+    }
+
+    // Close any unauthenticated (v2 pending-auth) socket past its deadline.
+    // Hibernation-safe: reads the deadline from each socket's serialized
+    // attachment first, falling back to the in-memory pendingAuthDeadlines
+    // map. Also guards via resolveMemberId so an already-promoted socket is
+    // NEVER closed here even if a failed serializeAttachment() call left a
+    // stale authDeadlineMs behind (tags are immutable, so a promoted
+    // socket's tag still starts with "pending:"). Sockets closed in this
+    // loop are tracked so the alarm reschedule below doesn't use their
+    // now-stale deadline and cause an immediate re-fire.
+    const closedPendingSockets = new Set<WebSocket>();
+    for (const ws of this.ctx.getWebSockets()) {
+      const tag = this.ctx.getTags(ws)[0];
+      if (!tag || !tag.startsWith("pending:")) continue;
+      if (this.resolveMemberId(ws)) continue;
+      const deadline = this.getPendingAuthDeadlineMs(tag, ws);
+      if (typeof deadline === "number" && now >= deadline) {
+        this.pendingAuthDeadlines.delete(tag);
+        this.promotedMemberIds.delete(tag);
+        closedPendingSockets.add(ws);
+        try {
+          ws.close(WS_CLOSE_UNAUTHORIZED, "Auth timeout");
+        } catch {
+          // Ignore.
+        }
+      }
     }
 
     const failover = room.checkHostFailover(now);
@@ -653,9 +800,7 @@ export class WatchPartyRoomDO extends DurableObject<Env> {
     }
 
     if (this.ctx.getWebSockets().length > 0) {
-      const nextDeadline = room.getNextDeadlineMs();
-      const alarmAt = nextDeadline !== null ? Math.min(nextDeadline, now + ROOM_IDLE_TIMEOUT_MS) : now + ROOM_IDLE_TIMEOUT_MS;
-      await this.ctx.storage.setAlarm(alarmAt);
+      await this.ctx.storage.setAlarm(this.computeNextAlarmMs(now, closedPendingSockets));
       return;
     }
 
@@ -665,9 +810,6 @@ export class WatchPartyRoomDO extends DurableObject<Env> {
       return;
     }
 
-    const nextDeadline = room.getNextDeadlineMs();
-    const idleDeadline = this.lastActivityAtMs + ROOM_IDLE_TIMEOUT_MS;
-    const alarmAt = nextDeadline !== null ? Math.min(nextDeadline, idleDeadline) : idleDeadline;
-    await this.ctx.storage.setAlarm(alarmAt);
+    await this.ctx.storage.setAlarm(this.computeNextAlarmMs(now, closedPendingSockets));
   }
 }

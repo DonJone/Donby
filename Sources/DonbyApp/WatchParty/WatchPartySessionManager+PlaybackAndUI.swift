@@ -22,6 +22,8 @@ final class WatchPartyUIState: ObservableObject {
     @Published var activeToastText: String?
     weak var boundAppState: AppState?
     var pendingInitialSeek: Double?
+    var mediaResolveGeneration: UInt64 = 0
+    var mediaResolveTask: Task<Void, Never>?
 }
 
 extension WatchPartySessionManager {
@@ -154,23 +156,35 @@ extension WatchPartySessionManager {
             pendingManualMatch = descriptor
             return
         }
-        Task { [weak self] in
+
+        // Monotonic generation guard: cancel any in-flight resolve so a slower, earlier lookup
+        // (e.g. from the episode just left) can never land after a faster, newer one and
+        // overwrite the correct match with stale media.
+        uiState.mediaResolveTask?.cancel()
+        uiState.mediaResolveGeneration &+= 1
+        let generation = uiState.mediaResolveGeneration
+
+        uiState.mediaResolveTask = Task { [weak self] in
             guard let self else { return }
             if let match = await WatchPartyMediaMatcher.resolveAcrossServers(
                 descriptor: descriptor,
                 servers: appState.servers,
                 preferredServerId: appState.activeServer?.id.uuidString
             ) {
+                guard !Task.isCancelled, self.uiState.mediaResolveGeneration == generation else { return }
                 await self.applyResolvedMatch(match.item, server: match.server, descriptor: descriptor)
                 return
             }
 
+            guard !Task.isCancelled, self.uiState.mediaResolveGeneration == generation else { return }
             let offlineItems: [EmbyItem] = []
             if let offlineMatch = WatchPartyMediaMatcher.resolveOfflineMatch(descriptor: descriptor, offlineItems: offlineItems) {
+                guard !Task.isCancelled, self.uiState.mediaResolveGeneration == generation else { return }
                 await self.applyResolvedMatch(offlineMatch, server: appState.activeServer, descriptor: descriptor)
                 return
             }
 
+            guard !Task.isCancelled, self.uiState.mediaResolveGeneration == generation else { return }
             await MainActor.run {
                 self.pendingManualMatch = descriptor
             }
@@ -182,6 +196,7 @@ extension WatchPartySessionManager {
         let hasDriverBound = isInRoom && !isPlayerWindowSuspended && lastHandledMediaDescriptor != nil
         if hasDriverBound {
             activeToastText = L10n.t("watchparty.toast.episode_followed", "已跟随房主切换剧集")
+            syncOverlayStore()
             handleLocalMediaChanged(descriptor: descriptor)
         } else {
             uiState.pendingInitialSeek = self.activeSnapshot?.positionSeconds ?? 0

@@ -1,6 +1,6 @@
 # App Sub-Map: Home, Carousel, Library Grid & DetailView
 
-> Last synced: `v2.2.26`
+> Last synced: `v2.2.27`
 > Parent: [app/INDEX.md](INDEX.md). Covers 8 files: `EmbyMainView.swift`, `MainCarouselView.swift`, `Views/MLibListView.swift`, and `DetailView.swift` + 4 extensions.
 
 ## 1. File Inventory & Responsibilities

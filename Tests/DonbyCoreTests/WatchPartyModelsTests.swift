@@ -67,6 +67,30 @@ struct WatchPartyModelsTests {
         #expect(bufferingSnapshot.extrapolatedPositionSeconds(additionalElapsedSeconds: 10.0) == 100.0)
     }
 
+    @Test func canControlPlaybackGatesLocalEpisodeAutoAdvance() {
+        // `UniversalWatchPartyCompanion.allowsLocalEpisodeAutoAdvance` and
+        // `UHDPlayerCompanionController.allowsLocalEpisodeAutoAdvance` both key off of this exact
+        // permission matrix to decide whether a natural episode-end may auto-advance a member's
+        // local player during an active Watch Party. Lock the matrix down so a future change to
+        // `canControlPlayback`'s semantics doesn't silently reopen the non-host auto-advance hijack
+        // this guards against.
+        func snapshot(isHost: Bool, controlMode: WatchPartyControlMode) -> WatchPartyRoomSnapshot {
+            WatchPartyRoomSnapshot(
+                roomCode: "ZZZZ",
+                inviteCode: "ZZZZ-0000",
+                backend: .universalRelay,
+                controlMode: controlMode,
+                hostMemberId: "m-host",
+                localMemberId: isHost ? "m-host" : "m-guest"
+            )
+        }
+
+        #expect(snapshot(isHost: true, controlMode: .hostOnly).canControlPlayback)
+        #expect(snapshot(isHost: true, controlMode: .shared).canControlPlayback)
+        #expect(!snapshot(isHost: false, controlMode: .hostOnly).canControlPlayback)
+        #expect(snapshot(isHost: false, controlMode: .shared).canControlPlayback)
+    }
+
     @Test func inviteParserSupportsURLsAndTokenDelimiters() {
         let queryInvite = WatchPartyInviteParser.parse("https://donby.app/watch?room=ab12cd&token=SecretTok9")
         #expect(queryInvite?.roomCode == "AB12CD")
