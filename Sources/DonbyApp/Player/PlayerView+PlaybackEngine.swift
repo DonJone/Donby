@@ -705,7 +705,16 @@ extension PlayerView {
         }
     }
 
+    func guardLocalPlaybackControlAllowed() -> Bool {
+        if !WatchPartySessionManager.shared.shouldAllowLocalPlaybackControl {
+            WatchPartySessionManager.shared.showTransientToast(L10n.t("watchparty.toast.host_only_locked", "当前房间仅房主可控制播放"))
+            return false
+        }
+        return true
+    }
+
     func togglePlayPause() {
+        guard guardLocalPlaybackControlAllowed() else { return }
         guard playerHandle != nil else { return }
         let wasEnded = dk_player_get_state(playerHandle!) == DK_STATE_ENDED
         applyRemotePlayPause(paused: isPlaying)
@@ -722,6 +731,7 @@ extension PlayerView {
     }
 
     func seekRelative(_ delta: Double) {
+        guard guardLocalPlaybackControlAllowed() else { return }
         let base = autoHideBox.pendingCoalescedSeekTarget ?? autoHideBox.liveCurrentTime
         let target = max(0, min(telemetryBox.duration, base + delta))
         if autoHideBox.coalescedSeekTask == nil { seekTo(target) } else { // leading edge: dispatch at 0ms
@@ -742,6 +752,7 @@ extension PlayerView {
     }
 
     func seekTo(_ seconds: Double, accurate: Bool = false) {
+        guard guardLocalPlaybackControlAllowed() else { return }
         applyRemoteSeek(to: seconds, accurate: accurate)
         companionBox.companion?.onLocalSeek(seconds: seconds, isPlaying: isPlaying, playbackSpeed: playbackSpeed)
     }

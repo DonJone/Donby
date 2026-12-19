@@ -523,6 +523,9 @@ extension PlayerView {
         }
 
         appState.updateDetailFocusedEpisodeIfActive(forItem: currentItem)
+        if WatchPartySessionManager.shared.isInRoom, WatchPartySessionManager.shared.activeSnapshot?.isHost == true, isPlaying {
+            companionBox.companion?.onLocalPlayPauseChanged(isPlaying: false, livePos: autoHideBox.liveCurrentTime, playbackSpeed: playbackSpeed)
+        }
         companionBox.companion?.onPlayerClose()
         stopNativeKernel()
         if exitingWasFinished {

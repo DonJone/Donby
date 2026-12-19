@@ -180,15 +180,25 @@ public struct WatchPartyActiveReturnBanner: View {
     public init() {}
 
     public var body: some View {
-        if manager.isInRoom && manager.isPlayerWindowSuspended {
+        // Keyed on "no player currently driving this room" rather than the narrower
+        // `isPlayerWindowSuspended` flag, so the banner also covers a room created/joined
+        // before any player has launched at all.
+        if manager.isInRoom && !manager.isPlayerDriverBound {
             HStack(spacing: 10) {
                 Circle()
                     .fill(Color.green)
                     .frame(width: 7, height: 7)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(L10n.t("watchparty.entry.active_banner_title", "Watch Party Active"))
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white)
+                    HStack(spacing: 6) {
+                        Text(L10n.t("watchparty.entry.active_banner_title", "Watch Party Active"))
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.white)
+                        if let code = manager.activeSnapshot?.roomCode, !code.isEmpty {
+                            Text(code)
+                                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                .foregroundStyle(.white.opacity(0.7))
+                        }
+                    }
                     if let title = manager.activeSnapshot?.media?.title, !title.isEmpty {
                         Text(title)
                             .font(.system(size: 10.5))
@@ -197,22 +207,29 @@ public struct WatchPartyActiveReturnBanner: View {
                     }
                 }
                 Spacer()
-                Button {
-                    manager.returnToPlayer()
-                } label: {
-                    Text(L10n.t("watchparty.entry.return_to_player", "Return to Player"))
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundStyle(appState.accentTextColor)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(appState.accentColor)
-                        .clipShape(Capsule())
+                if manager.activeSnapshot?.backend == .universalRelay, let invite = manager.shareableInviteText ?? manager.shareableDeepLink, !invite.isEmpty {
+                    Button {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(invite, forType: .string)
+                        manager.showTransientToast(L10n.t("watchparty.toast.invite_copied", "邀请已复制"))
+                    } label: {
+                        Text(L10n.t("watchparty.entry.copy_invite", "Copy Invite"))
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.85))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Color.white.opacity(0.14))
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
+                returnCTA
                 Button {
-                    Task { await manager.leaveOrEndRoom(endForAll: false) }
+                    Task { await manager.leaveOrEndRoom(endForAll: manager.activeSnapshot?.isHost ?? false) }
                 } label: {
-                    Text(L10n.t("watchparty.leave", "离开"))
+                    Text(manager.activeSnapshot?.isHost ?? false
+                        ? L10n.t("watchparty.drawer.end", "结束房间")
+                        : L10n.t("watchparty.drawer.leave", "离开房间"))
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(.white.opacity(0.75))
                         .padding(.horizontal, 10)
@@ -231,6 +248,41 @@ public struct WatchPartyActiveReturnBanner: View {
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
+
+    @ViewBuilder
+    private var returnCTA: some View {
+        if manager.lobbyContextItem != nil || manager.lobbyContextLocalURL != nil {
+            Button {
+                manager.returnToPlayer()
+            } label: {
+                Text(L10n.t("watchparty.entry.return_to_player", "Return to Player"))
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(appState.accentTextColor)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(appState.accentColor)
+                    .clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        } else if manager.activeSnapshot?.media != nil {
+            Button {
+                manager.reopenManualMatch()
+            } label: {
+                Text(L10n.t("watchparty.entry.find_match", "Find Match"))
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(appState.accentTextColor)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(appState.accentColor)
+                    .clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        } else {
+            Text(L10n.t("watchparty.entry.waiting_host_media", "等待房主开始播放"))
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white.opacity(0.6))
+        }
+    }
 }
 
 /// Shared sheet-presentation host so both `MainWindowView` and `PlayerView` can mount the
@@ -238,14 +290,26 @@ public struct WatchPartyActiveReturnBanner: View {
 public struct WatchPartyGlobalSheetsModifier: ViewModifier {
     @EnvironmentObject private var appState: AppState
     @ObservedObject private var manager = WatchPartySessionManager.shared
+    public let host: WatchPartySheetHost
 
-    public init() {}
+    public init(host: WatchPartySheetHost = .mainWindow) {
+        self.host = host
+    }
+
+    private var isLobbyPresentedHere: Bool {
+        manager.isLobbyPresented && manager.preferredSheetHost == host
+    }
+
+    private var isManualMatchPresentedHere: Bool {
+        guard manager.pendingManualMatch != nil, !manager.isLobbyPresented else { return false }
+        return manager.isPlayerDriverBound ? (host == .playerWindow) : (host == .mainWindow)
+    }
 
     public func body(content: Content) -> some View {
         content
             .sheet(isPresented: Binding(
-                get: { manager.isLobbyPresented },
-                set: { manager.isLobbyPresented = $0 }
+                get: { isLobbyPresentedHere },
+                set: { if !$0 { manager.isLobbyPresented = false } }
             )) {
                 WatchPartyLobbySheet(
                     initialItem: manager.lobbyContextItem,
@@ -255,7 +319,7 @@ public struct WatchPartyGlobalSheetsModifier: ViewModifier {
                 .preferredColorScheme(appState.colorScheme)
             }
             .sheet(isPresented: Binding(
-                get: { manager.pendingManualMatch != nil },
+                get: { isManualMatchPresentedHere },
                 set: { if !$0 { manager.pendingManualMatch = nil } }
             )) {
                 if let descriptor = manager.pendingManualMatch {
@@ -268,7 +332,7 @@ public struct WatchPartyGlobalSheetsModifier: ViewModifier {
 }
 
 public extension View {
-    func withWatchPartyGlobalSheets() -> some View {
-        modifier(WatchPartyGlobalSheetsModifier())
+    func withWatchPartyGlobalSheets(host: WatchPartySheetHost = .mainWindow) -> some View {
+        modifier(WatchPartyGlobalSheetsModifier(host: host))
     }
 }

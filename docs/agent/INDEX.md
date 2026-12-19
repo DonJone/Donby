@@ -6,7 +6,7 @@
 ## 1. Repository Overview
 - **Product**: Donby — native macOS media player (macOS 13+, Apple Silicon & Intel x64) for Emby / Jellyfin / UHDNow / local media.
 - **Stack**: SwiftUI + AppKit (`DonbyApp`, `DonbyCore`, `DonbyNetwork`, optional `DonbyUHDModule`), Metal EDR renderer (`DonbyMetalRenderer`), Rust + FFmpeg/VideoToolbox/AudioToolbox/libass playback kernel (`KernelRust` + C11 header shim `DonbyKernelC`; legacy C++20 baseline archived on `legacy/cpp-kernel`).
-- **Current Version**: `2.2.27` (bound to every code commit + changelog entry + GitHub Release per `AGENTS.md`; default channel: `pre-release`).
+- **Current Version**: `2.2.28` (bound to every code commit + changelog entry + GitHub Release per `AGENTS.md`; default channel: `pre-release`).
 
 ## 2. Task-to-Module Routing Table
 
@@ -31,7 +31,7 @@
 - [decisions/007-libbluray-udfread-and-strm-playback.md](decisions/007-libbluray-udfread-and-strm-playback.md) — Direct `libbluray`/`libudfread` linkage with 2048B custom-AVIO block streaming over Turbo and local `.strm` origin-path identity.
 
 ## 4. Changelog Shards (L2)
-- [changelog/v2.2.md](changelog/v2.2.md) — Active shard (`v2.2.25`–`v2.2.27`: Watch Party v2 architectural overhaul, 5-way blind audit hardening, live CF DO v2 deployment & 10/10 E2E verification, 27-language localization completion, and overlay/transport/auto-advance fixes).
+- [changelog/v2.2.md](changelog/v2.2.md) — Active shard (`v2.2.25`–`v2.2.28`: Watch Party v2 architectural overhaul, 5-way blind audit hardening, live CF DO v2 deployment & 10/10 E2E verification, 27-language localization completion, and overlay/transport/auto-advance fixes).
 - [changelog/v2.2.20-v2.2.24.md](changelog/v2.2.20-v2.2.24.md) — Archived shard (`v2.2.20`–`v2.2.24`: live playback-rate AudioQueue TimePitch fix, 27-language localization, instant-start/seek, danmaku priority, display-sleep inhibition).
 - [changelog/v2.2.15-v2.2.19.md](changelog/v2.2.15-v2.2.19.md) — Archived shard (`v2.2.15`–`v2.2.19`: zero-key multi-platform rating pipeline, multi-account UHDNow search disambiguation, low-latency uncached timeline preview, player drawer header redesign & opaque adjustment).
 - [changelog/v2.2.10-v2.2.14.md](changelog/v2.2.10-v2.2.14.md) — Archived shard (`v2.2.10`–`v2.2.14`: default line-URL privacy mask, timeline scrubber frame preview + VideoToolbox hardware acceleration, contiguous cache buffer bar, decoupled universal danmaku API & CoreText GPU renderer).

@@ -42,7 +42,8 @@ public struct WatchPartyTopBarPill: View {
 
     private var notInRoomPill: some View {
         Button {
-            manager.openLobby(tab: .create, item: item, server: server, localURL: localURL)
+            manager.bindAppState(appState)
+            manager.openLobby(tab: .create, item: item, server: server, localURL: localURL, host: .playerWindow)
         } label: {
             Image(systemName: "person.2")
                 .font(.system(size: 12, weight: .semibold))

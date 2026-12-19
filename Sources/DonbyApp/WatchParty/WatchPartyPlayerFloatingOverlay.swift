@@ -12,9 +12,11 @@ import DonbyNetwork
 /// republish on real overlay-relevant changes, avoiding redraw storms.
 public struct WatchPartyPlayerFloatingOverlay: View {
     public let onOpenDrawer: () -> Void
+    public let isControlsVisible: Bool
 
-    public init(onOpenDrawer: @escaping () -> Void) {
+    public init(onOpenDrawer: @escaping () -> Void, isControlsVisible: Bool = false) {
         self.onOpenDrawer = onOpenDrawer
+        self.isControlsVisible = isControlsVisible
     }
 
     public var body: some View {
@@ -22,17 +24,18 @@ public struct WatchPartyPlayerFloatingOverlay: View {
             .allowsHitTesting(false)
             .overlay(alignment: .top) {
                 WatchPartyInfoToastRow()
-                    .padding(.top, 14)
+                    .padding(.top, isControlsVisible ? 64 : 16)
             }
             .overlay(alignment: .top) {
                 WatchPartyBufferingBarrierRow()
-                    .padding(.top, 54)
+                    .padding(.top, isControlsVisible ? 102 : 54)
             }
             .overlay(alignment: .bottomLeading) {
                 WatchPartyChatToastRow(onTap: onOpenDrawer)
                     .padding(.leading, 16)
-                    .padding(.bottom, 16)
+                    .padding(.bottom, isControlsVisible ? 108 : 24)
             }
+            .animation(.easeInOut(duration: 0.2), value: isControlsVisible)
     }
 }
 
@@ -44,7 +47,7 @@ private struct WatchPartyChatToastRow: View {
     var body: some View {
         if let toast = chatStore.latestToastMessage {
             Button(action: onTap) {
-                HStack(spacing: 6) {
+                HStack(alignment: .top, spacing: 6) {
                     Text(toast.senderName)
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(appState.accentColor)
@@ -52,15 +55,17 @@ private struct WatchPartyChatToastRow: View {
                     Text(toast.text)
                         .font(.system(size: 12))
                         .foregroundStyle(.white.opacity(0.92))
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
                 }
+                .frame(maxWidth: 340, alignment: .leading)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
                 .background(
-                    Capsule().fill(Color.black.opacity(0.62))
-                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.6))
+                    RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.black.opacity(0.62))
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 0.6))
                 )
-                .contentShape(Capsule())
+                .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
             .buttonStyle(.plain)
             .transition(.opacity.combined(with: .move(edge: .leading)))

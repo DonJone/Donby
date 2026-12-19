@@ -47,7 +47,7 @@ extension WatchPartySessionManager {
             phase = .connecting
             try await client.createGroup(name: name)
             if let item {
-                try? await client.setNewQueue(itemIds: [item.id], startPositionTicks: 0)
+                try? await client.setNewQueue(itemIds: [item.id], startPositionTicks: Int64(max(0, item.resumePositionSeconds) * 10_000_000))
             }
             let initialSnapshot = WatchPartyRoomSnapshot(
                 roomCode: name,
@@ -98,7 +98,7 @@ extension WatchPartySessionManager {
                 inviteCode: groupId,
                 backend: .jellyfinSyncPlay,
                 controlMode: .shared,
-                hostMemberId: groupId,
+                hostMemberId: "",
                 localMemberId: userId
             )
             attachTransport(client, initialSnapshot: initialSnapshot)

@@ -452,6 +452,29 @@ describe("RoomState v2: media sanitization, baseEpoch guard, host failover, resu
     assert.equal(room.hostMemberId, bob.memberId);
   });
 
+  it("graceful host leave() bumps epoch to match auto-failover's structural-change signal", () => {
+    const t0 = 1_700_000_000_000;
+    const { room, hostMemberId } = RoomState.create({ displayName: "Host" }, t0);
+    const bob = room.join("Bob", room.joinToken, t0 + 10);
+    const epochBeforeLeave = room.buildSnapshot(bob.memberId, t0 + 10).epoch;
+
+    room.leave(hostMemberId, t0 + 20);
+
+    assert.equal(room.hostMemberId, bob.memberId);
+    assert.equal(room.findMember(bob.memberId)?.role, "host");
+    assert.equal(room.buildSnapshot(bob.memberId, t0 + 20).epoch, epochBeforeLeave + 1);
+  });
+
+  it("leave() of the last member ends the room", () => {
+    const t0 = 1_700_000_000_000;
+    const { room, hostMemberId } = RoomState.create({ displayName: "Host" }, t0);
+
+    room.leave(hostMemberId, t0 + 10);
+
+    assert.equal(room.isEnded, true);
+    assert.equal(room.findMember(hostMemberId), undefined);
+  });
+
   it("resumeAnyway overrides pauseOnMemberBuffering for BUFFERING_OVERRIDE_DURATION_MS", () => {
     const t0 = 1_700_000_000_000;
     const { room, hostMemberId } = RoomState.create(

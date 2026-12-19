@@ -121,6 +121,7 @@ public final class WatchPartySessionManager: ObservableObject {
 
     public var onApplyRemoteActions: ((WatchPartySyncActions, WatchPartyMediaDescriptor?) -> Void)?
     public var onRequestResolveMedia: ((WatchPartyMediaDescriptor) -> Void)?
+    public var onRequestCurrentPlayerSnapshot: (() -> DonbyPlayerStateSnapshot?)?
     public var isApplyingRemoteState: Bool = false
 
     var transport: (any WatchPartyTransport)?
@@ -190,12 +191,15 @@ public final class WatchPartySessionManager: ObservableObject {
                 pauseOnMemberBuffering: pauseOnBuffering,
                 media: media
             )
+            if let resolvedMedia = snapshot.media ?? media {
+                lastHandledMediaDescriptor = resolvedMedia
+            }
             attachTransport(client, initialSnapshot: snapshot)
             return true
         } catch {
             connectionState = .disconnected
             phase = .error
-            lastError = error.localizedDescription
+            lastError = WatchPartyErrorFormatter.localizedMessage(for: error)
             DonbyLogger.shared.log("WatchParty createUniversalRoom failed: \(error.localizedDescription)", level: .error, subsystem: "WatchParty")
             return false
         }
@@ -205,7 +209,9 @@ public final class WatchPartySessionManager: ObservableObject {
     public func joinUniversalRoom(inviteCode: String, displayName: String) async -> Bool {
         guard !isBusy else { return false }
         guard let parsed = WatchPartyInviteParser.parse(inviteCode) else {
-            lastError = L10n.t("watch_party.error.invalid_invite", "邀请码格式无效")
+            lastError = WatchPartyInviteParser.looksLikeLegacyUHDCode(inviteCode)
+                ? L10n.t("watchparty.error.uhd_invite_hint", "这像是 UHDNow 原生同看码，请在 UHDNow 片库中心加入")
+                : L10n.t("watchparty.error.invalid_invite", "邀请码或链接格式无效")
             return false
         }
 
@@ -233,7 +239,7 @@ public final class WatchPartySessionManager: ObservableObject {
         } catch {
             connectionState = .disconnected
             phase = .error
-            lastError = error.localizedDescription
+            lastError = WatchPartyErrorFormatter.localizedMessage(for: error)
             DonbyLogger.shared.log("WatchParty joinUniversalRoom failed: \(error.localizedDescription)", level: .error, subsystem: "WatchParty")
             return false
         }
@@ -247,7 +253,7 @@ public final class WatchPartySessionManager: ObservableObject {
         do {
             try await transport.sendChat(trimmed)
         } catch {
-            lastError = error.localizedDescription
+            lastError = WatchPartyErrorFormatter.localizedMessage(for: error)
         }
     }
 
@@ -273,7 +279,7 @@ public final class WatchPartySessionManager: ObservableObject {
         do {
             try await transport.sendRoomControl(action: "setControlMode", controlMode: mode, locked: nil, targetMemberId: nil, pauseOnMemberBuffering: nil)
         } catch {
-            lastError = error.localizedDescription
+            lastError = WatchPartyErrorFormatter.localizedMessage(for: error)
         }
     }
 
@@ -282,7 +288,7 @@ public final class WatchPartySessionManager: ObservableObject {
         do {
             try await transport.sendRoomControl(action: "setLocked", controlMode: nil, locked: locked, targetMemberId: nil, pauseOnMemberBuffering: nil)
         } catch {
-            lastError = error.localizedDescription
+            lastError = WatchPartyErrorFormatter.localizedMessage(for: error)
         }
     }
 
@@ -291,7 +297,7 @@ public final class WatchPartySessionManager: ObservableObject {
         do {
             try await transport.sendRoomControl(action: "kick", controlMode: nil, locked: nil, targetMemberId: memberId, pauseOnMemberBuffering: nil)
         } catch {
-            lastError = error.localizedDescription
+            lastError = WatchPartyErrorFormatter.localizedMessage(for: error)
         }
     }
 
@@ -300,7 +306,7 @@ public final class WatchPartySessionManager: ObservableObject {
         do {
             try await transport.sendRoomControl(action: "transferHost", controlMode: nil, locked: nil, targetMemberId: memberId, pauseOnMemberBuffering: nil)
         } catch {
-            lastError = error.localizedDescription
+            lastError = WatchPartyErrorFormatter.localizedMessage(for: error)
         }
     }
 
@@ -309,7 +315,7 @@ public final class WatchPartySessionManager: ObservableObject {
         do {
             try await transport.sendRoomControl(action: "setPauseOnBuffering", controlMode: nil, locked: nil, targetMemberId: nil, pauseOnMemberBuffering: enabled)
         } catch {
-            lastError = error.localizedDescription
+            lastError = WatchPartyErrorFormatter.localizedMessage(for: error)
         }
     }
 
@@ -496,7 +502,7 @@ public final class WatchPartySessionManager: ObservableObject {
                 baseEpoch: entry.baseEpoch
             )
         } catch {
-            lastError = error.localizedDescription
+            lastError = WatchPartyErrorFormatter.localizedMessage(for: error)
         }
     }
 
@@ -662,8 +668,14 @@ public final class WatchPartySessionManager: ObservableObject {
     }
 
     private func requestAutoResolve(for media: WatchPartyMediaDescriptor) {
-        onRequestResolveMedia?(media)
-        resolveAcrossServersAndAutoLaunch(media)
+        // Never fire both resolution paths: a player already driving this room resolves via its
+        // own companion (which falls back to `resolveAcrossServersAndAutoLaunch` itself if the
+        // active server can't match); otherwise go straight to the cross-server/offline resolver.
+        if isPlayerDriverBound, onRequestResolveMedia != nil {
+            onRequestResolveMedia?(media)
+        } else {
+            resolveAcrossServersAndAutoLaunch(media)
+        }
     }
 
     private func reconcileAgainstSnapshot(_ snapshot: WatchPartyRoomSnapshot, explicitSeek: Bool) {

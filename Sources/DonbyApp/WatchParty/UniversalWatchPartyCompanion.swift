@@ -87,12 +87,20 @@ final class UniversalWatchPartyCompanion: DonbyPlayerCompanion, WatchPartyAutoAd
     ) async {
         currentItem = item
         let descriptor = makeDescriptor(for: item)
+        if manager.isInRoom && hasRenderedFirstFrame {
+            manager.reportLocalMediaKey(descriptor.canonicalMediaKey)
+        }
         if manager.isInRoom && hasRenderedFirstFrame && descriptor != lastNotifiedDescriptor {
             lastNotifiedDescriptor = descriptor
             if manager.pendingManualMatch != nil {
                 manager.pendingManualMatch = nil
             }
-            manager.handleLocalMediaChanged(descriptor: descriptor)
+            let alreadyMatchesRoomMedia = manager.activeSnapshot?.media.map {
+                isItemMatchingDescriptor(item, descriptor: $0)
+            } ?? false
+            if !alreadyMatchesRoomMedia {
+                manager.handleLocalMediaChanged(descriptor: descriptor)
+            }
         }
     }
 
@@ -154,6 +162,7 @@ final class UniversalWatchPartyCompanion: DonbyPlayerCompanion, WatchPartyAutoAd
         resolveTask = nil
         manager.onApplyRemoteActions = nil
         manager.onRequestResolveMedia = nil
+        manager.onRequestCurrentPlayerSnapshot = nil
         // Closing the player keeps the room alive (MainWindow shows a "return to player" banner);
         // only the explicit Leave Room action in the drawer should end/leave the session.
         if manager.isInRoom {
@@ -190,8 +199,8 @@ final class UniversalWatchPartyCompanion: DonbyPlayerCompanion, WatchPartyAutoAd
         AnyView(
             Button(
                 manager.isInRoom
-                    ? L10n.t("watch_party.open_panel", "打开同看面板")
-                    : L10n.t("watch_party.room_menu", "同看房间...")
+                    ? L10n.t("watchparty.drawer.open_panel", "打开同看面板")
+                    : L10n.t("watchparty.entry.watch_together", "同看房间...")
             ) {
                 withAnimation(.easeInOut(duration: 0.18)) {
                     activeDrawer.wrappedValue = .watchParty
@@ -223,6 +232,9 @@ final class UniversalWatchPartyCompanion: DonbyPlayerCompanion, WatchPartyAutoAd
         }
         manager.onRequestResolveMedia = { [weak self] descriptor in
             self?.resolveAndSwitchMedia(descriptor)
+        }
+        manager.onRequestCurrentPlayerSnapshot = { [weak self] in
+            self?.snapshotProvider?()
         }
         triggerImmediateCatchUpIfNeeded()
     }
@@ -289,7 +301,7 @@ final class UniversalWatchPartyCompanion: DonbyPlayerCompanion, WatchPartyAutoAd
         resolveTask = Task { @MainActor [weak self] in
             guard let self else { return }
             guard !targetServer.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                self.manager.pendingManualMatch = descriptor
+                self.manager.resolveAcrossServersAndAutoLaunch(descriptor)
                 return
             }
 
@@ -302,7 +314,10 @@ final class UniversalWatchPartyCompanion: DonbyPlayerCompanion, WatchPartyAutoAd
             guard !Task.isCancelled else { return }
 
             guard case .matched(let matchedItem) = matchResult else {
-                self.manager.pendingManualMatch = descriptor
+                // Active server has no match for this descriptor -- fall back to the manager's
+                // cross-server/offline resolver instead of giving up immediately with a bare
+                // manual-match prompt.
+                self.manager.resolveAcrossServersAndAutoLaunch(descriptor)
                 return
             }
 
@@ -318,8 +333,12 @@ final class UniversalWatchPartyCompanion: DonbyPlayerCompanion, WatchPartyAutoAd
                 self.manager.isApplyingRemoteState = true
                 self.switchMediaDriver?(matchedItem, resource, max(0, targetPos))
                 self.manager.isApplyingRemoteState = false
+                self.manager.lobbyContextItem = matchedItem
+                self.manager.lobbyContextServer = targetServer
+                self.manager.reportLocalMediaKey(descriptor.canonicalMediaKey)
+                self.manager.showTransientToast(L10n.t("watchparty.toast.episode_followed", "已跟随房主切换剧集"))
             } catch {
-                self.manager.pendingManualMatch = descriptor
+                self.manager.resolveAcrossServersAndAutoLaunch(descriptor)
                 DonbyLogger.shared.log(
                     "WatchParty media resolution failed: \(error.localizedDescription)",
                     level: .warning,
@@ -332,7 +351,7 @@ final class UniversalWatchPartyCompanion: DonbyPlayerCompanion, WatchPartyAutoAd
     private func makeDescriptor(for item: EmbyItem) -> WatchPartyMediaDescriptor {
         let localFilename = item.path.map { URL(fileURLWithPath: $0).lastPathComponent }
         return WatchPartyMediaDescriptor(
-            serverFingerprint: WatchPartyMediaDescriptor.normalizeServerFingerprint(server.mainLineURL),
+            serverFingerprint: WatchPartyMediaMatcher.stableServerFingerprint(for: server),
             itemId: item.id,
             providerIds: WatchPartyMediaDescriptor.normalizedProviderIds(item.providerIds),
             seriesName: item.seriesName,
@@ -345,10 +364,20 @@ final class UniversalWatchPartyCompanion: DonbyPlayerCompanion, WatchPartyAutoAd
     }
 
     private func isItemMatchingDescriptor(_ item: EmbyItem, descriptor: WatchPartyMediaDescriptor) -> Bool {
-        let localFP = WatchPartyMediaDescriptor.normalizeServerFingerprint(server.mainLineURL)
+        let localStableFP = WatchPartyMediaMatcher.stableServerFingerprint(for: server)
+        let localHostFP = WatchPartyMediaDescriptor.normalizeServerFingerprint(server.activeBaseURL)
+            ?? WatchPartyMediaDescriptor.normalizeServerFingerprint(server.mainLineURL)
+        let localHostHashedFP = localHostFP.map { WatchPartySecurity.hashServerFingerprint($0) }
+        let fingerprintMatches: Bool = {
+            guard let remoteFP = descriptor.serverFingerprint, !remoteFP.isEmpty else { return true }
+            let bareRemote = remoteFP.hasPrefix("sha256:") ? String(remoteFP.dropFirst("sha256:".count)) : remoteFP
+            return bareRemote == localStableFP
+                || bareRemote == localHostHashedFP
+                || remoteFP == localHostFP
+        }()
         if let itemId = descriptor.itemId, !itemId.isEmpty,
            item.id == itemId,
-           descriptor.serverFingerprint == nil || descriptor.serverFingerprint == localFP {
+           fingerprintMatches {
             return true
         }
         let localProviders = WatchPartyMediaDescriptor.normalizedProviderIds(item.providerIds)

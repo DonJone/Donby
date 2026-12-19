@@ -585,6 +585,7 @@ export class WatchPartyRoomDO extends DurableObject<Env> {
               message: result.message ?? "State is stale.",
               currentEpoch: result.currentEpoch,
             });
+            this.sendSnapshotTo(ws, memberId, now);
           } else if (!result.applied) {
             this.sendSnapshotTo(ws, memberId, now);
           } else if (result.broadcast) {
@@ -622,6 +623,7 @@ export class WatchPartyRoomDO extends DurableObject<Env> {
               message: result.message ?? "State is stale.",
               currentEpoch: result.currentEpoch,
             });
+            this.sendSnapshotTo(ws, memberId, now);
           } else if (!result.applied) {
             this.sendSnapshotTo(ws, memberId, now);
           } else {

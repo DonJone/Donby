@@ -392,9 +392,9 @@ public struct PlayerView: View {
 
             WatchPartyPlayerFloatingOverlay(onOpenDrawer: {
                 withAnimation(.easeInOut(duration: 0.18)) { activeDrawer = .watchParty }
-            })
+            }, isControlsVisible: showControls)
         }
-        .withWatchPartyGlobalSheets()
+        .withWatchPartyGlobalSheets(host: .playerWindow)
         .background(
             PlayerHostWindowFinder { win in
                 autoHideBox.hostWindow = win
@@ -414,7 +414,8 @@ public struct PlayerView: View {
                 exitPlayer()
             }
             PlayerWindowController.shared.setTrafficLightsVisible(shouldShowWindowChrome, animated: false)
-            startNativeKernelPlayback(startSeconds: session.startPositionSeconds)
+            let initialStart = WatchPartySessionManager.shared.consumePendingInitialSeek() ?? session.startPositionSeconds
+            startNativeKernelPlayback(startSeconds: initialStart)
             syncDisplaySleepInhibition()
             showControlsAndResetTimer()
 
