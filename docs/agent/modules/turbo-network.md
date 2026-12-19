@@ -1,6 +1,6 @@
 # Module Map: Turbo Cache, Streaming & Network (`DonbyNetwork`)
 
-> Last synced: `v2.2.27`. Load this doc for `DonbyNetwork` streaming, seek latency, HTTP/2 Range, Architecture 2A `KernelRust` slab/sparse caching, intent-aware preloading (`PlaybackIntentCoordinator`), route warm store (`NetworkRouteWarmStore`), Emby API (including standard Emby fallback when UHD extension is disabled, native BoxSet membership, TMDB Collection cross-server aggregation, and cross-server person profile/filmography/avatar fallback), Trakt API v2 sync/scrobble (`TraktClient`), Universal Watch Party transports & cross-server media matching, offline downloads, and channel-aware auto-updates. For optional `DonbyUHDModule` & `Modules/UHD`, load [uhd-module.md](uhd-module.md).
+> Last synced: `v2.2.29`. Load this doc for `DonbyNetwork` streaming, seek latency, HTTP/2 Range, Architecture 2A `KernelRust` slab/sparse caching, intent-aware preloading (`PlaybackIntentCoordinator`), route warm store (`NetworkRouteWarmStore`), Emby API (including standard Emby fallback when UHD extension is disabled, native BoxSet membership, TMDB Collection cross-server aggregation, and cross-server person profile/filmography/avatar fallback), Trakt API v2 sync/scrobble (`TraktClient`), Universal Watch Party transports & cross-server media matching, offline downloads, and channel-aware auto-updates. For optional `DonbyUHDModule` & `Modules/UHD`, load [uhd-module.md](uhd-module.md).
 
 | If your task involves... | File | Entry Symbols |
 | :--- | :--- | :--- |
@@ -17,7 +17,7 @@
 | Cross-server person avatar index & Emby/multi-server person catalog | `Sources/DonbyNetwork/PersonAvatarIndex.swift`, `Sources/DonbyNetwork/EmbyClient+Persons.swift` | `PersonAvatarIndex`, `PersonCrossServerHint`, `PersonAvatarCandidate`, `PersonServerWorksResult`, `PersonCatalogService` |
 | PlaybackInfo DTO, starter server slot factory | `Sources/DonbyNetwork/EmbyPlaybackInfoResponse.swift`, `DemoServerData.swift` | `EmbyPlaybackInfoResponse`, `DemoServerData` |
 | Offline library sidecars & chunk pinning | `Sources/DonbyNetwork/OfflineMediaLibrary.swift` | `DonbyOfflineLibraryStorage`, `OfflineSeriesSidecar` |
-| Channel-aware auto-updater & hot-replace | `Sources/DonbyNetwork/AppUpdateManager.swift` | `AppUpdateManager` |
+| Channel-aware auto-updater & hot-replace (gated pre-swap by DonbyCore `MachOCompatibilityGuard`) | `Sources/DonbyNetwork/AppUpdateManager.swift` | `AppUpdateManager` |
 | Multi-platform rating enrichment, IMDb votes & cache | `Sources/DonbyNetwork/MultiPlatformRatingService.swift`, `Sources/DonbyNetwork/MultiPlatformRatingService+Sources.swift`, `Sources/DonbyNetwork/IMDbOfficialRatingsStore.swift` | `MultiPlatformRatingService`, `IMDbOfficialRatingsStore` |
 | BoxSet membership & TMDB Collection aggregation | `Sources/DonbyNetwork/EmbyClient+BoxSets.swift`, `Sources/DonbyNetwork/TMDBCollectionService.swift` | `EmbyBoxSetCache`, `fetchBoxSetItems`, `fetchBoxSetsContaining`, `fetchItemsByTmdbId`, `TMDBCollectionService` |
 | Trakt API v2 OAuth, Scrobble & bidirectional sync | `Sources/DonbyNetwork/TraktClient.swift` | `TraktClient`, `TraktScrobbleAction`, `TraktDeviceTokenPollOutcome`, `TraktClientError`, `TraktScrobbleResponse` |
