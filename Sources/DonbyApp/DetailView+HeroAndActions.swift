@@ -206,17 +206,6 @@ extension DetailView {
                                 }
 
                                 detailDownloadButton
-
-                                if DonbyAppExtensionCenter.shared.isActive(for: effectiveDetailServer) {
-                                    LiquidGlassCircleButton(
-                                        systemImage: "person.2.wave.2",
-                                        size: 38,
-                                        tooltip: L10n.t("detail.hero.text.010", "发起同看")
-                                    ) {
-                                        guard !WatchPartySessionManager.shared.isLobbyPresented else { return }
-                                        showWatchPartyCreateSheet = true
-                                    }
-                                }
                             }
 
                             // Main Wide Frosted Capsule Play Button

@@ -208,47 +208,81 @@ public struct WatchPartyLobbySheet: View {
 
     @ViewBuilder
     private var createSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            labeledField(L10n.t("watchparty.lobby.display_name", "显示昵称")) {
-                TextField(L10n.t("watchparty.lobby.display_name.placeholder", "输入你的昵称"), text: $displayName)
-                    .donbyFlatTextField(isLight: appState.isLightMode)
-            }
+        if inviteJustCopied {
+            roomCreatedState
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                labeledField(L10n.t("watchparty.lobby.display_name", "显示昵称")) {
+                    TextField(L10n.t("watchparty.lobby.display_name.placeholder", "输入你的昵称"), text: $displayName)
+                        .donbyFlatTextField(isLight: appState.isLightMode)
+                }
 
-            HStack {
-                Text(L10n.t("watchparty.lobby.control_mode", "控制权限"))
-                    .font(.system(size: 12.5, weight: .medium))
+                if !isJellyfinServer {
+                    HStack {
+                        Text(L10n.t("watchparty.lobby.control_mode", "控制权限"))
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
+                        Spacer()
+                        HStack(spacing: 6) {
+                            pillOption(title: L10n.t("watchparty.lobby.control_mode.shared", "共同控制"), isSelected: controlMode == .shared) {
+                                controlMode = .shared
+                            }
+                            pillOption(title: L10n.t("watchparty.lobby.control_mode.host_only", "仅房主"), isSelected: controlMode == .hostOnly) {
+                                controlMode = .hostOnly
+                            }
+                        }
+                    }
+
+                    Toggle(L10n.t("watchparty.lobby.pause_on_buffering", "成员缓冲时自动暂停"), isOn: $pauseOnBuffering)
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
+                } else {
+                    Text(L10n.t("watchparty.lobby.jellyfin_native_hint", "播放权限与缓冲策略由 Jellyfin SyncPlay 服务端管理"))
+                        .font(.system(size: 11))
+                        .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+                }
+            }
+        }
+    }
+
+    private var roomCreatedState: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+                Text(L10n.t("watchparty.lobby.created_hint", "房间已创建，邀请链接已复制到剪贴板"))
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+            }
+            if let invite = manager.shareableInviteText ?? manager.shareableDeepLink {
+                Text(invite)
+                    .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                Spacer()
-                HStack(spacing: 6) {
-                    pillOption(title: L10n.t("watchparty.lobby.control_mode.shared", "共同控制"), isSelected: controlMode == .shared) {
-                        controlMode = .shared
-                    }
-                    pillOption(title: L10n.t("watchparty.lobby.control_mode.host_only", "仅房主"), isSelected: controlMode == .hostOnly) {
-                        controlMode = .hostOnly
-                    }
-                }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(appState.isLightMode ? Color.black.opacity(0.05) : Color.white.opacity(0.06)))
             }
-
-            Toggle(L10n.t("watchparty.lobby.pause_on_buffering", "成员缓冲时自动暂停"), isOn: $pauseOnBuffering)
-                .toggleStyle(.switch)
-                .controlSize(.small)
-                .font(.system(size: 12.5))
-                .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-
-            if inviteJustCopied, let invite = manager.shareableInviteText ?? manager.shareableDeepLink {
-                HStack(spacing: 6) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                    Text(L10n.t("watchparty.lobby.invite_copied", "Invite link copied"))
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
-                    Spacer()
-                    Text(invite)
-                        .font(.system(size: 10.5, design: .monospaced))
-                        .lineLimit(1)
-                        .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+            Button {
+                if let invite = manager.shareableInviteText ?? manager.shareableDeepLink {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(invite, forType: .string)
+                    selfCopiedInviteText = invite
                 }
+            } label: {
+                Text(L10n.t("watchparty.lobby.copy_again", "再次复制邀请"))
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .donbyLiquidGlassCapsule()
+                    .contentShape(Capsule())
             }
+            .buttonStyle(.plain)
         }
     }
 
@@ -295,17 +329,19 @@ public struct WatchPartyLobbySheet: View {
     }
 
     private func submitPrimaryAction() async {
-        guard !(selectedTab == .create && inviteJustCopied) else { return }
+        if selectedTab == .create && inviteJustCopied {
+            dismiss()
+            return
+        }
         let trimmedName = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmedName.isEmpty {
             WatchPartySettings.displayName = trimmedName
         }
 
-        let succeeded: Bool
         switch selectedTab {
         case .create:
             if isJellyfinServer, let jfServer = effectiveServer {
-                succeeded = await manager.createJellyfinGroup(
+                let succeeded = await manager.createJellyfinGroup(
                     name: effectiveItem?.name ?? L10n.t("watchparty.title", "观影房"),
                     server: jfServer,
                     accessToken: jfServer.accessToken,
@@ -313,42 +349,52 @@ public struct WatchPartyLobbySheet: View {
                     deviceId: EmbyClient.shared.deviceId,
                     item: effectiveItem
                 )
+                guard succeeded else { return }
+                manager.bindAppState(appState)
+                manager.showTransientToast(L10n.t("watchparty.toast.jellyfin_created", "已创建 Jellyfin SyncPlay 房间，好友可在 SyncPlay 中加入"))
+                if !manager.isPlayerDriverBound, let effectiveItem {
+                    Task { await appState.startPlayback(item: effectiveItem, serverOverride: effectiveServer) }
+                }
+                dismiss()
             } else {
                 let media = effectiveItem.map { buildDescriptor(item: $0, server: effectiveServer) }
-                succeeded = await manager.createUniversalRoom(
+                let succeeded = await manager.createUniversalRoom(
                     media: media,
                     displayName: trimmedName,
                     controlMode: controlMode,
                     pauseOnBuffering: pauseOnBuffering
                 )
-                if succeeded {
-                    if let invite = manager.shareableInviteText ?? manager.shareableDeepLink {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(invite, forType: .string)
-                        selfCopiedInviteText = invite
-                        withAnimation { inviteJustCopied = true }
-                    }
+                guard succeeded else { return }
+                manager.bindAppState(appState)
+                if let invite = manager.shareableInviteText ?? manager.shareableDeepLink {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(invite, forType: .string)
+                    selfCopiedInviteText = invite
+                }
+                if manager.isPlayerDriverBound {
+                    manager.syncBoundPlayerSnapshotToNewRoom()
+                    manager.showTransientToast(L10n.t("watchparty.toast.room_created_copied", "房间已创建，邀请链接已复制"))
+                    dismiss()
+                } else if let effectiveItem {
+                    manager.showTransientToast(L10n.t("watchparty.toast.room_created_copied", "房间已创建，邀请链接已复制"))
+                    dismiss()
+                    Task { await appState.startPlayback(item: effectiveItem, serverOverride: effectiveServer) }
+                } else {
+                    withAnimation { inviteJustCopied = true }
                 }
             }
         case .join:
-            succeeded = await manager.joinUniversalRoom(inviteCode: inviteInput, displayName: trimmedName)
-        }
-
-        if succeeded {
+            let succeeded = await manager.joinUniversalRoom(inviteCode: inviteInput, displayName: trimmedName)
+            guard succeeded else { return }
             manager.bindAppState(appState)
-            if let effectiveItem {
-                Task { await appState.startPlayback(item: effectiveItem, serverOverride: effectiveServer) }
-            }
-            if !inviteJustCopied {
-                dismiss()
-            }
+            dismiss()
         }
     }
 
     private func buildDescriptor(item: EmbyItem, server: EmbyServerConfig?) -> WatchPartyMediaDescriptor {
         let filename = item.path.flatMap { URL(fileURLWithPath: $0).lastPathComponent }
         return WatchPartyMediaDescriptor(
-            serverFingerprint: server.flatMap { WatchPartyMediaDescriptor.normalizeServerFingerprint($0.activeBaseURL) },
+            serverFingerprint: server.map { WatchPartyMediaMatcher.stableServerFingerprint(for: $0) },
             itemId: item.id,
             providerIds: WatchPartyMediaDescriptor.normalizedProviderIds(item.providerIds),
             seriesName: item.seriesName,
@@ -410,7 +456,9 @@ public struct WatchPartyLobbySheet: View {
             Button {
                 Task { await submitPrimaryAction() }
             } label: {
-                Text(selectedTab == .create ? L10n.t("watchparty.lobby.create_action", "创建并进入") : L10n.t("watchparty.lobby.join_action", "加入房间"))
+                Text(selectedTab == .create && inviteJustCopied
+                     ? L10n.t("watchparty.lobby.done", "完成")
+                     : (selectedTab == .create ? L10n.t("watchparty.lobby.create_action", "创建并进入") : L10n.t("watchparty.lobby.join_action", "加入房间")))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(appState.accentTextColor)
                     .padding(.horizontal, 18)
@@ -420,7 +468,7 @@ public struct WatchPartyLobbySheet: View {
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .disabled(manager.isBusy || (selectedTab == .join && inviteInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) || (selectedTab == .create && inviteJustCopied))
+            .disabled(manager.isBusy || (selectedTab == .join && inviteInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
         }
     }
 }

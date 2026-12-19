@@ -360,6 +360,7 @@ export class RoomState {
       if (next) {
         next.role = "host";
         this.data.hostMemberId = next.id;
+        this.data.epoch += 1;
       } else {
         this.data.ended = true;
       }

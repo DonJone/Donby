@@ -434,6 +434,51 @@ public enum WatchPartyInviteParser {
         lines.append("\(roomCode):\(joinToken)")
         return lines.joined(separator: "\n")
     }
+
+    /// `true` when `raw` fails to parse as a Universal Relay invite but looks like a legacy
+    /// UHDNow native room code: an exact 8-character ASCII alphanumeric string.
+    public static func looksLikeLegacyUHDCode(_ raw: String) -> Bool {
+        guard parse(raw) == nil else { return false }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count == 8 else { return false }
+        return trimmed.allSatisfy { ($0.isASCII && $0.isLetter) || $0.isNumber }
+    }
+}
+
+/// Maps relay/network errors to consumer-friendly, localized Watch Party error strings.
+public enum WatchPartyErrorFormatter {
+    public static func localizedMessage(for error: Error) -> String {
+        if let urlError = error as? URLError {
+            switch urlError.code {
+            case .timedOut:
+                return L10n.t("watchparty.error.timeout", "连接超时，请稍后重试")
+            case .notConnectedToInternet, .cannotConnectToHost, .cannotFindHost, .networkConnectionLost, .dnsLookupFailed:
+                return L10n.t("watchparty.error.network_unreachable", "无法连接观影房服务器，请检查网络连接")
+            default:
+                break
+            }
+        }
+
+        let description = "\(error)".lowercased() + " " + error.localizedDescription.lowercased()
+
+        if description.contains("room_not_found") || description.contains("404") {
+            return L10n.t("watchparty.error.room_not_found", "Room not found.")
+        }
+        if description.contains("room_locked") || description.contains("room_full") || description.contains("403") || description.contains("423") {
+            return L10n.t("watchparty.error.room_locked_or_full", "Room is locked or full.")
+        }
+        if description.contains("room_ended") || description.contains("410") {
+            return L10n.t("watchparty.error.room_ended", "Room has ended.")
+        }
+        if description.contains("kicked") || description.contains("unauthorized") || description.contains("401") {
+            return L10n.t("watchparty.error.kicked", "You were removed from the room.")
+        }
+        if description.contains("invalid_invite") {
+            return L10n.t("watchparty.error.invalid_invite", "邀请码或链接格式无效")
+        }
+
+        return error.localizedDescription
+    }
 }
 
 public enum WatchPartySettings {

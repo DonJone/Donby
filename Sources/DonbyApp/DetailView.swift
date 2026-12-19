@@ -37,7 +37,6 @@ public struct DetailView: View {
     @State var userDidPickEpisodeLocally: Bool = false
     @State var cachedOfflineGroup: OfflineLibraryGroup? = nil
     @State var cachedUnpinnedAssets: [CachedMediaSummary] = []
-    @State var showWatchPartyCreateSheet: Bool = false
     @State var multiPlatformRatings: MultiPlatformRatings? = nil
     @State private var relevantWatchedSignature: String = ""
 
@@ -174,20 +173,6 @@ public struct DetailView: View {
                 accentColor: appState.accentColor
             )
             .tint(appState.accentColor)
-        }
-        .sheet(isPresented: $showWatchPartyCreateSheet) {
-            if let srv = effectiveDetailServer,
-               let ext = DonbyAppExtensionCenter.shared.plugin,
-               ext.isActive(for: srv) {
-                let target = heroResolvedPlayTarget
-                ext.makeDetailWatchPartyCreateSheet(
-                    server: srv,
-                    item: target,
-                    preferredSourceId: target.id == item.id && !selectedSourceId.isEmpty ? selectedSourceId : nil
-                )
-                .environmentObject(appState)
-                .preferredColorScheme(appState.colorScheme)
-            }
         }
         .donbyOnChange(of: selectedSourceId) { _ in
             syncStreamsForSelectedSource()

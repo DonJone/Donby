@@ -33,8 +33,17 @@ public struct WatchPartyDrawerView: View {
                 }
                 membersCard(snapshot)
                 syncControlsCard(snapshot)
-                PlayerDrawerGlassCard {
-                    WatchPartyChatPanel(manager: manager)
+                if snapshot.backend == .universalRelay {
+                    PlayerDrawerGlassCard {
+                        WatchPartyChatPanel(manager: manager)
+                    }
+                } else {
+                    PlayerDrawerGlassCard {
+                        Text(L10n.t("watchparty.drawer.chat_unsupported_jellyfin", "Jellyfin SyncPlay 暂不支持房间聊天"))
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(.white.opacity(0.62))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
             } else {
                 PlayerDrawerGlassCard {
@@ -100,6 +109,28 @@ public struct WatchPartyDrawerView: View {
                     .background(
                         Capsule().fill(snapshot.isHost ? appState.accentColor.opacity(0.65) : Color.white.opacity(0.14))
                     )
+            }
+
+            HStack(spacing: 8) {
+                Text(snapshot.media?.title ?? L10n.t("watchparty.drawer.waiting_media", "等待房主选择影片"))
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.78))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer()
+                if !snapshot.isHost, snapshot.media != nil {
+                    Button {
+                        manager.reopenManualMatch()
+                    } label: {
+                        Text(L10n.t("watchparty.drawer.rematch_media", "重新匹配"))
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(Capsule().fill(Color.white.opacity(0.14)))
+                    }
+                    .buttonStyle(.plain)
+                }
             }
 
             if !snapshot.inviteCode.isEmpty {
@@ -284,6 +315,19 @@ public struct WatchPartyDrawerView: View {
                     .padding(.horizontal, 6)
                     .padding(.vertical, 1.5)
                     .background(Capsule().fill(Color.orange.opacity(0.55)))
+                if member.id == snapshot.localMemberId {
+                    Button {
+                        manager.reopenManualMatch()
+                    } label: {
+                        Text(L10n.t("watchparty.drawer.rematch_media", "重新匹配"))
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1.5)
+                            .background(Capsule().fill(Color.white.opacity(0.16)))
+                    }
+                    .buttonStyle(.plain)
+                }
             }
 
             Spacer()

@@ -236,4 +236,41 @@ struct WatchPartyModelsTests {
         WatchPartySettings.preferJellyfinSyncPlay = false
         #expect(WatchPartySettings.preferJellyfinSyncPlay == false)
     }
+
+    @Test func looksLikeLegacyUHDCodeDetectsOnlyUnparsableEightCharCodes() {
+        #expect(WatchPartyInviteParser.looksLikeLegacyUHDCode("AB12CD34"))
+        #expect(WatchPartyInviteParser.looksLikeLegacyUHDCode("  ab12cd34  "))
+        #expect(!WatchPartyInviteParser.looksLikeLegacyUHDCode("AB12CD"))
+        #expect(!WatchPartyInviteParser.looksLikeLegacyUHDCode("AB12CD345"))
+        #expect(!WatchPartyInviteParser.looksLikeLegacyUHDCode("cd34:tok56"))
+        #expect(!WatchPartyInviteParser.looksLikeLegacyUHDCode("ab12-tok34"))
+        #expect(!WatchPartyInviteParser.looksLikeLegacyUHDCode(""))
+    }
+
+    @Test func errorFormatterMapsURLErrorsAndRelayCodesToLocalizedStrings() {
+        let timeout = WatchPartyErrorFormatter.localizedMessage(for: URLError(.timedOut))
+        #expect(!timeout.isEmpty)
+
+        let unreachable = WatchPartyErrorFormatter.localizedMessage(for: URLError(.notConnectedToInternet))
+        #expect(!unreachable.isEmpty)
+        let unreachable2 = WatchPartyErrorFormatter.localizedMessage(for: URLError(.cannotConnectToHost))
+        #expect(unreachable2 == unreachable)
+
+        struct RelayLikeError: Error, CustomStringConvertible {
+            let description: String
+        }
+
+        let notFound = WatchPartyErrorFormatter.localizedMessage(for: RelayLikeError(description: "room_not_found"))
+        #expect(!notFound.isEmpty)
+        let lockedOrFull = WatchPartyErrorFormatter.localizedMessage(for: RelayLikeError(description: "room_locked"))
+        #expect(!lockedOrFull.isEmpty)
+        let ended = WatchPartyErrorFormatter.localizedMessage(for: RelayLikeError(description: "room_ended (410)"))
+        #expect(!ended.isEmpty)
+        let kicked = WatchPartyErrorFormatter.localizedMessage(for: RelayLikeError(description: "kicked by host"))
+        #expect(!kicked.isEmpty)
+
+        struct OpaqueError: Error {}
+        let fallback = WatchPartyErrorFormatter.localizedMessage(for: OpaqueError())
+        #expect(fallback == OpaqueError().localizedDescription)
+    }
 }
