@@ -197,6 +197,166 @@ struct PlatformAndArchitectureTests {
         #expect(DonbyAppInfo.machOHeaderSupportsArchitecture(headerBytes: universalFat, requiredArch: "arm64"))
     }
 
+    @Test func machOCompatibilityGuardRejectsNewerMinOSAndAcceptsOlderOrEqual() {
+        func appendU32LE(_ buf: inout Data, _ v: UInt32) {
+            buf.append(UInt8(v & 0xff)); buf.append(UInt8((v >> 8) & 0xff))
+            buf.append(UInt8((v >> 16) & 0xff)); buf.append(UInt8((v >> 24) & 0xff))
+        }
+        func thinHeader(cpuType: UInt32, minOSCmd: UInt32, minOSValue: UInt32, isBuildVersion: Bool) -> Data {
+            var d = Data()
+            appendU32LE(&d, 0xfeed_facf) // MH_MAGIC_64
+            appendU32LE(&d, cpuType)
+            appendU32LE(&d, 0) // cpusubtype
+            appendU32LE(&d, 2) // filetype
+            appendU32LE(&d, 1) // ncmds
+            let cmdsize: UInt32 = isBuildVersion ? 24 : 16
+            appendU32LE(&d, cmdsize) // sizeofcmds
+            appendU32LE(&d, 0) // flags
+            appendU32LE(&d, 0) // reserved
+            appendU32LE(&d, minOSCmd)
+            appendU32LE(&d, cmdsize)
+            if isBuildVersion {
+                appendU32LE(&d, 1) // platform macOS
+                appendU32LE(&d, minOSValue)
+                appendU32LE(&d, minOSValue) // sdk (unused)
+                appendU32LE(&d, 0) // ntools
+            } else {
+                appendU32LE(&d, minOSValue)
+                appendU32LE(&d, 0) // sdk
+            }
+            return d
+        }
+
+        let host = (major: 15, minor: 8, patch: 3)
+        let okMinOS: UInt32 = (15 << 16) | (0 << 8) | 0
+        let badMinOS: UInt32 = (27 << 16) | (0 << 8) | 0
+        let exactMinOS: UInt32 = (15 << 16) | (8 << 8) | 3
+
+        let okThin = thinHeader(cpuType: 0x0100_000c, minOSCmd: 0x32, minOSValue: okMinOS, isBuildVersion: true)
+        #expect(MachOCompatibilityGuard.minimumOSVersion(headerBytes: okThin, requiredArch: "arm64")?.major == 15)
+
+        let badThin = thinHeader(cpuType: 0x0100_000c, minOSCmd: 0x32, minOSValue: badMinOS, isBuildVersion: true)
+        let badParsed = MachOCompatibilityGuard.minimumOSVersion(headerBytes: badThin, requiredArch: "arm64")
+        #expect(badParsed?.major == 27)
+        let badCompatible = badParsed.map { ($0.major, $0.minor, $0.patch) <= (host.major, host.minor, host.patch) } ?? true
+        #expect(!badCompatible)
+
+        let legacyThin = thinHeader(cpuType: 0x0100_0007, minOSCmd: 0x24, minOSValue: exactMinOS, isBuildVersion: false)
+        let legacyParsed = MachOCompatibilityGuard.minimumOSVersion(headerBytes: legacyThin, requiredArch: "x86_64")
+        let exactCompatible = legacyParsed.map { ($0.major, $0.minor, $0.patch) <= (host.major, host.minor, host.patch) } ?? false
+        #expect(exactCompatible)
+
+        #expect(MachOCompatibilityGuard.minimumOSVersion(headerBytes: okThin, requiredArch: "x86_64") == nil)
+    }
+
+    @Test func machOCompatibilityGuardValidatesAppBundleAndNamesOffendingDylib() throws {
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("donby-bundle-test-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+        let appURL = tmpDir.appendingPathComponent("Donby.app", isDirectory: true)
+        let macOSDir = appURL.appendingPathComponent("Contents/MacOS", isDirectory: true)
+        let frameworksDir = appURL.appendingPathComponent("Contents/Frameworks", isDirectory: true)
+        try FileManager.default.createDirectory(at: macOSDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: frameworksDir, withIntermediateDirectories: true)
+
+        func appendU32LE(_ buf: inout Data, _ v: UInt32) {
+            buf.append(UInt8(v & 0xff)); buf.append(UInt8((v >> 8) & 0xff))
+            buf.append(UInt8((v >> 16) & 0xff)); buf.append(UInt8((v >> 24) & 0xff))
+        }
+        func thinData(minOSValue: UInt32) -> Data {
+            var d = Data()
+            appendU32LE(&d, 0xfeed_facf)
+            appendU32LE(&d, 0x0100_000c)
+            appendU32LE(&d, 0)
+            appendU32LE(&d, 2)
+            appendU32LE(&d, 1)
+            appendU32LE(&d, 24)
+            appendU32LE(&d, 0)
+            appendU32LE(&d, 0)
+            appendU32LE(&d, 0x32)
+            appendU32LE(&d, 24)
+            appendU32LE(&d, 1)
+            appendU32LE(&d, minOSValue)
+            appendU32LE(&d, minOSValue)
+            appendU32LE(&d, 0)
+            return d
+        }
+
+        let okMinOS: UInt32 = (15 << 16)
+        let badMinOS: UInt32 = (27 << 16)
+        try thinData(minOSValue: okMinOS).write(to: macOSDir.appendingPathComponent("Donby"))
+        try thinData(minOSValue: badMinOS).write(to: frameworksDir.appendingPathComponent("libglib.dylib"))
+
+        let result = MachOCompatibilityGuard.validateAppBundle(
+            at: appURL, requiredArch: "arm64", host: (15, 8, 3)
+        )
+        #expect(!result.isCompatible)
+        #expect(result.reason?.contains("libglib.dylib") == true)
+    }
+
+    @Test func machOCompatibilityGuardHandlesFatSliceBeyondOneMiBAndMissingMainExecutable() throws {
+        func appendU32LE(_ buf: inout Data, _ v: UInt32) {
+            buf.append(UInt8(v & 0xff)); buf.append(UInt8((v >> 8) & 0xff))
+            buf.append(UInt8((v >> 16) & 0xff)); buf.append(UInt8((v >> 24) & 0xff))
+        }
+        func appendU32BE(_ buf: inout Data, _ v: UInt32) {
+            buf.append(UInt8((v >> 24) & 0xff)); buf.append(UInt8((v >> 16) & 0xff))
+            buf.append(UInt8((v >> 8) & 0xff)); buf.append(UInt8(v & 0xff))
+        }
+        func thinSlice(cpuType: UInt32, minOSValue: UInt32) -> Data {
+            var d = Data()
+            appendU32LE(&d, 0xfeed_facf)
+            appendU32LE(&d, cpuType)
+            appendU32LE(&d, 0)
+            appendU32LE(&d, 2)
+            appendU32LE(&d, 1)
+            appendU32LE(&d, 24)
+            appendU32LE(&d, 0)
+            appendU32LE(&d, 0)
+            appendU32LE(&d, 0x32)
+            appendU32LE(&d, 24)
+            appendU32LE(&d, 1)
+            appendU32LE(&d, minOSValue)
+            appendU32LE(&d, minOSValue)
+            appendU32LE(&d, 0)
+            return d
+        }
+
+        let x64Offset: UInt32 = 0x4000
+        let arm64Offset: UInt32 = 1_200_000
+        var fat = Data()
+        appendU32BE(&fat, 0xcafe_babe)
+        appendU32BE(&fat, 2)
+        appendU32BE(&fat, 0x0100_0007)
+        appendU32BE(&fat, 0)
+        appendU32BE(&fat, x64Offset)
+        appendU32BE(&fat, 0); appendU32BE(&fat, 0)
+        appendU32BE(&fat, 0x0100_000c)
+        appendU32BE(&fat, 0)
+        appendU32BE(&fat, arm64Offset)
+        appendU32BE(&fat, 0); appendU32BE(&fat, 0)
+        if fat.count < Int(x64Offset) { fat.append(Data(repeating: 0, count: Int(x64Offset) - fat.count)) }
+        fat.append(thinSlice(cpuType: 0x0100_0007, minOSValue: 15 << 16))
+        if fat.count < Int(arm64Offset) { fat.append(Data(repeating: 0, count: Int(arm64Offset) - fat.count)) }
+        fat.append(thinSlice(cpuType: 0x0100_000c, minOSValue: 15 << 16))
+
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("donby-fat-test-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+        try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        let fatURL = tmpDir.appendingPathComponent("fat_binary")
+        try fat.write(to: fatURL)
+
+        let armResult = MachOCompatibilityGuard.validateBinary(at: fatURL, requiredArch: "arm64", host: (15, 8, 3))
+        #expect(armResult.isCompatible)
+        let x64Result = MachOCompatibilityGuard.validateBinary(at: fatURL, requiredArch: "x86_64", host: (15, 8, 3))
+        #expect(x64Result.isCompatible)
+
+        let appURL = tmpDir.appendingPathComponent("Missing.app", isDirectory: true)
+        try FileManager.default.createDirectory(at: appURL.appendingPathComponent("Contents/MacOS"), withIntermediateDirectories: true)
+        let bundleResult = MachOCompatibilityGuard.validateAppBundle(at: appURL, requiredArch: "arm64", host: (15, 8, 3))
+        #expect(!bundleResult.isCompatible)
+        #expect(bundleResult.reason?.contains("missing") == true)
+    }
+
     @Test func encryptedVaultHandlesBlankMachineSaltFallbackSafely() throws {
         let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("donby-vault-test-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: tmpDir) }

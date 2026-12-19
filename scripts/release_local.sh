@@ -83,6 +83,10 @@ fi
 HOST_MACOS_VERSION="$(sw_vers -productVersion 2>/dev/null || echo "0.0")"
 HOST_MACOS_MAJOR="${HOST_MACOS_VERSION%%.*}"
 MAX_COMPAT_MAJOR="${DONBY_MAX_DYLIB_MINOS:-15}"
+# Dylib-compat redline (non-bypassable): --force-local-upload may skip the proactive
+# host-version delegation below, but it never skips the actual safety gate -- every local
+# package_dmg.sh invocation always forces DONBY_STRICT_DYLIB_COMPAT=1, and a compat
+# failure always falls back to CI delegation instead of uploading an incompatible bundle.
 if [ "$FORCE_LOCAL_UPLOAD" != "1" ] && [ "$CI_RELEASE" != "1" ] && [ "${HOST_MACOS_MAJOR:-0}" -gt "$MAX_COMPAT_MAJOR" ]; then
     echo "==> Host macOS ${HOST_MACOS_VERSION} > ${MAX_COMPAT_MAJOR}: delegating release binary packaging to GitHub Actions (macos-15 + macos-15-intel) so bundled Homebrew dylibs stay compatible with macOS 15.x."
     CI_RELEASE=1
@@ -99,15 +103,26 @@ if [ "$CI_RELEASE" = "1" ]; then
         echo "==> [1/4] Skipping local DMG packaging (CI will build macOS 15-compatible arm64 + x86_64 binaries)..."
     fi
 else
-    echo "==> [1/4] Packaging local macOS build (${TAG}, ${ARCH})..."
-    DONBY_VERSION="$VERSION" SYNC_INSTALLED_APP="$SYNC_APP" ./scripts/package_dmg.sh
-
-    for f in "$DMG_PATH" "$ZIP_PATH" "$MANIFEST_PATH" "$SUMS_PATH"; do
-        if [ ! -f "$f" ]; then
-            echo "ERROR: Missing expected artifact: $f" >&2
-            exit 1
+    echo "==> [1/4] Packaging local macOS build (${TAG}, ${ARCH}, dylib-compat strictly enforced)..."
+    if DONBY_VERSION="$VERSION" SYNC_INSTALLED_APP="$SYNC_APP" DONBY_STRICT_DYLIB_COMPAT=1 ./scripts/package_dmg.sh; then
+        for f in "$DMG_PATH" "$ZIP_PATH" "$MANIFEST_PATH" "$SUMS_PATH"; do
+            if [ ! -f "$f" ]; then
+                echo "ERROR: Missing expected artifact: $f" >&2
+                exit 1
+            fi
+        done
+    elif [ "$FORCE_LOCAL_UPLOAD" = "1" ]; then
+        echo "ERROR: Local packaging failed with --force-local-upload (either the macOS ${MAX_COMPAT_MAJOR} dylib compat gate [DONBY_STRICT_DYLIB_COMPAT=1] rejected a bundled dylib, or a Swift/Rust build error occurred)." >&2
+        echo "Fix the underlying error, or re-run without --force-local-upload to delegate arm64 to macos-15 CI instead." >&2
+        exit 1
+    else
+        echo "==> Local packaging failed (macOS ${MAX_COMPAT_MAJOR} dylib compat gate or build error); delegating to GitHub Actions (macos-15) instead." >&2
+        CI_RELEASE=1
+        if [ "$SYNC_APP" = "1" ]; then
+            echo "==> Syncing local /Applications/Donby.app (${TAG}, ${ARCH}) for host use (warn-only local dev build)..."
+            DONBY_VERSION="$VERSION" ./build_app.sh
         fi
-    done
+    fi
 fi
 
 TARGET_SHA="$(git rev-parse HEAD)"

@@ -287,12 +287,16 @@ public final class AppUpdateManager: ObservableObject {
                 if isZipPackage {
                     let stageDir = packageURL.deletingLastPathComponent().appendingPathComponent("extracted", isDirectory: true)
                     let extractedApp = try Self.extractAppBundleWithDitto(zipURL: packageURL, into: stageDir)
-                    let execURL = extractedApp.appendingPathComponent("Contents/MacOS/Donby")
                     let reqArch = DonbyAppInfo.preferredUpdateArchitecture
-                    guard DonbyAppInfo.machOBinarySupportsArchitecture(at: execURL, requiredArch: reqArch) else {
+                    let hostOSV = ProcessInfo.processInfo.operatingSystemVersion
+                    let compatResult = MachOCompatibilityGuard.validateAppBundle(
+                        at: extractedApp, requiredArch: reqArch,
+                        host: (hostOSV.majorVersion, hostOSV.minorVersion, hostOSV.patchVersion)
+                    )
+                    guard compatResult.isCompatible else {
                         try? FileManager.default.removeItem(at: stageDir)
                         throw NSError(domain: "DonbyUpdater", code: -6, userInfo: [
-                            NSLocalizedDescriptionKey: L10n.f("update.error.archMismatchPackage", "更新包架构不匹配，缺少 %@ 切片", String(describing: reqArch))
+                            NSLocalizedDescriptionKey: "Update package incompatible with current macOS: \(compatResult.reason ?? "unknown")"
                         ])
                     }
                     try Self.spawnDetachedAppReplacer(
@@ -311,12 +315,16 @@ public final class AppUpdateManager: ObservableObject {
                             NSLocalizedDescriptionKey: L10n.t("update.error.appMissingInDMG", "DMG 镜像中未找到 Donby.app")
                         ])
                     }
-                    let execURL = mountedApp.appendingPathComponent("Contents/MacOS/Donby")
                     let reqArch = DonbyAppInfo.preferredUpdateArchitecture
-                    guard DonbyAppInfo.machOBinarySupportsArchitecture(at: execURL, requiredArch: reqArch) else {
+                    let hostOSV = ProcessInfo.processInfo.operatingSystemVersion
+                    let compatResult = MachOCompatibilityGuard.validateAppBundle(
+                        at: mountedApp, requiredArch: reqArch,
+                        host: (hostOSV.majorVersion, hostOSV.minorVersion, hostOSV.patchVersion)
+                    )
+                    guard compatResult.isCompatible else {
                         Self.detachDMG(mountPoint: mountPoint)
                         throw NSError(domain: "DonbyUpdater", code: -6, userInfo: [
-                            NSLocalizedDescriptionKey: L10n.f("update.error.archMismatchImage", "更新镜像架构不匹配，缺少 %@ 切片", String(describing: reqArch))
+                            NSLocalizedDescriptionKey: "Update image incompatible with current macOS: \(compatResult.reason ?? "unknown")"
                         ])
                     }
                     try Self.spawnDetachedAppReplacer(
