@@ -144,14 +144,16 @@ def classify(per_rate):
 
 
 def tick_warnings(verdict, tick_stats):
+    # get_audio_clock (KernelRust/src/audio.rs, commit 61751d0) scales sample_diff by
+    # self.rate(), so the player-reported position ("harness pos_ratio") always tracks
+    # content time and should be ~1.0 at every rate -- regardless of whether the
+    # underlying hardware clock model is CONTENT_SAMPLES or DEVICE_FRAMES. The verdict
+    # describes the hardware, not the (now rate-corrected) reported position.
     warnings = []
     for rate, s in tick_stats.items():
-        if verdict == "CONTENT_SAMPLES":
-            expected = 1.0
-        elif verdict == "DEVICE_FRAMES":
-            expected = 1.0 / rate
-        else:
+        if verdict == "INCONCLUSIVE":
             continue
+        expected = 1.0
         if s["n"] >= MIN_STEADY and abs(s["median"] - expected) > 2 * TOL * expected:
             warnings.append(
                 f"harness pos_ratio at rate {rate:.2f} is {s['median']:.3f}, expected ~{expected:.3f} "
