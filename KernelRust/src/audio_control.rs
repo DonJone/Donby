@@ -1,5 +1,5 @@
 use crate::abi::DKPlayerState;
-use crate::ffi::{dk_shim_aq_pause, dk_shim_aq_start_only};
+use crate::ffi::{dk_plat_audio_pause, dk_plat_audio_start_only};
 use crate::player::DKPlayer;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
@@ -91,12 +91,12 @@ fn worker_loop(p_addr: usize, handle: Arc<AudioControlHandle>) {
                 match op {
                     AqOp::Pause => {
                         if p.get_state() == DKPlayerState::Paused {
-                            unsafe { dk_shim_aq_pause(aq) };
+                            unsafe { dk_plat_audio_pause(aq) };
                         }
                     }
                     AqOp::Resume => {
                         if p.get_state() == DKPlayerState::Playing && !p.is_seeking() {
-                            let _ = unsafe { dk_shim_aq_start_only(aq) };
+                            let _ = unsafe { dk_plat_audio_start_only(aq) };
                         }
                     }
                     AqOp::None => {}

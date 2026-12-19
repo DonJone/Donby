@@ -5,9 +5,9 @@ use crate::abi::DKPlayerState;
 use crate::clock::{elapsed_since_ns, load_f64, steady_now_ns, store_f64};
 use crate::emit_log;
 use crate::ffi::{
-    dk_shim_aq_commit_and_enqueue, dk_shim_aq_create, dk_shim_aq_fill_and_enqueue,
-    dk_shim_aq_get_sample_time, dk_shim_aq_prime_and_start, dk_shim_aq_reset_only,
-    dk_shim_aq_set_rate, dk_shim_aq_set_volume, dk_shim_aq_stop_dispose, dk_shim_aq_stop_reset,
+    dk_plat_audio_commit_and_enqueue, dk_plat_audio_create, dk_plat_audio_fill_and_enqueue,
+    dk_plat_audio_get_sample_time, dk_plat_audio_prime_and_start, dk_plat_audio_reset_only,
+    dk_plat_audio_set_rate, dk_plat_audio_set_volume, dk_plat_audio_stop_dispose, dk_plat_audio_stop_reset,
     dk_shim_audio_frame_convert, dk_shim_audio_frame_prepare, dk_shim_is_eagain, dk_shim_is_eof,
     dk_shim_receive_frame, dk_shim_send_packet, AvFrame,
 };
@@ -46,7 +46,7 @@ unsafe extern "C" fn aq_callback_trampoline(
     }
     let slice = std::slice::from_raw_parts_mut(dst_floats, cap_floats as usize);
     p.fill_audio_buffer(slice);
-    dk_shim_aq_commit_and_enqueue(aq, buf);
+    dk_plat_audio_commit_and_enqueue(aq, buf);
     p.audio_decode_cv.notify_one();
 }
 
@@ -60,7 +60,7 @@ impl DKPlayer {
         if self.audio_queue_started.swap(false, Ordering::AcqRel) {
             let aq = self.audio_queue_ptr.load(Ordering::Acquire);
             if !aq.is_null() {
-                dk_shim_aq_stop_reset(aq);
+                dk_plat_audio_stop_reset(aq);
             }
         }
     }
@@ -73,7 +73,7 @@ impl DKPlayer {
             while self.audio_queue_starting.load(Ordering::Acquire) {
                 std::thread::yield_now();
             }
-            dk_shim_aq_stop_dispose(&mut aq, &mut tr);
+            dk_plat_audio_stop_dispose(&mut aq, &mut tr);
         }
         if let Ok(mut bufs) = self.audio_buffers.lock() {
             *bufs = [ptr::null_mut(); 4];
@@ -93,7 +93,7 @@ impl DKPlayer {
             return load_f64(&self.clock.fallback_audio_clock_bits);
         }
         let mut hw_sample_time = 0i64;
-        if unsafe { dk_shim_aq_get_sample_time(aq, &mut hw_sample_time) } {
+        if unsafe { dk_plat_audio_get_sample_time(aq, &mut hw_sample_time) } {
             if !self.clock.audio_clock_calibrated.load(Ordering::Acquire) {
                 self.clock.audio_clock_base_sample_time.store(hw_sample_time, Ordering::Release);
                 self.clock.audio_underrun_samples.store(0, Ordering::Release);
@@ -188,7 +188,7 @@ impl DKPlayer {
         let mut tr: *mut c_void = ptr::null_mut();
         let mut bufs = [ptr::null_mut(); 4];
         let ok = unsafe {
-            dk_shim_aq_create(
+            dk_plat_audio_create(
                 aq_callback_trampoline,
                 self as *const Self as *mut c_void,
                 self.rate(),
@@ -362,14 +362,14 @@ impl DKPlayer {
         for b in bufs {
             if !b.is_null() {
                 unsafe {
-                    dk_shim_aq_fill_and_enqueue(aq, b, aq_fill_only_trampoline, self as *const Self as *mut c_void);
+                    dk_plat_audio_fill_and_enqueue(aq, b, aq_fill_only_trampoline, self as *const Self as *mut c_void);
                 }
             }
         }
 
         if self.get_state() == DKPlayerState::Playing && !self.is_seeking() {
             self.audio_queue_started.store(true, Ordering::Release);
-            let status = unsafe { dk_shim_aq_prime_and_start(aq) };
+            let status = unsafe { dk_plat_audio_prime_and_start(aq) };
             if status == 0 {
                 if self.is_seeking()
                     || self.abort_requested.load(Ordering::Acquire)
@@ -377,7 +377,7 @@ impl DKPlayer {
                     || self.get_state() != DKPlayerState::Playing
                 {
                     self.audio_queue_started.store(false, Ordering::Release);
-                    unsafe { dk_shim_aq_stop_reset(aq) };
+                    unsafe { dk_plat_audio_stop_reset(aq) };
                     return;
                 }
                 self.audio_start_fail_count.store(0, Ordering::Relaxed);
@@ -413,7 +413,7 @@ impl DKPlayer {
                 if fails == 1 || fails == 6 {
                     emit_log(
                         2,
-                        &format!("DKEngine Error: AudioQueueStart returned OSStatus {status} (attempt {fails})"),
+                        &format!("DKEngine Error: platform audio start failed with status {status} (attempt {fails})"),
                     );
                 }
                 if fails >= 6 {
@@ -428,7 +428,7 @@ impl DKPlayer {
                 }
             }
         } else {
-            unsafe { dk_shim_aq_reset_only(aq) };
+            unsafe { dk_plat_audio_reset_only(aq) };
             self.audio_queue_started.store(false, Ordering::Release);
         }
     }
@@ -771,7 +771,7 @@ impl DKPlayer {
         self.rate_bits.store(clamped.to_bits(), Ordering::Release);
         let aq = self.audio_queue_ptr.load(Ordering::Acquire);
         if !aq.is_null() {
-            dk_shim_aq_set_rate(aq, clamped);
+            dk_plat_audio_set_rate(aq, clamped);
         }
         let now_ns = steady_now_ns();
         store_f64(&self.clock.ext_clock_base_pts_bits, cur);
@@ -785,7 +785,7 @@ impl DKPlayer {
         self.is_muted.store(muted, Ordering::Release);
         let aq = self.audio_queue_ptr.load(Ordering::Acquire);
         if !aq.is_null() {
-            dk_shim_aq_set_volume(aq, self.effective_volume());
+            dk_plat_audio_set_volume(aq, self.effective_volume());
         }
     }
 }
