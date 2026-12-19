@@ -213,6 +213,7 @@ extension DetailView {
                                         size: 38,
                                         tooltip: L10n.t("detail.hero.text.010", "发起同看")
                                     ) {
+                                        guard !WatchPartySessionManager.shared.isLobbyPresented else { return }
                                         showWatchPartyCreateSheet = true
                                     }
                                 }

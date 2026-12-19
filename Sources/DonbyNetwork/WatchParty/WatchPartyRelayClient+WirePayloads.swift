@@ -1,9 +1,52 @@
 import Foundation
 import DonbyCore
 
+/// Thread-safe box that receives the terminal WebSocket close code via
+/// `URLSessionWebSocketDelegate`, independent of the actor's own task-isolated
+/// state. `URLSessionWebSocketTask.closeCode` is populated asynchronously by
+/// the underlying session machinery, so reading it synchronously right after
+/// `receive()` throws can race and observe `.invalid` even for a real
+/// terminal close; this delegate callback is the authoritative signal.
+final class WatchPartyCloseCodeBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var observed: (code: URLSessionWebSocketTask.CloseCode, reason: Data?)?
+
+    func record(_ code: URLSessionWebSocketTask.CloseCode, _ reason: Data?) {
+        lock.lock(); defer { lock.unlock() }
+        observed = (code, reason)
+    }
+
+    func current() -> (code: URLSessionWebSocketTask.CloseCode, reason: Data?)? {
+        lock.lock(); defer { lock.unlock() }
+        return observed
+    }
+
+    func reset() {
+        lock.lock(); defer { lock.unlock() }
+        observed = nil
+    }
+}
+
+final class WatchPartySocketDelegate: NSObject, URLSessionWebSocketDelegate {
+    private let box: WatchPartyCloseCodeBox
+
+    init(box: WatchPartyCloseCodeBox) {
+        self.box = box
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        webSocketTask: URLSessionWebSocketTask,
+        didCloseWith closeCode: URLSessionWebSocketTask.CloseCode,
+        reason: Data?
+    ) {
+        box.record(closeCode, reason)
+    }
+}
+
 // Wire DTOs (REST payloads/responses + WebSocket message envelopes) for
 // `WatchPartyRelayClient`, split out of the main file to keep both under the
-// <=650 line Swift source gate. Pure data types, zero behavior here; all
+// <=800 line Swift source gate. Pure data types, zero behavior here; all
 // encoding/decoding call sites remain in WatchPartyRelayClient.swift.
 extension WatchPartyRelayClient {
 

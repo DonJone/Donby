@@ -217,4 +217,72 @@ struct WatchPartyRelayLoopbackTests {
         await host.disconnect()
         await guest.disconnect()
     }
+
+    @Test func roomEndedClosesTerminallyWithNoReconnectLoop() async throws {
+        guard let relay = await NodeRelayProcess.boot() else {
+            Issue.record("Could not boot local Node relay subprocess — skipping.")
+            return
+        }
+        defer { relay.shutdown() }
+
+        let host = WatchPartyRelayClient()
+        let guest = WatchPartyRelayClient()
+        let hostR = record(host)
+        let guestR = record(guest)
+
+        let hostSnap = try await host.createRoom(
+            relayURL: relay.baseURL, displayName: "Alice", controlMode: .shared,
+            pauseOnMemberBuffering: true, media: nil
+        )
+        _ = try await guest.joinRoom(relayURL: relay.baseURL, inviteCode: hostSnap.inviteCode, displayName: "Bob")
+
+        #expect(await waitFor(hostR) { if case .connectionStateChanged(.connected) = $0 { true } else { false } } != nil)
+        #expect(await waitFor(guestR) { if case .connectionStateChanged(.connected) = $0 { true } else { false } } != nil)
+
+        // Host explicitly ends the room: host disconnects locally cleanly (sending
+        // room:end then tearing down its socket), while guest must observe both the
+        // terminal .closed(.roomEnded) (4001) and app-level .roomEnded event, and
+        // neither client must ever attempt to reconnect afterwards.
+        await host.endRoom()
+
+        let hostDisconnected = await waitFor(hostR) {
+            if case .connectionStateChanged(.disconnected) = $0 { true } else { false }
+        }
+        let guestClosed = await waitFor(guestR) {
+            if case .closed(let code, _) = $0 { code == .roomEnded } else { false }
+        }
+        #expect(hostDisconnected != nil, "Host should transition cleanly to .disconnected after ending the room")
+        #expect(guestClosed != nil, "Guest should see terminal .closed(.roomEnded) after the host ends the room")
+        #expect(await waitFor(guestR) { if case .roomEnded = $0 { true } else { false } } != nil)
+
+        let postEndHostIndex = await hostR.snapshot().count
+        let postEndGuestIndex = await guestR.snapshot().count
+        try? await Task.sleep(nanoseconds: 800_000_000)
+        #expect(
+            await waitFor(hostR, 0.5, afterIndex: postEndHostIndex, match: {
+                if case .connectionStateChanged(.reconnecting) = $0 { true }
+                else if case .connectionStateChanged(.connecting) = $0 { true }
+                else { false }
+            }) == nil,
+            "Host must never reconnect after ending the room"
+        )
+        #expect(
+            await waitFor(guestR, 0.5, afterIndex: postEndGuestIndex, match: {
+                if case .connectionStateChanged(.reconnecting) = $0 { true }
+                else if case .connectionStateChanged(.connecting) = $0 { true }
+                else { false }
+            }) == nil,
+            "Guest must never reconnect after terminal .closed(.roomEnded)"
+        )
+
+        // Verify the same WatchPartyRelayClient instance remains reusable after endRoom()/disconnect()
+        // (guards against URLSession.invalidateAndCancel() killing subsequent rooms).
+        let secondSnap = try await host.createRoom(
+            relayURL: relay.baseURL, displayName: "Alice2", controlMode: .shared,
+            pauseOnMemberBuffering: true, media: nil
+        )
+        #expect(secondSnap.roomCode != hostSnap.roomCode)
+        await host.endRoom()
+        await guest.disconnect()
+    }
 }

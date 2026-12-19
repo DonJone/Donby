@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it, after } from "node:test";
 import { WebSocket } from "ws";
 import { createRelayServer, type RelayServerHandle } from "../src/node/server.js";
+import { MAX_BODY_BYTES, PENDING_AUTH_TIMEOUT_MS } from "../src/core/constants.js";
 
 interface Ctx {
   handle: RelayServerHandle;
@@ -407,4 +408,88 @@ describe("Real C-End Multi-Client E2E Simulation (real Node relay, zero mocks)",
       assert.equal(r.json.error.code, "rate_limited");
     }
   });
+
+  // Tests 18-20 each boot their OWN isolated relay server (rather than reusing
+  // the shared `ctx` / shared client IP) so they can never be collaterally
+  // 429-rate-limited by test 17's deliberate room-creation burst against the
+  // same create-rate-limiter bucket, regardless of execution order.
+  it("18) JSON {type:'ping'} NTP-style ping returns {type:'pong'} with sane serverTimeMs bounds", async () => {
+    const local = await boot();
+    try {
+      const created = await postJson(`${local.base}/v1/rooms`, { displayName: "PingHost" });
+      assert.equal(created.status, 201);
+      const { ws, collector } = await connectV2Auth(local.wsBase, created.json.roomCode, created.json.memberToken);
+
+      const clientTimeMs = Date.now();
+      const beforeSendMs = Date.now();
+      ws.send(JSON.stringify({ type: "ping", clientTimeMs }));
+      const pong = await collector.next((m) => m.type === "pong");
+      const afterReceiveMs = Date.now();
+
+      assert.equal(pong.clientTimeMs, clientTimeMs);
+      assert.equal(typeof pong.serverTimeMs, "number");
+      // serverTimeMs must be a real wall-clock timestamp taken between when we
+      // sent and when we received the reply, not an echo of clientTimeMs and
+      // not some fixed/zero sentinel.
+      assert.ok(pong.serverTimeMs >= beforeSendMs - 50 && pong.serverTimeMs <= afterReceiveMs + 50);
+
+      // JSON ping/pong must not disturb the plain-text PING_TEXT/PONG_TEXT path
+      // used for the CF auto-response heartbeat -- both forms must coexist.
+      ws.send("ping");
+      await collector.next((m) => m.__raw === "pong");
+
+      ws.close();
+    } finally {
+      await local.handle.close();
+    }
+  });
+
+  it("19) oversized WS text frame (> MAX_BODY_BYTES) is rejected without crashing the relay", async () => {
+    const local = await boot();
+    try {
+      const created = await postJson(`${local.base}/v1/rooms`, { displayName: "OversizeHost" });
+      assert.equal(created.status, 201);
+      const { ws } = await connectV2Auth(local.wsBase, created.json.roomCode, created.json.memberToken);
+
+      const oversizedPayload = JSON.stringify({
+        type: "chat:send",
+        text: "x".repeat(MAX_BODY_BYTES + 1024),
+      });
+      ws.send(oversizedPayload);
+      const closed = await waitForClose(ws, 4000);
+      // The underlying `ws` server enforces `maxPayload` itself (not a typed
+      // app-level error frame), so the exact close code is whatever the `ws`
+      // library uses for an over-limit frame -- assert only that it is NOT a
+      // normal 1000 clean close, i.e. the oversized frame was rejected rather
+      // than silently accepted.
+      assert.notEqual(closed.code, 1000);
+
+      // The relay process itself must still be healthy for other clients.
+      const res = await fetch(`${local.base}/v1/health`);
+      assert.equal(res.status, 200);
+    } finally {
+      await local.handle.close();
+    }
+  });
+
+  it(
+    "20) v2 pending socket with no auth frame is closed 4008 after PENDING_AUTH_TIMEOUT_MS",
+    { timeout: PENDING_AUTH_TIMEOUT_MS + 10000 },
+    async () => {
+      const local = await boot();
+      try {
+        const created = await postJson(`${local.base}/v1/rooms`, { displayName: "SilentHost" });
+        assert.equal(created.status, 201);
+        const silentWs = new WebSocket(`${local.wsBase}/v1/rooms/${created.json.roomCode}/ws`);
+        await waitForOpen(silentWs);
+        // Send nothing at all -- not even a ping -- and wait past
+        // PENDING_AUTH_TIMEOUT_MS; the pending socket must be closed
+        // unauthorized on its own, with no client action required.
+        const closed = await waitForClose(silentWs, PENDING_AUTH_TIMEOUT_MS + 5000);
+        assert.equal(closed.code, 4008);
+      } finally {
+        await local.handle.close();
+      }
+    },
+  );
 });

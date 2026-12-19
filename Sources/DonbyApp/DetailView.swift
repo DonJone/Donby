@@ -38,7 +38,6 @@ public struct DetailView: View {
     @State var cachedOfflineGroup: OfflineLibraryGroup? = nil
     @State var cachedUnpinnedAssets: [CachedMediaSummary] = []
     @State var showWatchPartyCreateSheet: Bool = false
-    @State var showWatchPartyLobbySheet: Bool = false
     @State var multiPlatformRatings: MultiPlatformRatings? = nil
     @State private var relevantWatchedSignature: String = ""
 
@@ -189,14 +188,6 @@ public struct DetailView: View {
                 .environmentObject(appState)
                 .preferredColorScheme(appState.colorScheme)
             }
-        }
-        .sheet(isPresented: $showWatchPartyLobbySheet) {
-            WatchPartyLobbySheet(
-                initialItem: heroResolvedPlayTarget,
-                server: effectiveDetailServer
-            )
-            .environmentObject(appState)
-            .preferredColorScheme(appState.colorScheme)
         }
         .donbyOnChange(of: selectedSourceId) { _ in
             syncStreamsForSelectedSource()

@@ -82,6 +82,18 @@ public final class WatchPartyChatStore: ObservableObject {
     }
 }
 
+/// Diff-checked overlay state for the floating player overlay (buffering barrier, host
+/// resume-anyway control, active toast), kept in lockstep with `activeSnapshot` via
+/// `syncOverlayStore()` so the overlay UI never needs to touch `activeSnapshot` directly.
+@MainActor
+public final class WatchPartyOverlayStore: ObservableObject {
+    @Published public var isBufferingBarrierActive: Bool = false
+    @Published public var bufferingMemberNames: [String] = []
+    @Published public var canForceResumeBuffering: Bool = false
+    @Published public var activeToastText: String?
+    public init() {}
+}
+
 @MainActor
 public final class WatchPartySessionManager: ObservableObject {
     public static let shared = WatchPartySessionManager()
@@ -98,6 +110,7 @@ public final class WatchPartySessionManager: ObservableObject {
 
     public let telemetryStore = WatchPartyTelemetryStore()
     public let chatStore = WatchPartyChatStore()
+    public let overlayStore = WatchPartyOverlayStore()
 
     // Read-only compatibility accessors (pre-slice call sites).
     public var localDriftMs: Int { telemetryStore.localDriftMs }
@@ -129,6 +142,10 @@ public final class WatchPartySessionManager: ObservableObject {
     private var sendQueueTask: Task<Void, Never>?
     private var pendingSend: PendingSend?
     private var pendingSendContinuation: CheckedContinuation<Void, Never>?
+    /// True only while `sendQueueTask` is a cancellable debounce sleep (no network call yet
+    /// started). Lets `enqueueSend` tell an idle timer apart from an in-flight send so it never
+    /// cancels an already-running `performSend`.
+    private var isDebounceTimerPending: Bool = false
 
     private struct PendingSend {
         var action: String
@@ -364,6 +381,9 @@ public final class WatchPartySessionManager: ObservableObject {
         guard !isApplyingRemoteState,
               let snapshot = activeSnapshot,
               snapshot.canControlPlayback else { return }
+        // Defense-in-depth: never let a non-host guest in a host-only universal room broadcast
+        // a media change, even if `canControlPlayback` is ever relaxed upstream.
+        guard snapshot.controlMode != .hostOnly || snapshot.isHost else { return }
         recordLocalMutation()
         enqueueSend(action: "setMedia", positionSeconds: 0, playbackRate: lastKnownRate, media: descriptor, isBuffering: nil, baseEpoch: Int64(snapshot.epoch))
     }
@@ -420,9 +440,13 @@ public final class WatchPartySessionManager: ObservableObject {
         )
 
         if debounceMs > 0, coalesceKey != nil {
-            // Coalesce: replace any not-yet-sent pending entry of the same kind, debounce the drain.
+            // Coalesce: replace any not-yet-sent pending entry of the same kind, debounce the
+            // drain. Cancelling here only ever stops an idle sleep timer, never an in-flight send.
             pendingSend = entry
-            sendQueueTask?.cancel()
+            if isDebounceTimerPending {
+                sendQueueTask?.cancel()
+            }
+            isDebounceTimerPending = true
             sendQueueTask = Task { [weak self] in
                 try? await Task.sleep(nanoseconds: UInt64(debounceMs) * 1_000_000)
                 guard !Task.isCancelled else { return }
@@ -431,12 +455,21 @@ public final class WatchPartySessionManager: ObservableObject {
             return
         }
 
-        // Non-coalesced actions still go through the same serial chain, FIFO, after any pending
-        // coalesced entry is flushed first so ordering stays correct.
-        sendQueueTask?.cancel()
+        // Non-coalesced actions tail-chain after whatever is currently in flight instead of
+        // cancelling it, so an already-running network send is never abandoned mid-flight and
+        // ordering stays strict FIFO. A still-pending coalesced debounce timer is cancelled (safe:
+        // it is only a sleep) and its entry flushed immediately ahead of this new one.
+        let previousTask = sendQueueTask
+        let wasDebounceTimerPending = isDebounceTimerPending
         let previousPending = pendingSend
         pendingSend = nil
+        isDebounceTimerPending = false
         sendQueueTask = Task { [weak self] in
+            if wasDebounceTimerPending {
+                previousTask?.cancel()
+            } else {
+                _ = await previousTask?.value
+            }
             if let previousPending {
                 await self?.performSend(previousPending)
             }
@@ -447,6 +480,7 @@ public final class WatchPartySessionManager: ObservableObject {
     private func drainPendingSend() async {
         guard let entry = pendingSend else { return }
         pendingSend = nil
+        isDebounceTimerPending = false
         await performSend(entry)
     }
 
@@ -531,6 +565,7 @@ public final class WatchPartySessionManager: ObservableObject {
         syncEngine.reset()
         clockEstimator.reset()
         personalOffsetSeconds = 0
+        syncOverlayStore()
     }
 
     private func handleTransportEvent(_ event: WatchPartyTransportEvent) {
@@ -596,6 +631,7 @@ public final class WatchPartySessionManager: ObservableObject {
         activeSnapshot = snapshot
         lastSnapshotReceivedUptime = ProcessInfo.processInfo.systemUptime
         updatePhase(for: snapshot)
+        syncOverlayStore()
 
         if !snapshot.recentChat.isEmpty {
             chatStore.mergeRecent(snapshot.recentChat)
@@ -667,6 +703,28 @@ public final class WatchPartySessionManager: ObservableObject {
         isApplyingRemoteState = true
         defer { isApplyingRemoteState = false }
         onApplyRemoteActions?(actions, media)
+    }
+
+    /// Keeps `overlayStore` in lockstep with buffering/host/toast state derived from
+    /// `activeSnapshot`, only writing `@Published` properties that actually changed.
+    func syncOverlayStore() {
+        let names = bufferingMemberNames
+        let barrierActive = !names.isEmpty && (activeSnapshot?.pauseOnMemberBuffering ?? false)
+        let canResume = activeSnapshot?.isHost ?? false
+        let toast = activeToastText
+
+        if overlayStore.isBufferingBarrierActive != barrierActive {
+            overlayStore.isBufferingBarrierActive = barrierActive
+        }
+        if overlayStore.bufferingMemberNames != names {
+            overlayStore.bufferingMemberNames = names
+        }
+        if overlayStore.canForceResumeBuffering != canResume {
+            overlayStore.canForceResumeBuffering = canResume
+        }
+        if overlayStore.activeToastText != toast {
+            overlayStore.activeToastText = toast
+        }
     }
 
     private func recordLocalMutation() {

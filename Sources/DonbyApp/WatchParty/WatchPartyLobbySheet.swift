@@ -20,6 +20,7 @@ public struct WatchPartyLobbySheet: View {
     @State private var detectedClipboardInvite: (roomCode: String, joinToken: String)? = nil
     @State private var dismissedDetectedInvite: Bool = false
     @State private var inviteJustCopied: Bool = false
+    @State private var selfCopiedInviteText: String? = nil
 
     public init(initialItem: EmbyItem? = nil, server: EmbyServerConfig? = nil) {
         self.initialItem = initialItem
@@ -94,7 +95,12 @@ public struct WatchPartyLobbySheet: View {
     private func refreshClipboardDetection() {
         guard let pasted = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),
               !pasted.isEmpty,
+              pasted != selfCopiedInviteText,
               let parsed = WatchPartyInviteParser.parse(pasted) else {
+            detectedClipboardInvite = nil
+            return
+        }
+        if manager.isInRoom, let ownCode = manager.activeSnapshot?.roomCode, ownCode == parsed.roomCode {
             detectedClipboardInvite = nil
             return
         }
@@ -266,7 +272,12 @@ public struct WatchPartyLobbySheet: View {
 
                     Button {
                         if let str = NSPasteboard.general.string(forType: .string) {
-                            inviteInput = str.trimmingCharacters(in: .whitespacesAndNewlines)
+                            let trimmedPaste = str.trimmingCharacters(in: .whitespacesAndNewlines)
+                            if let parsed = WatchPartyInviteParser.parse(trimmedPaste) {
+                                inviteInput = "\(parsed.roomCode):\(parsed.joinToken)"
+                            } else {
+                                inviteInput = trimmedPaste
+                            }
                         }
                     } label: {
                         Text(L10n.t("watchparty.paste", "粘贴"))
@@ -284,6 +295,7 @@ public struct WatchPartyLobbySheet: View {
     }
 
     private func submitPrimaryAction() async {
+        guard !(selectedTab == .create && inviteJustCopied) else { return }
         let trimmedName = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmedName.isEmpty {
             WatchPartySettings.displayName = trimmedName
@@ -313,6 +325,7 @@ public struct WatchPartyLobbySheet: View {
                     if let invite = manager.shareableInviteText ?? manager.shareableDeepLink {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(invite, forType: .string)
+                        selfCopiedInviteText = invite
                         withAnimation { inviteJustCopied = true }
                     }
                 }
@@ -407,7 +420,7 @@ public struct WatchPartyLobbySheet: View {
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .disabled(manager.isBusy || (selectedTab == .join && inviteInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+            .disabled(manager.isBusy || (selectedTab == .join && inviteInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) || (selectedTab == .create && inviteJustCopied))
         }
     }
 }

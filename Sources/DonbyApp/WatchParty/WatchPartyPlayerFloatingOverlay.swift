@@ -3,8 +3,13 @@ import DonbyCore
 import DonbyNetwork
 
 /// Lightweight, non-blocking overlay mounted on top of `PlayerView` for Watch Party chat toasts,
-/// buffering barrier notices, and generic info toasts. Deliberately never observes
-/// `WatchPartySessionManager.shared.telemetryStore` (4Hz drift updates) to avoid redraw storms.
+/// buffering barrier notices, and generic info toasts. Built on a `Color.clear` base with
+/// `.allowsHitTesting(false)` plus sibling `.overlay(...)` content views, since a parent's
+/// `.allowsHitTesting(false)` disables hit-testing for its ENTIRE subtree and a child's
+/// `.allowsHitTesting(true)` cannot override that -- empty space must never be a descendant of
+/// a hit-testing-disabled container if it needs to stay tappable. Leaf rows observe the narrow
+/// `WatchPartySessionManager.shared.overlayStore` surface (not the whole manager) so they only
+/// republish on real overlay-relevant changes, avoiding redraw storms.
 public struct WatchPartyPlayerFloatingOverlay: View {
     public let onOpenDrawer: () -> Void
 
@@ -13,30 +18,21 @@ public struct WatchPartyPlayerFloatingOverlay: View {
     }
 
     public var body: some View {
-        ZStack {
-            VStack {
+        Color.clear
+            .allowsHitTesting(false)
+            .overlay(alignment: .top) {
                 WatchPartyInfoToastRow()
-                Spacer()
+                    .padding(.top, 14)
             }
-            .padding(.top, 14)
-
-            VStack {
-                Spacer()
-                HStack {
-                    WatchPartyChatToastRow(onTap: onOpenDrawer)
-                    Spacer()
-                }
-                .padding(.leading, 16)
-                .padding(.bottom, 16)
-            }
-
-            VStack {
+            .overlay(alignment: .top) {
                 WatchPartyBufferingBarrierRow()
-                Spacer()
+                    .padding(.top, 54)
             }
-            .padding(.top, 54)
-        }
-        .allowsHitTesting(true)
+            .overlay(alignment: .bottomLeading) {
+                WatchPartyChatToastRow(onTap: onOpenDrawer)
+                    .padding(.leading, 16)
+                    .padding(.bottom, 16)
+            }
     }
 }
 
@@ -74,27 +70,21 @@ private struct WatchPartyChatToastRow: View {
 }
 
 private struct WatchPartyBufferingBarrierRow: View {
-    @ObservedObject private var manager = WatchPartySessionManager.shared
-
-    private var isBarrierActive: Bool {
-        guard manager.isInRoom, !manager.bufferingMemberNames.isEmpty else { return false }
-        let playback = manager.activeSnapshot?.playbackState
-        return playback == .buffering || playback == .paused
-    }
+    @ObservedObject private var overlayStore = WatchPartySessionManager.shared.overlayStore
 
     var body: some View {
-        if isBarrierActive {
+        if overlayStore.isBufferingBarrierActive {
             HStack(spacing: 8) {
                 Image(systemName: "hourglass")
                     .font(.system(size: 11))
                     .foregroundStyle(.orange)
-                Text(String(format: L10n.t("watchparty.buffering.waiting_for", "等待 %@ 缓冲中…"), manager.bufferingMemberNames.joined(separator: ", ")))
+                Text(String(format: L10n.t("watchparty.buffering.waiting_for", "等待 %@ 缓冲中…"), overlayStore.bufferingMemberNames.joined(separator: ", ")))
                     .font(.system(size: 11.5))
                     .foregroundStyle(.white.opacity(0.92))
                     .lineLimit(1)
-                if manager.activeSnapshot?.isHost == true {
+                if overlayStore.canForceResumeBuffering {
                     Button {
-                        manager.resumeAnyway()
+                        WatchPartySessionManager.shared.resumeAnyway()
                     } label: {
                         Text(L10n.t("watchparty.buffering.resume_anyway", "仍要继续"))
                             .font(.system(size: 11, weight: .semibold))
@@ -114,10 +104,10 @@ private struct WatchPartyBufferingBarrierRow: View {
 }
 
 private struct WatchPartyInfoToastRow: View {
-    @ObservedObject private var manager = WatchPartySessionManager.shared
+    @ObservedObject private var overlayStore = WatchPartySessionManager.shared.overlayStore
 
     var body: some View {
-        if let toast = manager.activeToastText, !toast.isEmpty {
+        if let toast = overlayStore.activeToastText, !toast.isEmpty {
             Text(toast)
                 .font(.system(size: 11.5, weight: .medium))
                 .foregroundStyle(.white.opacity(0.92))
