@@ -6,7 +6,7 @@
 ## 1. Repository Overview
 - **Product**: Donby — native macOS media player (macOS 13+, Apple Silicon & Intel x64) for Emby / Jellyfin / UHDNow / local media.
 - **Stack**: SwiftUI + AppKit (`DonbyApp`, `DonbyCore`, `DonbyNetwork`, optional `DonbyUHDModule`), Metal EDR renderer (`DonbyMetalRenderer`), Rust + FFmpeg/VideoToolbox/AudioToolbox/libass playback kernel (`KernelRust` + C11 header shim `DonbyKernelC`; legacy C++20 baseline archived on `legacy/cpp-kernel`).
-- **Current Version**: `2.2.24` (bound to every code commit + changelog entry + GitHub Release per `AGENTS.md`; default channel: `pre-release`).
+- **Current Version**: `2.2.25` (bound to every code commit + changelog entry + GitHub Release per `AGENTS.md`; default channel: `pre-release`).
 
 ## 2. Task-to-Module Routing Table
 
@@ -30,9 +30,11 @@
 - [decisions/006-intel-x64-and-hackintosh-support.md](decisions/006-intel-x64-and-hackintosh-support.md) — Intel older Mac & `x86_64` Hackintosh support: macOS 13 floor, discrete/iGPU Metal fixes, VT fallback + keyframe resync, strict multi-arch updater, and dual-arch CI.
 - [decisions/007-libbluray-udfread-and-strm-playback.md](decisions/007-libbluray-udfread-and-strm-playback.md) — Direct `libbluray`/`libudfread` linkage with 2048B custom-AVIO block streaming over Turbo and local `.strm` origin-path identity.
 - [decisions/008-windows-port-ui-layer-and-platform-abstraction.md](decisions/008-windows-port-ui-layer-and-platform-abstraction.md) — Windows port: C#/WinUI 3 UI over the frozen kernel C ABI (not Swift, not sink-to-Rust-first), P0 platform-abstraction extraction sequencing.
+- [decisions/009-windows-pal-sparse-file-io-completion.md](decisions/009-windows-pal-sparse-file-io-completion.md) — Windows PAL P1: real `FSCTL_QUERY_ALLOCATED_RANGES` sparse-file backend, platform-neutral `i64` fd/handle + `read_exact_at`/`write_all_at` wrappers, native-Windows + behavioral NTFS validation.
 
 ## 4. Changelog Shards (L2)
-- [changelog/v2.2.md](changelog/v2.2.md) — Active shard (`v2.2.20` onward: macOS screen-saver & display-sleep inhibition during active playback).
+- [changelog/v2.2.md](changelog/v2.2.md) — Active shard (`v2.2.25` onward: Windows kernel PAL real `FSCTL_QUERY_ALLOCATED_RANGES` sparse-file backend).
+- [changelog/v2.2.20-v2.2.24.md](changelog/v2.2.20-v2.2.24.md) — Archived shard (`v2.2.20`–`v2.2.24`: macOS screen-saver & display-sleep inhibition, decomposed danmaku API pipeline & priority settings menu, instant-start & uncached-seek optimization + Telegram release notifier, 27-language native localization, opt-in master audio clock probe & headless CI harness).
 - [changelog/v2.2.15-v2.2.19.md](changelog/v2.2.15-v2.2.19.md) — Archived shard (`v2.2.15`–`v2.2.19`: zero-key multi-platform rating pipeline, multi-account UHDNow search disambiguation, low-latency uncached timeline preview, player drawer header redesign & opaque adjustment).
 - [changelog/v2.2.10-v2.2.14.md](changelog/v2.2.10-v2.2.14.md) — Archived shard (`v2.2.10`–`v2.2.14`: default line-URL privacy mask, timeline scrubber frame preview + VideoToolbox hardware acceleration, contiguous cache buffer bar, decoupled universal danmaku API & CoreText GPU renderer).
 - [changelog/v2.2.5-v2.2.9.md](changelog/v2.2.5-v2.2.9.md) — Archived shard (`v2.2.5`–`v2.2.9`: Trakt PKCE browser OAuth / Device OAuth / Scrobble / bidirectional sync, macOS 15 SDK fix, sidebar drag-to-reorder & pinning, DetailView-aligned Series Collection hero).
