@@ -1,4 +1,6 @@
-use std::ffi::{c_char, c_void, CString};
+use std::ffi::{c_char, CString};
+#[cfg(target_os = "macos")]
+use std::ffi::c_void;
 
 pub const DARWIN_SEEK_HOLE: i32 = 3;
 pub const DARWIN_SEEK_DATA: i32 = 4;
