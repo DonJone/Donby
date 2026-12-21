@@ -6,12 +6,6 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 
-pub const DEFAULT_CA_CANDIDATES: &[&str] = &[
-    "/etc/ssl/cert.pem",
-    "/opt/homebrew/etc/openssl@3/cert.pem",
-    "/usr/local/etc/openssl@3/cert.pem",
-];
-
 static TLS_CA_ENV_INIT: OnceLock<bool> = OnceLock::new();
 
 fn is_readable_nonempty_file(path: &str) -> bool {
@@ -368,21 +362,45 @@ mod tests {
     use super::*;
 
     #[test]
-    fn resolve_system_ca_file_finds_macos_system_cert_when_env_missing_or_invalid() {
-        let resolved_unset = resolve_system_ca_file_with(None, DEFAULT_CA_CANDIDATES);
-        assert_eq!(resolved_unset.as_deref(), Some("/etc/ssl/cert.pem"));
-
-        let resolved_bad = resolve_system_ca_file_with(
-            Some("/nonexistent/path/to/cert.pem"),
-            DEFAULT_CA_CANDIDATES,
+    fn resolve_system_ca_file_with_prefers_valid_env_then_first_existing_candidate() {
+        // Portable across macOS/Linux/Windows: does not depend on any real OS
+        // certificate path existing (the previous version hard-coded and asserted
+        // on "/etc/ssl/cert.pem", which is absent on a Windows CI runner).
+        let dir = std::env::temp_dir();
+        let unique = format!(
+            "donby_test_ca_{}_{}.pem",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         );
-        assert_eq!(resolved_bad.as_deref(), Some("/etc/ssl/cert.pem"));
+        let cert_path = dir.join(unique);
+        std::fs::write(&cert_path, b"-----BEGIN CERTIFICATE-----
+test
+-----END CERTIFICATE-----
+")
+            .expect("failed to write temp CA file for test");
+        let cert_path_str = cert_path.to_str().expect("temp path must be valid UTF-8");
+        let candidates: &[&str] = &[cert_path_str];
 
+        let resolved_unset = resolve_system_ca_file_with(None, candidates);
+        assert_eq!(resolved_unset.as_deref(), Some(cert_path_str));
+
+        let resolved_bad_env = resolve_system_ca_file_with(
+            Some("/nonexistent/path/to/cert.pem"),
+            candidates,
+        );
+        assert_eq!(resolved_bad_env.as_deref(), Some(cert_path_str));
+
+        // A valid env override wins even when the candidate list has no existing path.
         let resolved_valid_env = resolve_system_ca_file_with(
-            Some("/etc/ssl/cert.pem"),
+            Some(cert_path_str),
             &["/nonexistent/fallback.pem"],
         );
-        assert_eq!(resolved_valid_env.as_deref(), Some("/etc/ssl/cert.pem"));
+        assert_eq!(resolved_valid_env.as_deref(), Some(cert_path_str));
+
+        let _ = std::fs::remove_file(&cert_path);
     }
 
     #[test]

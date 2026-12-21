@@ -1,7 +1,8 @@
 //! Windows platform backend. Not yet wired into any build target or tested --
 //! added as scaffolding per ADR-008 P0 so the public PAL interface exists on both
 //! platforms before the Windows-specific kernel backend (D3D11VA/WASAPI/sparse-file)
-//! work begins. See docs/agent/local/WINDOWS_PORT_PLATFORM_ABSTRACTION.md section 3.
+//! work begins. See `docs/agent/decisions/008-windows-port-ui-layer-and-platform-abstraction.md`
+//! section 3 (`crate::platform` interface) for the full PAL contract.
 
 /// Returns physical system RAM in bytes via `GlobalMemoryStatusEx`, or `None` on failure.
 pub fn physical_memory_bytes() -> Option<u64> {
