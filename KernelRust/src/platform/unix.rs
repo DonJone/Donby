@@ -1,6 +1,8 @@
 use std::ffi::{c_char, CString};
 #[cfg(target_os = "macos")]
 use std::ffi::c_void;
+use std::os::unix::fs::FileExt;
+use std::os::unix::io::AsRawFd;
 
 pub const DARWIN_SEEK_HOLE: i32 = 3;
 pub const DARWIN_SEEK_DATA: i32 = 4;
@@ -109,12 +111,27 @@ pub fn default_cjk_font() -> &'static str {
     "PingFang SC"
 }
 
+/// Reads exactly `buf.len()` bytes starting at `offset`, without moving the file's cursor.
+/// Thin wrapper over `std::os::unix::fs::FileExt::read_exact_at` so call sites in `net/`
+/// never import a Unix-only trait directly (ADR-008 confinement rule).
+pub fn read_exact_at(file: &std::fs::File, buf: &mut [u8], offset: u64) -> std::io::Result<()> {
+    file.read_exact_at(buf, offset)
+}
+
+/// Writes all of `buf` starting at `offset`, without moving the file's cursor.
+/// Thin wrapper over `std::os::unix::fs::FileExt::write_all_at` so call sites in `net/`
+/// never import a Unix-only trait directly (ADR-008 confinement rule).
+pub fn write_all_at(file: &std::fs::File, buf: &[u8], offset: u64) -> std::io::Result<()> {
+    file.write_all_at(buf, offset)
+}
+
 /// Checks whether `[offset, offset + length)` is backed by allocated disk blocks
 /// (not past EOF and not inside an unallocated APFS sparse hole).
-pub fn is_byte_range_allocated(fd: i32, file_size: u64, offset: u64, length: u64) -> bool {
+pub fn is_byte_range_allocated(file: &std::fs::File, file_size: u64, offset: u64, length: u64) -> bool {
     if length == 0 || offset.saturating_add(length) > file_size {
         return false;
     }
+    let fd = file.as_raw_fd();
     let off_i64 = match i64::try_from(offset) {
         Ok(v) => v,
         Err(_) => return false,
@@ -136,10 +153,11 @@ pub fn is_byte_range_allocated(fd: i32, file_size: u64, offset: u64, length: u64
 
 /// Enumerates all allocated (non-hole) `[start, end)` byte extents in `fd`.
 /// Returns `None` if the underlying filesystem does not support `SEEK_DATA`/`SEEK_HOLE`.
-pub fn enumerate_allocated_extents(fd: i32, logical_size: u64) -> Option<Vec<(u64, u64)>> {
+pub fn enumerate_allocated_extents(file: &std::fs::File, logical_size: u64) -> Option<Vec<(u64, u64)>> {
     if logical_size == 0 {
         return Some(Vec::new());
     }
+    let fd = file.as_raw_fd();
     let mut extents = Vec::new();
     let mut pos: u64 = 0;
     while pos < logical_size {
@@ -170,4 +188,57 @@ pub fn enumerate_allocated_extents(fd: i32, logical_size: u64) -> Option<Vec<(u6
         pos = hole_start;
     }
     Some(extents)
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs::File;
+    use std::io::Write;
+
+    fn temp_path(name: &str) -> std::path::PathBuf {
+        let mut p = std::env::temp_dir();
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        p.push(format!("donby_pal_unix_test_{}_{}_{}", std::process::id(), name, nanos));
+        p
+    }
+
+    #[test]
+    fn is_byte_range_allocated_rejects_zero_length_and_out_of_bounds() {
+        let path = temp_path("bounds");
+        let file = File::create(&path).unwrap();
+        file.set_len(16).unwrap();
+        // Zero-length range.
+        assert!(!is_byte_range_allocated(&file, 16, 0, 0));
+        // 10 + 10 = 20 > file_size (16).
+        assert!(!is_byte_range_allocated(&file, 16, 10, 10));
+        // offset + length overflows u64; saturating_add must not panic and must reject.
+        assert!(!is_byte_range_allocated(&file, 16, u64::MAX - 1, 10));
+        drop(file);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn is_byte_range_allocated_true_for_freshly_written_region() {
+        let path = temp_path("alloc");
+        let mut file = File::create(&path).unwrap();
+        file.write_all(&[7u8; 4096]).unwrap();
+        file.sync_all().unwrap();
+        assert!(is_byte_range_allocated(&file, 4096, 0, 4096));
+        drop(file);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn enumerate_allocated_extents_empty_for_zero_size() {
+        let path = temp_path("empty");
+        let file = File::create(&path).unwrap();
+        assert_eq!(enumerate_allocated_extents(&file, 0), Some(Vec::new()));
+        drop(file);
+        let _ = std::fs::remove_file(&path);
+    }
 }
