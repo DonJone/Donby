@@ -24,6 +24,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>  // snprintf / _snwprintf_s -- used by both platform branches below
 
 #if defined(__APPLE__)
 
@@ -59,9 +60,17 @@ static inline bool dk_plat_dir_find_ci(const char* parent, const char* target_na
     bool found = false;
     while ((ent = readdir(d)) != NULL) {
         if (strcasecmp(ent->d_name, target_name) == 0) {
-            snprintf(out, cap, "%s/%s", parent, ent->d_name);
-            found = true;
-            break;
+            char candidate[1024];
+            snprintf(candidate, sizeof(candidate), "%s/%s", parent, ent->d_name);
+            // Matches dk_ffi_disc.c's dk_disc_find_child_dir_ci: a case-insensitive
+            // name match alone is not enough -- a regular file named e.g. "BDMV"
+            // must not be accepted as the directory match.
+            struct stat st;
+            if (stat(candidate, &st) == 0 && S_ISDIR(st.st_mode)) {
+                snprintf(out, cap, "%s", candidate);
+                found = true;
+                break;
+            }
         }
     }
     closedir(d);
@@ -144,11 +153,14 @@ static inline bool dk_plat_dir_find_ci(const char* parent, const char* target_na
     if (!dk_plat_utf8_to_wide_(parent, wparent, 1024)) return false;
     if (!dk_plat_utf8_to_wide_(target_name, wpattern, 1024)) return false;
     wchar_t wsearch[2048];
-    _snwprintf(wsearch, 2048, L"%ls\\%ls", wparent, wpattern);
+    if (_snwprintf_s(wsearch, 2048, _TRUNCATE, L"%ls\\%ls", wparent, wpattern) < 0) return false;
     WIN32_FIND_DATAW fd;
     HANDLE h = FindFirstFileW(wsearch, &fd);
     if (h == INVALID_HANDLE_VALUE) return false;
     FindClose(h);
+    // Matches dk_ffi_disc.c's dk_disc_find_child_dir_ci: reject a case-insensitive
+    // name match that is not actually a directory (e.g. a regular file named "BDMV").
+    if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) return false;
     char matched[512];
     if (!dk_plat_wide_to_utf8_(fd.cFileName, matched, sizeof(matched))) return false;
     snprintf(out, cap, "%s/%s", parent, matched);
@@ -165,7 +177,7 @@ static inline bool dk_plat_dir_iter_open(dk_plat_dir_iter_t* it, const char* pat
     wchar_t wpath[1024];
     if (!dk_plat_utf8_to_wide_(path, wpath, 1024)) return false;
     wchar_t wsearch[1040];
-    _snwprintf(wsearch, 1040, L"%ls\\*", wpath);
+    if (_snwprintf_s(wsearch, 1040, _TRUNCATE, L"%ls\\*", wpath) < 0) return false;
     it->h = FindFirstFileW(wsearch, &it->fd);
     it->has_current = (it->h != INVALID_HANDLE_VALUE);
     return it->has_current;
