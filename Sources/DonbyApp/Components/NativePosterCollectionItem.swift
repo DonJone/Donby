@@ -446,8 +446,9 @@ final class NativePosterCollectionItem: NSCollectionViewItem, HoverableCollectio
             favoriteIconLayer.frame = CGRect(x: width - 7 - 14, y: posterHeight - bottomInset - 14, width: 14, height: 14)
         }
 
-        playLayer.frame = CGRect(x: (width - 40) * 0.5, y: (posterHeight - 40) * 0.5, width: 40, height: 40)
-        textBlockLayer.frame = CGRect(x: 0, y: posterHeight + 6.0, width: width, height: 35.0)
+        playLayer.frame = CGRect(x: ((width - 40) * 0.5).rounded(), y: ((posterHeight - 40) * 0.5).rounded(), width: 40, height: 40)
+        let exactTextW = CGFloat(CardTextBitmapCache.exactPixelWidth(width))
+        textBlockLayer.frame = CGRect(x: 0, y: posterHeight + 6.0, width: exactTextW, height: 35.0)
 
         CATransaction.commit()
     }

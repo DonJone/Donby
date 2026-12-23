@@ -298,19 +298,25 @@ extension DKMetalLayerView {
         let viewAspect = max(0.25, min(6.0, viewW / max(1.0, viewH)))
         let videoAspect = max(0.25, min(6.0, CGFloat(vidW) / CGFloat(vidH)))
 
-        // Normalize full-window subtitle canvas to <=1920px long edge for crisp typography & fast libass rasterization
-        let maxEdge: CGFloat = 1920.0
-        let canvasWFloat: CGFloat
-        let canvasHFloat: CGFloat
-        if viewAspect >= 1.0 {
-            canvasWFloat = min(maxEdge, max(960.0, viewW))
-            canvasHFloat = max(360.0, (canvasWFloat / viewAspect).rounded())
+        // Match native Retina / 4K physical drawable pixels (up to 3840px long edge) for 1:1 crisp typography
+        // without bilinear upscaling blur on MacBook Pro Retina (3024-3456px) or 4K displays.
+        let maxEdge: CGFloat = 3840.0
+        let canvasW: Int32
+        let canvasH: Int32
+        if viewW <= maxEdge && viewH <= maxEdge && viewW >= 360.0 && viewH >= 360.0 {
+            canvasW = Int32(viewW.rounded())
+            canvasH = Int32(viewH.rounded())
+        } else if viewAspect >= 1.0 {
+            let wFloat = min(maxEdge, max(360.0, viewW))
+            let hFloat = max(360.0, (wFloat / viewAspect).rounded())
+            canvasW = Int32(wFloat.rounded())
+            canvasH = Int32(hFloat.rounded())
         } else {
-            canvasHFloat = min(maxEdge, max(640.0, viewH))
-            canvasWFloat = max(360.0, (canvasHFloat * viewAspect).rounded())
+            let hFloat = min(maxEdge, max(360.0, viewH))
+            let wFloat = max(360.0, (hFloat * viewAspect).rounded())
+            canvasW = Int32(wFloat.rounded())
+            canvasH = Int32(hFloat.rounded())
         }
-        let canvasW = Int32(max(360, Int(canvasWFloat.rounded())))
-        let canvasH = Int32(max(360, Int(canvasHFloat.rounded())))
 
         let dispW: Int32
         let dispH: Int32

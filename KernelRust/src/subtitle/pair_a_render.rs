@@ -541,7 +541,8 @@ impl SubtitleEngine {
                     cur_y += turn_gap;
                 }
             }
-            let mut top_y = (self.sub_margin_t / 4 + 14).max(14);
+            let top_min = ((14.0 * vh_ratio).round() as i32).max(14);
+            let mut top_y = (self.sub_margin_t / 4 + top_min).max(top_min);
             for rt in &r_turns {
                 for (i, rl) in rt.sec.iter().enumerate() {
                     let x = (canvas_w - rl.w()) / 2;

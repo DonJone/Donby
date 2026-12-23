@@ -167,6 +167,7 @@ public struct LiquidGlassCapsuleButton: View {
     public var horizontalPadding: CGFloat = 22
     public var verticalPadding: CGFloat = 10.5
     public var fontSize: CGFloat = 14
+    public var minWidth: CGFloat? = nil
     public let action: () -> Void
 
     @State private var isHovered: Bool = false
@@ -180,6 +181,7 @@ public struct LiquidGlassCapsuleButton: View {
         horizontalPadding: CGFloat = 22,
         verticalPadding: CGFloat = 10.5,
         fontSize: CGFloat = 14,
+        minWidth: CGFloat? = nil,
         action: @escaping () -> Void
     ) {
         self.title = title
@@ -190,6 +192,7 @@ public struct LiquidGlassCapsuleButton: View {
         self.horizontalPadding = horizontalPadding
         self.verticalPadding = verticalPadding
         self.fontSize = fontSize
+        self.minWidth = minWidth
         self.action = action
     }
 
@@ -240,6 +243,7 @@ public struct LiquidGlassCapsuleButton: View {
                 .foregroundStyle(textColor)
                 .padding(.horizontal, horizontalPadding)
                 .padding(.vertical, verticalPadding)
+                .frame(minWidth: minWidth)
             }
             .fixedSize()
             .contentShape(Capsule(style: .continuous))
