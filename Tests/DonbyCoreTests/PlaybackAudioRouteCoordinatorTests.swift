@@ -56,26 +56,16 @@ private final class MockNowPlayingBackend: NowPlayingSessionBackend, @unchecked 
     var registered = false
     var clearCount = 0
     var updates: [NowPlayingTrackMetadata] = []
-    var onPlay: (@MainActor () -> Void)? = nil
-    var onPause: (@MainActor () -> Void)? = nil
-    var onToggle: (@MainActor () -> Void)? = nil
+    var handlers: NowPlayingCommandHandlers? = nil
 
-    func registerCommands(
-        onPlay: @escaping @MainActor () -> Void,
-        onPause: @escaping @MainActor () -> Void,
-        onTogglePlayPause: @escaping @MainActor () -> Void
-    ) {
+    func registerCommands(_ handlers: NowPlayingCommandHandlers) {
         registered = true
-        self.onPlay = onPlay
-        self.onPause = onPause
-        self.onToggle = onTogglePlayPause
+        self.handlers = handlers
     }
 
     func unregisterCommands() {
         registered = false
-        onPlay = nil
-        onPause = nil
-        onToggle = nil
+        handlers = nil
     }
 
     func update(metadata: NowPlayingTrackMetadata) {
@@ -296,34 +286,97 @@ struct PlaybackAudioRouteCoordinatorTests {
         var playCalls = 0
         var pauseCalls = 0
         var toggleCalls = 0
+        var stopCalls = 0
+        var prevCalls = 0
+        var nextCalls = 0
+        var seekTargets: [Double] = []
         coordinator.activateSession(
             onDefaultOutputDeviceChanged: { _ in },
             onRemotePlay: { playCalls += 1 },
             onRemotePause: { pauseCalls += 1 },
-            onRemoteTogglePlayPause: { toggleCalls += 1 }
+            onRemoteTogglePlayPause: { toggleCalls += 1 },
+            onRemoteStop: { stopCalls += 1 },
+            onRemotePreviousTrack: { prevCalls += 1 },
+            onRemoteNextTrack: { nextCalls += 1 },
+            onRemoteSeekToPosition: { seekTargets.append($0) }
         )
         #expect(monitor.startCount == 1)
         #expect(nowPlaying.registered == true)
 
-        nowPlaying.onPlay?()
-        nowPlaying.onPause?()
-        nowPlaying.onToggle?()
+        nowPlaying.handlers?.onPlay()
+        nowPlaying.handlers?.onPause()
+        nowPlaying.handlers?.onTogglePlayPause()
+        nowPlaying.handlers?.onStop?()
+        nowPlaying.handlers?.onPreviousTrack?()
+        nowPlaying.handlers?.onNextTrack?()
+        nowPlaying.handlers?.onSeekToPosition?(123.5)
         #expect(playCalls == 1)
         #expect(pauseCalls == 1)
         #expect(toggleCalls == 1)
+        #expect(stopCalls == 1)
+        #expect(prevCalls == 1)
+        #expect(nextCalls == 1)
+        #expect(seekTargets == [123.5])
 
         coordinator.beginPlaybackArbitration(isResume: false) { _ in }
         coordinator.updateNowPlaying(NowPlayingTrackMetadata(
-            title: "Episode 1", subtitle: "Show", durationSeconds: 2400, elapsedSeconds: 12, playbackRate: 1.25, isPlaying: true
+            title: "Episode 2",
+            subtitle: "Show",
+            durationSeconds: 2400,
+            elapsedSeconds: 12,
+            playbackRate: 1.25,
+            isPlaying: true,
+            queueIndex: 1,
+            queueCount: 10,
+            canPreviousTrack: true,
+            canNextTrack: true
         ))
         #expect(nowPlaying.updates.last?.isPlaying == true)
         #expect(nowPlaying.updates.last?.playbackRate == 1.25)
+        #expect(nowPlaying.updates.last?.canPreviousTrack == true)
+        #expect(nowPlaying.updates.last?.canNextTrack == true)
+        #expect(nowPlaying.updates.last?.queueIndex == 1)
+        #expect(nowPlaying.updates.last?.queueCount == 10)
 
         coordinator.deactivateSession()
         #expect(monitor.stopCount == 1)
         #expect(nowPlaying.registered == false)
         #expect(nowPlaying.clearCount == 1)
         #expect(arbiter.leaveCount == 1)
+    }
+
+    @Test
+    func nowPlayingOwnershipGatePreventsStaleSessionClobber() {
+        let gate = NowPlayingOwnershipGate()
+        let ownerA = UUID()
+        let ownerB = UUID()
+
+        gate.claim(ownerID: ownerA)
+        #expect(gate.isCommandOwner(ownerA) == true)
+        #expect(gate.beginNowPlayingUpdate(ownerID: ownerA) == true)
+
+        // New PlayerView B appears before old PlayerView A disappears/deinits.
+        gate.claim(ownerID: ownerB)
+        #expect(gate.isCommandOwner(ownerA) == false)
+        #expect(gate.isCommandOwner(ownerB) == true)
+
+        // Stale A teardown cannot disable B's commands or wipe B's Now Playing info.
+        #expect(gate.beginNowPlayingUpdate(ownerID: ownerA) == false)
+        #expect(gate.releaseCommands(ownerID: ownerA) == false)
+        #expect(gate.releaseNowPlaying(ownerID: ownerA) == false)
+        #expect(gate.isNowPlayingOwnerOrVacant(ownerA) == false)
+        #expect(gate.isCommandOwner(ownerB) == true)
+
+        // Mid-session clear (e.g. stream error) clears metadata while keeping command ownership for retry.
+        #expect(gate.releaseNowPlaying(ownerID: ownerB) == true)
+        #expect(gate.isCommandOwner(ownerB) == true)
+        #expect(gate.beginNowPlayingUpdate(ownerID: ownerB) == true)
+
+        // Normal full teardown of active session B: unregisterCommands then clear.
+        #expect(gate.releaseCommands(ownerID: ownerB) == true)
+        #expect(gate.hasNoActiveCommandOwner() == true)
+        #expect(gate.releaseNowPlaying(ownerID: ownerB) == true)
+        #expect(gate.isNowPlayingOwnerOrVacant(ownerB) == true)
     }
 
     @Test

@@ -228,6 +228,9 @@ final class PlayerAutoHideBox {
     let sleepInhibitor = PlaybackSleepInhibitor()
     let audioRouteCoordinator = PlaybackAudioRouteCoordinator()
     var pendingRouteRebuildOnOpenGeneration: Int? = nil
+    var lastPublishedNowPlayingDuration: Double = 0
+    var pendingEpisodeSwitchItemId: String? = nil
+    var episodeQueueHydrationTask: Task<Void, Never>? = nil
     var isHoveringTopBar: Bool = false
     var isHoveringBottomBar: Bool = false
     var isHoveringSideBar: Bool = false

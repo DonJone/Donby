@@ -147,9 +147,9 @@ extension PlayerView {
     }
 
     var bottomControlBar: some View {
-        let epIdx = session.episodesQueue.firstIndex(where: { $0.id == currentItem.id })
+        let epIdx = episodesQueue.firstIndex(where: { $0.id == currentItem.id })
         let canPlayPrev = epIdx.map { $0 > 0 } ?? false
-        let canPlayNext = epIdx.map { $0 + 1 < session.episodesQueue.count } ?? false
+        let canPlayNext = epIdx.map { $0 + 1 < episodesQueue.count } ?? false
         let subtitleTooltip = activeSubtitleStatus(options: cachedSubtitleOptions).hudTooltipText
         return PlayerBottomControlBarView(
             clockStore: telemetryBox.clock,

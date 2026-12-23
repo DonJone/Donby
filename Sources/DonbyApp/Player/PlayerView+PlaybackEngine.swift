@@ -91,6 +91,7 @@ extension PlayerView {
             } else if currentItem.durationSeconds > 0 {
                 telemetryBox.updateDuration(currentItem.durationSeconds, syncLegacy: needsLegacyMediaInfo)
             }
+            syncNowPlayingDurationIfNeeded(effectiveDuration: effectiveDuration, livePos: livePos)
             let newBuffered = dk_player_get_buffered_duration(handle)
             let displayBuffered = resolveEffectiveBufferedAheadSeconds(demuxBuffered: newBuffered, currentTime: livePos, duration: effectiveDuration)
             autoHideBox.liveBufferedAheadSeconds = displayBuffered
@@ -142,7 +143,7 @@ extension PlayerView {
                 isPlaying = false
                 autoHideBox.audioRouteCoordinator.didStopOrEnd(
                     clearNowPlaying: false,
-                    metadata: makeNowPlayingMetadata(isPlaying: false, isStopped: true, elapsedOverride: livePos)
+                    metadata: makeNowPlayingMetadata(isPlaying: false, isStopped: false, elapsedOverride: livePos)
                 )
                 telemetryBox.updateCurrentTime(livePos, force: true, syncLegacy: needsLegacyMediaInfo)
                 finishedItemPendingCleanup = (currentItem.id, currentResource.mediaSource.id)
@@ -181,9 +182,9 @@ extension PlayerView {
                     durationSeconds: telemetryBox.duration,
                     persistDiskNow: true
                 )
-                if let idx = session.episodesQueue.firstIndex(where: { $0.id == currentItem.id }),
-                   session.episodesQueue.indices.contains(idx + 1) {
-                    let nextEp = session.episodesQueue[idx + 1]
+                if let idx = episodesQueue.firstIndex(where: { $0.id == currentItem.id }),
+                   episodesQueue.indices.contains(idx + 1) {
+                    let nextEp = episodesQueue[idx + 1]
                     // In an active Watch Party, a non-host guest's natural episode-end must not
                     // silently switch their local player away from the room's media — only the
                     // host (or any member in shared-control mode) may drive auto-advance.
@@ -297,6 +298,7 @@ extension PlayerView {
         activePlaybackGeneration &+= 1
         let thisGeneration = activePlaybackGeneration
         beginInitialPlaybackRouteArbitration(generation: thisGeneration)
+        syncNowPlayingState(isPlaying: true, elapsedOverride: max(0, startSeconds))
         isOpeningMedia = true
         hasRenderedFirstFrame = false
         isWaitingForSeekOrBuffer = false
@@ -645,7 +647,7 @@ extension PlayerView {
                 }
                 self.applyKernelSubtitleStyle()
                 self.isPlaying = true
-                self.syncNowPlayingState(isPlaying: true, elapsedOverride: max(0, startSeconds))
+                self.syncNowPlayingState(isPlaying: true, elapsedOverride: max(0, startSeconds), durationOverride: dk_player_get_duration(validHandle))
                 let priDesc = subOpts.first(where: { $0.selection == self.activeSubtitleSelection })?.label ?? "关闭"
                 let secDesc = subOpts.first(where: { $0.selection == self.activeSecondarySubtitleSelection })?.label ?? "关闭"
                 DonbyLogger.shared.log("原生播放器配置就绪，画面启动渲染 (章节: \(self.kernelChapters.count), 字幕: 主=\(priDesc) | 副=\(secDesc))", level: .info, subsystem: "Player")

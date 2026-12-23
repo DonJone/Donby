@@ -94,7 +94,7 @@ extension PlayerView {
                     switch tab {
                     case .playlist:
                         LazyVStack(alignment: .leading, spacing: 8) {
-                            ForEach(Array(session.episodesQueue.enumerated()), id: \.offset) { _, ep in
+                            ForEach(Array(episodesQueue.enumerated()), id: \.offset) { _, ep in
                                 let isCurrent = ep.id == currentItem.id
                                 Button { switchToEpisode(ep) } label: {
                                     HStack(spacing: 10) {
