@@ -37,6 +37,7 @@ typedef struct {
 } DKShimStreamMeta;
 
 typedef void (*DKShimAqCallbackFn)(void* rust_ctx, void* aq, void* buf, float* dst_floats, uint32_t cap_floats);
+typedef void (*DKShimAqRouteChangeFn)(void* rust_ctx, int32_t reason);
 
 typedef void (*DKShimSubTextCb)(
     void* ctx, const uint8_t* text, size_t len, bool is_ass_rect,
@@ -196,7 +197,8 @@ int32_t dk_shim_audio_frame_convert(
     int32_t max_out_samples, float* out_vad_mono_48k
 );
 bool dk_shim_aq_create(
-    DKShimAqCallbackFn cb, void* rust_ctx, float rate, float effective_vol,
+    DKShimAqCallbackFn cb, DKShimAqRouteChangeFn on_route_change, void* rust_ctx,
+    float rate, float effective_vol,
     void** out_aq, void** out_trampoline, void* out_bufs[4], int32_t* out_pitch_status
 );
 void dk_shim_aq_fill_and_enqueue(

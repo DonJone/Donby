@@ -5,9 +5,9 @@ use crate::abi::DKPlayerState;
 use crate::clock::{elapsed_since_ns, load_f64, steady_now_ns, store_f64};
 use crate::emit_log;
 use crate::ffi::{
-    dk_shim_aq_commit_and_enqueue, dk_shim_aq_create, dk_shim_aq_fill_and_enqueue,
+    dk_shim_aq_commit_and_enqueue, dk_shim_aq_fill_and_enqueue,
     dk_shim_aq_get_sample_time, dk_shim_aq_prime_and_start, dk_shim_aq_reset_only,
-    dk_shim_aq_set_volume, dk_shim_aq_stop_dispose, dk_shim_aq_stop_reset,
+    dk_shim_aq_stop_reset,
     dk_shim_audio_frame_convert, dk_shim_audio_frame_prepare, dk_shim_is_eagain, dk_shim_is_eof,
     dk_shim_receive_frame, dk_shim_send_packet, AvFrame,
 };
@@ -51,40 +51,11 @@ unsafe extern "C" fn aq_callback_trampoline(
 }
 
 impl DKPlayer {
-    pub(crate) unsafe fn stop_reset_audio_queue(&self) {
-        self.audio_rebuffer_requested.store(false, Ordering::Release);
-        while self.audio_queue_starting.load(Ordering::Acquire) {
-            std::thread::yield_now();
-        }
-        audio_control::barrier(self);
-        if self.audio_queue_started.swap(false, Ordering::AcqRel) {
-            let aq = self.audio_queue_ptr.load(Ordering::Acquire);
-            if !aq.is_null() {
-                dk_shim_aq_stop_reset(aq);
-            }
-        }
-    }
-
-    pub(crate) unsafe fn stop_dispose_audio_queue(&self) {
-        // Unpublish the queue before joining donby-aq-ctrl: an op already in flight finishes first,
-        // and any later op (or a re-spawned worker) loads null instead of a queue about to be disposed.
-        let mut aq = self.audio_queue_ptr.swap(ptr::null_mut(), Ordering::AcqRel);
-        let mut tr = self.audio_trampoline_ptr.swap(ptr::null_mut(), Ordering::AcqRel);
-        audio_control::shutdown(self);
-        if !aq.is_null() || !tr.is_null() {
-            while self.audio_queue_starting.load(Ordering::Acquire) {
-                std::thread::yield_now();
-            }
-            dk_shim_aq_stop_dispose(&mut aq, &mut tr);
-        }
-        if let Ok(mut bufs) = self.audio_buffers.lock() {
-            *bufs = [ptr::null_mut(); 4];
-        }
-    }
-
     pub(crate) fn get_audio_clock(&self) -> f64 {
-        let aq = self.audio_queue_ptr.load(Ordering::Acquire);
-        if self.abort_requested.load(Ordering::Acquire) || self.is_closing.load(Ordering::Acquire) || aq.is_null() {
+        if self.abort_requested.load(Ordering::Acquire)
+            || self.is_closing.load(Ordering::Acquire)
+            || !self.has_audio_queue()
+        {
             return load_f64(&self.clock.current_pos_bits);
         }
         if !self.audio_queue_started.load(Ordering::Acquire) {
@@ -95,7 +66,13 @@ impl DKPlayer {
             return load_f64(&self.clock.fallback_audio_clock_bits);
         }
         let mut hw_sample_time = 0i64;
-        if unsafe { dk_shim_aq_get_sample_time(aq, &mut hw_sample_time) } {
+        // Non-blocking try_read keeps CVDisplayLink lock-free during route-change rebuilds.
+        let got_hw = if let Ok(slot) = self.audio_queue_lock.try_read() {
+            !slot.aq.is_null() && unsafe { dk_shim_aq_get_sample_time(slot.aq, &mut hw_sample_time) }
+        } else {
+            false
+        };
+        if got_hw {
             if !self.clock.audio_clock_calibrated.load(Ordering::Acquire) {
                 self.clock.audio_clock_base_sample_time.store(hw_sample_time, Ordering::Release);
                 self.clock.audio_underrun_samples.store(0, Ordering::Release);
@@ -139,7 +116,7 @@ impl DKPlayer {
             return load_f64(&self.seek_target_bits);
         }
         if self.audio_stream_idx.load(Ordering::Acquire) >= 0
-            && !self.audio_queue_ptr.load(Ordering::Acquire).is_null()
+            && self.has_audio_queue()
             && !self.audio_hal_disabled.load(Ordering::Acquire)
         {
             return self.get_audio_clock();
@@ -185,32 +162,11 @@ impl DKPlayer {
     }
 
     pub(crate) fn init_audio_queue(&self) -> bool {
-        let mut aq: *mut c_void = ptr::null_mut();
-        let mut tr: *mut c_void = ptr::null_mut();
-        let mut bufs = [ptr::null_mut(); 4];
-        let mut pitch_status = 0i32;
-        let ok = unsafe {
-            dk_shim_aq_create(
-                aq_callback_trampoline,
-                self as *const Self as *mut c_void,
-                self.rate(),
-                self.effective_volume(),
-                &mut aq,
-                &mut tr,
-                bufs.as_mut_ptr(),
-                &mut pitch_status,
-            )
-        };
-        if !ok || aq.is_null() {
-            return false;
-        }
-        audio_control::log_aq_status("time-pitch setup", pitch_status);
-        self.audio_queue_ptr.store(aq, Ordering::Release);
-        self.audio_trampoline_ptr.store(tr, Ordering::Release);
-        if let Ok(mut guard) = self.audio_buffers.lock() {
-            *guard = bufs;
-        }
-        true
+        audio_control::init_audio_queue_slot(
+            self,
+            aq_callback_trampoline,
+            Some(audio_control::aq_route_change_trampoline),
+        )
     }
 
     pub(crate) fn required_audio_preroll_samples(&self) -> i64 {
@@ -232,7 +188,7 @@ impl DKPlayer {
     pub(crate) fn try_start_audio_queue_if_ready(&self) {
         if self.abort_requested.load(Ordering::Acquire)
             || self.is_closing.load(Ordering::Acquire)
-            || self.audio_queue_ptr.load(Ordering::Acquire).is_null()
+            || !self.has_audio_queue()
             || self.audio_hal_disabled.load(Ordering::Acquire)
             || self.audio_queue_started.load(Ordering::Acquire)
             || self.is_seeking()
@@ -291,12 +247,12 @@ impl DKPlayer {
 
     fn start_audio_queue_with_buffered_data(&self) {
         self.audio_rebuffer_requested.store(false, Ordering::Release);
-        let aq = self.audio_queue_ptr.load(Ordering::Acquire);
         if self.abort_requested.load(Ordering::Acquire)
             || self.is_closing.load(Ordering::Acquire)
-            || aq.is_null()
+            || !self.has_audio_queue()
             || self.audio_hal_disabled.load(Ordering::Acquire)
             || self.audio_queue_started.load(Ordering::Acquire)
+            || self.audio_route_rebuild_requested.load(Ordering::Acquire)
             || self.is_seeking()
         {
             return;
@@ -312,7 +268,10 @@ impl DKPlayer {
 
         let now_ns = steady_now_ns();
         let prev_ns = self.last_audio_start_attempt_ns.load(Ordering::Relaxed);
-        if self.audio_start_fail_count.load(Ordering::Relaxed) > 0 && prev_ns > 0 && (now_ns - prev_ns) < 80_000_000 {
+        if self.audio_start_fail_count.load(Ordering::Relaxed) > 0
+            && prev_ns > 0
+            && (now_ns - prev_ns) < audio_control::AQ_START_RETRY_BACKOFF_NS
+        {
             return;
         }
         self.last_audio_start_attempt_ns.store(now_ns, Ordering::Relaxed);
@@ -362,8 +321,12 @@ impl DKPlayer {
             }
         }
 
-        let bufs = self.audio_buffers.lock().map(|g| *g).unwrap_or([ptr::null_mut(); 4]);
-        for b in bufs {
+        let Ok(slot) = self.audio_queue_lock.read() else { return };
+        let aq = slot.aq;
+        if aq.is_null() {
+            return;
+        }
+        for b in slot.bufs {
             if !b.is_null() {
                 unsafe {
                     dk_shim_aq_fill_and_enqueue(aq, b, aq_fill_only_trampoline, self as *const Self as *mut c_void);
@@ -414,14 +377,18 @@ impl DKPlayer {
                 );
             } else {
                 self.audio_queue_started.store(false, Ordering::Release);
+                unsafe { dk_shim_aq_reset_only(aq) };
                 let fails = self.audio_start_fail_count.fetch_add(1, Ordering::Relaxed) + 1;
-                if fails == 1 || fails == 6 {
+                if fails == 1 || fails == 6 || fails == 18 {
                     emit_log(
                         2,
                         &format!("DKEngine Error: AudioQueueStart returned OSStatus {status} (attempt {fails})"),
                     );
                 }
-                if fails >= 6 {
+                if audio_control::should_rebuild_on_start_error(status, fails) {
+                    self.request_audio_route_rebuild(4);
+                }
+                if fails >= audio_control::AQ_START_MAX_CONSECUTIVE_FAILS {
                     self.audio_hal_disabled.store(true, Ordering::Release);
                     let fb_pts = load_f64(&self.clock.current_pos_bits).max(0.0);
                     store_f64(&self.clock.ext_clock_base_pts_bits, fb_pts);
@@ -442,7 +409,6 @@ impl DKPlayer {
         if !self.audio_rebuffer_requested.swap(false, Ordering::AcqRel) {
             return;
         }
-        let aq = self.audio_queue_ptr.load(Ordering::Acquire);
         if self.get_state() == DKPlayerState::Playing
             && !self.is_seeking()
             && !self.demux_eof.load(Ordering::Relaxed)
@@ -450,7 +416,7 @@ impl DKPlayer {
             && !self.audio_eof.load(Ordering::Relaxed)
             && !self.audio_hal_disabled.load(Ordering::Relaxed)
             && self.buffered_audio_samples.load(Ordering::Relaxed) <= 0
-            && !aq.is_null()
+            && self.has_audio_queue()
             && self.audio_queue_started.load(Ordering::Acquire)
         {
             let streak = self.audio_rebuffer_count.fetch_add(1, Ordering::Relaxed) + 1;
@@ -468,7 +434,7 @@ impl DKPlayer {
 
         // Initialize AudioQueue asynchronously here (off open_with_tracks critical path)
         // so CoreAudio HAL setup overlaps with demux and VideoToolbox cold init.
-        if self.audio_queue_ptr.load(Ordering::Acquire).is_null()
+        if !self.has_audio_queue()
             && !self.abort_requested.load(Ordering::Acquire)
             && !self.is_closing.load(Ordering::Acquire)
         {
@@ -518,13 +484,25 @@ impl DKPlayer {
         };
 
         while !self.abort_requested.load(Ordering::Acquire) {
+            if audio_control::handle_pending_audio_route_rebuild(
+                self,
+                aq_callback_trampoline,
+                Some(audio_control::aq_route_change_trampoline),
+            ) && self.get_state() == DKPlayerState::Playing
+                && !self.is_seeking()
+                && !self.audio_queue_started.load(Ordering::Acquire)
+            {
+                self.try_start_audio_queue_if_ready();
+            }
             self.handle_pending_audio_rebuffer();
             if self.is_seeking() {
                 coal_pcm.clear();
                 coal_vad.clear();
                 if let Ok(lk) = self.audio_pkt_mtx.lock() {
                     let _ = self.audio_decode_cv.wait_timeout_while(lk, Duration::from_millis(15), |_| {
-                        !self.abort_requested.load(Ordering::Acquire) && self.is_seeking()
+                        !self.abort_requested.load(Ordering::Acquire)
+                            && self.is_seeking()
+                            && !self.audio_route_rebuild_requested.load(Ordering::Acquire)
                     });
                 }
                 continue;
@@ -537,9 +515,25 @@ impl DKPlayer {
                         !self.abort_requested.load(Ordering::Acquire)
                             && !self.is_seeking()
                             && self.get_state() == DKPlayerState::Paused
+                            && !self.audio_route_rebuild_requested.load(Ordering::Acquire)
                     });
                 }
                 continue;
+            }
+
+            // Lazy re-init if the stale AudioQueue was disposed while paused or failed mid-handover.
+            if !self.has_audio_queue()
+                && !self.audio_hal_disabled.load(Ordering::Acquire)
+                && self.audio_stream_idx.load(Ordering::Acquire) >= 0
+            {
+                let has_audio_swr = self
+                    .audio_codec_mtx
+                    .lock()
+                    .map(|ac| ac.codec_ctx != 0 && ac.swr_ctx != 0)
+                    .unwrap_or(false);
+                if has_audio_swr && self.init_audio_queue() && !self.audio_queue_started.load(Ordering::Acquire) {
+                    self.try_start_audio_queue_if_ready();
+                }
             }
 
             if self.audio_hal_disabled.load(Ordering::Acquire) {
@@ -563,6 +557,7 @@ impl DKPlayer {
                             && !self.is_seeking()
                             && self.audio_queue_started.load(Ordering::Acquire)
                             && !self.audio_rebuffer_requested.load(Ordering::Acquire)
+                            && !self.audio_route_rebuild_requested.load(Ordering::Acquire)
                     });
                 }
                 if self.abort_requested.load(Ordering::Acquire) || self.is_seeking() {
@@ -738,62 +733,6 @@ impl DKPlayer {
                 }
                 frame.unref();
             }
-        }
-    }
-
-    pub(crate) unsafe fn play(&self) {
-        let st = self.get_state();
-        if matches!(st, DKPlayerState::Paused | DKPlayerState::Ended) {
-            self.state.store(DKPlayerState::Playing as i32, Ordering::Release);
-            let now_ns = steady_now_ns();
-            self.clock.ext_clock_start_ns.store(now_ns, Ordering::Relaxed);
-            self.clock.fallback_clock_ns.store(now_ns, Ordering::Relaxed);
-            let aq = self.audio_queue_ptr.load(Ordering::Acquire);
-            if !aq.is_null() && self.audio_queue_started.load(Ordering::Acquire) {
-                audio_control::enqueue_resume(self);
-            }
-            self.video_decode_cv.notify_all();
-            self.audio_decode_cv.notify_all();
-        }
-    }
-
-    pub(crate) unsafe fn pause(&self) {
-        if self.get_state() == DKPlayerState::Playing {
-            let cur = self.get_master_clock();
-            self.state.store(DKPlayerState::Paused as i32, Ordering::Release);
-            store_f64(&self.clock.ext_clock_base_pts_bits, cur);
-            store_f64(&self.clock.fallback_audio_clock_bits, cur);
-            let aq = self.audio_queue_ptr.load(Ordering::Acquire);
-            if !aq.is_null() && self.audio_queue_started.load(Ordering::Acquire) {
-                audio_control::enqueue_pause(self);
-            }
-        }
-    }
-
-    pub(crate) unsafe fn set_rate(&self, rate: f32) {
-        if !rate.is_finite() {
-            return;
-        }
-        let cur = self.get_master_clock();
-        // PlayRate range 0.5..=2.0. Anchors first, rate_bits last (Release): no old_elapsed * new_rate.
-        let clamped = rate.clamp(0.5, 2.0);
-        let now_ns = steady_now_ns();
-        store_f64(&self.clock.ext_clock_base_pts_bits, cur);
-        self.clock.ext_clock_start_ns.store(now_ns, Ordering::Relaxed);
-        store_f64(&self.clock.fallback_audio_clock_bits, cur);
-        self.clock.fallback_clock_ns.store(now_ns, Ordering::Relaxed);
-        self.rate_bits.store(clamped.to_bits(), Ordering::Release);
-        if !self.audio_queue_ptr.load(Ordering::Acquire).is_null() {
-            audio_control::enqueue_rate(self);
-        }
-    }
-
-    pub(crate) unsafe fn set_volume(&self, volume: f32, muted: bool) {
-        self.volume_bits.store(volume.clamp(0.0, 2.0).to_bits(), Ordering::Release);
-        self.is_muted.store(muted, Ordering::Release);
-        let aq = self.audio_queue_ptr.load(Ordering::Acquire);
-        if !aq.is_null() {
-            dk_shim_aq_set_volume(aq, self.effective_volume());
         }
     }
 }

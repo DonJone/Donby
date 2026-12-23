@@ -325,6 +325,7 @@ extension PlayerView {
             DonbyLogger.shared.log("所有可用播放路线均打开失败: \(PlaybackDiagnosticsRedactor.redact(summaryLine))", level: .error, subsystem: "Player")
         }
         releasePlaybackNetworkPriority()
+        autoHideBox.audioRouteCoordinator.didStopOrEnd(clearNowPlaying: true)
         if let kernelDetail = kernelErrorSummary?.trimmingCharacters(in: .whitespacesAndNewlines),
            !kernelDetail.isEmpty {
             let safeDetail = PlaybackDiagnosticsRedactor.redact(kernelDetail)
