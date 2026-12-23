@@ -1,6 +1,6 @@
 # Module Map: Player Surface & Playback UI (`Sources/DonbyApp/Player/*`)
 
-> Last synced: `v2.2.32`. Load this index for any task inside `Sources/DonbyApp/Player/`, then load ONLY the relevant sub-doc below.
+> Last synced: `v2.2.33`. Load this index for any task inside `Sources/DonbyApp/Player/`, then load ONLY the relevant sub-doc below.
 
 ## 1. Sub-Doc Routing
 
@@ -29,7 +29,7 @@
 - `PlayerView+TurboSetup.swift` — `resolvedTurboPrefetchChunks`, `prepareTurboPlaybackHandle` (wiring `TurboStreamByteHandle`, `DonbyDownloadManager.beginPlaybackNetworkPriority`, `NetworkRouteWarmStore` 302 lookup, and 403/404/410 redirect invalidation), `computePreOpenTrackHints`, `makeRedirectStoreHandler`, and `makeRedirectInvalidateHandler`.
 - `PlayerView+TrackSelection.swift` — `embyAudioStreams`, `embySubtitleStreams`, `resolvedAudioOptions`, `resolvedSubtitleOptions`, `queryKernelTracks`, primary/secondary audio & subtitle selection.
 - `PlayerView+SubtitlesAndAlignment.swift` — remote/local external subtitle loading, `resolvedDualAnchorMode`, `makeKernelSubtitleStyleConfig`, `applyKernelSubtitleStyle`, `formatSubtitleDelay`, `snapshotSubtitleIntervals`, AI voice/dual-subtitle auto-alignment, undo & time-scale reset.
-- `PlayerView+AudioRoute.swift` — `makeNowPlayingMetadata`, `configureAudioRouteCoordinator`, `syncNowPlayingState`, `beginInitialPlaybackRouteArbitration`, `resumePlaybackWithAudioRouteArbitration`, `handlePauseAudioRoute`, `handleAudioOutputRouteChanged`, and `deactivateAudioRouteSession` bridging `PlaybackAudioRouteCoordinator` to `dk_player_notify_audio_route_change` and `dk_player_play`.
+- `PlayerView+AudioRoute.swift` — `makeNowPlayingMetadata` (including episode queue index/count and prev/next track availability), `configureAudioRouteCoordinator` (Play/Pause/Toggle/Stop/PreviousTrack/NextTrack/SeekPosition), `syncNowPlayingState`, `syncNowPlayingDurationIfNeeded`, `handlePlayerWindowOrAppFocused` (re-asserting Now Playing on focus), `hydrateEpisodesQueueIfNeeded` (0ms-startup background episode queue hydration for Continue Watching / Watch History launches), `beginInitialPlaybackRouteArbitration`, `resumePlaybackWithAudioRouteArbitration`, `handlePauseAudioRoute`, `handleAudioOutputRouteChanged`, and `deactivateAudioRouteSession` bridging `PlaybackAudioRouteCoordinator` to `dk_player_notify_audio_route_change` and `dk_player_play`.
 - `PlayerView+LifecycleAndSession.swift` — `handleEmbySyncTimerTick()`, `isTraktEligibleSession` & `traktNotifyStarted/PlayPauseChanged/Stopped` (remote servers + `offline-` downloads), `prefetchNextEpisodeIfNearEnd()` (resolving via `PlaybackIntentCoordinator` + micro-staging next-episode head/Cues/intro-skip landing when `bufferedAhead >= 12s`), `evaluateIntroOutroSkipWindow()`, `exportRedactedDiagnostics()`, `playAdjacentEpisode()`, `switchToEpisode()` (`0ms` synchronous fast-cut on prefetched/cached resources), `toggleFullScreen()`, `exitPlayer()`, `configureAndBindCompanionIfNeeded()`, `watchPartyDrawerContent`, `saveCurrentWatchProgress()`, `formatTime()`.
 
 ## 3. Cross-Cutting Player Invariants

@@ -5,9 +5,6 @@ import AVFAudio
 #if canImport(CoreAudio)
 import CoreAudio
 #endif
-#if canImport(MediaPlayer)
-import MediaPlayer
-#endif
 
 // MARK: - Audio Route Models & Injectable Backends
 
@@ -47,35 +44,6 @@ public struct AudioRouteArbitrationOutcome: Equatable, Sendable {
     }
 }
 
-/// Track metadata published to macOS `MPNowPlayingInfoCenter`.
-public struct NowPlayingTrackMetadata: Equatable, Sendable {
-    public let title: String
-    public let subtitle: String?
-    public let durationSeconds: Double
-    public let elapsedSeconds: Double
-    public let playbackRate: Float
-    public let isPlaying: Bool
-    public let isStopped: Bool
-
-    public init(
-        title: String,
-        subtitle: String? = nil,
-        durationSeconds: Double,
-        elapsedSeconds: Double,
-        playbackRate: Float,
-        isPlaying: Bool,
-        isStopped: Bool = false
-    ) {
-        self.title = title
-        self.subtitle = subtitle
-        self.durationSeconds = durationSeconds
-        self.elapsedSeconds = elapsedSeconds
-        self.playbackRate = playbackRate
-        self.isPlaying = isPlaying
-        self.isStopped = isStopped
-    }
-}
-
 /// Abstract backend for macOS AirPods / Beats automatic routing arbitration (`AVAudioRoutingArbiter`).
 public protocol AudioRoutingArbiterBackend: AnyObject, Sendable {
     func beginPlayback(completion: @escaping @Sendable (Bool, Error?) -> Void)
@@ -88,26 +56,19 @@ public protocol AudioOutputDeviceMonitorBackend: AnyObject, Sendable {
     func stop()
 }
 
-/// Abstract backend for `MPNowPlayingInfoCenter` and `MPRemoteCommandCenter`.
-public protocol NowPlayingSessionBackend: AnyObject, Sendable {
-    func registerCommands(
-        onPlay: @escaping @MainActor () -> Void,
-        onPause: @escaping @MainActor () -> Void,
-        onTogglePlayPause: @escaping @MainActor () -> Void
-    )
-    func unregisterCommands()
-    func update(metadata: NowPlayingTrackMetadata)
-    func clear()
-}
-
-private enum AudioRouteTestEnvironment {
+enum AudioRouteTestEnvironment {
     static var isMutedTestHarness: Bool {
         ProcessInfo.processInfo.environment["DONBY_TEST_MUTED"] == "1"
     }
 }
 
-/// Production macOS backend wrapping `AVAudioRoutingArbiter.shared`.
+/// Production macOS backend wrapping `AVAudioRoutingArbiter.shared` with cross-session ownership protection.
 public final class SystemAudioRoutingArbiterBackend: AudioRoutingArbiterBackend, @unchecked Sendable {
+    private static let ownershipLock = NSLock()
+    private static var activeOwnerID: UUID? = nil
+
+    private let ownerID = UUID()
+
     public init() {}
 
     public func beginPlayback(completion: @escaping @Sendable (Bool, Error?) -> Void) {
@@ -115,6 +76,9 @@ public final class SystemAudioRoutingArbiterBackend: AudioRoutingArbiterBackend,
             completion(false, nil)
             return
         }
+        Self.ownershipLock.lock()
+        Self.activeOwnerID = ownerID
+        Self.ownershipLock.unlock()
         #if canImport(AVFAudio) && os(macOS)
         AVAudioRoutingArbiter.shared.begin(category: .playback) { defaultDeviceChanged, error in
             completion(defaultDeviceChanged, error)
@@ -126,6 +90,11 @@ public final class SystemAudioRoutingArbiterBackend: AudioRoutingArbiterBackend,
 
     public func leave() {
         if AudioRouteTestEnvironment.isMutedTestHarness { return }
+        Self.ownershipLock.lock()
+        let isOwner = (Self.activeOwnerID == ownerID)
+        if isOwner { Self.activeOwnerID = nil }
+        Self.ownershipLock.unlock()
+        guard isOwner else { return }
         #if canImport(AVFAudio) && os(macOS)
         AVAudioRoutingArbiter.shared.leave()
         #endif
@@ -258,111 +227,6 @@ public final class SystemCoreAudioOutputDeviceMonitor: AudioOutputDeviceMonitorB
     #endif
 }
 
-/// Production macOS backend integrating `MPNowPlayingInfoCenter` and `MPRemoteCommandCenter`.
-public final class SystemNowPlayingSessionBackend: NowPlayingSessionBackend, @unchecked Sendable {
-    private let lock = NSLock()
-    private var playToken: Any? = nil
-    private var pauseToken: Any? = nil
-    private var toggleToken: Any? = nil
-
-    public init() {}
-
-    deinit {
-        unregisterCommands()
-    }
-
-    public func registerCommands(
-        onPlay: @escaping @MainActor () -> Void,
-        onPause: @escaping @MainActor () -> Void,
-        onTogglePlayPause: @escaping @MainActor () -> Void
-    ) {
-        if AudioRouteTestEnvironment.isMutedTestHarness { return }
-        #if canImport(MediaPlayer) && os(macOS)
-        unregisterCommands()
-        let center = MPRemoteCommandCenter.shared()
-        center.playCommand.isEnabled = true
-        center.pauseCommand.isEnabled = true
-        center.togglePlayPauseCommand.isEnabled = true
-
-        let pTok = center.playCommand.addTarget { _ in
-            Task { @MainActor in onPlay() }
-            return .success
-        }
-        let paTok = center.pauseCommand.addTarget { _ in
-            Task { @MainActor in onPause() }
-            return .success
-        }
-        let tTok = center.togglePlayPauseCommand.addTarget { _ in
-            Task { @MainActor in onTogglePlayPause() }
-            return .success
-        }
-        lock.lock()
-        playToken = pTok
-        pauseToken = paTok
-        toggleToken = tTok
-        lock.unlock()
-        #endif
-    }
-
-    public func unregisterCommands() {
-        #if canImport(MediaPlayer) && os(macOS)
-        lock.lock()
-        let pTok = playToken
-        let paTok = pauseToken
-        let tTok = toggleToken
-        playToken = nil
-        pauseToken = nil
-        toggleToken = nil
-        lock.unlock()
-
-        guard pTok != nil || paTok != nil || tTok != nil else { return }
-        let center = MPRemoteCommandCenter.shared()
-        if let pTok { center.playCommand.removeTarget(pTok) }
-        if let paTok { center.pauseCommand.removeTarget(paTok) }
-        if let tTok { center.togglePlayPauseCommand.removeTarget(tTok) }
-        center.playCommand.isEnabled = false
-        center.pauseCommand.isEnabled = false
-        center.togglePlayPauseCommand.isEnabled = false
-        #endif
-    }
-
-    public func update(metadata: NowPlayingTrackMetadata) {
-        if AudioRouteTestEnvironment.isMutedTestHarness { return }
-        #if canImport(MediaPlayer) && os(macOS)
-        let center = MPNowPlayingInfoCenter.default()
-        var info: [String: Any] = [
-            MPMediaItemPropertyTitle: metadata.title,
-            MPNowPlayingInfoPropertyDefaultPlaybackRate: Double(metadata.playbackRate),
-            MPNowPlayingInfoPropertyPlaybackRate: metadata.isPlaying ? Double(metadata.playbackRate) : 0.0
-        ]
-        if let subtitle = metadata.subtitle, !subtitle.isEmpty {
-            info[MPMediaItemPropertyArtist] = subtitle
-        }
-        if metadata.durationSeconds.isFinite && metadata.durationSeconds > 0 {
-            info[MPMediaItemPropertyPlaybackDuration] = metadata.durationSeconds
-        }
-        if metadata.elapsedSeconds.isFinite && metadata.elapsedSeconds >= 0 {
-            info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = metadata.elapsedSeconds
-        }
-        center.nowPlayingInfo = info
-        if metadata.isStopped {
-            center.playbackState = .stopped
-        } else {
-            center.playbackState = metadata.isPlaying ? .playing : .paused
-        }
-        #endif
-    }
-
-    public func clear() {
-        if AudioRouteTestEnvironment.isMutedTestHarness { return }
-        #if canImport(MediaPlayer) && os(macOS)
-        let center = MPNowPlayingInfoCenter.default()
-        center.nowPlayingInfo = nil
-        center.playbackState = .stopped
-        #endif
-    }
-}
-
 // MARK: - PlaybackAudioRouteCoordinator
 
 /// Per-session coordinator participating in macOS AirPods Automatic Switching (`AVAudioRoutingArbiter`),
@@ -413,19 +277,13 @@ public final class PlaybackAudioRouteCoordinator {
     }
 
     public func activateSession(
-        onDefaultOutputDeviceChanged: @escaping @MainActor (AudioOutputDeviceDescriptor) -> Void,
-        onRemotePlay: @escaping @MainActor () -> Void,
-        onRemotePause: @escaping @MainActor () -> Void,
-        onRemoteTogglePlayPause: @escaping @MainActor () -> Void
+        onDefaultOutputDeviceChanged: @escaping @MainActor @Sendable (AudioOutputDeviceDescriptor) -> Void,
+        handlers: NowPlayingCommandHandlers
     ) {
         self.onDefaultOutputDeviceChanged = onDefaultOutputDeviceChanged
         let wasActive = isSessionActive
         isSessionActive = true
-        nowPlaying.registerCommands(
-            onPlay: onRemotePlay,
-            onPause: onRemotePause,
-            onTogglePlayPause: onRemoteTogglePlayPause
-        )
+        nowPlaying.registerCommands(handlers)
         if !wasActive {
             deviceMonitor.start { [weak self] descriptor in
                 Task { @MainActor [weak self] in
@@ -433,6 +291,30 @@ public final class PlaybackAudioRouteCoordinator {
                 }
             }
         }
+    }
+
+    public func activateSession(
+        onDefaultOutputDeviceChanged: @escaping @MainActor @Sendable (AudioOutputDeviceDescriptor) -> Void,
+        onRemotePlay: @escaping @MainActor @Sendable () -> Void,
+        onRemotePause: @escaping @MainActor @Sendable () -> Void,
+        onRemoteTogglePlayPause: @escaping @MainActor @Sendable () -> Void,
+        onRemoteStop: (@MainActor @Sendable () -> Void)? = nil,
+        onRemotePreviousTrack: (@MainActor @Sendable () -> Void)? = nil,
+        onRemoteNextTrack: (@MainActor @Sendable () -> Void)? = nil,
+        onRemoteSeekToPosition: (@MainActor @Sendable (Double) -> Void)? = nil
+    ) {
+        activateSession(
+            onDefaultOutputDeviceChanged: onDefaultOutputDeviceChanged,
+            handlers: NowPlayingCommandHandlers(
+                onPlay: onRemotePlay,
+                onPause: onRemotePause,
+                onTogglePlayPause: onRemoteTogglePlayPause,
+                onStop: onRemoteStop,
+                onPreviousTrack: onRemotePreviousTrack,
+                onNextTrack: onRemoteNextTrack,
+                onSeekToPosition: onRemoteSeekToPosition
+            )
+        )
     }
 
     /// Requests macOS Bluetooth audio routing arbitration (e.g., reclaiming AirPods from iPhone)

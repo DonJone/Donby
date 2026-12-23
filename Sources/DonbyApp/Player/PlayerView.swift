@@ -14,6 +14,7 @@ public struct PlayerView: View {
     @State var openingBox: OpeningPlayerBox? = nil
     @State var episodeSwitchTask: Task<Void, Never>? = nil
     @State var currentItem: EmbyItem
+    @State var episodesQueue: [EmbyItem]
     @State var currentResource: DonbyCore.ResolvedPlaybackResource
     @State var currentItemStartPositionSeconds: Double = 0
     @State var isPlaying: Bool = true
@@ -211,6 +212,7 @@ public struct PlayerView: View {
     public init(session: ActivePlaybackSession) {
         self.session = session
         self._currentItem = State(initialValue: session.item)
+        self._episodesQueue = State(initialValue: session.episodesQueue)
         self._currentResource = State(initialValue: session.resource)
         self._currentItemStartPositionSeconds = State(initialValue: session.startPositionSeconds)
         self._selectedAudioIdx = State(initialValue: session.selectedAudioIndex)
@@ -326,9 +328,9 @@ public struct PlayerView: View {
                         isOutro: skipBannerIsOutro,
                         onTap: {
                             if skipBannerIsOutro,
-                               let idx = session.episodesQueue.firstIndex(where: { $0.id == currentItem.id }),
-                               session.episodesQueue.indices.contains(idx + 1) {
-                                switchToEpisode(session.episodesQueue[idx + 1])
+                               let idx = episodesQueue.firstIndex(where: { $0.id == currentItem.id }),
+                               episodesQueue.indices.contains(idx + 1) {
+                                switchToEpisode(episodesQueue[idx + 1])
                             } else {
                                 seekTo(skipBannerTargetSec)
                             }
@@ -443,6 +445,7 @@ public struct PlayerView: View {
             configureAudioRouteCoordinator()
             let initialStart = WatchPartySessionManager.shared.consumePendingInitialSeek() ?? session.startPositionSeconds
             startNativeKernelPlayback(startSeconds: initialStart)
+            hydrateEpisodesQueueIfNeeded()
             syncDisplaySleepInhibition()
             showControlsAndResetTimer()
 
@@ -604,6 +607,12 @@ public struct PlayerView: View {
         .onReceive(progressTimer) { _ in
             handleProgressTimerTick()
             syncDisplaySleepInhibition()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            handlePlayerWindowOrAppFocused(window: nil)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
+            handlePlayerWindowOrAppFocused(window: note.object as? NSWindow)
         }
         .donbyOnChange(of: appState.cachePoolSizeMB) { newValue in
             if let handle = playerHandle {

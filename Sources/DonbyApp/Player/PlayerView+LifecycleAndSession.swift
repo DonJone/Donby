@@ -103,11 +103,11 @@ extension PlayerView {
         let livePos = autoHideBox.liveCurrentTime
         let dur = telemetryBox.duration
         guard dur > 90, livePos >= max(dur * 0.72, dur - 120) else { return }
-        guard let idx = session.episodesQueue.firstIndex(where: { $0.id == currentItem.id }),
-              session.episodesQueue.indices.contains(idx + 1) else {
+        guard let idx = episodesQueue.firstIndex(where: { $0.id == currentItem.id }),
+              episodesQueue.indices.contains(idx + 1) else {
             return
         }
-        let nextEp = session.episodesQueue[idx + 1]
+        let nextEp = episodesQueue[idx + 1]
         let server = resolvedServer
         if DonbyDownloadManager.shared.completedEntry(for: nextEp.id, serverId: server.id) != nil {
             return
@@ -228,8 +228,8 @@ extension PlayerView {
         }()
 
         let hasNextEp: Bool = {
-            if let idx = session.episodesQueue.firstIndex(where: { $0.id == currentItem.id }) {
-                return session.episodesQueue.indices.contains(idx + 1)
+            if let idx = episodesQueue.firstIndex(where: { $0.id == currentItem.id }) {
+                return episodesQueue.indices.contains(idx + 1)
             }
             return false
         }()
@@ -254,9 +254,9 @@ extension PlayerView {
         if let outroStart, livePos >= outroStart, livePos < dur - 2.0, hasNextEp {
             if pref.mode == .automatic && appState.autoNextEpisode && !didAutoSkipOutroForCurrentItem {
                 didAutoSkipOutroForCurrentItem = true
-                if let idx = session.episodesQueue.firstIndex(where: { $0.id == currentItem.id }),
-                   session.episodesQueue.indices.contains(idx + 1) {
-                    let nextEp = session.episodesQueue[idx + 1]
+                if let idx = episodesQueue.firstIndex(where: { $0.id == currentItem.id }),
+                   episodesQueue.indices.contains(idx + 1) {
+                    let nextEp = episodesQueue[idx + 1]
                     appState.showToast(L10n.f("player.toast.outro_autoplay_next", "片尾自动连播下一集: %@", String(describing: nextEp.name)), icon: "forward.end.fill")
                     switchToEpisode(nextEp)
                 }
@@ -302,13 +302,16 @@ extension PlayerView {
     }
 
     func playAdjacentEpisode(offset: Int) {
-        guard let idx = session.episodesQueue.firstIndex(where: { $0.id == currentItem.id }) else { return }
+        let baseId = autoHideBox.pendingEpisodeSwitchItemId ?? currentItem.id
+        guard let idx = episodesQueue.firstIndex(where: { $0.id == baseId }) else { return }
         let targetIdx = idx + offset
-        guard session.episodesQueue.indices.contains(targetIdx) else {
+        guard episodesQueue.indices.contains(targetIdx) else {
             appState.showToast(offset > 0 ? L10n.t("player.toast.already_last_episode", "已经是最后一集") : L10n.t("player.toast.already_first_episode", "已经是第一集"), icon: "info.circle")
             return
         }
-        switchToEpisode(session.episodesQueue[targetIdx])
+        let targetEp = episodesQueue[targetIdx]
+        autoHideBox.pendingEpisodeSwitchItemId = targetEp.id
+        switchToEpisode(targetEp)
     }
 
     private func isCurrentPlaybackConsideredFinished() -> Bool {
@@ -321,6 +324,7 @@ extension PlayerView {
 
     func switchToEpisode(_ nextEp: EmbyItem) {
         episodeSwitchTask?.cancel()
+        autoHideBox.pendingEpisodeSwitchItemId = nextEp.id
         let server = resolvedServer
         let preset = appState.preferredVersionPreset
         let audioIdx = selectedAudioIdx
@@ -351,6 +355,7 @@ extension PlayerView {
                 }
             }
             episodeSwitchTask = nil
+            autoHideBox.pendingEpisodeSwitchItemId = nil
             explicitSubtitleOff = false
             selectedSubIdx = nil
             currentItem = nextEp
@@ -415,6 +420,7 @@ extension PlayerView {
             } catch {
                 guard !Task.isCancelled else { return }
                 episodeSwitchTask = nil
+                autoHideBox.pendingEpisodeSwitchItemId = nil
                 syncDisplaySleepInhibition()
                 appState.showToast(L10n.f("player.toast.switch_episode_failed", "切换剧集失败: %@", error.localizedDescription), icon: "exclamationmark.triangle.fill", isError: true)
             }
@@ -487,6 +493,7 @@ extension PlayerView {
         autoHideBox.lineReloadTask = nil
         autoHideBox.coalescedSeekTask?.cancel()
         autoHideBox.coalescedSeekTask = nil
+        autoHideBox.pendingEpisodeSwitchItemId = nil
         if let mm = mouseMonitor { NSEvent.removeMonitor(mm); mouseMonitor = nil }
         if let km = keyMonitor { NSEvent.removeMonitor(km); keyMonitor = nil }
 
