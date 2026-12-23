@@ -49,7 +49,7 @@ extension SettingsView {
             }
             .frame(maxWidth: .infinity)
             .padding(22)
-            .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+            .background(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -70,7 +70,7 @@ extension SettingsView {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(18)
-            .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+            .background(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(
                 RoundedRectangle(cornerRadius: 12)
@@ -105,7 +105,7 @@ extension SettingsView {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(18)
-            .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+            .background(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(
                 RoundedRectangle(cornerRadius: 12)
@@ -233,7 +233,7 @@ extension SettingsView {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
-        .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+        .background(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)

@@ -223,7 +223,7 @@ public struct UHDCapabilitySummaryStrip: View {
         .padding(.horizontal, 13)
         .padding(.vertical, 9)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+        .background(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -350,7 +350,7 @@ public struct UHDSpeedTestConsoleView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+        .background(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
         .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
@@ -463,7 +463,7 @@ public struct UHDProxyRulesPopoverButton: View {
                     .textSelection(.enabled)
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+                    .background(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
                     .clipShape(RoundedRectangle(cornerRadius: 8))
             }
             .padding(14)

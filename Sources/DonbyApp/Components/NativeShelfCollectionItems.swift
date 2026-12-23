@@ -45,7 +45,7 @@ final class NativeLandscapeCollectionItem: NSCollectionViewItem, HoverableCollec
 
     private var lastTitle: String?
     private var lastSubtitle: String?
-    private var lastIsLightMode: Bool?
+    private var lastSurfaceStyle: DonbySurfaceStyle?
 
     weak var actionDelegate: (any NativeCardActionDelegate)?
 
@@ -194,26 +194,28 @@ final class NativeLandscapeCollectionItem: NSCollectionViewItem, HoverableCollec
         CATransaction.begin()
         CATransaction.setDisableActions(true)
 
-        if lastIsLightMode != appearance.isLightMode {
-            cardContainerLayer.backgroundColor = NativeCardLayerCache.cardPlaceholderCGColor(isLight: appearance.isLightMode)
+        let surfaceStyle = appearance.surfaceStyle
+        if lastSurfaceStyle != surfaceStyle {
+            cardContainerLayer.backgroundColor = NativeCardLayerCache.cardPlaceholderCGColor(for: surfaceStyle)
             placeholderIconLayer.contents = NativeCardLayerCache.filmPlaceholderImage(isLight: appearance.isLightMode)
             infoIconLayer.contents = NativeCardLayerCache.infoIconImage(isLight: appearance.isLightMode)
-            textBlockLayer.backgroundColor = NativeCardLayerCache.canvasCGColor(isLight: appearance.isLightMode)
+            textBlockLayer.isOpaque = !surfaceStyle.isFrosted
+            textBlockLayer.backgroundColor = NativeCardLayerCache.canvasCGColor(for: surfaceStyle)
         }
 
         let title = item.isEpisode ? (item.seriesName ?? item.name) : item.name
         let subtitle = item.isEpisode ? item.name : item.displaySubtitle
-        if lastTitle != title || lastSubtitle != subtitle || textBlockLayer.contents == nil || lastIsLightMode != appearance.isLightMode {
+        if lastTitle != title || lastSubtitle != subtitle || textBlockLayer.contents == nil || lastSurfaceStyle != surfaceStyle {
             lastTitle = title
             lastSubtitle = subtitle
             textBlockLayer.contents = CardTextBitmapCache.shared.renderOrCached(
                 title: title,
                 subtitle: subtitle,
                 width: Self.itemSize.width - 28,
-                isLightMode: appearance.isLightMode
+                surfaceStyle: surfaceStyle
             )
         }
-        lastIsLightMode = appearance.isLightMode
+        lastSurfaceStyle = surfaceStyle
 
         var dlX: CGFloat = 7
         if let epCode = item.episodeCodeString {
@@ -478,7 +480,7 @@ final class NativeLibraryCollectionItem: NSCollectionViewItem, HoverableCollecti
             lastIsLightMode = appearance.isLightMode
             placeholderIconLayer.contents = NativeCardLayerCache.filmPlaceholderImage(isLight: appearance.isLightMode)
         }
-        cardContainerLayer.backgroundColor = NativeCardLayerCache.cardPlaceholderCGColor(isLight: appearance.isLightMode)
+        cardContainerLayer.backgroundColor = NativeCardLayerCache.cardPlaceholderCGColor(for: appearance.surfaceStyle)
         gradientLayer.isHidden = hidesOverlay
         titleLayer.isHidden = hidesOverlay
         if !hidesOverlay, lastTitle != library.name {

@@ -99,11 +99,11 @@ extension DetailView {
                         .padding(.vertical, 6)
                         .background(
                             Capsule(style: .continuous)
-                                .fill(DonbyGlassPalette.cardBackground(isLight: isLight))
+                                .fill(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
                         )
                         .overlay(
                             Capsule(style: .continuous)
-                                .strokeBorder(DonbyGlassPalette.separator(isLight: isLight), lineWidth: 0.75)
+                                .strokeBorder(DonbyGlassPalette.cardBorder(for: appState.surfaceStyle), lineWidth: 0.75)
                         )
                         .contentShape(Capsule(style: .continuous))
                     }

@@ -1031,7 +1031,6 @@
 "server.toggle.013" = "Show Server Icon";
 "server.toggle.014" = "Show Watch Time";
 "server.toggle.015" = "Show Search Field";
-"server.toggle.016" = "Card Glow Effect";
 "server.type.feiniu.full" = "fnOS Video (fnOS)";
 "server.type.feiniu.short" = "fnOS Video";
 "server.type.uhdNative" = "UHDNow Native API";
@@ -1077,7 +1076,6 @@
 "settings.label.014" = "Default Folder";
 "settings.label.015" = "Folder opened by default in Files";
 "settings.label.017" = "Appearance";
-"settings.label.018" = "Accent Color";
 "settings.label.019" = "Interface & Display";
 "settings.label.026" = "Hardware-accelerated HEVC / H.264 decoding via VideoToolbox";
 "settings.label.027" = "Preferred Default Version";
@@ -1152,7 +1150,6 @@
 "settings.toast.072" = "Temporary cache cleared";
 "settings.toast.084" = "Image and metadata cache cleared";
 "settings.toggle.020" = "Collapse Sidebar by Default";
-"settings.toggle.021" = "Translucent Materials";
 "settings.toggle.022" = "Show Ratings on Cards";
 "settings.toggle.023" = "Show Media Spec Stats";
 "settings.toggle.025" = "Use Hardware Decoding";
@@ -1294,18 +1291,11 @@
 "tab.search" = "Search";
 "tab.servers" = "Servers";
 "tab.settings" = "Settings";
-"theme.accent.appleMusicRed" = "Music Red";
-"theme.accent.blue" = "Classic Blue";
-"theme.accent.cyan" = "Aurora Cyan";
-"theme.accent.green" = "Emerald";
-"theme.accent.indigo" = "Deep Indigo";
-"theme.accent.monochrome" = "Monochrome";
-"theme.accent.orange" = "Vibrant Orange";
-"theme.accent.pink" = "Sakura Pink";
-"theme.accent.purple" = "Neon Purple";
 "theme.appearance.auto" = "Auto";
 "theme.appearance.dark" = "Dark";
-"theme.appearance.light" = "Light (Default)";
+"theme.appearance.darkFrosted" = "Dark Frosted";
+"theme.appearance.light" = "Light";
+"theme.appearance.lightFrosted" = "Light Frosted";
 "time.ago.days" = "%@d ago";
 "time.ago.hours" = "%@h ago";
 "time.ago.justWatched" = "Just Watched";

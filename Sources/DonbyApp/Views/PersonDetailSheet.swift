@@ -121,7 +121,7 @@ public struct PersonDetailSheet: View {
         }
         .padding(20)
         .frame(minWidth: 740, minHeight: 560)
-        .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+        .background(DonbyWindowBackdrop(style: appState.surfaceStyle, role: .sheet))
         .task(id: target.id) {
             await loadAllServers()
         }

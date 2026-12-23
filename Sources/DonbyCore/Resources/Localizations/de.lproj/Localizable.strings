@@ -1031,7 +1031,6 @@
 "server.toggle.013" = "Serversymbol anzeigen";
 "server.toggle.014" = "Wiedergabezeit anzeigen";
 "server.toggle.015" = "Suchfeld anzeigen";
-"server.toggle.016" = "Leuchteffekt für Karten";
 "server.type.feiniu.full" = "fnOS Video (fnOS)";
 "server.type.feiniu.short" = "fnOS Video";
 "server.type.uhdNative" = "UHDNow native API";
@@ -1077,7 +1076,6 @@
 "settings.label.014" = "Standardordner";
 "settings.label.015" = "Ordner, der in „Dateien“ standardmäßig geöffnet wird";
 "settings.label.017" = "Erscheinungsbild";
-"settings.label.018" = "Akzentfarbe";
 "settings.label.019" = "Oberfläche & Anzeige";
 "settings.label.026" = "HEVC-/H.264-Videos per VideoToolbox hardwarebeschleunigt decodieren";
 "settings.label.027" = "Bevorzugte Version";
@@ -1152,7 +1150,6 @@
 "settings.toast.072" = "Temporärer Cache geleert";
 "settings.toast.084" = "Bild- & Metadaten-Cache geleert";
 "settings.toggle.020" = "Seitenleiste standardmäßig einklappen";
-"settings.toggle.021" = "Transparente Materialien";
 "settings.toggle.022" = "Bewertungen auf Karten";
 "settings.toggle.023" = "Medienformat-Statistik anzeigen";
 "settings.toggle.025" = "Hardware-Decodierung";
@@ -1294,18 +1291,11 @@
 "tab.search" = "Suchen";
 "tab.servers" = "Server";
 "tab.settings" = "Einstellungen";
-"theme.accent.appleMusicRed" = "Musikrot";
-"theme.accent.blue" = "Blau";
-"theme.accent.cyan" = "Polarcyan";
-"theme.accent.green" = "Smaragd";
-"theme.accent.indigo" = "Indigo";
-"theme.accent.monochrome" = "Schwarzweiß";
-"theme.accent.orange" = "Orange";
-"theme.accent.pink" = "Kirschblüte";
-"theme.accent.purple" = "Neonviolett";
 "theme.appearance.auto" = "Automatisch";
 "theme.appearance.dark" = "Dunkel";
-"theme.appearance.light" = "Hell (Standard)";
+"theme.appearance.darkFrosted" = "Dunkel mattiert";
+"theme.appearance.light" = "Hell";
+"theme.appearance.lightFrosted" = "Hell mattiert";
 "time.ago.days" = "Vor %@ Tagen";
 "time.ago.hours" = "Vor %@ Std.";
 "time.ago.justWatched" = "Gerade gesehen";

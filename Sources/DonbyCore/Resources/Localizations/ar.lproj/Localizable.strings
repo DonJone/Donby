@@ -1031,7 +1031,6 @@
 "server.toggle.013" = "إظهار أيقونة الخادم";
 "server.toggle.014" = "إظهار وقت المشاهدة";
 "server.toggle.015" = "إظهار حقل البحث";
-"server.toggle.016" = "توهج البطاقة";
 "server.type.feiniu.full" = "fnOS Video (fnOS)";
 "server.type.feiniu.short" = "fnOS Video";
 "server.type.uhdNative" = "API UHDNow الأصلي";
@@ -1077,7 +1076,6 @@
 "settings.label.014" = "المجلد الافتراضي";
 "settings.label.015" = "المجلد الذي يُفتح افتراضيًا في صفحة «الملفات»";
 "settings.label.017" = "المظهر";
-"settings.label.018" = "لون التمييز";
 "settings.label.019" = "الواجهة والعرض";
 "settings.label.026" = "فك تشفير فيديو HEVC / H.264 بتسريع الأجهزة عبر VideoToolbox";
 "settings.label.027" = "النسخة المفضلة افتراضيًا";
@@ -1152,7 +1150,6 @@
 "settings.toast.072" = "تم مسح الذاكرة المؤقتة";
 "settings.toast.084" = "تم مسح ذاكرة الصور والبيانات الوصفية";
 "settings.toggle.020" = "طي الشريط الجانبي افتراضيًا";
-"settings.toggle.021" = "مواد الواجهة الشفافة";
 "settings.toggle.022" = "إظهار التقييمات على البطاقات";
 "settings.toggle.023" = "إظهار إحصاءات مواصفات الوسائط";
 "settings.toggle.025" = "استخدام فك التشفير بالأجهزة";
@@ -1294,18 +1291,11 @@
 "tab.search" = "بحث";
 "tab.servers" = "الخوادم";
 "tab.settings" = "الإعدادات";
-"theme.accent.appleMusicRed" = "أحمر موسيقي";
-"theme.accent.blue" = "أزرق كلاسيكي";
-"theme.accent.cyan" = "سماوي شفقي";
-"theme.accent.green" = "أخضر زمردي";
-"theme.accent.indigo" = "نيلي فضائي";
-"theme.accent.monochrome" = "أحادي اللون";
-"theme.accent.orange" = "برتقالي حيوي";
-"theme.accent.pink" = "وردي";
-"theme.accent.purple" = "بنفسجي نيون";
 "theme.appearance.auto" = "حسب النظام";
 "theme.appearance.dark" = "داكن";
-"theme.appearance.light" = "فاتح (افتراضي)";
+"theme.appearance.darkFrosted" = "داكن زجاجي";
+"theme.appearance.light" = "فاتح";
+"theme.appearance.lightFrosted" = "فاتح زجاجي";
 "time.ago.days" = "منذ %@ يوم";
 "time.ago.hours" = "منذ %@ ساعة";
 "time.ago.justWatched" = "شوهد للتو";

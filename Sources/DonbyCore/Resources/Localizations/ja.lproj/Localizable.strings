@@ -1031,7 +1031,6 @@
 "server.toggle.013" = "サーバーアイコンを表示";
 "server.toggle.014" = "視聴時間を表示";
 "server.toggle.015" = "検索フィールドを表示";
-"server.toggle.016" = "カードのグロー効果";
 "server.type.feiniu.full" = "飛牛影視（fnOS）";
 "server.type.feiniu.short" = "飛牛影視";
 "server.type.uhdNative" = "UHDNow ネイティブ API";
@@ -1077,7 +1076,6 @@
 "settings.label.014" = "デフォルトのフォルダ";
 "settings.label.015" = "「ファイル」ページを開いたときにデフォルトで表示するフォルダ";
 "settings.label.017" = "外観モード";
-"settings.label.018" = "アクセントカラー";
 "settings.label.019" = "インターフェイスと表示";
 "settings.label.026" = "VideoToolbox のハードウェアアクセラレーションで HEVC / H.264 動画をデコード";
 "settings.label.027" = "優先するデフォルトのバージョン";
@@ -1152,7 +1150,6 @@
 "settings.toast.072" = "一時キャッシュを消去しました";
 "settings.toast.084" = "画像とメタデータのキャッシュを消去しました";
 "settings.toggle.020" = "サイドバーをデフォルトで折りたたむ";
-"settings.toggle.021" = "透明素材のインターフェイス";
 "settings.toggle.022" = "カードに評価を表示";
 "settings.toggle.023" = "メディア仕様の統計を表示";
 "settings.toggle.025" = "ハードウェアデコードを使用";
@@ -1294,18 +1291,11 @@
 "tab.search" = "検索";
 "tab.servers" = "サーバー";
 "tab.settings" = "設定";
-"theme.accent.appleMusicRed" = "クラシックミュージックレッド";
-"theme.accent.blue" = "クラシックブルー";
-"theme.accent.cyan" = "オーロラシアン";
-"theme.accent.green" = "エメラルドグリーン";
-"theme.accent.indigo" = "ディープスペースインディゴ";
-"theme.accent.monochrome" = "モノクロミニマル";
-"theme.accent.orange" = "ビビッドオレンジ";
-"theme.accent.pink" = "サクラピンク";
-"theme.accent.purple" = "ネオンパープル";
-"theme.appearance.auto" = "システムに従う";
-"theme.appearance.dark" = "ダークモード";
-"theme.appearance.light" = "ライトモード（デフォルト）";
+"theme.appearance.auto" = "システム";
+"theme.appearance.dark" = "ダーク";
+"theme.appearance.darkFrosted" = "ダークフロスト";
+"theme.appearance.light" = "ライト";
+"theme.appearance.lightFrosted" = "ライトフロスト";
 "time.ago.days" = "%@日前";
 "time.ago.hours" = "%@時間前";
 "time.ago.justWatched" = "たった今視聴";

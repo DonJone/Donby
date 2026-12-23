@@ -226,65 +226,60 @@ public struct IconLibraryEntry: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
-public enum AppThemeColor: String, Codable, CaseIterable, Identifiable, Sendable {
-    case appleMusicRed = "appleMusicRed"
-    case monochrome = "monochrome"
-    case blue = "blue"
-    case cyan = "cyan"
-    case green = "green"
-    case purple = "purple"
-    case orange = "orange"
-    case pink = "pink"
-    case indigo = "indigo"
+public enum DonbySurfaceStyle: String, Codable, CaseIterable, Equatable, Hashable, Sendable {
+    case light = "light"
+    case lightFrosted = "lightFrosted"
+    case dark = "dark"
+    case darkFrosted = "darkFrosted"
 
-    public var id: String { rawValue }
-    public var title: String {
-        switch self {
-        case .appleMusicRed: return L10n.t("theme.accent.appleMusicRed", "经典音乐红")
-        case .monochrome: return L10n.t("theme.accent.monochrome", "纯黑白极简")
-        case .blue: return L10n.t("theme.accent.blue", "经典蓝")
-        case .cyan: return L10n.t("theme.accent.cyan", "极光青")
-        case .green: return L10n.t("theme.accent.green", "翡翠绿")
-        case .purple: return L10n.t("theme.accent.purple", "霓虹紫")
-        case .orange: return L10n.t("theme.accent.orange", "活力橙")
-        case .pink: return L10n.t("theme.accent.pink", "樱花粉")
-        case .indigo: return L10n.t("theme.accent.indigo", "深空靛")
-        }
+    public var isLight: Bool {
+        self == .light || self == .lightFrosted
+    }
+
+    public var isFrosted: Bool {
+        self == .lightFrosted || self == .darkFrosted
     }
 }
 
 public enum AppAppearanceMode: String, Codable, CaseIterable, Identifiable, Sendable {
     case light = "light"
+    case lightFrosted = "lightFrosted"
     case dark = "dark"
+    case darkFrosted = "darkFrosted"
     case auto = "auto"
 
     public var id: String { rawValue }
     public var title: String {
         switch self {
-        case .light: return L10n.t("theme.appearance.light", "浅色模式 (默认)")
-        case .dark: return L10n.t("theme.appearance.dark", "深色模式")
+        case .light: return L10n.t("theme.appearance.light", "浅色")
+        case .lightFrosted: return L10n.t("theme.appearance.lightFrosted", "浅色磨砂")
+        case .dark: return L10n.t("theme.appearance.dark", "暗色")
+        case .darkFrosted: return L10n.t("theme.appearance.darkFrosted", "暗色磨砂")
         case .auto: return L10n.t("theme.appearance.auto", "跟随系统")
+        }
+    }
+
+    public var isFrosted: Bool {
+        switch self {
+        case .lightFrosted, .darkFrosted: return true
+        case .light, .dark, .auto: return false
+        }
+    }
+
+    public func resolvedSurface(systemIsDark: Bool) -> DonbySurfaceStyle {
+        switch self {
+        case .light: return .light
+        case .lightFrosted: return .lightFrosted
+        case .dark: return .dark
+        case .darkFrosted: return .darkFrosted
+        case .auto: return systemIsDark ? .darkFrosted : .light
         }
     }
 }
 
-public struct ThemeColorPalette {
-    /// Apple Music App classic dark-mode crimson (#FA2D48)
-    public static let appleMusicRedRGB = (r: 0.980, g: 0.176, b: 0.282)
-
-    public static func color(for theme: AppThemeColor) -> (r: Double, g: Double, b: Double) {
-        switch theme {
-        case .appleMusicRed: return appleMusicRedRGB
-        case .monochrome: return (0.12, 0.12, 0.14)
-        case .blue: return (0.16, 0.49, 0.96)
-        case .cyan: return (0.12, 0.78, 0.92)
-        case .green: return (0.18, 0.80, 0.45)
-        case .purple: return (0.62, 0.36, 0.98)
-        case .orange: return (1.0, 0.55, 0.16)
-        case .pink: return (0.96, 0.34, 0.58)
-        case .indigo: return (0.38, 0.42, 0.96)
-        }
-    }
+public enum DonbySemanticPalette {
+    /// Semantic error crimson reserved strictly for failure banners, toasts, and validation errors.
+    public static let errorRedRGB = (r: 0.980, g: 0.176, b: 0.282)
 }
 
 public enum PreferredVersionPreset: String, Codable, CaseIterable, Identifiable, Sendable {

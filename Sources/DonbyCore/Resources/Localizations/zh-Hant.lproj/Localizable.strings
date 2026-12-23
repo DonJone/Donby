@@ -1031,7 +1031,6 @@
 "server.toggle.013" = "顯示伺服器圖示";
 "server.toggle.014" = "顯示觀看時間";
 "server.toggle.015" = "顯示搜尋欄位";
-"server.toggle.016" = "卡片光暈質感";
 "server.type.feiniu.full" = "飛牛影視（fnOS）";
 "server.type.feiniu.short" = "飛牛影視";
 "server.type.uhdNative" = "UHDNow 原生 API";
@@ -1077,7 +1076,6 @@
 "settings.label.014" = "預設資料夾";
 "settings.label.015" = "進入「檔案」頁面時預設開啟的資料夾";
 "settings.label.017" = "外觀模式";
-"settings.label.018" = "主題強調色";
 "settings.label.019" = "介面與顯示";
 "settings.label.026" = "透過 VideoToolbox 硬體加速解碼 HEVC / H.264 影片";
 "settings.label.027" = "預設優先版本選擇";
@@ -1152,7 +1150,6 @@
 "settings.toast.072" = "已清除暫存快取";
 "settings.toast.084" = "已清除圖片與中繼資料快取";
 "settings.toggle.020" = "預設收合側邊欄";
-"settings.toggle.021" = "介面透明材質";
 "settings.toggle.022" = "卡片顯示評分";
 "settings.toggle.023" = "顯示媒體規格統計";
 "settings.toggle.025" = "使用硬體解碼";
@@ -1294,18 +1291,11 @@
 "tab.search" = "搜尋";
 "tab.servers" = "伺服器";
 "tab.settings" = "設定";
-"theme.accent.appleMusicRed" = "經典音樂紅";
-"theme.accent.blue" = "經典藍";
-"theme.accent.cyan" = "極光青";
-"theme.accent.green" = "翡翠綠";
-"theme.accent.indigo" = "深空靛";
-"theme.accent.monochrome" = "純黑白極簡";
-"theme.accent.orange" = "活力橙";
-"theme.accent.pink" = "櫻花粉";
-"theme.accent.purple" = "霓虹紫";
 "theme.appearance.auto" = "跟隨系統";
-"theme.appearance.dark" = "深色模式";
-"theme.appearance.light" = "淺色模式（預設）";
+"theme.appearance.dark" = "暗色";
+"theme.appearance.darkFrosted" = "暗色磨砂";
+"theme.appearance.light" = "淺色";
+"theme.appearance.lightFrosted" = "淺色磨砂";
 "time.ago.days" = "%@天前";
 "time.ago.hours" = "%@小時前";
 "time.ago.justWatched" = "剛剛觀看";

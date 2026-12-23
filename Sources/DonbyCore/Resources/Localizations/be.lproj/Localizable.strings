@@ -1031,7 +1031,6 @@
 "server.toggle.013" = "Значок сервера";
 "server.toggle.014" = "Час прагляду";
 "server.toggle.015" = "Поле пошуку";
-"server.toggle.016" = "Свячэнне карткі";
 "server.type.feiniu.full" = "fnOS Video (fnOS)";
 "server.type.feiniu.short" = "fnOS Video";
 "server.type.uhdNative" = "UHDNow · уласны API";
@@ -1077,7 +1076,6 @@
 "settings.label.014" = "Прадвызначаная тэчка";
 "settings.label.015" = "Тэчка, што адкрываецца ў раздзеле «Файлы»";
 "settings.label.017" = "Выгляд";
-"settings.label.018" = "Акцэнтны колер";
 "settings.label.019" = "Інтэрфейс і адлюстраванне";
 "settings.label.026" = "Апаратнае дэкадаванне HEVC / H.264 праз VideoToolbox";
 "settings.label.027" = "Прыярытэтная версія";
@@ -1152,7 +1150,6 @@
 "settings.toast.072" = "Часовы кэш ачышчаны";
 "settings.toast.084" = "Кэш выяў і метаданых ачышчаны";
 "settings.toggle.020" = "Згортваць бакавую панэль";
-"settings.toggle.021" = "Празрыстыя матэрыялы";
 "settings.toggle.022" = "Рэйтынгі на картках";
 "settings.toggle.023" = "Статыстыка фарматаў медыя";
 "settings.toggle.025" = "Апаратнае дэкадаванне";
@@ -1294,18 +1291,11 @@
 "tab.search" = "Пошук";
 "tab.servers" = "Серверы";
 "tab.settings" = "Налады";
-"theme.accent.appleMusicRed" = "Музычны чырвоны";
-"theme.accent.blue" = "Класічны сіні";
-"theme.accent.cyan" = "Палярны блакітны";
-"theme.accent.green" = "Смарагдавы";
-"theme.accent.indigo" = "Касмічны індыга";
-"theme.accent.monochrome" = "Чорна-белы мінімалізм";
-"theme.accent.orange" = "Яркі аранжавы";
-"theme.accent.pink" = "Сакура";
-"theme.accent.purple" = "Неонавы фіялетавы";
-"theme.appearance.auto" = "Як у сістэме";
-"theme.appearance.dark" = "Цёмны";
-"theme.appearance.light" = "Светлы (прадвызн.)";
+"theme.appearance.auto" = "Сістэмная";
+"theme.appearance.dark" = "Цёмная";
+"theme.appearance.darkFrosted" = "Цёмнае шкло";
+"theme.appearance.light" = "Светлая";
+"theme.appearance.lightFrosted" = "Светлае шкло";
 "time.ago.days" = "%@ дз. таму";
 "time.ago.hours" = "%@ г таму";
 "time.ago.justWatched" = "Толькі што";

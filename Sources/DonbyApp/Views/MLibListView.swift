@@ -157,10 +157,10 @@ public struct MLibListView: View {
             }
             .padding(.horizontal, 24)
             .frame(height: 54)
-            .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+            .background(DonbyGlassPalette.canvas(for: appState.surfaceStyle))
             .overlay(
                 Rectangle()
-                    .fill(DonbyGlassPalette.separator(isLight: appState.isLightMode))
+                    .fill(DonbyGlassPalette.separator(for: appState.surfaceStyle))
                     .frame(height: 0.6),
                 alignment: .bottom
             )
@@ -219,7 +219,7 @@ public struct MLibListView: View {
                 )
             }
         }
-        .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+        .background(DonbyGlassPalette.canvas(for: appState.surfaceStyle))
         .task(id: "\(library.id)|\(sortField.rawValue)|\(ascending)|\(filterUnwatchedOnly)|\(filterFavoritesOnly)|\(collapseBoxSetItems)|\(selectedGenreFilter)|\(searchQuery)") {
             if !searchQuery.isEmpty {
                 try? await Task.sleep(nanoseconds: 250_000_000)

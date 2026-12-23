@@ -541,7 +541,7 @@ extension FilesModuleView {
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
             }
             .padding(11)
-            .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+            .background(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(DonbyGlassPalette.separator(isLight: appState.isLightMode), lineWidth: 0.65))
             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -570,7 +570,7 @@ extension FilesModuleView {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
-            .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+            .background(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
             .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(DonbyGlassPalette.separator(isLight: appState.isLightMode), lineWidth: 0.6))
             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
@@ -695,7 +695,7 @@ extension FilesModuleView {
                 }
             }
             .padding(10)
-            .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+            .background(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(DonbyGlassPalette.separator(isLight: appState.isLightMode), lineWidth: 0.65))
             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -742,7 +742,7 @@ extension FilesModuleView {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+            .background(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
             .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(DonbyGlassPalette.separator(isLight: appState.isLightMode), lineWidth: 0.6))
             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))

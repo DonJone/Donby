@@ -1031,7 +1031,6 @@
 "server.toggle.013" = "Mostrar Ícone do Servidor";
 "server.toggle.014" = "Mostrar Tempo Assistido";
 "server.toggle.015" = "Mostrar Campo de Busca";
-"server.toggle.016" = "Brilho nos Cartões";
 "server.type.feiniu.full" = "fnOS Video (fnOS)";
 "server.type.feiniu.short" = "fnOS Video";
 "server.type.uhdNative" = "API nativa UHDNow";
@@ -1077,7 +1076,6 @@
 "settings.label.014" = "Pasta padrão";
 "settings.label.015" = "Pasta aberta por padrão na página \"Arquivos\"";
 "settings.label.017" = "Aparência";
-"settings.label.018" = "Cor de destaque";
 "settings.label.019" = "Interface e Exibição";
 "settings.label.026" = "Decodifica vídeo HEVC / H.264 com aceleração de hardware via VideoToolbox";
 "settings.label.027" = "Versão preferida padrão";
@@ -1152,7 +1150,6 @@
 "settings.toast.072" = "Cache temporário limpo";
 "settings.toast.084" = "Cache de imagens e metadados limpo";
 "settings.toggle.020" = "Recolher barra lateral por padrão";
-"settings.toggle.021" = "Materiais translúcidos";
 "settings.toggle.022" = "Mostrar avaliações nos cartões";
 "settings.toggle.023" = "Mostrar especificações da mídia";
 "settings.toggle.025" = "Usar decodificação por hardware";
@@ -1294,18 +1291,11 @@
 "tab.search" = "Buscar";
 "tab.servers" = "Servidores";
 "tab.settings" = "Ajustes";
-"theme.accent.appleMusicRed" = "Vermelho Música";
-"theme.accent.blue" = "Azul Clássico";
-"theme.accent.cyan" = "Ciano Aurora";
-"theme.accent.green" = "Verde Esmeralda";
-"theme.accent.indigo" = "Índigo Profundo";
-"theme.accent.monochrome" = "Monocromático";
-"theme.accent.orange" = "Laranja Vibrante";
-"theme.accent.pink" = "Rosa Cerejeira";
-"theme.accent.purple" = "Roxo Neon";
 "theme.appearance.auto" = "Automático";
 "theme.appearance.dark" = "Escuro";
-"theme.appearance.light" = "Claro (padrão)";
+"theme.appearance.darkFrosted" = "Escuro fosco";
+"theme.appearance.light" = "Claro";
+"theme.appearance.lightFrosted" = "Claro fosco";
 "time.ago.days" = "Há %@ dias";
 "time.ago.hours" = "Há %@ h";
 "time.ago.justWatched" = "Assistido agora";

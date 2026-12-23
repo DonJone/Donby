@@ -1031,7 +1031,6 @@
 "server.toggle.013" = "แสดงไอคอนเซิร์ฟเวอร์";
 "server.toggle.014" = "แสดงเวลาการรับชม";
 "server.toggle.015" = "แสดงช่องค้นหา";
-"server.toggle.016" = "เอฟเฟกต์เรืองแสงบนการ์ด";
 "server.type.feiniu.full" = "Feiniu Video (fnOS)";
 "server.type.feiniu.short" = "Feiniu Video";
 "server.type.uhdNative" = "UHDNow API ดั้งเดิม";
@@ -1077,7 +1076,6 @@
 "settings.label.014" = "โฟลเดอร์เริ่มต้น";
 "settings.label.015" = "โฟลเดอร์ที่เปิดเมื่อเข้าสู่หน้า “ไฟล์”";
 "settings.label.017" = "ลักษณะที่ปรากฏ";
-"settings.label.018" = "สีเน้น";
 "settings.label.019" = "อินเทอร์เฟซและการแสดงผล";
 "settings.label.026" = "ถอดรหัสวิดีโอ HEVC / H.264 ด้วยฮาร์ดแวร์ผ่าน VideoToolbox";
 "settings.label.027" = "เวอร์ชันที่เลือกเป็นค่าเริ่มต้น";
@@ -1152,7 +1150,6 @@
 "settings.toast.072" = "ล้างแคชชั่วคราวแล้ว";
 "settings.toast.084" = "ล้างแคชรูปภาพและเมตาดาต้าแล้ว";
 "settings.toggle.020" = "ยุบแถบด้านข้างเป็นค่าเริ่มต้น";
-"settings.toggle.021" = "วัสดุโปร่งแสงในอินเทอร์เฟซ";
 "settings.toggle.022" = "แสดงคะแนนบนการ์ด";
 "settings.toggle.023" = "แสดงสถิติสเปกสื่อ";
 "settings.toggle.025" = "ใช้การถอดรหัสด้วยฮาร์ดแวร์";
@@ -1294,18 +1291,11 @@
 "tab.search" = "ค้นหา";
 "tab.servers" = "เซิร์ฟเวอร์";
 "tab.settings" = "การตั้งค่า";
-"theme.accent.appleMusicRed" = "แดงดนตรีคลาสสิก";
-"theme.accent.blue" = "น้ำเงินคลาสสิก";
-"theme.accent.cyan" = "ฟ้าออโรรา";
-"theme.accent.green" = "เขียวมรกต";
-"theme.accent.indigo" = "คราม";
-"theme.accent.monochrome" = "ขาวดำมินิมอล";
-"theme.accent.orange" = "ส้มสดใส";
-"theme.accent.pink" = "ชมพูซากุระ";
-"theme.accent.purple" = "ม่วงนีออน";
 "theme.appearance.auto" = "ตามระบบ";
 "theme.appearance.dark" = "มืด";
-"theme.appearance.light" = "สว่าง (ค่าเริ่มต้น)";
+"theme.appearance.darkFrosted" = "มืดฝ้า";
+"theme.appearance.light" = "สว่าง";
+"theme.appearance.lightFrosted" = "สว่างฝ้า";
 "time.ago.days" = "%@ วันที่แล้ว";
 "time.ago.hours" = "%@ ชั่วโมงที่แล้ว";
 "time.ago.justWatched" = "เพิ่งดู";

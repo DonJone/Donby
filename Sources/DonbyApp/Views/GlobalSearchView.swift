@@ -331,7 +331,7 @@ public struct GlobalSearchView: View {
                     }
                     .padding(.horizontal, 16)
                     .frame(height: 44)
-                    .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+                    .background(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -470,7 +470,7 @@ public struct GlobalSearchView: View {
                 }
             }
         }
-        .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+        .background(DonbyGlassPalette.canvas(for: appState.surfaceStyle))
         .onAppear {
             if localQuery != appState.globalSearchQuery {
                 localQuery = appState.globalSearchQuery

@@ -510,6 +510,7 @@ public struct BookmarkVectorIcon: View {
 /// Pure SwiftUI Toolbar Button accepting any custom vector icon content (0 native bezel, 0 Menu chevron)
 public struct ToolbarVectorButton<Icon: View>: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.donbySurfaceStyle) private var surfaceStyle
     public var tooltip: String = ""
     public var isActive: Bool = false
     public let action: () -> Void
@@ -529,6 +530,26 @@ public struct ToolbarVectorButton<Icon: View>: View {
         self.icon = icon
     }
 
+    private var fillColor: Color {
+        let isLight = (colorScheme == .light)
+        switch (isLight, surfaceStyle.isFrosted) {
+        case (true, false): return Color.white
+        case (true, true): return Color.white.opacity((isHovered || isActive) ? 0.94 : 0.78)
+        case (false, false): return Color(red: 0.175, green: 0.186, blue: 0.224).opacity((isHovered || isActive) ? 1.0 : 0.92)
+        case (false, true): return Color.white.opacity((isHovered || isActive) ? 0.24 : 0.15)
+        }
+    }
+
+    private var strokeColor: Color {
+        let isLight = (colorScheme == .light)
+        switch (isLight, surfaceStyle.isFrosted) {
+        case (true, false): return Color.black.opacity(0.06)
+        case (true, true): return Color.white.opacity(0.95)
+        case (false, false): return Color.white.opacity((isHovered || isActive) ? 0.18 : 0.11)
+        case (false, true): return Color.white.opacity((isHovered || isActive) ? 0.34 : 0.24)
+        }
+    }
+
     public var body: some View {
         Button(action: action) {
             ZStack {
@@ -537,12 +558,12 @@ public struct ToolbarVectorButton<Icon: View>: View {
             .frame(width: 32, height: 32)
             .background(
                 Circle()
-                    .fill(colorScheme == .light ? Color.white : Color(white: 0.16))
+                    .fill(fillColor)
                     .shadow(color: Color.black.opacity(colorScheme == .light ? 0.06 : 0.22), radius: (isHovered || isActive) ? 4 : 2, y: 1)
             )
             .overlay(
                 Circle()
-                    .strokeBorder(colorScheme == .light ? Color.black.opacity(0.06) : Color.white.opacity(0.08), lineWidth: 0.5)
+                    .strokeBorder(strokeColor, lineWidth: 0.65)
             )
             .contentShape(Circle())
         }
@@ -554,6 +575,7 @@ public struct ToolbarVectorButton<Icon: View>: View {
 
 public struct DonbyToolbarCircleView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.donbySurfaceStyle) private var surfaceStyle
     public let systemName: String
     public var showChevron: Bool = false
 
@@ -562,26 +584,46 @@ public struct DonbyToolbarCircleView: View {
         self.showChevron = showChevron
     }
 
+    private var fillColor: Color {
+        let isLight = (colorScheme == .light)
+        switch (isLight, surfaceStyle.isFrosted) {
+        case (true, false): return Color.white
+        case (true, true): return Color.white.opacity(0.78)
+        case (false, false): return Color(red: 0.175, green: 0.186, blue: 0.224)
+        case (false, true): return Color.white.opacity(0.15)
+        }
+    }
+
+    private var strokeColor: Color {
+        let isLight = (colorScheme == .light)
+        switch (isLight, surfaceStyle.isFrosted) {
+        case (true, false): return Color.black.opacity(0.06)
+        case (true, true): return Color.white.opacity(0.95)
+        case (false, false): return Color.white.opacity(0.11)
+        case (false, true): return Color.white.opacity(0.24)
+        }
+    }
+
     public var body: some View {
         HStack(spacing: 3) {
             Image(systemName: systemName)
                 .font(.system(size: 13.5, weight: .medium))
-                .foregroundStyle(colorScheme == .light ? Color(red: 0.12, green: 0.12, blue: 0.14) : Color(white: 0.90))
+                .foregroundStyle(colorScheme == .light ? Color(red: 0.12, green: 0.12, blue: 0.14) : Color(white: 0.92))
             if showChevron {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 8.5, weight: .bold))
-                    .foregroundStyle(colorScheme == .light ? Color(red: 0.40, green: 0.40, blue: 0.44) : Color(white: 0.65))
+                    .foregroundStyle(colorScheme == .light ? Color(red: 0.40, green: 0.40, blue: 0.44) : Color(white: 0.70))
             }
         }
         .frame(width: showChevron ? 42 : 32, height: 32)
         .background(
             Capsule()
-                .fill(colorScheme == .light ? Color.white : Color(white: 0.16))
+                .fill(fillColor)
                 .shadow(color: Color.black.opacity(colorScheme == .light ? 0.05 : 0.22), radius: 2, y: 1)
         )
         .overlay(
             Capsule()
-                .strokeBorder(colorScheme == .light ? Color.black.opacity(0.06) : Color.white.opacity(0.08), lineWidth: 0.5)
+                .strokeBorder(strokeColor, lineWidth: 0.65)
         )
         .contentShape(Capsule())
     }

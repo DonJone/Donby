@@ -79,10 +79,10 @@ private final class PosterGridFooterView: NSView, NSCollectionViewElement {
             )
             loadMoreButton.layer?.backgroundColor = (isLightMode
                 ? NSColor.white.withAlphaComponent(0.85)
-                : NSColor(red: 0.09, green: 0.095, blue: 0.11, alpha: 1.0)).cgColor
+                : NSColor(srgbRed: 0.125, green: 0.141, blue: 0.188, alpha: 0.92)).cgColor
             loadMoreButton.layer?.borderColor = (isLightMode
                 ? NSColor.black.withAlphaComponent(0.08)
-                : NSColor.white.withAlphaComponent(0.08)).cgColor
+                : NSColor.white.withAlphaComponent(0.12)).cgColor
         } else {
             spinner.stopAnimation(nil)
             spinner.isHidden = true
@@ -157,7 +157,7 @@ public struct NativePosterGridView: NSViewRepresentable {
     }
 
     public func makeNSView(context: Context) -> NSScrollView {
-        let canvasNS = NativeCardLayerCache.canvasNSColor(isLight: appearance.isLightMode)
+        let canvasNS = NativeCardLayerCache.canvasNSColor(for: appearance.surfaceStyle)
         let scrollView = NonDraggableScrollView(frame: NSRect(x: 0, y: 0, width: 900, height: 640))
         scrollView.drawsBackground = false
         scrollView.contentView.drawsBackground = false
@@ -213,8 +213,8 @@ public struct NativePosterGridView: NSViewRepresentable {
         context.coordinator.onPlay = onPlay
         context.coordinator.onLoadMore = onLoadMore
         if let cv = nsView.documentView as? NSCollectionView,
-           context.coordinator.appearance?.isLightMode != appearance.isLightMode {
-            let canvasNS = NativeCardLayerCache.canvasNSColor(isLight: appearance.isLightMode)
+           context.coordinator.appearance?.surfaceStyle != appearance.surfaceStyle {
+            let canvasNS = NativeCardLayerCache.canvasNSColor(for: appearance.surfaceStyle)
             cv.backgroundColors = [canvasNS]
         }
         context.coordinator.updateData(
@@ -506,7 +506,7 @@ public struct NativePosterGridView: NSViewRepresentable {
             let end = min(items.count, start + count)
             let slice = Array(items[start..<end])
             let cardWidth = currentCardWidth
-            let isLight = appearance?.isLightMode ?? false
+            let surfaceStyle = appearance?.surfaceStyle ?? .dark
             prewarmTextTask?.cancel()
             prewarmTextTask = Task.detached(priority: .utility) {
                 for item in slice {
@@ -516,7 +516,7 @@ public struct NativePosterGridView: NSViewRepresentable {
                         title: item.name,
                         subtitle: subtitleText,
                         width: cardWidth,
-                        isLightMode: isLight
+                        surfaceStyle: surfaceStyle
                     )
                 }
             }
@@ -606,7 +606,7 @@ public struct NativePosterGridView: NSViewRepresentable {
         public func collectionView(_ collectionView: NSCollectionView, prefetchItemsAt indexPaths: [IndexPath]) {
             let server = appearance?.server
             let cardWidth = currentCardWidth
-            let isLightMode = appearance?.isLightMode ?? false
+            let surfaceStyle = appearance?.surfaceStyle ?? .dark
             for ip in indexPaths {
                 if prefetchTasks.count >= 24 { break }
                 guard ip.item >= 0, ip.item < items.count, prefetchTasks[ip] == nil else { continue }
@@ -616,7 +616,7 @@ public struct NativePosterGridView: NSViewRepresentable {
                     title: item.name,
                     subtitle: subtitleText,
                     width: cardWidth,
-                    isLightMode: isLightMode
+                    surfaceStyle: surfaceStyle
                 ) == nil
                 let needsImage = MediaArtworkView.cachedCGImageInMemory(item: item, kind: .primary, maxWidth: 360) == nil
                 if !needsImage && !needsText {
@@ -628,7 +628,7 @@ public struct NativePosterGridView: NSViewRepresentable {
                         item: item,
                         subtitle: subtitleText,
                         cardWidth: cardWidth,
-                        isLightMode: isLightMode,
+                        surfaceStyle: surfaceStyle,
                         needsText: needsText,
                         needsImage: needsImage
                     )
@@ -643,12 +643,12 @@ public struct NativePosterGridView: NSViewRepresentable {
             item: EmbyItem,
             subtitle: String,
             cardWidth: CGFloat,
-            isLightMode: Bool,
+            surfaceStyle: DonbySurfaceStyle,
             needsText: Bool,
             needsImage: Bool
         ) async {
             if needsText && !Task.isCancelled {
-                _ = CardTextBitmapCache.shared.renderOrCached(title: item.name, subtitle: subtitle, width: cardWidth, isLightMode: isLightMode)
+                _ = CardTextBitmapCache.shared.renderOrCached(title: item.name, subtitle: subtitle, width: cardWidth, surfaceStyle: surfaceStyle)
             }
             if needsImage && !Task.isCancelled {
                 _ = await MediaArtworkView.loadOrFetchCGImage(server: server, item: item, kind: .primary, maxWidth: 360, priority: .low)

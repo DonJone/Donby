@@ -90,11 +90,11 @@ public struct WatchPartyManualMatchSheet: View {
         }
         .padding(22)
         .frame(width: 440)
-        .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+        .background(DonbyWindowBackdrop(style: appState.surfaceStyle, role: .sheet))
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(DonbyGlassPalette.separator(isLight: appState.isLightMode), lineWidth: 0.8)
+                .strokeBorder(DonbyGlassPalette.cardBorder(for: appState.surfaceStyle), lineWidth: 0.8)
         )
         .onAppear {
             query = descriptor.seriesName ?? descriptor.title
@@ -127,7 +127,7 @@ public struct WatchPartyManualMatchSheet: View {
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode).opacity(0.6))
             }
             .padding(10)
-            .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+            .background(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -316,6 +316,7 @@ public struct WatchPartyGlobalSheetsModifier: ViewModifier {
                     server: manager.lobbyContextServer
                 )
                 .environmentObject(appState)
+                .environment(\.donbySurfaceStyle, appState.surfaceStyle)
                 .preferredColorScheme(appState.colorScheme)
             }
             .sheet(isPresented: Binding(
@@ -325,6 +326,7 @@ public struct WatchPartyGlobalSheetsModifier: ViewModifier {
                 if let descriptor = manager.pendingManualMatch {
                     WatchPartyManualMatchSheet(descriptor: descriptor)
                         .environmentObject(appState)
+                        .environment(\.donbySurfaceStyle, appState.surfaceStyle)
                         .preferredColorScheme(appState.colorScheme)
                 }
             }

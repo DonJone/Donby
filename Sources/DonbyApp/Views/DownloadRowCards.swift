@@ -86,6 +86,7 @@ struct DownloadsEmptyStateView: View {
 
 struct DownloadsDetachedMenuButton<Icon: View, MenuItems: View>: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.donbySurfaceStyle) private var surfaceStyle
     let tooltip: String
     let width: CGFloat
     let height: CGFloat
@@ -96,16 +97,25 @@ struct DownloadsDetachedMenuButton<Icon: View, MenuItems: View>: View {
     @State private var hoverBox = DonbyMenuHoverBox()
     @State private var isHovered: Bool = false
 
+    private var fillColor: Color {
+        switch (colorScheme == .light, surfaceStyle.isFrosted) {
+        case (true, false): return Color.white
+        case (true, true): return Color.white.opacity(isHovered ? 0.94 : 0.78)
+        case (false, false): return Color(red: 0.175, green: 0.186, blue: 0.224).opacity(isHovered ? 1.0 : 0.92)
+        case (false, true): return Color.white.opacity(isHovered ? 0.24 : 0.15)
+        }
+    }
+
     var body: some View {
         ZStack {
             ZStack { icon(isHovered) }
                 .frame(width: width, height: height)
                 .background(
                     Capsule()
-                        .fill(colorScheme == .light ? Color.white : Color(white: 0.16))
+                        .fill(fillColor)
                         .shadow(color: Color.black.opacity(colorScheme == .light ? 0.06 : 0.22), radius: isHovered ? 4 : 2, y: 1)
                 )
-                .overlay(Capsule().strokeBorder(DonbyGlassPalette.separator(isLight: isLightMode), lineWidth: 0.55))
+                .overlay(Capsule().strokeBorder(DonbyGlassPalette.cardBorder(for: surfaceStyle), lineWidth: 0.65))
                 .allowsHitTesting(false)
                 .onAppear {
                     hoverBox.onHoverChange = { isHovered = $0 }
@@ -138,6 +148,7 @@ struct DownloadsDetachedMenuButton<Icon: View, MenuItems: View>: View {
 // MARK: - Transfer Queue Entry Row Card
 
 struct DownloadEntryRowCard: View, Equatable {
+    @Environment(\.donbySurfaceStyle) private var surfaceStyle
     let entry: DownloadEntry
     let server: EmbyServerConfig?
     let isMissingLocalFile: Bool
@@ -231,11 +242,11 @@ struct DownloadEntryRowCard: View, Equatable {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
-        .background(DonbyGlassPalette.cardBackground(isLight: isLightMode))
+        .background(DonbyGlassPalette.cardBackground(for: surfaceStyle))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(isHovered ? accentColor.opacity(0.35) : DonbyGlassPalette.separator(isLight: isLightMode), lineWidth: isHovered ? 0.85 : 0.65)
+                .strokeBorder(isHovered ? accentColor.opacity(0.35) : DonbyGlassPalette.cardBorder(for: surfaceStyle), lineWidth: isHovered ? 0.85 : 0.65)
         )
         .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onHover { isHovered = $0 }
@@ -458,6 +469,7 @@ private struct DownloadEntryMetricsContent: View {
 // MARK: - Streaming Cache Row Card
 
 struct CachedAssetRowCard: View, Equatable {
+    @Environment(\.donbySurfaceStyle) private var surfaceStyle
     let summary: CachedMediaSummary
     let server: EmbyServerConfig?
     let isLightMode: Bool
@@ -559,11 +571,11 @@ struct CachedAssetRowCard: View, Equatable {
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 11)
-        .background(DonbyGlassPalette.cardBackground(isLight: isLightMode))
+        .background(DonbyGlassPalette.cardBackground(for: surfaceStyle))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(isHovered ? accentColor.opacity(0.35) : DonbyGlassPalette.separator(isLight: isLightMode), lineWidth: isHovered ? 0.85 : 0.65)
+                .strokeBorder(isHovered ? accentColor.opacity(0.35) : DonbyGlassPalette.cardBorder(for: surfaceStyle), lineWidth: isHovered ? 0.85 : 0.65)
         )
         .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onHover { isHovered = $0 }
@@ -580,6 +592,7 @@ struct CachedAssetRowCard: View, Equatable {
 // MARK: - Compact Active Transfer Strip
 
 struct CompactActiveTransferStripView: View {
+    @Environment(\.donbySurfaceStyle) private var surfaceStyle
     @ObservedObject private var downloadManager = DonbyDownloadManager.shared
     let isLightMode: Bool
     let accentColor: Color
@@ -659,9 +672,9 @@ struct CompactActiveTransferStripView: View {
                         }
                     }
                     .padding(.horizontal, 12).padding(.vertical, 7)
-                    .background(DonbyGlassPalette.cardBackground(isLight: isLightMode))
+                    .background(DonbyGlassPalette.cardBackground(for: surfaceStyle))
                     .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(DonbyGlassPalette.separator(isLight: isLightMode), lineWidth: 0.6))
+                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(DonbyGlassPalette.cardBorder(for: surfaceStyle), lineWidth: 0.6))
                 }
 
                 if allItems.count > 3 {

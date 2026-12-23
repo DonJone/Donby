@@ -157,7 +157,7 @@ public struct FilesModuleView: View {
                 }
             }
             .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+            .background(DonbyGlassPalette.canvas(for: appState.surfaceStyle))
             .onDrop(of: [.fileURL, .url], isTargeted: $isDropTargeted) { providers in
                 handleDroppedProviders(providers)
                 return true
@@ -170,6 +170,8 @@ public struct FilesModuleView: View {
         .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .sheet(isPresented: $showDirectURLSheet) {
             directURLSheetContent
+                .environment(\.donbySurfaceStyle, appState.surfaceStyle)
+                .preferredColorScheme(appState.colorScheme)
         }
         .onAppear {
             rebuildWatchRecordIndex(from: appState.watchHistoryStore.watchHistory)

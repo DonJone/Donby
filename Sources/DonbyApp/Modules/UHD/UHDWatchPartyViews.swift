@@ -109,7 +109,7 @@ public struct UHDWatchPartyJoinSheet: View {
         }
         .padding(22)
         .frame(width: 440)
-        .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+        .background(DonbyWindowBackdrop(style: appState.surfaceStyle, role: .sheet))
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -219,7 +219,7 @@ public struct UHDWatchPartyCreateSheet: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity)
-            .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+            .background(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -264,7 +264,7 @@ public struct UHDWatchPartyCreateSheet: View {
         }
         .padding(22)
         .frame(width: 420)
-        .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+        .background(DonbyWindowBackdrop(style: appState.surfaceStyle, role: .sheet))
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)

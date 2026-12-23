@@ -1031,7 +1031,6 @@
 "server.toggle.013" = "Сервер сүрөтчөсүн көрсөтүү";
 "server.toggle.014" = "Көрүү убактысын көрсөтүү";
 "server.toggle.015" = "Издөө талаасын көрсөтүү";
-"server.toggle.016" = "Карточканын жаркыраган эффекти";
 "server.type.feiniu.full" = "Feiniu Video (fnOS)";
 "server.type.feiniu.short" = "Feiniu Video";
 "server.type.uhdNative" = "UHDNow негизги API";
@@ -1077,7 +1076,6 @@
 "settings.label.014" = "Демейки папка";
 "settings.label.015" = "«Файлдар» бетине киргенде ачылуучу папка";
 "settings.label.017" = "Көрүнүш режими";
-"settings.label.018" = "Басым түсү";
 "settings.label.019" = "Интерфейс жана көрсөтүү";
 "settings.label.026" = "HEVC / H.264 видеону VideoToolbox аркылуу аппараттык декоддоо";
 "settings.label.027" = "Демейки артыкчылыктуу версия";
@@ -1152,7 +1150,6 @@
 "settings.toast.072" = "Убактылуу кэш тазаланды";
 "settings.toast.084" = "Сүрөт жана метаберилиштер кэши тазаланды";
 "settings.toggle.020" = "Каптал тилкени демейки жыйып коюу";
-"settings.toggle.021" = "Тунук интерфейс материалы";
 "settings.toggle.022" = "Карточкада рейтингди көрсөтүү";
 "settings.toggle.023" = "Медиа мүнөздөмөлөрүнүн статистикасын көрсөтүү";
 "settings.toggle.025" = "Аппараттык декоддоону колдонуу";
@@ -1294,18 +1291,11 @@
 "tab.search" = "Издөө";
 "tab.servers" = "Серверлер";
 "tab.settings" = "Жөндөөлөр";
-"theme.accent.appleMusicRed" = "Классикалык музыка кызылы";
-"theme.accent.blue" = "Классикалык көк";
-"theme.accent.cyan" = "Түндүк жаркыроосу";
-"theme.accent.green" = "Зымырыт жашыл";
-"theme.accent.indigo" = "Космос индигосу";
-"theme.accent.monochrome" = "Минималисттик ак-кара";
-"theme.accent.orange" = "Жандуу кызгылт сары";
-"theme.accent.pink" = "Сакура кызгылты";
-"theme.accent.purple" = "Неон кызгылт көк";
-"theme.appearance.auto" = "Системадагыдай";
-"theme.appearance.dark" = "Караңгы режим";
-"theme.appearance.light" = "Жарык режим (демейки)";
+"theme.appearance.auto" = "Система";
+"theme.appearance.dark" = "Караңгы";
+"theme.appearance.darkFrosted" = "Караңгы айнек";
+"theme.appearance.light" = "Жарык";
+"theme.appearance.lightFrosted" = "Жарык айнек";
 "time.ago.days" = "%@ күн мурун";
 "time.ago.hours" = "%@ саат мурун";
 "time.ago.justWatched" = "Жаңы эле көрүлдү";

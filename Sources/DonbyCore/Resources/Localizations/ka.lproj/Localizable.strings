@@ -1031,7 +1031,6 @@
 "server.toggle.013" = "სერვერის ხატულა";
 "server.toggle.014" = "ყურების დრო";
 "server.toggle.015" = "საძიებო ველი";
-"server.toggle.016" = "ბარათის ნათება";
 "server.type.feiniu.full" = "Feiniu Video (fnOS)";
 "server.type.feiniu.short" = "Feiniu Video";
 "server.type.uhdNative" = "UHDNow მშობლიური API";
@@ -1077,7 +1076,6 @@
 "settings.label.014" = "ნაგულისხმევი საქაღალდე";
 "settings.label.015" = "„ფაილებში“ შესვლისას გასახსნელი საქაღალდე";
 "settings.label.017" = "გარეგნობა";
-"settings.label.018" = "აქცენტის ფერი";
 "settings.label.019" = "ინტერფეისი და ჩვენება";
 "settings.label.026" = "HEVC / H.264 ვიდეოს აპარატურული დეკოდირება VideoToolbox-ით";
 "settings.label.027" = "პრიორიტეტული ვერსია";
@@ -1152,7 +1150,6 @@
 "settings.toast.072" = "დროებითი ქეში გასუფთავდა";
 "settings.toast.084" = "სურათებისა და მეტამონაცემების ქეში გასუფთავდა";
 "settings.toggle.020" = "გვერდითი ზოლის აკეცვა";
-"settings.toggle.021" = "გამჭვირვალე მასალა";
 "settings.toggle.022" = "რეიტინგი ბარათებზე";
 "settings.toggle.023" = "მედიის სპეციფიკაციების სტატისტიკა";
 "settings.toggle.025" = "აპარატურული დეკოდირება";
@@ -1294,18 +1291,11 @@
 "tab.search" = "ძიება";
 "tab.servers" = "სერვერები";
 "tab.settings" = "პარამეტრები";
-"theme.accent.appleMusicRed" = "მუსიკალური წითელი";
-"theme.accent.blue" = "კლასიკური ლურჯი";
-"theme.accent.cyan" = "ავრორას ცისფერი";
-"theme.accent.green" = "ზურმუხტისფერი";
-"theme.accent.indigo" = "კოსმოსური ინდიგო";
-"theme.accent.monochrome" = "მონოქრომი";
-"theme.accent.orange" = "ენერგიული ნარინჯისფერი";
-"theme.accent.pink" = "საკურას ვარდისფერი";
-"theme.accent.purple" = "ნეონის იისფერი";
 "theme.appearance.auto" = "სისტემური";
 "theme.appearance.dark" = "მუქი";
-"theme.appearance.light" = "ღია (ნაგულისხმევი)";
+"theme.appearance.darkFrosted" = "მუქი მქრქალი";
+"theme.appearance.light" = "ღია";
+"theme.appearance.lightFrosted" = "ღია მქრქალი";
 "time.ago.days" = "%@ დღის წინ";
 "time.ago.hours" = "%@ სთ წინ";
 "time.ago.justWatched" = "ახლახან ნანახი";

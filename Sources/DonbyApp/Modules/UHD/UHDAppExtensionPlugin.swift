@@ -148,7 +148,7 @@ public struct UHDSettingsModuleCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
-        .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+        .background(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -248,11 +248,11 @@ private struct UHDLineAndAccountSheetView: View {
         }
         .padding(22)
         .frame(width: 610)
-        .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+        .background(DonbyWindowBackdrop(style: appState.surfaceStyle, role: .sheet))
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(DonbyGlassPalette.separator(isLight: appState.isLightMode), lineWidth: 0.8)
+                .strokeBorder(DonbyGlassPalette.cardBorder(for: appState.surfaceStyle), lineWidth: 0.8)
         )
         .onDisappear {
             speedModel.cancel()

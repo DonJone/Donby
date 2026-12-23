@@ -80,7 +80,7 @@ public struct EmbyMainView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+            .background(DonbyGlassPalette.canvas(for: appState.surfaceStyle))
             .opacity(hasLibrary ? 0 : 1)
             .allowsHitTesting(!hasLibrary)
             .accessibilityHidden(hasLibrary)
@@ -148,7 +148,7 @@ public struct EmbyMainView: View {
                 MLibListView(library: library)
                     .id(library.id)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+                    .background(DonbyGlassPalette.canvas(for: appState.surfaceStyle))
                     .transition(.opacity)
             }
         }
@@ -297,7 +297,7 @@ public struct EmbyMainView: View {
         }
         .padding(.horizontal, 24)
         .frame(height: 54)
-        .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+        .background(DonbyGlassPalette.canvas(for: appState.surfaceStyle))
     }
 
     private func scheduleInlineSearchResultsUpdate(debounceNanoseconds: UInt64) {
@@ -505,11 +505,11 @@ public struct EmbyMainView: View {
             }
         }
         .padding(14)
-        .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+        .background(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(DonbyGlassPalette.separator(isLight: appState.isLightMode), lineWidth: 0.75)
+                .strokeBorder(DonbyGlassPalette.cardBorder(for: appState.surfaceStyle), lineWidth: 0.75)
         )
     }
 

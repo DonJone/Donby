@@ -213,11 +213,12 @@ public final class AppState: ObservableObject {
     @AppStorage("donby.displayServerIcon") public var displayServerIcon: Bool = true
     @AppStorage("donby.displayWatchTime") public var displayWatchTime: Bool = true
     @AppStorage("donby.displaySearchBox") public var displaySearchBox: Bool = true
-    @AppStorage("donby.displayAeroGlass") public var displayAeroGlass: Bool = true
     @AppStorage("donby.hideEncryptedServers") public var hideEncryptedServers: Bool = false
 
-    @AppStorage("donby.themeColor.v2") public var themeColorRaw: String = AppThemeColor.monochrome.rawValue
     @AppStorage("donby.appearanceMode.v2") public var appearanceModeRaw: String = AppAppearanceMode.light.rawValue
+    @Published public private(set) var systemIsDark: Bool = false
+    private var appearanceObservation: NSKeyValueObservation? = nil
+    private var systemThemeNotificationCancellable: AnyCancellable? = nil
     @AppStorage("donby.showCarousel") public var showCarousel: Bool = true
     @AppStorage("donby.mdblistAPIKey") public var mdblistAPIKey: String = ""
     @AppStorage("donby.showMyMedia") public var showMyMedia: Bool = true {
@@ -333,9 +334,8 @@ public final class AppState: ObservableObject {
     @AppStorage("donby.autoDeleteAutoArchivedAfterPlayback") public var autoDeleteAutoArchivedAfterPlayback: Bool = false
     @Published public var serverCapabilities: [UUID: ServerDeliveryCapabilities] = [:]
 
-    public static var appleMusicRed: Color {
-        let rgb = ThemeColorPalette.appleMusicRedRGB
-        return Color(red: rgb.r, green: rgb.g, blue: rgb.b)
+    private static func detectSystemIsDark() -> Bool {
+        NSApplication.shared.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
     }
 
     public var appearanceMode: AppAppearanceMode {
@@ -346,53 +346,46 @@ public final class AppState: ObservableObject {
         }
     }
 
+    public var surfaceStyle: DonbySurfaceStyle {
+        appearanceMode.resolvedSurface(systemIsDark: systemIsDark)
+    }
+
     public var isLightMode: Bool {
-        switch appearanceMode {
-        case .light: return true
-        case .dark: return false
-        case .auto:
-            return NSApp.effectiveAppearance.name.rawValue.lowercased().contains("dark") == false
-        }
+        surfaceStyle.isLight
+    }
+
+    public var isFrostedMode: Bool {
+        surfaceStyle.isFrosted
     }
 
     public var colorScheme: ColorScheme? {
         switch appearanceMode {
-        case .light: return .light
-        case .dark: return .dark
+        case .light, .lightFrosted: return .light
+        case .dark, .darkFrosted: return .dark
         case .auto: return nil
         }
     }
 
     public var accentColor: Color {
-        let theme = AppThemeColor(rawValue: themeColorRaw) ?? .monochrome
-        if theme == .monochrome {
-            return isLightMode ? Color(white: 0.12) : Color.white
-        }
-        let rgb = ThemeColorPalette.color(for: theme)
-        return Color(red: rgb.r, green: rgb.g, blue: rgb.b)
+        isLightMode ? Color(white: 0.12) : Color.white
     }
 
     public var isMonochromeTheme: Bool {
-        themeColorRaw == AppThemeColor.monochrome.rawValue
+        true
     }
 
     public var accentTextColor: Color {
-        if isMonochromeTheme && !isLightMode {
-            return .black
-        }
-        return .white
+        isLightMode ? .white : Color(red: 0.094, green: 0.106, blue: 0.141)
     }
 
     /// Accent color for elements on dark media artwork scrims (smoked badges, progress bars, hearts).
-    /// Monochrome always resolves to pure white so Light Mode stays legible on dark overlays.
     public var overlayAccentColor: Color {
-        isMonochromeTheme ? .white : accentColor
+        .white
     }
 
     /// Accent color for icons rendered on always-white surfaces (e.g. LiquidGlassCircleButton).
-    /// Monochrome always resolves to dark ink so Dark Mode never renders white-on-white.
     public var lightSurfaceAccentColor: Color {
-        isMonochromeTheme ? Color(red: 0.12, green: 0.12, blue: 0.14) : accentColor
+        Color(red: 0.12, green: 0.12, blue: 0.14)
     }
 
     public var preferredVersionPreset: PreferredVersionPreset {
@@ -422,6 +415,7 @@ public final class AppState: ObservableObject {
         DonbyCardAppearance(
             server: server,
             isLightMode: isLightMode,
+            surfaceStyle: surfaceStyle,
             accentColor: accentColor,
             accentTextColor: accentTextColor,
             showResolutionBadge: showResolutionBadge,
@@ -472,6 +466,19 @@ public final class AppState: ObservableObject {
 
     public init() {
         AppState.sharedInstance = self
+        self.systemIsDark = Self.detectSystemIsDark()
+        let syncSystemAppearance: @MainActor () -> Void = { [weak self] in
+            guard let self else { return }
+            let nextDark = Self.detectSystemIsDark()
+            if self.systemIsDark != nextDark { self.systemIsDark = nextDark }
+        }
+        self.appearanceObservation = NSApplication.shared.observe(\.effectiveAppearance, options: [.new]) { _, _ in
+            Task { @MainActor in syncSystemAppearance() }
+        }
+        self.systemThemeNotificationCancellable = DistributedNotificationCenter.default()
+            .publisher(for: Notification.Name("AppleInterfaceThemeChangedNotification"))
+            .receive(on: RunLoop.main)
+            .sink { _ in syncSystemAppearance() }
         DonbyAppExtensionCenter.shared.installCompiledExtensionsIfNeeded()
         self.isSidebarCollapsed = UserDefaults.standard.bool(forKey: "donby.defaultSidebarCollapsed")
         self.searchHistory = UserDefaults.standard.stringArray(forKey: searchHistoryStorageKey) ?? []

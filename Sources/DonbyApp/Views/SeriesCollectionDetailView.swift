@@ -74,7 +74,8 @@ public struct SeriesCollectionDetailView: View {
     }
 
     public var body: some View {
-        let canvasCol = DonbyGlassPalette.canvas(isLight: appState.isLightMode)
+        let style = appState.surfaceStyle
+        let canvasCol = DonbyGlassPalette.canvas(for: style)
         let artwork = heroArtworkResolution
 
         return GeometryReader { viewportGeo in
@@ -87,13 +88,15 @@ public struct SeriesCollectionDetailView: View {
                 canvasCol
                     .ignoresSafeArea(.container, edges: .top)
 
-                HeroTopEdgeBackdropView(
-                    server: artwork.server,
-                    item: artwork.item,
-                    viewportAspect: viewportGeo.size.width / max(1, heroHeight)
-                )
-                .frame(width: viewportGeo.size.width, height: 240)
-                .allowsHitTesting(false)
+                if !style.isFrosted {
+                    HeroTopEdgeBackdropView(
+                        server: artwork.server,
+                        item: artwork.item,
+                        viewportAspect: viewportGeo.size.width / max(1, heroHeight)
+                    )
+                    .frame(width: viewportGeo.size.width, height: 240)
+                    .allowsHitTesting(false)
+                }
 
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 0) {
@@ -183,7 +186,7 @@ public struct SeriesCollectionDetailView: View {
                 .padding(14)
                 .background(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+                        .fill(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)

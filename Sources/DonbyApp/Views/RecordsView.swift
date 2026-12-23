@@ -141,7 +141,7 @@ private struct RecordsContentView: View {
                 }
             }
         }
-        .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+        .background(DonbyGlassPalette.canvas(for: appState.surfaceStyle))
         .onAppear {
             recomputeFilteredRecords()
         }
@@ -300,7 +300,7 @@ private struct RecordsContentView: View {
             }
         }
         .padding(14)
-        .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+        .background(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)

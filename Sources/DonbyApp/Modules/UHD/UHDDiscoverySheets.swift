@@ -61,7 +61,7 @@ public struct UHDAnimeCalendarSheet: View {
                 }
                 .padding(3)
                 .background(
-                    Capsule().fill(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+                    Capsule().fill(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
                 )
                 .overlay(
                     Capsule().strokeBorder(DonbyGlassPalette.separator(isLight: appState.isLightMode), lineWidth: 0.6)
@@ -94,7 +94,7 @@ public struct UHDAnimeCalendarSheet: View {
                         .padding(.vertical, 7)
                         .background(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(isSelected ? appState.accentColor : DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+                                .fill(isSelected ? appState.accentColor : DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
                         )
                         .overlay(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -169,7 +169,7 @@ public struct UHDAnimeCalendarSheet: View {
         }
         .padding(22)
         .frame(width: 780)
-        .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+        .background(DonbyWindowBackdrop(style: appState.surfaceStyle, role: .sheet))
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -347,7 +347,7 @@ public struct UHDFavoritesSheet: View {
         }
         .padding(22)
         .frame(width: 780)
-        .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+        .background(DonbyWindowBackdrop(style: appState.surfaceStyle, role: .sheet))
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)

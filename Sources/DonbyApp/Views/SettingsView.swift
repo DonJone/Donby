@@ -93,11 +93,11 @@ public struct SettingsView: View {
                 Spacer()
             }
             .frame(width: 190)
-            .background(DonbyGlassPalette.sidebar(isLight: appState.isLightMode))
+            .background(DonbyGlassPalette.sidebar(for: appState.surfaceStyle))
 
             Rectangle()
-                .fill(DonbyGlassPalette.separator(isLight: appState.isLightMode))
-                .frame(width: 1)
+                .fill(DonbyGlassPalette.separator(for: appState.surfaceStyle))
+                .frame(width: appState.surfaceStyle.isFrosted ? 0.5 : 1)
 
             // Content Area
             if currentTab == .logs {
@@ -127,7 +127,7 @@ public struct SettingsView: View {
                     )
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+                .background(DonbyGlassPalette.canvas(for: appState.surfaceStyle))
             }
         }
         .onAppear {
@@ -226,82 +226,18 @@ public struct SettingsView: View {
                 }
             }
 
-            // Appearance Mode (Light / Dark / Auto)
+            // Appearance Mode (Light / Light Frosted / Dark / Dark Frosted / Auto)
             settingsCard(spacing: 12) {
-                Text(L10n.t("settings.label.017", "外观模式"))
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-
-                DonbySegmentedControl(
-                    options: AppAppearanceMode.allCases,
-                    selection: Binding(
-                        get: { appState.appearanceMode },
-                        set: { appState.appearanceMode = $0 }
-                    ),
-                    isLightMode: appState.isLightMode,
-                    accentColor: appState.accentColor,
-                    accentTextColor: appState.accentTextColor,
-                    fontSize: 12.5,
-                    horizontalPadding: 14,
-                    verticalPadding: 6,
-                    expandsEqually: true,
-                    title: { $0.title }
-                )
-                .frame(maxWidth: 360, alignment: .leading)
+                DonbyAppearanceModePickerCard()
             }
 
-            // Theme Accent Color
-            settingsCard(spacing: 12) {
-                Text(L10n.t("settings.label.018", "主题强调色"))
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 80), spacing: 10)], spacing: 10) {
-                    ForEach(AppThemeColor.allCases) { theme in
-                        let isSel = (appState.themeColorRaw == theme.rawValue)
-                        let col: Color = {
-                            if theme == .monochrome {
-                                return appState.isLightMode ? Color(white: 0.15) : Color(white: 0.90)
-                            }
-                            let rgb = ThemeColorPalette.color(for: theme)
-                            return Color(red: rgb.r, green: rgb.g, blue: rgb.b)
-                        }()
-
-                        Button {
-                            appState.themeColorRaw = theme.rawValue
-                        } label: {
-                            VStack(spacing: 6) {
-                                ZStack {
-                                    Circle().fill(col).frame(width: 32, height: 32)
-                                    if isSel {
-                                        Image(systemName: "checkmark")
-                                            .font(.system(size: 13, weight: .bold))
-                                            .foregroundStyle(theme == .monochrome && !appState.isLightMode ? .black : .white)
-                                    }
-                                }
-                                Text(theme.title)
-                                    .font(.system(size: 11.5, weight: isSel ? .bold : .regular))
-                                    .foregroundStyle(isSel ? DonbyGlassPalette.primaryText(isLight: appState.isLightMode) : DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 8)
-                            .background(isSel ? (appState.isLightMode ? Color.black.opacity(0.05) : Color.white.opacity(0.08)) : Color.clear)
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
-                            .contentShape(RoundedRectangle(cornerRadius: 10))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-
-            // Sidebar and Glass
+            // Sidebar and Display
             settingsCard(spacing: 16) {
                 Text(L10n.t("settings.label.019", "界面与显示"))
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
+                    .foregroundStyle(DonbyGlassPalette.primaryText(for: appState.surfaceStyle))
 
                 Toggle(L10n.t("settings.toggle.020", "默认折叠侧边栏"), isOn: $appState.defaultSidebarCollapsed)
-                Toggle(L10n.t("settings.toggle.021", "界面透明材质"), isOn: $appState.displayAeroGlass)
                 Toggle(L10n.t("settings.toggle.022", "卡片显示评分"), isOn: $appState.showRatingBadge)
                 Toggle(L10n.t("settings.toggle.023", "显示媒体规格统计"), isOn: $appState.displayMediaStatistics)
             }
@@ -744,18 +680,20 @@ public struct SettingsView: View {
 
     /// Unified full-width Settings card container so every card across all tabs shares identical width and styling.
     private func settingsCard<Content: View>(alignment: HorizontalAlignment = .leading, spacing: CGFloat = 14, padding: CGFloat = 18, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: alignment, spacing: spacing) { content() }
+        let style = appState.surfaceStyle
+        return VStack(alignment: alignment, spacing: spacing) { content() }
             .frame(maxWidth: .infinity, alignment: alignment == .center ? .center : .leading)
             .padding(padding)
-            .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+            .background(DonbyGlassPalette.cardBackground(for: style))
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(DonbyGlassPalette.separator(isLight: appState.isLightMode), lineWidth: 0.6))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(DonbyGlassPalette.cardBorder(for: style), lineWidth: style == .lightFrosted ? 0.9 : 0.6))
+            .shadow(color: DonbyGlassPalette.cardShadow(for: style), radius: style == .lightFrosted ? 8 : 0, y: style == .lightFrosted ? 2 : 0)
     }
 
     func settingsHeader(title: String, subtitle: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(size: 18, weight: .bold)).foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-            Text(subtitle).font(.system(size: 12)).foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+            Text(title).font(.system(size: 18, weight: .bold)).foregroundStyle(DonbyGlassPalette.primaryText(for: appState.surfaceStyle))
+            Text(subtitle).font(.system(size: 12)).foregroundStyle(DonbyGlassPalette.secondaryText(for: appState.surfaceStyle))
         }
     }
 }
@@ -768,21 +706,49 @@ private struct SettingsTabRowButton: View {
     let action: () -> Void
     @State private var isHovered: Bool = false
 
+    private var selectedFill: Color {
+        switch appState.surfaceStyle {
+        case .light: return appState.accentColor
+        case .lightFrosted: return Color.white.opacity(0.84)
+        case .dark: return Color(red: 0.231, green: 0.243, blue: 0.278)
+        case .darkFrosted: return Color.white.opacity(0.22)
+        }
+    }
+
+    private var selectedForeground: Color {
+        DonbyGlassPalette.sidebarSelectedForeground(for: appState.surfaceStyle)
+    }
+
     var body: some View {
+        let style = appState.surfaceStyle
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: tab.icon).font(.system(size: 14)).frame(width: 20)
-                    .foregroundStyle(isSelected ? appState.accentTextColor : (isHovered ? DonbyGlassPalette.primaryText(isLight: appState.isLightMode) : DonbyGlassPalette.secondaryText(isLight: appState.isLightMode)))
+                    .foregroundStyle(isSelected ? selectedForeground : (isHovered ? DonbyGlassPalette.primaryText(for: style) : DonbyGlassPalette.secondaryText(for: style)))
                 Text(tab.localizedTitle).font(.system(size: 13, weight: isSelected ? .semibold : .regular))
-                    .foregroundStyle(isSelected ? appState.accentTextColor : DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
+                    .foregroundStyle(isSelected ? selectedForeground : DonbyGlassPalette.primaryText(for: style))
                 Spacer()
-                if showBadgeDot { Circle().fill(isSelected ? appState.accentTextColor : appState.accentColor).frame(width: 6, height: 6) }
+                if showBadgeDot { Circle().fill(isSelected ? selectedForeground : appState.accentColor).frame(width: 6, height: 6) }
             }
             .padding(.horizontal, 14).frame(height: 34)
             .background(Group {
-                if isSelected { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(appState.accentColor) }
-                else if isHovered { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(appState.isLightMode ? Color.black.opacity(0.05) : Color.white.opacity(0.07)) }
-                else { Color.clear }
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(selectedFill)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .strokeBorder(
+                                    style == .lightFrosted ? Color.white.opacity(0.95) : (style == .darkFrosted ? Color.white.opacity(0.16) : Color.clear),
+                                    lineWidth: style == .lightFrosted ? 0.85 : 0.65
+                                )
+                        )
+                        .shadow(color: style == .lightFrosted ? Color.black.opacity(0.08) : .clear, radius: 5, y: 2)
+                } else if isHovered {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(style == .lightFrosted ? Color.white.opacity(0.46) : (appState.isLightMode ? Color.black.opacity(0.05) : Color.white.opacity(style.isFrosted ? 0.11 : 0.07)))
+                } else {
+                    Color.clear
+                }
             })
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
