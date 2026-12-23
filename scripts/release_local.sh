@@ -8,10 +8,12 @@ ALLOW_DIRTY=0
 SYNC_APP=1
 CHANNEL="prerelease"
 VERSION=""
+RELEASE_TITLE=""
 CI_RELEASE=0
 FORCE_LOCAL_UPLOAD=0
 
-for arg in "$@"; do
+while [ "$#" -gt 0 ]; do
+    arg="$1"
     case "$arg" in
         --allow-dirty)
             ALLOW_DIRTY=1
@@ -25,6 +27,14 @@ for arg in "$@"; do
         --prerelease)
             CHANNEL="prerelease"
             ;;
+        --title)
+            shift
+            if [ "$#" -eq 0 ] || [ -z "$1" ]; then
+                echo "ERROR: --title requires a non-empty value." >&2
+                exit 1
+            fi
+            RELEASE_TITLE="$1"
+            ;;
         --ci)
             CI_RELEASE=1
             ;;
@@ -32,7 +42,7 @@ for arg in "$@"; do
             FORCE_LOCAL_UPLOAD=1
             ;;
         -h|--help)
-            echo "Usage: $0 [version] [--prerelease|--stable] [--ci] [--allow-dirty] [--no-install]"
+            echo "Usage: $0 [version] [--prerelease|--stable] [--title <title>] [--ci] [--allow-dirty] [--no-install]"
             echo "Builds Donby locally on macOS (or delegates release binaries to macOS 15 CI when host macOS > 15),"
             echo "syncs /Applications/Donby.app in-place, and publishes Release metadata/artifacts via gh CLI."
             echo "Default channel is --prerelease unless --stable is explicitly passed."
@@ -47,6 +57,7 @@ for arg in "$@"; do
             fi
             ;;
     esac
+    shift
 done
 
 VERSION="${VERSION:-$DEFAULT_VERSION}"
@@ -169,18 +180,27 @@ if [ "$CI_RELEASE" != "1" ]; then
     UPLOAD_ARGS=("$DMG_PATH" "$ZIP_PATH" "$MANIFEST_PATH" "$SUMS_PATH")
 fi
 
+EFFECTIVE_TITLE="$RELEASE_TITLE"
+if [ -z "$EFFECTIVE_TITLE" ]; then
+    if [ "$CHANNEL" = "stable" ]; then
+        EFFECTIVE_TITLE="$TAG"
+    else
+        EFFECTIVE_TITLE="${TAG} (Pre-release)"
+    fi
+fi
+
 if gh release view "$TAG" >/dev/null 2>&1; then
     if [ "${#UPLOAD_ARGS[@]}" -gt 0 ]; then
         gh release upload "$TAG" "${UPLOAD_ARGS[@]}" --clobber
     fi
-    gh release edit "$TAG" "${CHANNEL_FLAGS[@]}" --notes-file "$NOTES_FILE"
+    gh release edit "$TAG" "${CHANNEL_FLAGS[@]}" --title "$EFFECTIVE_TITLE" --notes-file "$NOTES_FILE"
 else
     RELEASE_NOTES="$(cat "$NOTES_FILE")"
     if [ "$CHANNEL" = "stable" ]; then
         gh release create "$TAG" \
             "${UPLOAD_ARGS[@]}" \
             --target "$TARGET_SHA" \
-            --title "$TAG" \
+            --title "$EFFECTIVE_TITLE" \
             --generate-notes \
             --notes "$RELEASE_NOTES" \
             --latest
@@ -188,7 +208,7 @@ else
         gh release create "$TAG" \
             "${UPLOAD_ARGS[@]}" \
             --target "$TARGET_SHA" \
-            --title "${TAG} (Pre-release)" \
+            --title "$EFFECTIVE_TITLE" \
             --generate-notes \
             --notes "$RELEASE_NOTES" \
             --prerelease

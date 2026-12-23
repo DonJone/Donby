@@ -8,7 +8,7 @@ import Testing
 struct DonbyCoreTests {
     @Test func appVersionFallbackNonEmpty() {
         #expect(!DonbyAppInfo.version.isEmpty)
-        #expect(DonbyAppInfo.fallbackVersion == "2.2.34")
+        #expect(DonbyAppInfo.fallbackVersion == "2.2.35")
     }
 
     @Test func resolvedPlaybackResourceLocalOrOfflineDetection() {

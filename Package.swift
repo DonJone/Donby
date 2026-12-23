@@ -17,6 +17,7 @@ let homebrewPrefix: String = {
     return FileManager.default.fileExists(atPath: "/opt/homebrew") ? "/opt/homebrew" : "/usr/local"
 }()
 let isPureBuild = ProcessInfo.processInfo.environment["DONBY_PURE"] == "1"
+let disableChristmasModule = ProcessInfo.processInfo.environment["DONBY_NO_CHRISTMAS"] == "1"
 
 var packageProducts: [Product] = [
     .library(name: "DonbyCore", targets: ["DonbyCore"]),
@@ -32,12 +33,18 @@ if !isPureBuild {
 var appDependencies: [Target.Dependency] = ["DonbyCore", "DonbyNetwork", "DonbyKernelC", "DonbyMetalRenderer"]
 var appExcludes: [String] = []
 var pureSwiftSettings: [SwiftSetting] = isPureBuild ? [.define("DONBY_PURE_BUILD")] : []
+var appSwiftSettings: [SwiftSetting] = pureSwiftSettings
 var testDependencies: [Target.Dependency] = ["DonbyCore", "DonbyNetwork", "DonbyMetalRenderer", "DonbyKernelC"]
 if !isPureBuild {
     appDependencies.insert("DonbyUHDModule", at: 2)
     testDependencies.append("DonbyUHDModule")
 } else {
     appExcludes.append("Modules/UHD")
+}
+if disableChristmasModule {
+    appExcludes.append("Modules/Christmas")
+} else {
+    appSwiftSettings.append(.define("DONBY_CHRISTMAS_MODULE"))
 }
 
 var packageTargets: [Target] = [
@@ -113,7 +120,7 @@ var packageTargets: [Target] = [
         dependencies: appDependencies,
         path: "Sources/DonbyApp",
         exclude: appExcludes,
-        swiftSettings: pureSwiftSettings,
+        swiftSettings: appSwiftSettings,
         linkerSettings: [
             .unsafeFlags(["-Xlinker", "-headerpad_max_install_names"])
         ]
