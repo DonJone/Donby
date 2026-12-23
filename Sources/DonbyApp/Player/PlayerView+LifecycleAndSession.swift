@@ -527,6 +527,7 @@ extension PlayerView {
             companionBox.companion?.onLocalPlayPauseChanged(isPlaying: false, livePos: autoHideBox.liveCurrentTime, playbackSpeed: playbackSpeed)
         }
         companionBox.companion?.onPlayerClose()
+        deactivateAudioRouteSession()
         stopNativeKernel()
         if exitingWasFinished {
             appState.cleanupAutoArchivedEntryIfFinished(itemId: exitingItemId, mediaSourceId: exitingSourceId)
@@ -548,12 +549,15 @@ extension PlayerView {
     func applyRemotePlayPause(paused: Bool) {
         guard let handle = playerHandle else { return }
         if paused {
+            let exactPos = dk_player_get_position(handle)
             dk_player_pause(handle)
             isPlaying = false
+            handlePauseAudioRoute(elapsedOverride: exactPos)
             saveCurrentWatchProgress(isFinal: false)
             appState.flushWatchHistory()
         } else {
-            if dk_player_get_state(handle) == DK_STATE_ENDED {
+            let wasEnded = dk_player_get_state(handle) == DK_STATE_ENDED
+            if wasEnded {
                 didHandlePlaybackEnded = false
                 finishedItemPendingCleanup = nil
                 autoHideBox.liveCurrentTime = 0
@@ -567,8 +571,11 @@ extension PlayerView {
                 autoHideBox.lastObservedPosUptime = ProcessInfo.processInfo.systemUptime
                 isWaitingForSeekOrBuffer = false
             }
-            dk_player_play(handle)
             isPlaying = true
+            resumePlaybackWithAudioRouteArbitration(
+                expectedGeneration: activePlaybackGeneration,
+                didSeekFromEnded: wasEnded
+            )
         }
         syncDisplaySleepInhibition()
     }
@@ -592,6 +599,7 @@ extension PlayerView {
             dk_player_seek(handle, seconds, accurate)
             activeTurboHandle?.wakeWaitingReads()
         }
+        syncNowPlayingState(isPlaying: isPlaying, elapsedOverride: seconds)
     }
 
     /// Drives the kernel rate only — never fires companionBox.onLocal* (used for remote-applied rate changes via the companion driver).
@@ -602,6 +610,7 @@ extension PlayerView {
         } else if rate.isFinite {
             playbackSpeed = Float(min(max(rate, 0.5), 2.0))
         }
+        syncNowPlayingState(isPlaying: isPlaying)
     }
 
     func configureAndBindCompanionIfNeeded() {
@@ -614,6 +623,7 @@ extension PlayerView {
                 isPlaying = false
                 syncDisplaySleepInhibition()
                 let exactPos = dk_player_get_position(handle)
+                handlePauseAudioRoute(elapsedOverride: exactPos)
                 autoHideBox.liveCurrentTime = exactPos
                 telemetryBox.updateCurrentTime(exactPos, force: true, syncLegacy: activeDrawer == .mediaInfo)
                 return exactPos

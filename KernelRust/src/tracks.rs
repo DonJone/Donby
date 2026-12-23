@@ -448,7 +448,7 @@ impl DKPlayer {
                 ac.swr_fmt = s_fmt;
                 ac.swr_rate = s_rate;
                 ac.swr_ch = s_ch;
-                if self.audio_queue_ptr.load(Ordering::Acquire).is_null() {
+                if !self.has_audio_queue() {
                     self.init_audio_queue();
                 }
                 if let Ok(mut st) = self.stats_mtx.lock() {

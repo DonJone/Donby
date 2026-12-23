@@ -440,6 +440,7 @@ public struct PlayerView: View {
                 exitPlayer()
             }
             PlayerWindowController.shared.setTrafficLightsVisible(shouldShowWindowChrome, animated: false)
+            configureAudioRouteCoordinator()
             let initialStart = WatchPartySessionManager.shared.consumePendingInitialSeek() ?? session.startPositionSeconds
             startNativeKernelPlayback(startSeconds: initialStart)
             syncDisplaySleepInhibition()
@@ -541,6 +542,7 @@ public struct PlayerView: View {
             if let mm = mouseMonitor { NSEvent.removeMonitor(mm); mouseMonitor = nil }
             if let km = keyMonitor { NSEvent.removeMonitor(km); keyMonitor = nil }
             syncDisplaySleepInhibition(forceDisable: true)
+            deactivateAudioRouteSession()
             stopNativeKernel()
         }
         .donbyOnChange(of: shouldPreventDisplaySleep) { _ in

@@ -73,7 +73,7 @@ extension PlayerView {
                             isWaitingForSeekOrBuffer = false
                         }
                     }
-                } else if (nowUptime - autoHideBox.lastObservedPosUptime) >= 0.48 {
+                } else if !autoHideBox.audioRouteCoordinator.isArbitratingResume && (nowUptime - autoHideBox.lastObservedPosUptime) >= 0.48 {
                     if !isWaitingForSeekOrBuffer {
                         telemetryBox.syncLegacySnapshot()
                         withAnimation(.easeIn(duration: 0.14)) {
@@ -140,6 +140,10 @@ extension PlayerView {
             if pState == DK_STATE_ENDED && !didHandlePlaybackEnded {
                 didHandlePlaybackEnded = true
                 isPlaying = false
+                autoHideBox.audioRouteCoordinator.didStopOrEnd(
+                    clearNowPlaying: false,
+                    metadata: makeNowPlayingMetadata(isPlaying: false, isStopped: true, elapsedOverride: livePos)
+                )
                 telemetryBox.updateCurrentTime(livePos, force: true, syncLegacy: needsLegacyMediaInfo)
                 finishedItemPendingCleanup = (currentItem.id, currentResource.mediaSource.id)
                 traktNotifyStopped(positionSeconds: livePos, isFinished: true)
@@ -193,6 +197,7 @@ extension PlayerView {
                 }
             } else if pState == DK_STATE_ERROR && openingErrorMessage == nil {
                 stopNativeKernel()
+                autoHideBox.audioRouteCoordinator.didStopOrEnd(clearNowPlaying: true)
                 isPlaying = false
                 isOpeningMedia = false
                 isWaitingForSeekOrBuffer = false
@@ -223,6 +228,7 @@ extension PlayerView {
                 return
             case .fail(let reason):
                 stopNativeKernel()
+                autoHideBox.audioRouteCoordinator.didStopOrEnd(clearNowPlaying: true)
                 isPlaying = false
                 isOpeningMedia = false
                 isWaitingForSeekOrBuffer = false
@@ -290,6 +296,7 @@ extension PlayerView {
         stopNativeKernel()
         activePlaybackGeneration &+= 1
         let thisGeneration = activePlaybackGeneration
+        beginInitialPlaybackRouteArbitration(generation: thisGeneration)
         isOpeningMedia = true
         hasRenderedFirstFrame = false
         isWaitingForSeekOrBuffer = false
@@ -480,6 +487,10 @@ extension PlayerView {
                 }
 
                 self.playerHandle = validHandle
+                if self.autoHideBox.pendingRouteRebuildOnOpenGeneration == thisGeneration {
+                    self.autoHideBox.pendingRouteRebuildOnOpenGeneration = nil
+                    dk_player_notify_audio_route_change(validHandle)
+                }
                 self.isOpeningMedia = false
 
                 dk_player_set_rate(validHandle, speed); self.playbackSpeed = dk_player_get_rate(validHandle)
@@ -634,6 +645,7 @@ extension PlayerView {
                 }
                 self.applyKernelSubtitleStyle()
                 self.isPlaying = true
+                self.syncNowPlayingState(isPlaying: true, elapsedOverride: max(0, startSeconds))
                 let priDesc = subOpts.first(where: { $0.selection == self.activeSubtitleSelection })?.label ?? "关闭"
                 let secDesc = subOpts.first(where: { $0.selection == self.activeSecondarySubtitleSelection })?.label ?? "关闭"
                 DonbyLogger.shared.log("原生播放器配置就绪，画面启动渲染 (章节: \(self.kernelChapters.count), 字幕: 主=\(priDesc) | 副=\(secDesc))", level: .info, subsystem: "Player")

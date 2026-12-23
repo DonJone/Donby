@@ -226,6 +226,8 @@ final class PlayerAutoHideBox {
     var lastRecordedPosition: Double = -10
     var healthPolicy = PlaybackHealthPolicy()
     let sleepInhibitor = PlaybackSleepInhibitor()
+    let audioRouteCoordinator = PlaybackAudioRouteCoordinator()
+    var pendingRouteRebuildOnOpenGeneration: Int? = nil
     var isHoveringTopBar: Bool = false
     var isHoveringBottomBar: Bool = false
     var isHoveringSideBar: Bool = false

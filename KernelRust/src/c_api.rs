@@ -110,6 +110,13 @@ pub unsafe extern "C" fn dk_player_pause(player: *mut DKPlayer) {
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn dk_player_notify_audio_route_change(player: *mut DKPlayer) {
+    let guard = ReaderGuard::acquire(player);
+    let Some(p) = guard.player else { return };
+    p.notify_audio_route_change();
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn dk_player_seek(player: *mut DKPlayer, target_sec: f64, accurate: bool) {
     let guard = ReaderGuard::acquire(player);
     let Some(p) = guard.player else { return };

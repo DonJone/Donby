@@ -778,8 +778,10 @@ impl DKPlayer {
         self.video_width.store(0, Ordering::Relaxed);
         self.video_height.store(0, Ordering::Relaxed);
         store_f64(&self.atomic_video_bitrate_bits, 0.0);
+        self.audio_queue_ready.store(false, Ordering::Release);
         self.audio_queue_started.store(false, Ordering::Release);
         self.audio_rebuffer_requested.store(false, Ordering::Release);
+        self.audio_route_rebuild_requested.store(false, Ordering::Release);
         self.state.store(DKPlayerState::Idle as i32, Ordering::Release);
         dk_shim_reclaim_memory();
     }

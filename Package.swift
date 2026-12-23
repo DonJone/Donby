@@ -49,7 +49,10 @@ var packageTargets: [Target] = [
         ],
         linkerSettings: [
             .linkedFramework("Accelerate"),
+            .linkedFramework("AVFAudio"),
+            .linkedFramework("CoreAudio"),
             .linkedFramework("IOKit"),
+            .linkedFramework("MediaPlayer"),
             .linkedFramework("Security")
         ]
     ),

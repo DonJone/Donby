@@ -47,6 +47,8 @@ pub type DKShimAqCallbackFn = unsafe extern "C" fn(
     cap_floats: u32,
 );
 
+pub type DKShimAqRouteChangeFn = unsafe extern "C" fn(rust_ctx: *mut c_void, reason: i32);
+
 pub type DKShimSubTextCb = unsafe extern "C" fn(
     ctx: *mut c_void,
     text: *const u8,
@@ -269,6 +271,7 @@ extern "C" {
 
     pub fn dk_shim_aq_create(
         cb: DKShimAqCallbackFn,
+        on_route_change: Option<DKShimAqRouteChangeFn>,
         rust_ctx: *mut c_void,
         rate: f32,
         effective_vol: f32,

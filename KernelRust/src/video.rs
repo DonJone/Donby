@@ -427,7 +427,7 @@ impl DKPlayer {
         out_pts: *mut f64,
         out_color: *mut DKGpuColorUniforms,
     ) -> CVPixelBufferRef {
-        let aq = self.audio_queue_ptr.load(Ordering::Acquire);
+        let has_aq = self.has_audio_queue();
         if self.get_state() == DKPlayerState::Playing
             && !self.is_seeking()
             && !self.demux_eof.load(Ordering::Relaxed)
@@ -436,7 +436,7 @@ impl DKPlayer {
             && !self.audio_hal_disabled.load(Ordering::Relaxed)
             && self.buffered_audio_samples.load(Ordering::Relaxed) <= 0
             && self.clock.audio_consecutive_underrun_samples.load(Ordering::Relaxed) >= 14_400
-            && !aq.is_null()
+            && has_aq
             && !self.audio_queue_starting.load(Ordering::Acquire)
             && self.audio_queue_started.load(Ordering::Acquire)
         {
@@ -449,7 +449,6 @@ impl DKPlayer {
         if self.get_state() == DKPlayerState::Playing
             && !self.is_seeking()
             && self.audio_stream_idx.load(Ordering::Relaxed) >= 0
-            && !aq.is_null()
             && !self.audio_hal_disabled.load(Ordering::Acquire)
             && !self.audio_queue_started.load(Ordering::Acquire)
             && !self.audio_queue_starting.load(Ordering::Acquire)
@@ -495,7 +494,7 @@ impl DKPlayer {
         if vq.last_frame.is_none() && !vq.frames.is_empty() {
             let audio_expected = self.get_state() == DKPlayerState::Playing
                 && self.audio_stream_idx.load(Ordering::Relaxed) >= 0
-                && !aq.is_null()
+                && has_aq
                 && !self.audio_hal_disabled.load(Ordering::Acquire)
                 && !self.audio_queue_started.load(Ordering::Acquire)
                 && !self.audio_eof.load(Ordering::Relaxed)
@@ -569,7 +568,7 @@ impl DKPlayer {
         }
 
         if self.audio_stream_idx.load(Ordering::Relaxed) >= 0
-            && !aq.is_null()
+            && has_aq
             && !self.audio_hal_disabled.load(Ordering::Acquire)
             && !self.audio_queue_started.load(Ordering::Acquire)
             && !self.audio_eof.load(Ordering::Relaxed)

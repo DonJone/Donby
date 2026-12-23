@@ -155,6 +155,7 @@ void      dk_player_request_abort(DKPlayer* player);
 void      dk_player_close(DKPlayer* player);
 void      dk_player_play(DKPlayer* player);
 void      dk_player_pause(DKPlayer* player);
+void      dk_player_notify_audio_route_change(DKPlayer* player);
 void      dk_player_seek(DKPlayer* player, double target_sec, bool accurate);
 bool      dk_player_should_yield_read(DKPlayer* player);
 void      dk_player_set_rate(DKPlayer* player, float rate);

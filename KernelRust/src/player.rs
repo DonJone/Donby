@@ -14,7 +14,7 @@ use std::sync::atomic::{
     AtomicBool, AtomicI32, AtomicI64, AtomicI8, AtomicPtr, AtomicU32, AtomicU64, AtomicU8,
     AtomicUsize, Ordering,
 };
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, RwLock};
 use std::thread::JoinHandle;
 
 pub(crate) const MAX_CACHED_STREAM_TYPES: usize = 64;
@@ -42,6 +42,25 @@ pub(crate) struct VideoFrameEntry {
     pub(crate) pts: f64,
     pub(crate) color: DKGpuColorUniforms,
 }
+
+pub(crate) struct AudioQueueSlot {
+    pub(crate) aq: *mut c_void,
+    pub(crate) trampoline: *mut c_void,
+    pub(crate) bufs: [*mut c_void; 4],
+}
+
+impl Default for AudioQueueSlot {
+    fn default() -> Self {
+        Self {
+            aq: ptr::null_mut(),
+            trampoline: ptr::null_mut(),
+            bufs: [ptr::null_mut(); 4],
+        }
+    }
+}
+
+unsafe impl Send for AudioQueueSlot {}
+unsafe impl Sync for AudioQueueSlot {}
 
 pub(crate) struct AudioChunk {
     pub(crate) pcm: Vec<f32>,
@@ -251,7 +270,7 @@ pub struct DKPlayer {
     /// Lock partial order: `video_codec_mtx` -> `stats_mtx`.
     pub(crate) video_codec_mtx: Mutex<(usize, usize)>, // (video_codec_ctx, hw_device_ctx)
     pub(crate) sw_video_mtx: Mutex<SwVideoState>,
-    /// Lock partial order: `audio_codec_mtx` -> `{vad_mtx, audio_chunks_mtx, video_queue_mtx, audio_buffers, audio_pkt_mtx, audio_hist_mtx, stats_mtx, workers_mtx}`.
+    /// Lock partial order: `audio_codec_mtx` -> `audio_queue_lock` -> `{vad_mtx, audio_chunks_mtx, video_queue_mtx, audio_pkt_mtx, audio_hist_mtx, stats_mtx, workers_mtx}`.
     pub(crate) audio_codec_mtx: Mutex<AudioCodecState>,
 
     pub(crate) vt_failed: AtomicBool,
@@ -299,14 +318,15 @@ pub struct DKPlayer {
     pub(crate) video_queue_mtx: Mutex<VideoQueueState>,
     pub(crate) video_frame_cv: Condvar,
 
-    pub(crate) audio_queue_ptr: AtomicPtr<c_void>,
-    pub(crate) audio_trampoline_ptr: AtomicPtr<c_void>,
-    pub(crate) audio_buffers: Mutex<[*mut c_void; 4]>,
+    pub(crate) audio_queue_lock: RwLock<AudioQueueSlot>,
+    pub(crate) audio_queue_ready: AtomicBool,
     pub(crate) audio_chunks_mtx: Mutex<VecDeque<AudioChunk>>,
     pub(crate) buffered_audio_samples: AtomicI64,
     pub(crate) audio_queue_started: AtomicBool,
     pub(crate) audio_queue_starting: AtomicBool,
     pub(crate) audio_rebuffer_requested: AtomicBool,
+    pub(crate) audio_route_rebuild_requested: AtomicBool,
+    pub(crate) audio_route_rebuild_reason: AtomicI32,
     pub(crate) audio_rebuffer_count: AtomicU32,
     pub(crate) audio_start_fail_count: AtomicU32,
     pub(crate) last_audio_start_attempt_ns: AtomicI64,
@@ -402,14 +422,15 @@ impl DKPlayer {
             last_demuxed_pts_bits: AtomicU64::new(0.0f64.to_bits()),
             video_queue_mtx: Mutex::new(VideoQueueState::default()),
             video_frame_cv: Condvar::new(),
-            audio_queue_ptr: AtomicPtr::new(ptr::null_mut()),
-            audio_trampoline_ptr: AtomicPtr::new(ptr::null_mut()),
-            audio_buffers: Mutex::new([ptr::null_mut(); 4]),
+            audio_queue_lock: RwLock::new(AudioQueueSlot::default()),
+            audio_queue_ready: AtomicBool::new(false),
             audio_chunks_mtx: Mutex::new(VecDeque::new()),
             buffered_audio_samples: AtomicI64::new(0),
             audio_queue_started: AtomicBool::new(false),
             audio_queue_starting: AtomicBool::new(false),
             audio_rebuffer_requested: AtomicBool::new(false),
+            audio_route_rebuild_requested: AtomicBool::new(false),
+            audio_route_rebuild_reason: AtomicI32::new(0),
             audio_rebuffer_count: AtomicU32::new(0),
             audio_start_fail_count: AtomicU32::new(0),
             last_audio_start_attempt_ns: AtomicI64::new(0),
