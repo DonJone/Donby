@@ -242,6 +242,8 @@ public struct SettingsView: View {
                 Toggle(L10n.t("settings.toggle.023", "显示媒体规格统计"), isOn: $appState.displayMediaStatistics)
             }
 
+            DonbySeasonalSettingsCard()
+
             DonbyExtensionSettingsCard()
         }
     }

@@ -368,6 +368,9 @@ public struct MainCarouselView: View {
                             }
                         }
                 )
+                .overlay(alignment: .top) {
+                    DonbySeasonalHeroSnowCapSlot(cornerRadius: 18)
+                }
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .overlay(
                     HStack(spacing: 7.5) {

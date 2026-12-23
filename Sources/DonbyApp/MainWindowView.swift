@@ -106,6 +106,7 @@ public struct MainWindowView: View {
                 }
             )
             .ignoresSafeArea(.container, edges: .top)
+            .donbySeasonalWindowOverlay()
 
             if showDelayedResolvePill {
                 HStack {
@@ -292,11 +293,16 @@ public struct MainWindowView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 if appState.isWindowFullScreen {
-                    Text("Donby")
-                        .font(.system(size: 14.5, weight: .bold, design: .rounded))
-                        .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode).opacity(0.88))
-                        .padding(.leading, 16)
-                        .padding(.top, 4)
+                    HStack(spacing: 5) {
+                        Text("Donby")
+                            .font(.system(size: 14.5, weight: .bold, design: .rounded))
+                            .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode).opacity(0.88))
+                        DonbySeasonalSidebarHeaderBadgeSlot()
+                    }
+                    .padding(.leading, 16)
+                    .padding(.top, 4)
+                } else {
+                    DonbySeasonalSidebarHeaderBadgeSlot()
                 }
                 Spacer()
                 watchTogetherSidebarButton
@@ -357,6 +363,8 @@ public struct MainWindowView: View {
                         .zIndex(sidebarDragState.isAnyTabVisualActive ? 2 : 0)
 
                         Spacer(minLength: 12)
+
+                        DonbySeasonalSidebarSlot()
 
                         SidebarTabItemButton(
                             tab: .settings,

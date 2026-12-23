@@ -528,6 +528,9 @@ public final class DonbyAppExtensionCenter: ObservableObject {
         #if canImport(DonbyUHDModule) && !DONBY_PURE_BUILD
         UHDAppExtensionPlugin.registerIfNeeded()
         #endif
+        #if DONBY_CHRISTMAS_MODULE
+        ChristmasModulePlugin.registerIfNeeded()
+        #endif
     }
 }
 
