@@ -114,7 +114,9 @@ extension SeriesCollectionDetailView {
         artworkServer: EmbyServerConfig?,
         canvasCol: Color
     ) -> some View {
+        let style = appState.surfaceStyle
         let light = appState.isLightMode
+        let solidCanvas = DonbyGlassPalette.solidCanvas(for: style)
         let logoArtwork = logoArtworkResolution
         let contentTopOffset = max(210, heroHeight * 0.57)
 
@@ -122,32 +124,52 @@ extension SeriesCollectionDetailView {
             canvasCol
 
             ZStack(alignment: .top) {
-                MediaArtworkView(server: artworkServer, item: artworkItem, kind: .backdrop, maxWidth: 3840, alignment: .top)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: heroHeight)
-                    .clipped()
+                if style.isFrosted {
+                    MediaArtworkView(server: artworkServer, item: artworkItem, kind: .backdrop, maxWidth: 3840, alignment: .top)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: heroHeight)
+                        .clipped()
+                        .mask(
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .black, location: 0.0),
+                                    .init(color: .black, location: 0.40),
+                                    .init(color: .black.opacity(0.62), location: 0.58),
+                                    .init(color: .black.opacity(0.18), location: 0.78),
+                                    .init(color: .clear, location: 1.0)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                } else {
+                    MediaArtworkView(server: artworkServer, item: artworkItem, kind: .backdrop, maxWidth: 3840, alignment: .top)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: heroHeight)
+                        .clipped()
 
-                LinearGradient(
-                    stops: light ? [
-                        .init(color: .clear, location: 0.0),
-                        .init(color: .clear, location: 0.36),
-                        .init(color: canvasCol.opacity(0.42), location: 0.52),
-                        .init(color: canvasCol.opacity(0.84), location: 0.65),
-                        .init(color: canvasCol.opacity(0.97), location: 0.80),
-                        .init(color: canvasCol, location: 1.0)
-                    ] : [
-                        .init(color: .clear, location: 0.0),
-                        .init(color: .clear, location: 0.42),
-                        .init(color: canvasCol.opacity(0.34), location: 0.56),
-                        .init(color: canvasCol.opacity(0.80), location: 0.70),
-                        .init(color: canvasCol.opacity(0.96), location: 0.84),
-                        .init(color: canvasCol, location: 1.0)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(height: heroHeight)
-                .allowsHitTesting(false)
+                    LinearGradient(
+                        stops: light ? [
+                            .init(color: .clear, location: 0.0),
+                            .init(color: .clear, location: 0.36),
+                            .init(color: solidCanvas.opacity(0.42), location: 0.52),
+                            .init(color: solidCanvas.opacity(0.84), location: 0.65),
+                            .init(color: solidCanvas.opacity(0.97), location: 0.80),
+                            .init(color: solidCanvas, location: 1.0)
+                        ] : [
+                            .init(color: .clear, location: 0.0),
+                            .init(color: .clear, location: 0.42),
+                            .init(color: solidCanvas.opacity(0.34), location: 0.56),
+                            .init(color: solidCanvas.opacity(0.80), location: 0.70),
+                            .init(color: solidCanvas.opacity(0.96), location: 0.84),
+                            .init(color: solidCanvas, location: 1.0)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: heroHeight)
+                    .allowsHitTesting(false)
+                }
             }
 
             VStack(alignment: .leading, spacing: 14) {

@@ -1031,7 +1031,6 @@
 "server.toggle.013" = "Mostra icona server";
 "server.toggle.014" = "Mostra tempo di visione";
 "server.toggle.015" = "Mostra campo di ricerca";
-"server.toggle.016" = "Bagliore sulle schede";
 "server.type.feiniu.full" = "Feiniu Video (fnOS)";
 "server.type.feiniu.short" = "Feiniu Video";
 "server.type.uhdNative" = "API nativa UHDNow";
@@ -1077,7 +1076,6 @@
 "settings.label.014" = "Cartella predefinita";
 "settings.label.015" = "Cartella aperta per prima nella sezione «File»";
 "settings.label.017" = "Aspetto";
-"settings.label.018" = "Colore di evidenziazione";
 "settings.label.019" = "Interfaccia e visualizzazione";
 "settings.label.026" = "Decodifica HEVC / H.264 con accelerazione hardware VideoToolbox";
 "settings.label.027" = "Versione preferita";
@@ -1152,7 +1150,6 @@
 "settings.toast.072" = "Cache temporanea svuotata";
 "settings.toast.084" = "Cache immagini e metadati svuotata";
 "settings.toggle.020" = "Comprimi barra laterale all'avvio";
-"settings.toggle.021" = "Materiali trasparenti";
 "settings.toggle.022" = "Valutazioni sulle schede";
 "settings.toggle.023" = "Mostra statistiche dei formati";
 "settings.toggle.025" = "Usa decodifica hardware";
@@ -1294,18 +1291,11 @@
 "tab.search" = "Cerca";
 "tab.servers" = "Server";
 "tab.settings" = "Impostazioni";
-"theme.accent.appleMusicRed" = "Rosso musica";
-"theme.accent.blue" = "Blu classico";
-"theme.accent.cyan" = "Ciano aurora";
-"theme.accent.green" = "Verde smeraldo";
-"theme.accent.indigo" = "Indaco profondo";
-"theme.accent.monochrome" = "Bianco e nero";
-"theme.accent.orange" = "Arancione vivace";
-"theme.accent.pink" = "Rosa ciliegio";
-"theme.accent.purple" = "Viola neon";
-"theme.appearance.auto" = "Come il sistema";
+"theme.appearance.auto" = "Sistema";
 "theme.appearance.dark" = "Scuro";
-"theme.appearance.light" = "Chiaro (predefinito)";
+"theme.appearance.darkFrosted" = "Scuro satinato";
+"theme.appearance.light" = "Chiaro";
+"theme.appearance.lightFrosted" = "Chiaro satinato";
 "time.ago.days" = "%@ giorni fa";
 "time.ago.hours" = "%@ h fa";
 "time.ago.justWatched" = "Visto ora";

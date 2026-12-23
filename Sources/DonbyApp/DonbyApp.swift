@@ -197,6 +197,7 @@ public struct DonbyApp: App {
                 .environment(\.layoutDirection, localeManager.isRTL ? .rightToLeft : .leftToRight)
                 .frame(minWidth: 920, minHeight: 640)
                 .preferredColorScheme(appState.colorScheme)
+                .environment(\.donbySurfaceStyle, appState.surfaceStyle)
                 .tint(appState.accentColor)
                 .onOpenURL { url in appState.handleIncomingURL(url) }
                 .handlesExternalEvents(preferring: ["*"], allowing: ["*"])

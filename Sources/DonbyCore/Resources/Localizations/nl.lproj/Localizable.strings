@@ -1031,7 +1031,6 @@
 "server.toggle.013" = "Toon serverpictogram";
 "server.toggle.014" = "Toon kijktijd";
 "server.toggle.015" = "Toon zoekveld";
-"server.toggle.016" = "Gloed op kaarten";
 "server.type.feiniu.full" = "fnOS Video (fnOS)";
 "server.type.feiniu.short" = "fnOS Video";
 "server.type.uhdNative" = "UHDNow native API";
@@ -1077,7 +1076,6 @@
 "settings.label.014" = "Standaardmap";
 "settings.label.015" = "Map die standaard opent in ‘Bestanden’";
 "settings.label.017" = "Weergave";
-"settings.label.018" = "Accentkleur";
 "settings.label.019" = "Interface en weergave";
 "settings.label.026" = "Decodeer HEVC / H.264 met hardwareversnelling via VideoToolbox";
 "settings.label.027" = "Voorkeursversie";
@@ -1152,7 +1150,6 @@
 "settings.toast.072" = "Tijdelijke cache gewist";
 "settings.toast.084" = "Afbeeldingen- en metadatacache gewist";
 "settings.toggle.020" = "Navigatiekolom standaard ingeklapt";
-"settings.toggle.021" = "Transparante materialen";
 "settings.toggle.022" = "Toon beoordelingen op kaarten";
 "settings.toggle.023" = "Toon mediaspecificaties";
 "settings.toggle.025" = "Gebruik hardwaredecodering";
@@ -1294,18 +1291,11 @@
 "tab.search" = "Zoeken";
 "tab.servers" = "Servers";
 "tab.settings" = "Instellingen";
-"theme.accent.appleMusicRed" = "Muziekrood";
-"theme.accent.blue" = "Blauw";
-"theme.accent.cyan" = "Poolcyaan";
-"theme.accent.green" = "Smaragdgroen";
-"theme.accent.indigo" = "Diep indigo";
-"theme.accent.monochrome" = "Zwart-wit";
-"theme.accent.orange" = "Oranje";
-"theme.accent.pink" = "Kersenroze";
-"theme.accent.purple" = "Neonpaars";
 "theme.appearance.auto" = "Systeem";
 "theme.appearance.dark" = "Donker";
-"theme.appearance.light" = "Licht (standaard)";
+"theme.appearance.darkFrosted" = "Donker matglas";
+"theme.appearance.light" = "Licht";
+"theme.appearance.lightFrosted" = "Licht matglas";
 "time.ago.days" = "%@ dagen geleden";
 "time.ago.hours" = "%@ uur geleden";
 "time.ago.justWatched" = "Zojuist bekeken";

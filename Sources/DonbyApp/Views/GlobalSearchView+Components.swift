@@ -7,6 +7,7 @@ private func searchServerTypeBadge(_ type: ServerType) -> String {
 }
 
 struct SearchServerPickerButton: View {
+    @Environment(\.donbySurfaceStyle) private var surfaceStyle
     let servers: [EmbyServerConfig]
     let selectedServerId: UUID?
     let isLightMode: Bool
@@ -54,14 +55,14 @@ struct SearchServerPickerButton: View {
             .padding(.horizontal, 13)
             .frame(height: 44)
             .frame(maxWidth: 210)
-            .background(DonbyGlassPalette.cardBackground(isLight: isLightMode))
+            .background(DonbyGlassPalette.cardBackground(for: surfaceStyle))
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(
                         isHovered
                             ? accentColor.opacity(0.45)
-                            : DonbyGlassPalette.separator(isLight: isLightMode),
+                            : DonbyGlassPalette.cardBorder(for: surfaceStyle),
                         lineWidth: 0.8
                     )
             )
@@ -267,6 +268,7 @@ private struct SearchHistoryChipLayout: Layout {
 }
 
 struct SearchLocalFilesSection: View {
+    @Environment(\.donbySurfaceStyle) private var surfaceStyle
     let files: [LocalOrURLMediaItem]
     @Binding var showAll: Bool
     let initialCap: Int
@@ -308,11 +310,11 @@ struct SearchLocalFilesSection: View {
                         .buttonStyle(.plain)
                     }
                     .padding(12)
-                    .background(DonbyGlassPalette.cardBackground(isLight: isLightMode))
+                    .background(DonbyGlassPalette.cardBackground(for: surfaceStyle))
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                     .overlay(
                         RoundedRectangle(cornerRadius: 8)
-                            .strokeBorder(DonbyGlassPalette.separator(isLight: isLightMode), lineWidth: 0.6)
+                            .strokeBorder(DonbyGlassPalette.cardBorder(for: surfaceStyle), lineWidth: 0.6)
                     )
                 }
             }
@@ -336,6 +338,7 @@ struct SearchLocalFilesSection: View {
 }
 
 struct SearchIPTVChannelsSection: View {
+    @Environment(\.donbySurfaceStyle) private var surfaceStyle
     let channels: [IPTVChannelItem]
     @Binding var showAll: Bool
     let initialCap: Int
@@ -380,11 +383,11 @@ struct SearchIPTVChannelsSection: View {
                         .buttonStyle(.plain)
                     }
                     .padding(12)
-                    .background(DonbyGlassPalette.cardBackground(isLight: isLightMode))
+                    .background(DonbyGlassPalette.cardBackground(for: surfaceStyle))
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                     .overlay(
                         RoundedRectangle(cornerRadius: 8)
-                            .strokeBorder(DonbyGlassPalette.separator(isLight: isLightMode), lineWidth: 0.6)
+                            .strokeBorder(DonbyGlassPalette.cardBorder(for: surfaceStyle), lineWidth: 0.6)
                     )
                 }
             }

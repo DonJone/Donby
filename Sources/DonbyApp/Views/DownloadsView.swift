@@ -156,7 +156,7 @@ public struct DownloadsView: View {
             }
         }
         .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+        .background(DonbyGlassPalette.canvas(for: appState.surfaceStyle))
         .onAppear {
             syncStructuralState(from: DonbyDownloadManager.shared.entries, statusIndex: appState.downloadStatusStore.statusIndex)
             missingAssetKeys = DonbyDownloadManager.shared.missingLocalFileAssetKeys
@@ -250,8 +250,8 @@ public struct DownloadsView: View {
         .padding(.horizontal, 24)
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .frame(height: 54)
-        .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
-        .overlay(Rectangle().fill(DonbyGlassPalette.separator(isLight: appState.isLightMode)).frame(height: 0.6), alignment: .bottom)
+        .background(DonbyGlassPalette.canvas(for: appState.surfaceStyle))
+        .overlay(Rectangle().fill(DonbyGlassPalette.separator(for: appState.surfaceStyle)).frame(height: 0.6), alignment: .bottom)
     }
 
     // MARK: - Scope 1: Offline Library

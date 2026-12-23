@@ -1031,7 +1031,6 @@
 "server.toggle.013" = "Показувати значок сервера";
 "server.toggle.014" = "Показувати час перегляду";
 "server.toggle.015" = "Показувати поле пошуку";
-"server.toggle.016" = "Сяйво карток";
 "server.type.feiniu.full" = "fnOS Media (fnOS)";
 "server.type.feiniu.short" = "fnOS Media";
 "server.type.uhdNative" = "Нативний API UHDNow";
@@ -1077,7 +1076,6 @@
 "settings.label.014" = "Типова тека";
 "settings.label.015" = "Тека, що відкривається на сторінці «Файли»";
 "settings.label.017" = "Вигляд";
-"settings.label.018" = "Колір акценту";
 "settings.label.019" = "Інтерфейс і показ";
 "settings.label.026" = "Апаратне декодування відео HEVC / H.264 через VideoToolbox";
 "settings.label.027" = "Пріоритетна версія";
@@ -1152,7 +1150,6 @@
 "settings.toast.072" = "Тимчасовий кеш очищено";
 "settings.toast.084" = "Кеш зображень і метаданих очищено";
 "settings.toggle.020" = "Згортати бічну панель";
-"settings.toggle.021" = "Прозорі матеріали інтерфейсу";
 "settings.toggle.022" = "Оцінки на картках";
 "settings.toggle.023" = "Статистика характеристик медіа";
 "settings.toggle.025" = "Апаратне декодування";
@@ -1294,18 +1291,11 @@
 "tab.search" = "Пошук";
 "tab.servers" = "Сервери";
 "tab.settings" = "Параметри";
-"theme.accent.appleMusicRed" = "Музичний червоний";
-"theme.accent.blue" = "Класичний синій";
-"theme.accent.cyan" = "Полярна бірюза";
-"theme.accent.green" = "Смарагдовий";
-"theme.accent.indigo" = "Космічний індиго";
-"theme.accent.monochrome" = "Чорно-білий мінімалізм";
-"theme.accent.orange" = "Яскравий помаранчевий";
-"theme.accent.pink" = "Сакура";
-"theme.accent.purple" = "Неоновий фіолетовий";
-"theme.appearance.auto" = "Як у системі";
-"theme.appearance.dark" = "Темний";
-"theme.appearance.light" = "Світлий (типово)";
+"theme.appearance.auto" = "Системна";
+"theme.appearance.dark" = "Темна";
+"theme.appearance.darkFrosted" = "Темне скло";
+"theme.appearance.light" = "Світла";
+"theme.appearance.lightFrosted" = "Світле скло";
 "time.ago.days" = "%@ дн. тому";
 "time.ago.hours" = "%@ год тому";
 "time.ago.justWatched" = "Щойно переглянуто";

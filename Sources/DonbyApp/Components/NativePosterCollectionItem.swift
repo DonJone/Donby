@@ -35,7 +35,7 @@ final class NativePosterCollectionItem: NSCollectionViewItem, HoverableCollectio
     private var lastTitle: String?
     private var lastSubtitle: String?
     private var lastTextWidth: CGFloat = 0
-    private var lastIsLightMode: Bool?
+    private var lastSurfaceStyle: DonbySurfaceStyle?
     private var lastLaidOutWidth: CGFloat = -1
     private var needsCardLayout = true
     private var pendingTextKey: String?
@@ -196,14 +196,16 @@ final class NativePosterCollectionItem: NSCollectionViewItem, HoverableCollectio
         CATransaction.begin()
         CATransaction.setDisableActions(true)
 
-        if lastIsLightMode != appearance.isLightMode {
-            cardContainerLayer.backgroundColor = NativeCardLayerCache.cardPlaceholderCGColor(isLight: appearance.isLightMode)
+        let surfaceStyle = appearance.surfaceStyle
+        if lastSurfaceStyle != surfaceStyle {
+            cardContainerLayer.backgroundColor = NativeCardLayerCache.cardPlaceholderCGColor(for: surfaceStyle)
             placeholderIconLayer.contents = NativeCardLayerCache.filmPlaceholderImage(isLight: appearance.isLightMode)
-            textBlockLayer.backgroundColor = NativeCardLayerCache.canvasCGColor(isLight: appearance.isLightMode)
+            textBlockLayer.isOpaque = !surfaceStyle.isFrosted
+            textBlockLayer.backgroundColor = NativeCardLayerCache.canvasCGColor(for: surfaceStyle)
         }
 
         let subtitleText = item.displaySubtitle.isEmpty ? (item.isSeries ? L10n.t("home.poster.text.002", "剧集") : L10n.t("home.poster.text.001", "电影")) : item.displaySubtitle
-        if lastTitle != item.name || lastSubtitle != subtitleText || abs(lastTextWidth - cardWidth) > 0.5 || textBlockLayer.contents == nil || lastIsLightMode != appearance.isLightMode {
+        if lastTitle != item.name || lastSubtitle != subtitleText || abs(lastTextWidth - cardWidth) > 0.5 || textBlockLayer.contents == nil || lastSurfaceStyle != surfaceStyle {
             lastTitle = item.name
             lastSubtitle = subtitleText
             lastTextWidth = cardWidth
@@ -211,7 +213,7 @@ final class NativePosterCollectionItem: NSCollectionViewItem, HoverableCollectio
                 title: item.name,
                 subtitle: subtitleText,
                 width: cardWidth,
-                isLightMode: appearance.isLightMode
+                surfaceStyle: surfaceStyle
             ) {
                 pendingTextKey = nil
                 textBlockLayer.contents = cachedText
@@ -220,7 +222,7 @@ final class NativePosterCollectionItem: NSCollectionViewItem, HoverableCollectio
                     title: item.name,
                     subtitle: subtitleText,
                     width: cardWidth,
-                    isLightMode: appearance.isLightMode
+                    surfaceStyle: surfaceStyle
                 )
                 pendingTextKey = reqKey
                 textBlockLayer.contents = nil
@@ -229,7 +231,7 @@ final class NativePosterCollectionItem: NSCollectionViewItem, HoverableCollectio
                     title: item.name,
                     subtitle: subtitleText,
                     width: cardWidth,
-                    isLightMode: appearance.isLightMode
+                    surfaceStyle: surfaceStyle
                 ) { [weak self] cg in
                     guard let self,
                           self.currentItem?.id == targetId,
@@ -244,11 +246,11 @@ final class NativePosterCollectionItem: NSCollectionViewItem, HoverableCollectio
                     title: item.name,
                     subtitle: subtitleText,
                     width: cardWidth,
-                    isLightMode: appearance.isLightMode
+                    surfaceStyle: surfaceStyle
                 )
             }
         }
-        lastIsLightMode = appearance.isLightMode
+        lastSurfaceStyle = surfaceStyle
 
         resBadgeLayer.isHidden = true
 

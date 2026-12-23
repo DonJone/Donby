@@ -1031,7 +1031,6 @@
 "server.toggle.013" = "Hiện biểu tượng máy chủ";
 "server.toggle.014" = "Hiện thời gian xem";
 "server.toggle.015" = "Hiện ô tìm kiếm";
-"server.toggle.016" = "Hiệu ứng phát sáng trên thẻ";
 "server.type.feiniu.full" = "fnOS Video (fnOS)";
 "server.type.feiniu.short" = "fnOS Video";
 "server.type.uhdNative" = "API gốc UHDNow";
@@ -1077,7 +1076,6 @@
 "settings.label.014" = "Thư mục mặc định";
 "settings.label.015" = "Thư mục mở mặc định khi vào trang “Tệp”";
 "settings.label.017" = "Giao diện";
-"settings.label.018" = "Màu nhấn";
 "settings.label.019" = "Giao diện và hiển thị";
 "settings.label.026" = "Giải mã video HEVC / H.264 bằng tăng tốc phần cứng VideoToolbox";
 "settings.label.027" = "Phiên bản ưu tiên mặc định";
@@ -1152,7 +1150,6 @@
 "settings.toast.072" = "Đã xóa bộ nhớ đệm tạm";
 "settings.toast.084" = "Đã xóa bộ nhớ đệm hình ảnh và siêu dữ liệu";
 "settings.toggle.020" = "Thu gọn thanh bên mặc định";
-"settings.toggle.021" = "Chất liệu trong suốt";
 "settings.toggle.022" = "Hiện điểm đánh giá trên thẻ";
 "settings.toggle.023" = "Hiện thống kê thông số media";
 "settings.toggle.025" = "Dùng giải mã phần cứng";
@@ -1294,18 +1291,11 @@
 "tab.search" = "Tìm kiếm";
 "tab.servers" = "Máy chủ";
 "tab.settings" = "Cài đặt";
-"theme.accent.appleMusicRed" = "Đỏ âm nhạc";
-"theme.accent.blue" = "Xanh dương";
-"theme.accent.cyan" = "Xanh cực quang";
-"theme.accent.green" = "Xanh ngọc lục bảo";
-"theme.accent.indigo" = "Chàm không gian";
-"theme.accent.monochrome" = "Đen trắng tối giản";
-"theme.accent.orange" = "Cam năng động";
-"theme.accent.pink" = "Hồng anh đào";
-"theme.accent.purple" = "Tím neon";
-"theme.appearance.auto" = "Theo hệ thống";
+"theme.appearance.auto" = "Hệ thống";
 "theme.appearance.dark" = "Tối";
-"theme.appearance.light" = "Sáng (mặc định)";
+"theme.appearance.darkFrosted" = "Tối kính mờ";
+"theme.appearance.light" = "Sáng";
+"theme.appearance.lightFrosted" = "Sáng kính mờ";
 "time.ago.days" = "%@ ngày trước";
 "time.ago.hours" = "%@ giờ trước";
 "time.ago.justWatched" = "Vừa xem";

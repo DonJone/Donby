@@ -1031,7 +1031,6 @@
 "server.toggle.013" = "Serwer nyşanyny görkezmek";
 "server.toggle.014" = "Görmek wagtyny görkezmek";
 "server.toggle.015" = "Gözleg meýdanyny görkezmek";
-"server.toggle.016" = "Kartlaryň ýagtylyk effekti";
 "server.type.feiniu.full" = "fnOS Video (fnOS)";
 "server.type.feiniu.short" = "fnOS Video";
 "server.type.uhdNative" = "UHDNow asyl API";
@@ -1077,7 +1076,6 @@
 "settings.label.014" = "Deslapky bukja";
 "settings.label.015" = "«Faýllar» sahypasyna girilende açylýan bukja";
 "settings.label.017" = "Daşky görnüş";
-"settings.label.018" = "Nygtaw reňki";
 "settings.label.019" = "Interfeýs we görkeziş";
 "settings.label.026" = "HEVC / H.264 wideolaryny VideoToolbox arkaly enjam bilen dekodirlemek";
 "settings.label.027" = "Deslapky ileri wersiýa";
@@ -1152,7 +1150,6 @@
 "settings.toast.072" = "Wagtlaýyn keş arassalandy";
 "settings.toast.084" = "Surat we metamaglumat keşi arassalandy";
 "settings.toggle.020" = "Gapdal paneli deslapky ýygyrmak";
-"settings.toggle.021" = "Interfeýsiň aýna materialy";
 "settings.toggle.022" = "Kartlarda bahany görkezmek";
 "settings.toggle.023" = "Media aýratynlyk statistikasyny görkezmek";
 "settings.toggle.025" = "Enjam dekodirlemesi";
@@ -1294,18 +1291,11 @@
 "tab.search" = "Gözleg";
 "tab.servers" = "Serwerler";
 "tab.settings" = "Sazlamalar";
-"theme.accent.appleMusicRed" = "Aýdym gyzyly";
-"theme.accent.blue" = "Klassik gök";
-"theme.accent.cyan" = "Demirgazyk şapagy";
-"theme.accent.green" = "Zümerret";
-"theme.accent.indigo" = "Giňişlik indigosy";
-"theme.accent.monochrome" = "Ak-gara minimalizm";
-"theme.accent.orange" = "Janly mämişi";
-"theme.accent.pink" = "Sakura gülgüne";
-"theme.accent.purple" = "Neon benewşe";
-"theme.appearance.auto" = "Ulgam boýunça";
+"theme.appearance.auto" = "Ulgam";
 "theme.appearance.dark" = "Garaňky";
-"theme.appearance.light" = "Ýagty (deslapky)";
+"theme.appearance.darkFrosted" = "Garaňky aýna";
+"theme.appearance.light" = "Ýagty";
+"theme.appearance.lightFrosted" = "Ýagty aýna";
 "time.ago.days" = "%@ gün öň";
 "time.ago.hours" = "%@ sag öň";
 "time.ago.justWatched" = "Ýaňy görüldi";

@@ -102,7 +102,8 @@ public struct DetailView: View {
     }
 
     public var body: some View {
-        let canvasCol = DonbyGlassPalette.canvas(isLight: appState.isLightMode)
+        let style = appState.surfaceStyle
+        let canvasCol = DonbyGlassPalette.canvas(for: style)
         return GeometryReader { viewportGeo in
             let heroHeight = min(
                 max(440, min(viewportGeo.size.width * 0.42, viewportGeo.size.height * 0.64)),
@@ -112,15 +113,17 @@ public struct DetailView: View {
                 canvasCol
                     .ignoresSafeArea(.container, edges: .top)
 
-                // Static 1:1 color-matched weighted top-edge strip (#03):
-                // hidden behind the crisp hero at rest; smoothly revealed on pull-down overscroll with zero zoom or jitter.
-                HeroTopEdgeBackdropView(
-                    server: effectiveDetailServer,
-                    item: item,
-                    viewportAspect: viewportGeo.size.width / max(1, heroHeight)
-                )
-                .frame(width: viewportGeo.size.width, height: 240)
-                .allowsHitTesting(false)
+                if !style.isFrosted {
+                    // Static 1:1 color-matched weighted top-edge strip (#03):
+                    // hidden behind the crisp hero at rest; smoothly revealed on pull-down overscroll with zero zoom or jitter.
+                    HeroTopEdgeBackdropView(
+                        server: effectiveDetailServer,
+                        item: item,
+                        viewportAspect: viewportGeo.size.width / max(1, heroHeight)
+                    )
+                    .frame(width: viewportGeo.size.width, height: 240)
+                    .allowsHitTesting(false)
+                }
 
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 0) {
@@ -468,11 +471,11 @@ public struct DetailView: View {
             .controlSize(.small)
         }
         .padding(14)
-        .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+        .background(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(DonbyGlassPalette.separator(isLight: appState.isLightMode), lineWidth: 0.6)
+                .strokeBorder(DonbyGlassPalette.cardBorder(for: appState.surfaceStyle), lineWidth: 0.6)
         )
     }
 
@@ -500,9 +503,9 @@ public struct DetailView: View {
             Text(value).font(.system(size: 12.5, weight: .semibold, design: .rounded)).foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode)).lineLimit(1)
         }
         .padding(11).frame(maxWidth: .infinity, alignment: .leading)
-        .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+        .background(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(DonbyGlassPalette.separator(isLight: appState.isLightMode), lineWidth: 0.6))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(DonbyGlassPalette.cardBorder(for: appState.surfaceStyle), lineWidth: 0.6))
     }
 
     private var similarSection: some View {
@@ -536,6 +539,7 @@ public struct DetailView: View {
 // MARK: - Episode Info Sheet
 public struct EpisodeInfoSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.donbySurfaceStyle) private var surfaceStyle
     public let episode: EmbyItem
     public let isLightMode: Bool
     public let accentColor: Color
@@ -571,7 +575,7 @@ public struct EpisodeInfoSheet: View {
                         .foregroundStyle(isLightMode ? Color(red: 0.12, green: 0.12, blue: 0.14) : .white)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
-                        .background(DonbyGlassPalette.cardBackground(isLight: isLightMode))
+                        .background(DonbyGlassPalette.cardBackground(for: surfaceStyle))
                         .clipShape(Capsule())
                 }
                 if let runtime = episode.runtimeMinutesString {
@@ -603,7 +607,7 @@ public struct EpisodeInfoSheet: View {
         }
         .padding(22)
         .frame(width: 440)
-        .background(DonbyGlassPalette.canvas(isLight: isLightMode))
+        .background(DonbyWindowBackdrop(style: surfaceStyle, role: .sheet))
     }
 }
 

@@ -4,42 +4,86 @@ import DonbyNetwork
 
 extension DetailView {
     func heroHeaderSection(heroHeight: CGFloat) -> some View {
-        let canvasCol = appState.isLightMode ? DonbyGlassPalette.canvasLight : DonbyGlassPalette.canvasBlack
+        let style = appState.surfaceStyle
+        let canvasCol = DonbyGlassPalette.solidCanvas(for: style)
         return ZStack(alignment: .bottomLeading) {
             // 1. Crisp top-aligned Backdrop Fanart (fixed heroHeight, zero dynamic zoom/rescaling on scroll)
-            MediaArtworkView(
-                server: effectiveDetailServer,
-                item: item,
-                kind: .backdrop,
-                maxWidth: 3840,
-                alignment: .top
-            )
-            .frame(maxWidth: .infinity)
-            .frame(height: heroHeight)
-            .clipped()
+            Group {
+                if style.isFrosted {
+                    MediaArtworkView(
+                        server: effectiveDetailServer,
+                        item: item,
+                        kind: .backdrop,
+                        maxWidth: 3840,
+                        alignment: .top
+                    )
+                    .frame(maxWidth: .infinity)
+                    .frame(height: heroHeight)
+                    .clipped()
+                    .mask(
+                        LinearGradient(
+                            stops: [
+                                .init(color: .black, location: 0.0),
+                                .init(color: .black, location: 0.48),
+                                .init(color: .black.opacity(0.68), location: 0.66),
+                                .init(color: .black.opacity(0.22), location: 0.84),
+                                .init(color: .clear, location: 1.0)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                } else {
+                    MediaArtworkView(
+                        server: effectiveDetailServer,
+                        item: item,
+                        kind: .backdrop,
+                        maxWidth: 3840,
+                        alignment: .top
+                    )
+                    .frame(maxWidth: .infinity)
+                    .frame(height: heroHeight)
+                    .clipped()
+                }
+            }
 
             // 2. Silky Ambient Gradient Dissolve into Canvas (upper 46-50% completely clear & vivid)
-            LinearGradient(
-                stops: appState.isLightMode ? [
-                    .init(color: .clear, location: 0.0),
-                    .init(color: .clear, location: 0.50),
-                    .init(color: canvasCol.opacity(0.30), location: 0.66),
-                    .init(color: canvasCol.opacity(0.82), location: 0.80),
-                    .init(color: canvasCol.opacity(0.97), location: 0.92),
-                    .init(color: canvasCol, location: 1.0)
-                ] : [
-                    .init(color: .clear, location: 0.0),
-                    .init(color: .clear, location: 0.46),
-                    .init(color: canvasCol.opacity(0.26), location: 0.62),
-                    .init(color: canvasCol.opacity(0.76), location: 0.76),
-                    .init(color: canvasCol.opacity(0.96), location: 0.90),
-                    .init(color: canvasCol, location: 1.0)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: heroHeight)
-            .allowsHitTesting(false)
+            if !style.isFrosted {
+                LinearGradient(
+                    stops: appState.isLightMode ? [
+                        .init(color: .clear, location: 0.0),
+                        .init(color: .clear, location: 0.50),
+                        .init(color: canvasCol.opacity(0.30), location: 0.66),
+                        .init(color: canvasCol.opacity(0.82), location: 0.80),
+                        .init(color: canvasCol.opacity(0.97), location: 0.92),
+                        .init(color: canvasCol, location: 1.0)
+                    ] : [
+                        .init(color: .clear, location: 0.0),
+                        .init(color: .clear, location: 0.46),
+                        .init(color: canvasCol.opacity(0.26), location: 0.62),
+                        .init(color: canvasCol.opacity(0.76), location: 0.76),
+                        .init(color: canvasCol.opacity(0.96), location: 0.90),
+                        .init(color: canvasCol, location: 1.0)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: heroHeight)
+                .allowsHitTesting(false)
+            } else {
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0.0),
+                        .init(color: .clear, location: 0.48),
+                        .init(color: (style.isLight ? Color.white : Color.black).opacity(0.22), location: 0.76),
+                        .init(color: .clear, location: 1.0)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: heroHeight)
+                .allowsHitTesting(false)
+            }
 
             // 3. Hero Metadata Content
             VStack(alignment: .leading, spacing: 0) {

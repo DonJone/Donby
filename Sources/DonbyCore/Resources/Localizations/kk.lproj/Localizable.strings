@@ -1031,7 +1031,6 @@
 "server.toggle.013" = "Сервер белгішесін көрсету";
 "server.toggle.014" = "Көру уақытын көрсету";
 "server.toggle.015" = "Іздеу өрісін көрсету";
-"server.toggle.016" = "Картаның жарқыл әсері";
 "server.type.feiniu.full" = "fnOS Video (fnOS)";
 "server.type.feiniu.short" = "fnOS Video";
 "server.type.uhdNative" = "UHDNow нативті API";
@@ -1077,7 +1076,6 @@
 "settings.label.014" = "Әдепкі қалта";
 "settings.label.015" = "«Файлдар» бетіне кіргенде әдепкі ашылатын қалта";
 "settings.label.017" = "Сыртқы түр";
-"settings.label.018" = "Акцент түсі";
 "settings.label.019" = "Интерфейс және көрсету";
 "settings.label.026" = "HEVC / H.264 бейнесін VideoToolbox арқылы аппараттық декодтау";
 "settings.label.027" = "Әдепкі таңдалатын нұсқа";
@@ -1152,7 +1150,6 @@
 "settings.toast.072" = "Уақытша кэш тазаланды";
 "settings.toast.084" = "Сурет және метадерек кэші тазаланды";
 "settings.toggle.020" = "Бүйір панельді әдепкіде жию";
-"settings.toggle.021" = "Интерфейстің мөлдір материалы";
 "settings.toggle.022" = "Карталарда рейтингті көрсету";
 "settings.toggle.023" = "Медиа сипаттамалары статистикасын көрсету";
 "settings.toggle.025" = "Аппараттық декодтауды қолдану";
@@ -1294,18 +1291,11 @@
 "tab.search" = "Іздеу";
 "tab.servers" = "Серверлер";
 "tab.settings" = "Баптаулар";
-"theme.accent.appleMusicRed" = "Классикалық қызыл";
-"theme.accent.blue" = "Классикалық көк";
-"theme.accent.cyan" = "Аврора көгілдірі";
-"theme.accent.green" = "Зүмірет жасыл";
-"theme.accent.indigo" = "Ғарыштық индиго";
-"theme.accent.monochrome" = "Минималды монохром";
-"theme.accent.orange" = "Ашық қызғылт сары";
-"theme.accent.pink" = "Сакура қызғылты";
-"theme.accent.purple" = "Неон күлгін";
-"theme.appearance.auto" = "Жүйе бойынша";
+"theme.appearance.auto" = "Жүйелік";
 "theme.appearance.dark" = "Күңгірт";
-"theme.appearance.light" = "Ашық (әдепкі)";
+"theme.appearance.darkFrosted" = "Қою күңгірт әйнек";
+"theme.appearance.light" = "Ашық";
+"theme.appearance.lightFrosted" = "Ашық күңгірт әйнек";
 "time.ago.days" = "%@ күн бұрын";
 "time.ago.hours" = "%@ сағ бұрын";
 "time.ago.justWatched" = "Жаңа ғана көрілді";

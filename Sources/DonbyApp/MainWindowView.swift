@@ -21,17 +21,12 @@ public struct MainWindowView: View {
                     appSidebarView
                         .frame(width: appState.isWindowFullScreen ? 228 : 206)
                         .layoutPriority(1)
-                        .background(
-                            ZStack {
-                                DonbyVisualEffectView(material: .sidebar, blendingMode: .behindWindow)
-                                DonbyGlassPalette.sidebar(isLight: appState.isLightMode).opacity(appState.isLightMode ? 0.35 : 0.85)
-                            }
-                        )
+                        .background(DonbyWindowBackdrop(style: appState.surfaceStyle, role: .sidebar))
                         .zIndex(2)
 
                     Rectangle()
-                        .fill(DonbyGlassPalette.separator(isLight: appState.isLightMode))
-                        .frame(width: 1)
+                        .fill(DonbyGlassPalette.separator(for: appState.surfaceStyle))
+                        .frame(width: appState.surfaceStyle.isFrosted ? 0.5 : 1)
                         .zIndex(2)
                 }
 
@@ -69,7 +64,7 @@ public struct MainWindowView: View {
                         }
                     }
                     .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+                    .background(DonbyGlassPalette.canvas(for: appState.surfaceStyle))
                     .opacity(hasDetail ? 0 : 1)
                     .allowsHitTesting(!hasDetail)
                     .accessibilityHidden(hasDetail)
@@ -96,13 +91,20 @@ public struct MainWindowView: View {
                             }
                         }
                         .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                        .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+                        .background(DonbyGlassPalette.canvas(for: appState.surfaceStyle))
                     }
                 }
                 .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .background(DonbyWindowBackdrop(style: appState.surfaceStyle, role: .canvas))
                 .clipped()
                 .zIndex(0)
             }
+            .background(
+                ZStack {
+                    DonbyWindowBackdrop(style: appState.surfaceStyle, role: .window)
+                    DonbyWindowAppearanceBridge(style: appState.surfaceStyle, appearanceMode: appState.appearanceMode)
+                }
+            )
             .ignoresSafeArea(.container, edges: .top)
 
             if showDelayedResolvePill {
@@ -209,18 +211,21 @@ public struct MainWindowView: View {
         .sheet(item: $appState.serverEditorRequest) { req in
             ServerConfigSheet(existingServer: req.existingServer, preferredType: req.preferredType)
                 .environmentObject(appState)
+                .environment(\.donbySurfaceStyle, appState.surfaceStyle)
                 .preferredColorScheme(appState.colorScheme)
                 .tint(appState.accentColor)
         }
         .sheet(item: $appState.linePickerServer) { server in
             ServerLinePickSheet(serverId: server.id)
                 .environmentObject(appState)
+                .environment(\.donbySurfaceStyle, appState.surfaceStyle)
                 .preferredColorScheme(appState.colorScheme)
                 .tint(appState.accentColor)
         }
         .sheet(item: $appState.activePersonSheet) { target in
             PersonDetailSheet(target: target)
                 .environmentObject(appState)
+                .environment(\.donbySurfaceStyle, appState.surfaceStyle)
                 .preferredColorScheme(appState.colorScheme)
                 .tint(appState.accentColor)
         }
@@ -228,6 +233,7 @@ public struct MainWindowView: View {
         .sheet(isPresented: $appState.showLogViewer) {
             LogViewerSheet()
                 .environmentObject(appState)
+                .environment(\.donbySurfaceStyle, appState.surfaceStyle)
                 .preferredColorScheme(appState.colorScheme)
                 .tint(appState.accentColor)
         }
@@ -235,6 +241,7 @@ public struct MainWindowView: View {
             AppUpdatePromptSheet(
                 updater: updater,
                 isLightMode: appState.isLightMode,
+                surfaceStyle: appState.surfaceStyle,
                 accentColor: appState.accentColor,
                 accentTextColor: appState.accentTextColor,
                 onOpenAboutTab: {
@@ -243,6 +250,7 @@ public struct MainWindowView: View {
                     appState.selectSidebarModule(.settings)
                 }
             )
+            .environment(\.donbySurfaceStyle, appState.surfaceStyle)
             .preferredColorScheme(appState.colorScheme)
             .tint(appState.accentColor)
         }
@@ -327,7 +335,7 @@ public struct MainWindowView: View {
                             .zIndex(sidebarDragState.isAnyServerVisualActive ? 2 : 0)
 
                             Rectangle()
-                                .fill(DonbyGlassPalette.separator(isLight: appState.isLightMode))
+                                .fill(DonbyGlassPalette.separator(for: appState.surfaceStyle))
                                 .frame(height: 1)
                                 .padding(.horizontal, 18)
                                 .padding(.vertical, 12)
@@ -391,11 +399,12 @@ private struct SidebarTabItemButton: View {
             appState.selectSidebarModule(tab)
         } label: {
             HStack(spacing: 11) {
+                let selectedFg = DonbyGlassPalette.sidebarSelectedForeground(for: appState.surfaceStyle)
                 let iconFg = isSelected
-                    ? (appState.isMonochromeTheme ? Color.white : appState.accentTextColor)
+                    ? selectedFg
                     : ((isHovered && !dragState.isAnyDragging) || isLifted
-                        ? DonbyGlassPalette.primaryText(isLight: appState.isLightMode)
-                        : DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+                        ? DonbyGlassPalette.primaryText(for: appState.surfaceStyle)
+                        : DonbyGlassPalette.secondaryText(for: appState.surfaceStyle))
                 Image(systemName: tab.icon)
                     .font(.system(size: 14.5, weight: isSelected ? .semibold : .medium))
                     .foregroundStyle(iconFg)
@@ -403,13 +412,13 @@ private struct SidebarTabItemButton: View {
 
                 Text(tab.title)
                     .font(.system(size: 13.5, weight: isSelected ? .semibold : .regular))
-                    .foregroundStyle(isSelected ? (appState.isMonochromeTheme ? .white : appState.accentTextColor) : DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
+                    .foregroundStyle(isSelected ? selectedFg : DonbyGlassPalette.primaryText(for: appState.surfaceStyle))
 
                 Spacer()
 
                 if tab == .settings && updater.availableRelease != nil {
                     Circle()
-                        .fill(isSelected ? (appState.isMonochromeTheme ? .white : appState.accentTextColor) : appState.accentColor)
+                        .fill(isSelected ? selectedFg : appState.accentColor)
                         .frame(width: 7, height: 7)
                 }
 
@@ -418,8 +427,8 @@ private struct SidebarTabItemButton: View {
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(
                             isSelected
-                                ? (appState.isMonochromeTheme ? Color.white.opacity(0.85) : appState.accentTextColor.opacity(0.85))
-                                : DonbyGlassPalette.secondaryText(isLight: appState.isLightMode).opacity(0.72)
+                                ? selectedFg.opacity(0.82)
+                                : DonbyGlassPalette.secondaryText(for: appState.surfaceStyle).opacity(0.72)
                         )
                 }
             }
@@ -486,6 +495,7 @@ private struct SidebarTabItemButton: View {
 private struct AppUpdatePromptSheet: View {
     @ObservedObject var updater: AppUpdateManager
     let isLightMode: Bool
+    let surfaceStyle: DonbySurfaceStyle
     let accentColor: Color
     let accentTextColor: Color
     let onOpenAboutTab: () -> Void
@@ -528,7 +538,7 @@ private struct AppUpdatePromptSheet: View {
                     }
                     .frame(maxHeight: 160)
                     .padding(12)
-                    .background(DonbyGlassPalette.cardBackground(isLight: isLightMode))
+                    .background(DonbyGlassPalette.cardBackground(for: surfaceStyle))
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
 
@@ -615,7 +625,7 @@ private struct AppUpdatePromptSheet: View {
         }
         .padding(22)
         .frame(width: 460)
-        .background(DonbyGlassPalette.canvas(isLight: isLightMode))
+        .background(DonbyWindowBackdrop(style: surfaceStyle, role: .sheet))
     }
 }
 
@@ -642,9 +652,10 @@ private struct SidebarServerItemButton: View {
                 ServerIconView(server: server, size: 18)
                     .frame(width: 20, alignment: .center)
 
+                let selectedFg = DonbyGlassPalette.sidebarSelectedForeground(for: appState.surfaceStyle)
                 Text(server.sidebarDisplayTitle)
                     .font(.system(size: 13, weight: isServerOpen ? .semibold : .regular))
-                    .foregroundStyle(isServerOpen ? (appState.isMonochromeTheme ? .white : appState.accentTextColor) : DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
+                    .foregroundStyle(isServerOpen ? selectedFg : DonbyGlassPalette.primaryText(for: appState.surfaceStyle))
                     .lineLimit(1)
 
                 Spacer()
@@ -654,8 +665,8 @@ private struct SidebarServerItemButton: View {
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(
                             isServerOpen
-                                ? (appState.isMonochromeTheme ? Color.white.opacity(0.85) : appState.accentTextColor.opacity(0.85))
-                                : DonbyGlassPalette.secondaryText(isLight: appState.isLightMode).opacity(0.72)
+                                ? selectedFg.opacity(0.82)
+                                : DonbyGlassPalette.secondaryText(for: appState.surfaceStyle).opacity(0.72)
                         )
                 }
             }

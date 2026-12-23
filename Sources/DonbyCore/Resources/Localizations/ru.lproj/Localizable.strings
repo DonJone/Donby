@@ -1031,7 +1031,6 @@
 "server.toggle.013" = "Значок сервера";
 "server.toggle.014" = "Время просмотра";
 "server.toggle.015" = "Поле поиска";
-"server.toggle.016" = "Свечение карточек";
 "server.type.feiniu.full" = "fnOS Video (fnOS)";
 "server.type.feiniu.short" = "fnOS Video";
 "server.type.uhdNative" = "UHDNow API";
@@ -1077,7 +1076,6 @@
 "settings.label.014" = "Папка по умолчанию";
 "settings.label.015" = "Папка, открываемая в разделе «Файлы»";
 "settings.label.017" = "Оформление";
-"settings.label.018" = "Цвет акцента";
 "settings.label.019" = "Интерфейс";
 "settings.label.026" = "Аппаратное декодирование HEVC / H.264 через VideoToolbox";
 "settings.label.027" = "Предпочитаемая версия";
@@ -1152,7 +1150,6 @@
 "settings.toast.072" = "Временный кэш очищен";
 "settings.toast.084" = "Кэш изображений и метаданных очищен";
 "settings.toggle.020" = "Свернуть боковую панель";
-"settings.toggle.021" = "Прозрачные материалы";
 "settings.toggle.022" = "Рейтинг на карточках";
 "settings.toggle.023" = "Статистика форматов";
 "settings.toggle.025" = "Аппаратное декодирование";
@@ -1294,18 +1291,11 @@
 "tab.search" = "Поиск";
 "tab.servers" = "Серверы";
 "tab.settings" = "Настройки";
-"theme.accent.appleMusicRed" = "Красный";
-"theme.accent.blue" = "Синий";
-"theme.accent.cyan" = "Бирюзовый";
-"theme.accent.green" = "Изумрудный";
-"theme.accent.indigo" = "Индиго";
-"theme.accent.monochrome" = "Монохром";
-"theme.accent.orange" = "Оранжевый";
-"theme.accent.pink" = "Розовый";
-"theme.accent.purple" = "Фиолетовый";
-"theme.appearance.auto" = "Как в системе";
-"theme.appearance.dark" = "Темное";
-"theme.appearance.light" = "Светлое (по умолчанию)";
+"theme.appearance.auto" = "Системная";
+"theme.appearance.dark" = "Темная";
+"theme.appearance.darkFrosted" = "Темное стекло";
+"theme.appearance.light" = "Светлая";
+"theme.appearance.lightFrosted" = "Светлое стекло";
 "time.ago.days" = "%@ дн. назад";
 "time.ago.hours" = "%@ ч назад";
 "time.ago.justWatched" = "Только что";

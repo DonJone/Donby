@@ -485,8 +485,8 @@ public struct UHDNowVectorLogo: View {
         if let isLight = isLight { return isLight }
         if let mode = AppState.sharedInstance?.appearanceMode {
             switch mode {
-            case .light: return true
-            case .dark: return false
+            case .light, .lightFrosted: return true
+            case .dark, .darkFrosted: return false
             case .auto: return colorScheme == .light
             }
         }

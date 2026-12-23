@@ -5,6 +5,7 @@ import DonbyNetwork
 public struct DonbyCardAppearance: Equatable, Sendable {
     public let server: EmbyServerConfig?
     public let isLightMode: Bool
+    public let surfaceStyle: DonbySurfaceStyle
     public let accentColor: Color
     public let accentTextColor: Color
     public let showResolutionBadge: Bool
@@ -15,15 +16,17 @@ public struct DonbyCardAppearance: Equatable, Sendable {
     public init(
         server: EmbyServerConfig?,
         isLightMode: Bool,
+        surfaceStyle: DonbySurfaceStyle? = nil,
         accentColor: Color,
         accentTextColor: Color,
         showResolutionBadge: Bool,
         showRatingBadge: Bool,
-        isMonochromeTheme: Bool = false,
+        isMonochromeTheme: Bool = true,
         downloadStatusIndex: DonbyDownloadStatusIndex = .empty
     ) {
         self.server = server
         self.isLightMode = isLightMode
+        self.surfaceStyle = surfaceStyle ?? (isLightMode ? .light : .dark)
         self.accentColor = accentColor
         self.accentTextColor = accentTextColor
         self.showResolutionBadge = showResolutionBadge
@@ -42,6 +45,7 @@ public struct DonbyCardAppearance: Equatable, Sendable {
         server?.accessToken == other.server?.accessToken &&
         server?.usesUHDLogo == other.server?.usesUHDLogo &&
         isLightMode == other.isLightMode &&
+        surfaceStyle == other.surfaceStyle &&
         accentColor == other.accentColor &&
         accentTextColor == other.accentTextColor &&
         showResolutionBadge == other.showResolutionBadge &&
@@ -58,6 +62,7 @@ public struct DonbyCardAppearance: Equatable, Sendable {
         DonbyCardAppearance(
             server: server,
             isLightMode: isLightMode,
+            surfaceStyle: surfaceStyle,
             accentColor: accentColor,
             accentTextColor: accentTextColor,
             showResolutionBadge: showResolutionBadge,
@@ -528,10 +533,10 @@ public struct ToastBannerView: View {
     public let toast: ToastMessage
     public var isLightMode: Bool = false
 
-    private static let classicRed = Color(
-        red: ThemeColorPalette.appleMusicRedRGB.r,
-        green: ThemeColorPalette.appleMusicRedRGB.g,
-        blue: ThemeColorPalette.appleMusicRedRGB.b
+    private static let errorRed = Color(
+        red: DonbySemanticPalette.errorRedRGB.r,
+        green: DonbySemanticPalette.errorRedRGB.g,
+        blue: DonbySemanticPalette.errorRedRGB.b
     )
 
     public init(toast: ToastMessage, isLightMode: Bool = false) {
@@ -545,7 +550,7 @@ public struct ToastBannerView: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(
                     toast.isError
-                        ? Self.classicRed
+                        ? Self.errorRed
                         : (isLightMode ? Color(red: 0.12, green: 0.12, blue: 0.14) : Color.white.opacity(0.92))
                 )
 
@@ -558,11 +563,11 @@ public struct ToastBannerView: View {
         .padding(.vertical, 9.5)
         .background(
             Capsule(style: .continuous)
-                .fill(isLightMode ? Color.white.opacity(0.98) : Color(red: 0.08, green: 0.085, blue: 0.105).opacity(0.94))
+                .fill(isLightMode ? Color.white.opacity(0.96) : Color(red: 0.125, green: 0.141, blue: 0.188).opacity(0.96))
         )
         .overlay(
             Capsule(style: .continuous)
-                .strokeBorder(isLightMode ? Color.black.opacity(0.14) : Color.white.opacity(0.10), lineWidth: 0.65)
+                .strokeBorder(isLightMode ? Color.black.opacity(0.12) : Color.white.opacity(0.14), lineWidth: 0.65)
         )
         .shadow(
             color: isLightMode ? Color.black.opacity(0.14) : Color.black.opacity(0.50),

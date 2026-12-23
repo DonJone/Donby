@@ -1031,7 +1031,6 @@
 "server.toggle.013" = "Ցույց տալ սերվերի պատկերակը";
 "server.toggle.014" = "Ցույց տալ դիտման ժամանակը";
 "server.toggle.015" = "Ցույց տալ որոնման դաշտը";
-"server.toggle.016" = "Քարտի փայլի էֆեկտ";
 "server.type.feiniu.full" = "fnOS Video (fnOS)";
 "server.type.feiniu.short" = "fnOS Video";
 "server.type.uhdNative" = "UHDNow բնիկ API";
@@ -1077,7 +1076,6 @@
 "settings.label.014" = "Լռելյայն թղթապանակ";
 "settings.label.015" = "«Ֆայլեր» էջում լռելյայն բացվող թղթապանակը";
 "settings.label.017" = "Արտաքին տեսք";
-"settings.label.018" = "Շեշտադրման գույն";
 "settings.label.019" = "Ինտերֆեյս և ցուցադրում";
 "settings.label.026" = "HEVC / H.264 վիդեոյի սարքային ապակոդավորում VideoToolbox-ով";
 "settings.label.027" = "Նախընտրելի տարբերակ";
@@ -1152,7 +1150,6 @@
 "settings.toast.072" = "Ժամանակավոր քեշը մաքրվեց";
 "settings.toast.084" = "Պատկերների և մետատվյալների քեշը մաքրվեց";
 "settings.toggle.020" = "Լռելյայն ծալել կողագոտին";
-"settings.toggle.021" = "Թափանցիկ նյութեր";
 "settings.toggle.022" = "Գնահատականներ քարտերին";
 "settings.toggle.023" = "Ցույց տալ մեդիայի բնութագրերը";
 "settings.toggle.025" = "Սարքային ապակոդավորում";
@@ -1294,18 +1291,11 @@
 "tab.search" = "Որոնում";
 "tab.servers" = "Սերվերներ";
 "tab.settings" = "Կարգավորումներ";
-"theme.accent.appleMusicRed" = "Դասական կարմիր";
-"theme.accent.blue" = "Դասական կապույտ";
-"theme.accent.cyan" = "Բևեռափայլ";
-"theme.accent.green" = "Զմրուխտ";
-"theme.accent.indigo" = "Խոր ինդիգո";
-"theme.accent.monochrome" = "Սև-սպիտակ";
-"theme.accent.orange" = "Նարնջագույն";
-"theme.accent.pink" = "Բալենու վարդագույն";
-"theme.accent.purple" = "Նեոնային մանուշակագույն";
 "theme.appearance.auto" = "Համակարգային";
 "theme.appearance.dark" = "Մուգ";
-"theme.appearance.light" = "Բաց (լռելյայն)";
+"theme.appearance.darkFrosted" = "Մուգ ապակի";
+"theme.appearance.light" = "Բաց";
+"theme.appearance.lightFrosted" = "Բաց ապակի";
 "time.ago.days" = "%@ օր առաջ";
 "time.ago.hours" = "%@ ժ առաջ";
 "time.ago.justWatched" = "Հենց նոր դիտված";

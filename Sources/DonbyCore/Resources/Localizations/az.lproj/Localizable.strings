@@ -1031,7 +1031,6 @@
 "server.toggle.013" = "Server ikonunu göstər";
 "server.toggle.014" = "İzləmə vaxtını göstər";
 "server.toggle.015" = "Axtarış sahəsini göstər";
-"server.toggle.016" = "Kartda parıltı effekti";
 "server.type.feiniu.full" = "fnOS Video (fnOS)";
 "server.type.feiniu.short" = "fnOS Video";
 "server.type.uhdNative" = "UHDNow yerli API";
@@ -1077,7 +1076,6 @@
 "settings.label.014" = "Standart qovluq";
 "settings.label.015" = "«Fayllar» səhifəsində standart açılan qovluq";
 "settings.label.017" = "Görünüş";
-"settings.label.018" = "Vurğu rəngi";
 "settings.label.019" = "İnterfeys və ekran";
 "settings.label.026" = "HEVC / H.264 videonu VideoToolbox ilə aparat sürətləndirməsi ilə dekodlaşdır";
 "settings.label.027" = "Üstün tutulan versiya";
@@ -1152,7 +1150,6 @@
 "settings.toast.072" = "Müvəqqəti keş təmizləndi";
 "settings.toast.084" = "Şəkil və metaməlumat keşi təmizləndi";
 "settings.toggle.020" = "Yan paneli standart olaraq yığ";
-"settings.toggle.021" = "Şəffaf interfeys materialı";
 "settings.toggle.022" = "Kartlarda reytinqi göstər";
 "settings.toggle.023" = "Media spesifikasiyası statistikasını göstər";
 "settings.toggle.025" = "Aparat dekodlaşdırması";
@@ -1294,18 +1291,11 @@
 "tab.search" = "Axtarış";
 "tab.servers" = "Serverlər";
 "tab.settings" = "Ayarlar";
-"theme.accent.appleMusicRed" = "Klassik musiqi qırmızısı";
-"theme.accent.blue" = "Klassik mavi";
-"theme.accent.cyan" = "Aurora firuzəyi";
-"theme.accent.green" = "Zümrüd yaşılı";
-"theme.accent.indigo" = "Kosmik indiqo";
-"theme.accent.monochrome" = "Minimal ağ-qara";
-"theme.accent.orange" = "Canlı narıncı";
-"theme.accent.pink" = "Sakura çəhrayısı";
-"theme.accent.purple" = "Neon bənövşəyi";
-"theme.appearance.auto" = "Sistemə uyğun";
+"theme.appearance.auto" = "Sistem";
 "theme.appearance.dark" = "Tünd";
-"theme.appearance.light" = "Açıq (standart)";
+"theme.appearance.darkFrosted" = "Tünd şüşə";
+"theme.appearance.light" = "Açıq";
+"theme.appearance.lightFrosted" = "Açıq şüşə";
 "time.ago.days" = "%@ gün əvvəl";
 "time.ago.hours" = "%@ saat əvvəl";
 "time.ago.justWatched" = "İndicə izlənilib";

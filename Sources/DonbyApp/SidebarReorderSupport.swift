@@ -206,6 +206,7 @@ final class SidebarDragState: ObservableObject {
 }
 
 struct SidebarRowBackground: View {
+    @Environment(\.donbySurfaceStyle) private var surfaceStyle
     let isSelected: Bool
     let isHovered: Bool
     let isLifted: Bool
@@ -214,41 +215,64 @@ struct SidebarRowBackground: View {
     let isMonochromeTheme: Bool
     let accentColor: Color
 
+    private var selectedFill: Color {
+        switch surfaceStyle {
+        case .light: return Color(white: 0.18)
+        case .lightFrosted: return Color.white.opacity(0.84)
+        case .dark: return Color(red: 0.231, green: 0.243, blue: 0.278)
+        case .darkFrosted: return Color.white.opacity(0.22)
+        }
+    }
+
+    private var selectedBorder: Color {
+        switch surfaceStyle {
+        case .light: return Color.clear
+        case .lightFrosted: return Color.white.opacity(0.95)
+        case .dark: return Color.white.opacity(0.08)
+        case .darkFrosted: return Color.white.opacity(0.16)
+        }
+    }
+
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
         Group {
             if isSelected {
-                if isLifted && isMonochromeTheme && !isLightMode {
+                if isLifted && !isLightMode {
                     shape
-                        .fill(Color(white: 0.14))
-                        .overlay(shape.fill(Color.white.opacity(0.20)))
+                        .fill(surfaceStyle.isFrosted ? Color(white: 0.24).opacity(0.92) : Color(red: 0.25, green: 0.265, blue: 0.305))
+                        .overlay(shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 0.65))
                         .shadow(color: Color.black.opacity(0.36), radius: 10, y: 4)
                 } else {
                     shape
-                        .fill(isMonochromeTheme
-                              ? (isLightMode ? Color(white: 0.18) : Color.white.opacity(0.20))
-                              : accentColor)
+                        .fill(selectedFill)
+                        .overlay(shape.strokeBorder(selectedBorder, lineWidth: surfaceStyle == .lightFrosted ? 0.85 : 0.65))
                         .shadow(
                             color: isLifted
                                 ? Color.black.opacity(isLightMode ? 0.16 : 0.36)
-                                : (isMonochromeTheme ? Color.black.opacity(0.12) : accentColor.opacity(0.35)),
-                            radius: isLifted ? 10 : 4,
-                            y: isLifted ? 4 : 1.5
+                                : Color.black.opacity(surfaceStyle == .lightFrosted ? 0.08 : (isLightMode ? 0.10 : 0.14)),
+                            radius: isLifted ? 10 : (surfaceStyle == .lightFrosted ? 5 : 3),
+                            y: isLifted ? 4 : (surfaceStyle == .lightFrosted ? 2 : 1)
                         )
                 }
             } else if isLifted {
                 shape
-                    .fill(isLightMode ? Color(white: 0.98) : Color(white: 0.22))
+                    .fill(isLightMode ? Color(white: 0.98) : Color(red: 0.20, green: 0.215, blue: 0.255))
                     .overlay(
                         shape.strokeBorder(
-                            isLightMode ? Color.black.opacity(0.08) : Color.white.opacity(0.12),
+                            isLightMode ? Color.black.opacity(0.08) : Color.white.opacity(0.14),
                             lineWidth: 1
                         )
                     )
                     .shadow(color: Color.black.opacity(isLightMode ? 0.16 : 0.36), radius: 10, y: 4)
             } else if isHovered && !isAnyDragging {
                 shape
-                    .fill(isLightMode ? Color.black.opacity(0.05) : Color.white.opacity(0.07))
+                    .fill(
+                        surfaceStyle == .lightFrosted
+                            ? Color.white.opacity(0.46)
+                            : (isLightMode
+                                ? Color.black.opacity(0.05)
+                                : Color.white.opacity(surfaceStyle.isFrosted ? 0.11 : 0.07))
+                    )
             } else {
                 Color.clear
             }

@@ -230,11 +230,11 @@ public struct UHDLibraryHubSheet: View {
         }
         .padding(20)
         .frame(width: 560)
-        .background(DonbyGlassPalette.canvas(isLight: isLight))
+        .background(DonbyWindowBackdrop(style: appState.surfaceStyle, role: .sheet))
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(DonbyGlassPalette.separator(isLight: isLight), lineWidth: 0.8)
+                .strokeBorder(DonbyGlassPalette.cardBorder(for: appState.surfaceStyle), lineWidth: 0.8)
         )
         .task {
             selectedMode = uhd.currentLibraryMode(for: server.id)
@@ -268,7 +268,7 @@ public struct UHDLibraryHubSheet: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
                     .background(
-                        Capsule().fill(DonbyGlassPalette.cardBackground(isLight: isLight))
+                        Capsule().fill(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
                     )
                 } else {
                     Button {
@@ -340,7 +340,7 @@ public struct UHDLibraryHubSheet: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(
                             RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                .fill(isSelected ? appState.accentColor : DonbyGlassPalette.cardBackground(isLight: isLight))
+                                .fill(isSelected ? appState.accentColor : DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
                         )
                         .overlay(
                             RoundedRectangle(cornerRadius: 13, style: .continuous)
@@ -390,7 +390,7 @@ public struct UHDLibraryHubSheet: View {
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: isLight))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(Capsule().fill(DonbyGlassPalette.cardBackground(isLight: isLight)))
+                        .background(Capsule().fill(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle)))
                 }
 
                 Spacer()
@@ -450,7 +450,7 @@ public struct UHDLibraryHubSheet: View {
                 .frame(maxWidth: .infinity, minHeight: 150)
                 .background(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(DonbyGlassPalette.cardBackground(isLight: isLight))
+                        .fill(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
                 )
             } else {
                 ScrollView(showsIndicators: false) {
@@ -464,7 +464,7 @@ public struct UHDLibraryHubSheet: View {
                 .frame(minHeight: 180, maxHeight: 270)
                 .background(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(DonbyGlassPalette.cardBackground(isLight: isLight))
+                        .fill(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)

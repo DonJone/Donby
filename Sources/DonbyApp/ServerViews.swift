@@ -126,7 +126,6 @@ public struct ServerListView: View {
                         Toggle(L10n.t("server.toggle.013", "显示服务器图标"), isOn: $appState.displayServerIcon)
                         Toggle(L10n.t("server.toggle.014", "显示观看时间"), isOn: $appState.displayWatchTime)
                         Toggle(L10n.t("server.toggle.015", "显示搜索框"), isOn: $appState.displaySearchBox)
-                        Toggle(L10n.t("server.toggle.016", "卡片光晕质感"), isOn: $appState.displayAeroGlass)
                     }
                     .toggleStyle(
                         DonbyCheckboxToggleStyle(
@@ -164,7 +163,7 @@ public struct ServerListView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+        .background(DonbyGlassPalette.canvas(for: appState.surfaceStyle))
         .task(id: appState.servers.count) {
             await extCenter.plugin?.refreshMissingAccountSnapshots(servers: appState.servers, appState: appState)
         }
@@ -243,21 +242,7 @@ public struct ServerCardView: View {
         } label: {
             ZStack {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
-
-                if appState.displayAeroGlass && !appState.isLightMode {
-                    RadialGradient(
-                        colors: [
-                            Color(red: 0.12, green: 0.32, blue: 0.64).opacity(0.36),
-                            Color(red: 0.10, green: 0.22, blue: 0.44).opacity(0.12),
-                            Color.clear
-                        ],
-                        center: .topTrailing,
-                        startRadius: 4,
-                        endRadius: 128
-                    )
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                }
+                    .fill(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
 
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .top) {
@@ -491,11 +476,11 @@ public struct ServerLinePickSheet: View {
         }
         .padding(22)
         .frame(width: 540)
-        .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+        .background(DonbyWindowBackdrop(style: appState.surfaceStyle, role: .sheet))
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(DonbyGlassPalette.separator(isLight: appState.isLightMode), lineWidth: 0.8)
+                .strokeBorder(DonbyGlassPalette.cardBorder(for: appState.surfaceStyle), lineWidth: 0.8)
         )
     }
 
@@ -630,7 +615,7 @@ struct ServerLineOptionRow: View {
         } else if isHovered {
             return appState.isLightMode ? Color.black.opacity(0.035) : Color.white.opacity(0.07)
         } else {
-            return DonbyGlassPalette.cardBackground(isLight: appState.isLightMode)
+            return DonbyGlassPalette.cardBackground(for: appState.surfaceStyle)
         }
     }
 

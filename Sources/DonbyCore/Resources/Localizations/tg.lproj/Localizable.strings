@@ -1031,7 +1031,6 @@
 "server.toggle.013" = "Нишонаи сервер";
 "server.toggle.014" = "Вақти тамошо";
 "server.toggle.015" = "Майдони ҷустуҷӯ";
-"server.toggle.016" = "Дурахши корт";
 "server.type.feiniu.full" = "Feiniu Video (fnOS)";
 "server.type.feiniu.short" = "Feiniu Video";
 "server.type.uhdNative" = "API-и аслии UHDNow";
@@ -1077,7 +1076,6 @@
 "settings.label.014" = "Ҷузвдони пешфарз";
 "settings.label.015" = "Ҷузвдоне, ки ҳангоми вуруд ба «Файлҳо» кушода мешавад";
 "settings.label.017" = "Намуд";
-"settings.label.018" = "Ранги таъкид";
 "settings.label.019" = "Интерфейс ва намоиш";
 "settings.label.026" = "Рамзкушоии сахтафзории HEVC / H.264 тавассути VideoToolbox";
 "settings.label.027" = "Версияи афзалиятноки пешфарз";
@@ -1152,7 +1150,6 @@
 "settings.toast.072" = "Кэши муваққатӣ тоза шуд";
 "settings.toast.084" = "Кэши тасвирҳо ва метамаълумот тоза шуд";
 "settings.toggle.020" = "Панели паҳлӯ пӯшида бошад";
-"settings.toggle.021" = "Маводи шаффофи интерфейс";
 "settings.toggle.022" = "Рейтинг дар кортҳо";
 "settings.toggle.023" = "Омори хусусиятҳои медиа";
 "settings.toggle.025" = "Рамзкушоии сахтафзорӣ";
@@ -1294,18 +1291,11 @@
 "tab.search" = "Ҷустуҷӯ";
 "tab.servers" = "Серверҳо";
 "tab.settings" = "Танзимот";
-"theme.accent.appleMusicRed" = "Сурхи мусиқӣ";
-"theme.accent.blue" = "Кабуд";
-"theme.accent.cyan" = "Фирӯзаи қутбӣ";
-"theme.accent.green" = "Зумуррадӣ";
-"theme.accent.indigo" = "Нилии кайҳонӣ";
-"theme.accent.monochrome" = "Сиёҳу сафед";
-"theme.accent.orange" = "Норанҷӣ";
-"theme.accent.pink" = "Гулобии сакура";
-"theme.accent.purple" = "Бунафши неон";
-"theme.appearance.auto" = "Мисли система";
+"theme.appearance.auto" = "Система";
 "theme.appearance.dark" = "Торик";
-"theme.appearance.light" = "Равшан (пешфарз)";
+"theme.appearance.darkFrosted" = "Торики шишагӣ";
+"theme.appearance.light" = "Равшан";
+"theme.appearance.lightFrosted" = "Равшани шишагӣ";
 "time.ago.days" = "%@ рӯз пеш";
 "time.ago.hours" = "%@ соат пеш";
 "time.ago.justWatched" = "Ҳозир тамошо шуд";

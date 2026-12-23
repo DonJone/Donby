@@ -326,8 +326,8 @@ public struct MainCarouselView: View {
                                 LiquidGlassCapsuleButton(
                                     title: item.resumePositionSeconds > 0 ? L10n.t("home.carousel.text.002", "继续播放") : L10n.t("home.carousel.text.001", "立即播放"),
                                     systemImage: "play.fill",
-                                    tint: appState.isMonochromeTheme ? Color.white : appState.accentColor,
-                                    textColorOverride: appState.isMonochromeTheme ? Color(red: 0.10, green: 0.10, blue: 0.12) : appState.accentTextColor,
+                                    tint: Color.white,
+                                    textColorOverride: Color(red: 0.094, green: 0.106, blue: 0.141),
                                     horizontalPadding: 24,
                                     verticalPadding: 11,
                                     fontSize: 14
@@ -341,7 +341,8 @@ public struct MainCarouselView: View {
                                     tint: nil,
                                     horizontalPadding: 20,
                                     verticalPadding: 11,
-                                    fontSize: 14
+                                    fontSize: 14,
+                                    smokedDark: appState.surfaceStyle == .dark
                                 ) {
                                     onSelectDetail(item)
                                 }
@@ -390,9 +391,16 @@ public struct MainCarouselView: View {
                 .overlay(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .strokeBorder(
-                            appState.isLightMode ? Color.black.opacity(0.06) : Color.white.opacity(0.06),
-                            lineWidth: 0.65
+                            appState.surfaceStyle == .lightFrosted
+                                ? Color.white.opacity(0.68)
+                                : (appState.isLightMode ? Color.black.opacity(0.06) : Color.white.opacity(appState.surfaceStyle.isFrosted ? 0.14 : 0.06)),
+                            lineWidth: appState.surfaceStyle == .lightFrosted ? 0.85 : 0.65
                         )
+                )
+                .shadow(
+                    color: appState.surfaceStyle == .lightFrosted ? Color.black.opacity(0.11) : .clear,
+                    radius: appState.surfaceStyle == .lightFrosted ? 12 : 0,
+                    y: appState.surfaceStyle == .lightFrosted ? 4 : 0
                 )
                 .onHover { hoverBox.isHovering = $0 }
                 .task(id: "\(item.id)|\(appState.mdblistAPIKey)") {

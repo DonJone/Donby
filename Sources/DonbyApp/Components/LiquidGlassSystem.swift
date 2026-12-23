@@ -1,14 +1,15 @@
 import SwiftUI
 import AppKit
+import DonbyCore
 
-/// Optical Visual Effect View for sidebar translucency and desktop-bleed
+/// Optical Visual Effect View for sidebar translucency and behind-window desktop frosted glass
 public struct DonbyVisualEffectView: NSViewRepresentable {
     public var material: NSVisualEffectView.Material = .sidebar
     public var blendingMode: NSVisualEffectView.BlendingMode = .behindWindow
+    public var isLight: Bool? = nil
 
-    public init(material: NSVisualEffectView.Material = .sidebar, blendingMode: NSVisualEffectView.BlendingMode = .behindWindow) {
-        self.material = material
-        self.blendingMode = blendingMode
+    public init(material: NSVisualEffectView.Material = .sidebar, blendingMode: NSVisualEffectView.BlendingMode = .behindWindow, isLight: Bool? = nil) {
+        self.material = material; self.blendingMode = blendingMode; self.isLight = isLight
     }
 
     public func makeNSView(context: Context) -> NSVisualEffectView {
@@ -16,19 +17,16 @@ public struct DonbyVisualEffectView: NSViewRepresentable {
         v.material = material
         v.blendingMode = blendingMode
         v.state = .active
+        if let isLight { v.appearance = NSAppearance(named: isLight ? .aqua : .darkAqua) }
         return v
     }
 
     public func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
-        if nsView.material != material {
-            nsView.material = material
-        }
-        if nsView.blendingMode != blendingMode {
-            nsView.blendingMode = blendingMode
-        }
-        if nsView.state != .active {
-            nsView.state = .active
-        }
+        if nsView.material != material { nsView.material = material }
+        if nsView.blendingMode != blendingMode { nsView.blendingMode = blendingMode }
+        if nsView.state != .active { nsView.state = .active }
+        let desired = isLight.map { NSAppearance(named: $0 ? .aqua : .darkAqua) } ?? nil
+        if nsView.appearance?.name != desired?.name { nsView.appearance = desired }
     }
 
     public func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSVisualEffectView, context: Context) -> CGSize? {
@@ -61,74 +59,71 @@ public struct DonbyGlassContainer<Content: View>: View {
     }
 }
 
+private enum DonbyLiquidGlassSurfaceStyle {
+    static func colors(
+        isLight: Bool,
+        isFrosted: Bool,
+        tint: Color?,
+        isHovered: Bool,
+        isRect: Bool
+    ) -> (fill: Color, border: Color, shadow: Color) {
+        let fill: Color = tint ?? {
+            if isLight {
+                return Color.white.opacity(isFrosted ? (isHovered ? 0.90 : (isRect ? 0.72 : 0.76)) : (isHovered ? 0.94 : 0.88))
+            }
+            if isFrosted {
+                return Color.white.opacity(isHovered ? (isRect ? 0.16 : 0.20) : (isRect ? 0.10 : 0.13))
+            }
+            return (isRect ? Color(red: 0.145, green: 0.160, blue: 0.205) : Color(red: 0.165, green: 0.178, blue: 0.218))
+                .opacity(isHovered ? 0.96 : 0.90)
+        }()
+        let border: Color = tint != nil
+            ? Color.white.opacity(0.18)
+            : (isLight
+                ? (isFrosted ? Color.white.opacity(0.92) : Color.black.opacity(0.06))
+                : Color.white.opacity(isFrosted ? (isHovered ? 0.28 : 0.20) : (isHovered ? 0.16 : 0.10)))
+        let shadow: Color = tint != nil
+            ? tint!.opacity(isHovered ? 0.35 : 0.20)
+            : (isLight ? Color.black.opacity(isHovered ? 0.08 : 0.04) : Color.black.opacity(isHovered ? 0.25 : 0.15))
+        return (fill, border, shadow)
+    }
+}
+
 private struct DonbyLiquidGlassCapsuleModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.donbySurfaceStyle) private var surfaceStyle
     let tint: Color?
     let interactive: Bool
     let isHovered: Bool
 
     func body(content: Content) -> some View {
-        let isLight = (colorScheme == .light)
-        let fillColor: Color = tint ?? (
-            isLight
-                ? Color.white.opacity(isHovered ? 0.94 : 0.88)
-                : Color(red: 0.11, green: 0.115, blue: 0.135).opacity(isHovered ? 0.94 : 0.88)
+        let c = DonbyLiquidGlassSurfaceStyle.colors(
+            isLight: colorScheme == .light, isFrosted: surfaceStyle.isFrosted,
+            tint: tint, isHovered: isHovered, isRect: false
         )
-        let shadowColor: Color = tint != nil
-            ? tint!.opacity(isHovered ? 0.35 : 0.20)
-            : (isLight ? Color.black.opacity(isHovered ? 0.08 : 0.04) : Color.black.opacity(isHovered ? 0.25 : 0.15))
-        let shadowRadius: CGFloat = isHovered ? 5 : 2.5
-        let shadowY: CGFloat = isHovered ? 2 : 1
-
         content
-            .background(
-                Capsule(style: .continuous)
-                    .fill(fillColor)
-                    .shadow(color: shadowColor, radius: shadowRadius, y: shadowY)
-            )
-            .overlay(
-                Capsule(style: .continuous)
-                    .strokeBorder(
-                        tint != nil ? Color.white.opacity(0.18) : (isLight ? Color.black.opacity(0.06) : Color.white.opacity(isHovered ? 0.16 : 0.10)),
-                        lineWidth: 0.65
-                    )
-            )
+            .background(Capsule(style: .continuous).fill(c.fill).shadow(color: c.shadow, radius: isHovered ? 5 : 2.5, y: isHovered ? 2 : 1))
+            .overlay(Capsule(style: .continuous).strokeBorder(c.border, lineWidth: 0.65))
     }
 }
 
 private struct DonbyLiquidGlassRectModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.donbySurfaceStyle) private var surfaceStyle
     let cornerRadius: CGFloat
     let tint: Color?
     let interactive: Bool
     let isHovered: Bool
 
     func body(content: Content) -> some View {
-        let isLight = (colorScheme == .light)
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        let fillColor: Color = tint ?? (
-            isLight
-                ? Color.white.opacity(isHovered ? 0.94 : 0.88)
-                : Color(red: 0.11, green: 0.115, blue: 0.135).opacity(isHovered ? 0.94 : 0.88)
+        let c = DonbyLiquidGlassSurfaceStyle.colors(
+            isLight: colorScheme == .light, isFrosted: surfaceStyle.isFrosted,
+            tint: tint, isHovered: isHovered, isRect: true
         )
-        let shadowColor: Color = tint != nil
-            ? tint!.opacity(isHovered ? 0.35 : 0.20)
-            : (isLight ? Color.black.opacity(isHovered ? 0.08 : 0.04) : Color.black.opacity(isHovered ? 0.25 : 0.15))
-        let shadowRadius: CGFloat = isHovered ? 5 : 2.5
-        let shadowY: CGFloat = isHovered ? 2 : 1
-
         content
-            .background(
-                shape
-                    .fill(fillColor)
-                    .shadow(color: shadowColor, radius: shadowRadius, y: shadowY)
-            )
-            .overlay(
-                shape.strokeBorder(
-                    tint != nil ? Color.white.opacity(0.18) : (isLight ? Color.black.opacity(0.06) : Color.white.opacity(isHovered ? 0.16 : 0.10)),
-                    lineWidth: 0.65
-                )
-            )
+            .background(shape.fill(c.fill).shadow(color: c.shadow, radius: isHovered ? 5 : 2.5, y: isHovered ? 2 : 1))
+            .overlay(shape.strokeBorder(c.border, lineWidth: 0.65))
     }
 }
 
@@ -168,6 +163,7 @@ public struct LiquidGlassCapsuleButton: View {
     public var verticalPadding: CGFloat = 10.5
     public var fontSize: CGFloat = 14
     public var minWidth: CGFloat? = nil
+    public var smokedDark: Bool = false
     public let action: () -> Void
 
     @State private var isHovered: Bool = false
@@ -182,6 +178,7 @@ public struct LiquidGlassCapsuleButton: View {
         verticalPadding: CGFloat = 10.5,
         fontSize: CGFloat = 14,
         minWidth: CGFloat? = nil,
+        smokedDark: Bool = false,
         action: @escaping () -> Void
     ) {
         self.title = title
@@ -193,12 +190,16 @@ public struct LiquidGlassCapsuleButton: View {
         self.verticalPadding = verticalPadding
         self.fontSize = fontSize
         self.minWidth = minWidth
+        self.smokedDark = smokedDark
         self.action = action
     }
 
     private var textColor: Color {
         if let textColorOverride {
             return textColorOverride
+        }
+        if smokedDark {
+            return Color.white.opacity(0.95)
         }
         if tint != nil {
             if tint == .white {
@@ -214,6 +215,14 @@ public struct LiquidGlassCapsuleButton: View {
             ZStack {
                 if let tint {
                     Capsule(style: .continuous).fill(tint)
+                } else if smokedDark {
+                    Capsule(style: .continuous)
+                        .fill(Color(white: 0.08).opacity(isHovered ? 0.86 : 0.72))
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(Color.white.opacity(isHovered ? 0.42 : 0.28), lineWidth: 0.85)
+                        )
+                        .shadow(color: Color.black.opacity(0.24), radius: isHovered ? 7 : 4, y: 2)
                 } else {
                     let clampedProgress = min(1.0, max(0.0, progressFraction))
                     ZStack(alignment: .leading) {
@@ -614,6 +623,7 @@ public struct LiquidGlassSelectorCard<MenuItems: View>: View {
 
 /// Theme-faithful Liquid Glass menu picker replacing native macOS blue/grey NSPopUpButton Picker(.menu).
 public struct DonbyGlassMenuPicker<Option: Hashable>: View {
+    @Environment(\.donbySurfaceStyle) private var surfaceStyle
     public let options: [Option]
     @Binding public var selection: Option
     public let isLightMode: Bool
@@ -666,9 +676,11 @@ public struct DonbyGlassMenuPicker<Option: Hashable>: View {
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(
-                        isLightMode
-                            ? Color.black.opacity(isHovered ? 0.065 : 0.04)
-                            : Color.white.opacity(isHovered ? 0.11 : 0.07)
+                        surfaceStyle == .lightFrosted
+                            ? Color.white.opacity(isHovered ? 0.88 : 0.68)
+                            : (isLightMode
+                                ? Color.black.opacity(isHovered ? 0.065 : 0.04)
+                                : Color.white.opacity(isHovered ? 0.11 : 0.07))
                     )
             )
             .overlay(
@@ -676,7 +688,7 @@ public struct DonbyGlassMenuPicker<Option: Hashable>: View {
                     .strokeBorder(
                         isHovered
                             ? accentColor.opacity(0.45)
-                            : DonbyGlassPalette.separator(isLight: isLightMode),
+                            : (surfaceStyle == .lightFrosted ? Color.black.opacity(0.09) : DonbyGlassPalette.separator(isLight: isLightMode)),
                         lineWidth: 0.7
                     )
             )

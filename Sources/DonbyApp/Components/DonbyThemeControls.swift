@@ -1,34 +1,282 @@
 import SwiftUI
+import AppKit
 import DonbyCore
 
+private struct DonbySurfaceStyleKey: EnvironmentKey {
+    static let defaultValue: DonbySurfaceStyle = .light
+}
+
+public extension EnvironmentValues {
+    var donbySurfaceStyle: DonbySurfaceStyle {
+        get { self[DonbySurfaceStyleKey.self] }
+        set { self[DonbySurfaceStyleKey.self] = newValue }
+    }
+}
+
 public enum DonbyGlassPalette {
-    /// Deep Space Black cinema canvas
-    public static let canvasBlack = Color(red: 0.043, green: 0.046, blue: 0.056)
-    /// SenPlayer-inspired Light Mode canvas
+    /// Refined midnight-slate dark canvas (#181B24)
+    public static let canvasDark = Color(red: 0.094, green: 0.106, blue: 0.141)
+    /// Legacy alias kept aligned with `canvasDark`
+    public static let canvasBlack = canvasDark
+    /// Clean Light Mode canvas (#F1F2F5)
     public static let canvasLight = Color(red: 0.945, green: 0.948, blue: 0.960)
+    /// Refined dark sidebar surface (#1D2029)
+    public static let sidebarDark = Color(red: 0.114, green: 0.125, blue: 0.161)
+    /// Clean light sidebar surface (#EBECEF)
+    public static let sidebarLight = Color(red: 0.920, green: 0.925, blue: 0.940)
+    /// Elevated slate card surface (#202430)
+    public static let cardDark = Color(red: 0.125, green: 0.141, blue: 0.188)
+
+    public static func solidCanvas(for style: DonbySurfaceStyle) -> Color {
+        style.isLight ? canvasLight : canvasDark
+    }
+
+    public static func solidCanvasNSColor(for style: DonbySurfaceStyle) -> NSColor {
+        style.isLight
+            ? NSColor(srgbRed: 0.945, green: 0.948, blue: 0.960, alpha: 1.0)
+            : NSColor(srgbRed: 0.094, green: 0.106, blue: 0.141, alpha: 1.0)
+    }
+
+    /// Content canvas fill: opaque in solid modes, transparent in frosted modes so the behind-window vibrancy shines through.
+    public static func canvas(for style: DonbySurfaceStyle) -> Color {
+        switch style {
+        case .light: return canvasLight
+        case .dark: return canvasDark
+        case .lightFrosted, .darkFrosted: return .clear
+        }
+    }
 
     public static func canvas(isLight: Bool) -> Color {
-        isLight ? canvasLight : canvasBlack
+        isLight ? canvasLight : canvasDark
+    }
+
+    public static func sidebar(for style: DonbySurfaceStyle) -> Color {
+        switch style {
+        case .light: return sidebarLight
+        case .dark: return sidebarDark
+        case .lightFrosted: return Color.white.opacity(0.09)
+        case .darkFrosted: return Color.white.opacity(0.03)
+        }
     }
 
     public static func sidebar(isLight: Bool) -> Color {
-        isLight ? Color(red: 0.92, green: 0.925, blue: 0.94) : Color(red: 0.075, green: 0.080, blue: 0.095)
+        isLight ? sidebarLight : sidebarDark
+    }
+
+    public static func cardBackground(for style: DonbySurfaceStyle) -> Color {
+        switch style {
+        case .light: return Color.white.opacity(0.86)
+        case .lightFrosted: return Color.white.opacity(0.70)
+        case .dark: return cardDark
+        case .darkFrosted: return Color.white.opacity(0.085)
+        }
     }
 
     public static func cardBackground(isLight: Bool) -> Color {
-        isLight ? Color.white.opacity(0.85) : Color(red: 0.09, green: 0.095, blue: 0.11)
+        isLight ? Color.white.opacity(0.86) : cardDark
+    }
+
+    public static func cardBorder(for style: DonbySurfaceStyle) -> Color {
+        switch style {
+        case .light: return Color.black.opacity(0.08)
+        case .lightFrosted: return Color.white.opacity(0.92)
+        case .dark: return Color.white.opacity(0.08)
+        case .darkFrosted: return Color.white.opacity(0.16)
+        }
+    }
+
+    public static func cardShadow(for style: DonbySurfaceStyle) -> Color {
+        switch style {
+        case .lightFrosted: return Color.black.opacity(0.065)
+        case .light, .dark, .darkFrosted: return .clear
+        }
+    }
+
+    public static func sidebarSelectedForeground(for style: DonbySurfaceStyle) -> Color {
+        switch style {
+        case .lightFrosted: return Color(red: 0.08, green: 0.09, blue: 0.11)
+        case .light, .dark, .darkFrosted: return .white
+        }
+    }
+
+    public static func primaryText(for style: DonbySurfaceStyle) -> Color {
+        style.isLight ? Color(red: 0.09, green: 0.09, blue: 0.11) : Color.white
     }
 
     public static func primaryText(isLight: Bool) -> Color {
         isLight ? Color(red: 0.10, green: 0.10, blue: 0.12) : Color.white
     }
 
+    public static func secondaryText(for style: DonbySurfaceStyle) -> Color {
+        switch style {
+        case .light: return Color(red: 0.42, green: 0.42, blue: 0.46)
+        case .lightFrosted: return Color(red: 0.27, green: 0.29, blue: 0.34)
+        case .dark: return Color(white: 0.62)
+        case .darkFrosted: return Color.white.opacity(0.74)
+        }
+    }
+
     public static func secondaryText(isLight: Bool) -> Color {
-        isLight ? Color(red: 0.42, green: 0.42, blue: 0.46) : Color(white: 0.60)
+        isLight ? Color(red: 0.42, green: 0.42, blue: 0.46) : Color(white: 0.62)
+    }
+
+    public static func separator(for style: DonbySurfaceStyle) -> Color {
+        switch style {
+        case .light: return Color.black.opacity(0.08)
+        case .lightFrosted: return Color.black.opacity(0.075)
+        case .dark: return Color.white.opacity(0.075)
+        case .darkFrosted: return Color.white.opacity(0.12)
+        }
     }
 
     public static func separator(isLight: Bool) -> Color {
-        isLight ? Color.black.opacity(0.08) : Color.white.opacity(0.08)
+        isLight ? Color.black.opacity(0.08) : Color.white.opacity(0.075)
+    }
+}
+
+/// Renders either a solid theme canvas/sidebar or a seamless unified macOS behind-window frosted glass surface.
+public struct DonbyWindowBackdrop: View {
+    public enum Role {
+        case window
+        case canvas
+        case sidebar
+        case sheet
+    }
+
+    public let style: DonbySurfaceStyle
+    public var role: Role = .canvas
+
+    public init(style: DonbySurfaceStyle, role: Role = .canvas) {
+        self.style = style
+        self.role = role
+    }
+
+    public var body: some View {
+        switch style {
+        case .light:
+            switch role {
+            case .sidebar:
+                ZStack {
+                    DonbyVisualEffectView(material: .sidebar, blendingMode: .behindWindow, isLight: true)
+                    DonbyGlassPalette.sidebarLight.opacity(0.45)
+                }
+            case .window, .canvas, .sheet:
+                DonbyGlassPalette.canvasLight
+            }
+        case .dark:
+            switch role {
+            case .sidebar:
+                DonbyGlassPalette.sidebarDark
+            case .window, .canvas, .sheet:
+                DonbyGlassPalette.canvasDark
+            }
+        case .lightFrosted:
+            switch role {
+            case .window:
+                ZStack {
+                    DonbyVisualEffectView(material: .popover, blendingMode: .behindWindow, isLight: true)
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(0.18),
+                            Color(red: 0.94, green: 0.97, blue: 1.0).opacity(0.06),
+                            Color(red: 1.0, green: 0.96, blue: 0.98).opacity(0.08),
+                            Color.white.opacity(0.14)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                }
+            case .sidebar:
+                Color.white.opacity(0.10)
+            case .canvas:
+                Color.clear
+            case .sheet:
+                ZStack {
+                    DonbyVisualEffectView(material: .popover, blendingMode: .behindWindow, isLight: true)
+                    Color.white.opacity(0.36)
+                }
+            }
+        case .darkFrosted:
+            switch role {
+            case .window:
+                ZStack {
+                    DonbyVisualEffectView(material: .hudWindow, blendingMode: .behindWindow, isLight: false)
+                    Color(red: 0.08, green: 0.09, blue: 0.13).opacity(0.18)
+                }
+            case .sidebar:
+                Color.white.opacity(0.035)
+            case .canvas:
+                Color.clear
+            case .sheet:
+                ZStack {
+                    DonbyVisualEffectView(material: .hudWindow, blendingMode: .behindWindow, isLight: false)
+                    Color(red: 0.08, green: 0.09, blue: 0.13).opacity(0.32)
+                }
+            }
+        }
+    }
+}
+
+/// Syncs hosting NSWindow opacity, background color, and explicit Aqua/DarkAqua appearance with the active surface style.
+public struct DonbyWindowAppearanceBridge: NSViewRepresentable {
+    public let style: DonbySurfaceStyle
+    public let appearanceMode: AppAppearanceMode
+
+    public init(style: DonbySurfaceStyle, appearanceMode: AppAppearanceMode) {
+        self.style = style
+        self.appearanceMode = appearanceMode
+    }
+
+    public func makeNSView(context: Context) -> WindowBridgeNSView {
+        let view = WindowBridgeNSView()
+        view.style = style
+        view.appearanceMode = appearanceMode
+        return view
+    }
+
+    public func updateNSView(_ nsView: WindowBridgeNSView, context: Context) {
+        nsView.style = style
+        nsView.appearanceMode = appearanceMode
+        nsView.applyToWindowIfPossible()
+    }
+
+    public final class WindowBridgeNSView: NSView {
+        var style: DonbySurfaceStyle = .light
+        var appearanceMode: AppAppearanceMode = .light
+
+        public override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            applyToWindowIfPossible()
+        }
+
+        func applyToWindowIfPossible() {
+            guard let window else { return }
+            let targetOpaque = !style.isFrosted
+            let targetBG: NSColor = style.isFrosted
+                ? .clear
+                : DonbyGlassPalette.solidCanvasNSColor(for: style)
+            let targetAppearance: NSAppearance? = {
+                switch appearanceMode {
+                case .light, .lightFrosted: return NSAppearance(named: .aqua)
+                case .dark, .darkFrosted: return NSAppearance(named: .darkAqua)
+                case .auto: return nil
+                }
+            }()
+
+            let opacityChanged = (window.isOpaque != targetOpaque)
+            if opacityChanged {
+                window.isOpaque = targetOpaque
+            }
+            if window.backgroundColor != targetBG {
+                window.backgroundColor = targetBG
+            }
+            if window.appearance?.name != targetAppearance?.name {
+                window.appearance = targetAppearance
+            }
+            if opacityChanged {
+                window.invalidateShadow()
+            }
+        }
     }
 }
 

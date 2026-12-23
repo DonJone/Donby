@@ -6,7 +6,7 @@
 ## 1. Repository Overview
 - **Product**: Donby — native macOS media player (macOS 13+, Apple Silicon & Intel x64) for Emby / Jellyfin / UHDNow / local media.
 - **Stack**: SwiftUI + AppKit (`DonbyApp`, `DonbyCore`, `DonbyNetwork`, optional `DonbyUHDModule`), Metal EDR renderer (`DonbyMetalRenderer`), Rust + FFmpeg/VideoToolbox/AudioToolbox/libass playback kernel (`KernelRust` + C11 header shim `DonbyKernelC`; legacy C++20 baseline archived on `legacy/cpp-kernel`).
-- **Current Version**: `2.2.33` (bound to every code commit + changelog entry + GitHub Release per `AGENTS.md`; default channel: `pre-release`).
+- **Current Version**: `2.2.34` (bound to every code commit + changelog entry + GitHub Release per `AGENTS.md`; default channel: `pre-release`).
 
 ## 2. Task-to-Module Routing Table
 
@@ -31,7 +31,7 @@
 - [decisions/007-libbluray-udfread-and-strm-playback.md](decisions/007-libbluray-udfread-and-strm-playback.md) — Direct `libbluray`/`libudfread` linkage with 2048B custom-AVIO block streaming over Turbo and local `.strm` origin-path identity.
 
 ## 4. Changelog Shards (L2)
-- [changelog/v2.2.md](changelog/v2.2.md) — Active shard (`v2.2.30`–`v2.2.33`: macOS F7/F8/F9 media keys + Now Playing cross-session ownership guard + lazy episode queue hydration; macOS AirPods audio routing arbitration + Now Playing + safe `AudioQueue` route rebuild; Retina/4K subtitle canvas + crisp card typography + balanced 4x2 detail ratings; Trakt dual-token revocation, SDR-to-HDR ITM + SuperFrame Metal engine & detailed stats HUD).
+- [changelog/v2.2.md](changelog/v2.2.md) — Active shard (`v2.2.30`–`v2.2.34`: 5-mode theme overhaul removing legacy accent presets & adding seamless Light/Dark Frosted + slate Dark; macOS F7/F8/F9 media keys + Now Playing ownership guard + episode queue hydration; macOS AirPods routing arbitration + safe `AudioQueue` route rebuild; Retina/4K subtitle canvas + crisp card typography + 4x2 detail ratings; Trakt dual-token revocation, SDR-to-HDR ITM + SuperFrame Metal engine & detailed stats HUD).
 - [changelog/v2.2.25-v2.2.29.md](changelog/v2.2.25-v2.2.29.md) — Archived shard (`v2.2.25`–`v2.2.29`: Watch Party v2 architectural overhaul, 5-way blind audit hardening, live CF DO v2 deployment & 10/10 E2E verification, 27-language localization completion, overlay/transport/auto-advance fixes, and macOS 15 dylib-compat release gate + pure-Swift Mach-O pre-install guard).
 - [changelog/v2.2.20-v2.2.24.md](changelog/v2.2.20-v2.2.24.md) — Archived shard (`v2.2.20`–`v2.2.24`: live playback-rate AudioQueue TimePitch fix, 27-language localization, instant-start/seek, danmaku priority, display-sleep inhibition).
 - [changelog/v2.2.15-v2.2.19.md](changelog/v2.2.15-v2.2.19.md) — Archived shard (`v2.2.15`–`v2.2.19`: zero-key multi-platform rating pipeline, multi-account UHDNow search disambiguation, low-latency uncached timeline preview, player drawer header redesign & opaque adjustment).

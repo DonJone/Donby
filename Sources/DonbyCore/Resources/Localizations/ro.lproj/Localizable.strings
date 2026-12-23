@@ -1031,7 +1031,6 @@
 "server.toggle.013" = "Afișați pictograma serverului";
 "server.toggle.014" = "Afișați timpul de vizionare";
 "server.toggle.015" = "Afișați câmpul de căutare";
-"server.toggle.016" = "Efect de strălucire pe card";
 "server.type.feiniu.full" = "fnOS Video (fnOS)";
 "server.type.feiniu.short" = "fnOS Video";
 "server.type.uhdNative" = "API nativ UHDNow";
@@ -1077,7 +1076,6 @@
 "settings.label.014" = "Dosar implicit";
 "settings.label.015" = "Dosarul deschis implicit în pagina Fișiere";
 "settings.label.017" = "Aspect";
-"settings.label.018" = "Culoare de accent";
 "settings.label.019" = "Interfață și afișare";
 "settings.label.026" = "Decodare HEVC / H.264 accelerată hardware prin VideoToolbox";
 "settings.label.027" = "Versiune preferată implicit";
@@ -1152,7 +1150,6 @@
 "settings.toast.072" = "Cache-ul temporar a fost golit";
 "settings.toast.084" = "Cache-ul de imagini și metadate a fost golit";
 "settings.toggle.020" = "Bară laterală restrânsă implicit";
-"settings.toggle.021" = "Material transparent";
 "settings.toggle.022" = "Evaluări pe carduri";
 "settings.toggle.023" = "Statistici specificații media";
 "settings.toggle.025" = "Decodare hardware";
@@ -1294,18 +1291,11 @@
 "tab.search" = "Căutare";
 "tab.servers" = "Servere";
 "tab.settings" = "Configurări";
-"theme.accent.appleMusicRed" = "Roșu muzical clasic";
-"theme.accent.blue" = "Albastru clasic";
-"theme.accent.cyan" = "Cyan auroră";
-"theme.accent.green" = "Verde smarald";
-"theme.accent.indigo" = "Indigo cosmic";
-"theme.accent.monochrome" = "Alb-negru minimalist";
-"theme.accent.orange" = "Portocaliu vibrant";
-"theme.accent.pink" = "Roz de cireș";
-"theme.accent.purple" = "Violet neon";
-"theme.appearance.auto" = "Ca sistemul";
+"theme.appearance.auto" = "Sistem";
 "theme.appearance.dark" = "Întunecat";
-"theme.appearance.light" = "Luminos (implicit)";
+"theme.appearance.darkFrosted" = "Întunecat mat";
+"theme.appearance.light" = "Luminos";
+"theme.appearance.lightFrosted" = "Luminos mat";
 "time.ago.days" = "acum %@ zile";
 "time.ago.hours" = "acum %@ h";
 "time.ago.justWatched" = "Vizionat chiar acum";

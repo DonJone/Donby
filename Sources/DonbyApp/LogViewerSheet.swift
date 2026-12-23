@@ -152,7 +152,7 @@ public struct LogViewerSheet: View {
             .padding(.horizontal, isModal ? 18 : 24)
             .padding(.top, isModal ? 16 : 22)
             .padding(.bottom, 12)
-            .background(DonbyGlassPalette.canvas(isLight: isLight))
+            .background(DonbyGlassPalette.canvas(for: appState.surfaceStyle))
 
             Divider().opacity(isLight ? 0.30 : 0.14)
 
@@ -180,7 +180,7 @@ public struct LogViewerSheet: View {
             }
             .padding(.horizontal, isModal ? 18 : 24)
             .padding(.vertical, 10)
-            .background(DonbyGlassPalette.canvas(isLight: isLight))
+            .background(DonbyGlassPalette.canvas(for: appState.surfaceStyle))
 
             // Log Console Content
             ScrollViewReader { proxy in
@@ -193,11 +193,11 @@ public struct LogViewerSheet: View {
                     }
                     .padding(14)
                 }
-                .background(DonbyGlassPalette.cardBackground(isLight: isLight))
+                .background(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(DonbyGlassPalette.separator(isLight: isLight), lineWidth: 0.65)
+                        .strokeBorder(DonbyGlassPalette.cardBorder(for: appState.surfaceStyle), lineWidth: 0.65)
                 )
                 .padding(.horizontal, isModal ? 18 : 24)
                 .padding(.bottom, 4)
@@ -227,7 +227,7 @@ public struct LogViewerSheet: View {
             }
             .padding(.horizontal, isModal ? 18 : 24)
             .padding(.vertical, 10)
-            .background(DonbyGlassPalette.canvas(isLight: isLight))
+            .background(DonbyGlassPalette.canvas(for: appState.surfaceStyle))
         }
         .onAppear {
             recomputeFilteredEntries()
@@ -247,13 +247,13 @@ public struct LogViewerSheet: View {
         if isModal {
             baseContent
                 .frame(minWidth: 800, minHeight: 520)
-                .background(DonbyGlassPalette.canvas(isLight: isLight))
+                .background(DonbyWindowBackdrop(style: appState.surfaceStyle, role: .sheet))
                 .environment(\.colorScheme, isLight ? .light : .dark)
                 .preferredColorScheme(isLight ? .light : .dark)
         } else {
             baseContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(DonbyGlassPalette.canvas(isLight: isLight))
+                .background(DonbyGlassPalette.canvas(for: appState.surfaceStyle))
                 .environment(\.colorScheme, isLight ? .light : .dark)
         }
     }

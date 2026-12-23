@@ -1031,7 +1031,6 @@
 "server.toggle.013" = "Server ikonkasi";
 "server.toggle.014" = "Tomosha vaqti";
 "server.toggle.015" = "Qidiruv maydoni";
-"server.toggle.016" = "Kartada nur effekti";
 "server.type.feiniu.full" = "fnOS Video (fnOS)";
 "server.type.feiniu.short" = "fnOS Video";
 "server.type.uhdNative" = "UHDNow API";
@@ -1077,7 +1076,6 @@
 "settings.label.014" = "Standart jild";
 "settings.label.015" = "«Fayllar» boʻlimida standart ochiladigan jild";
 "settings.label.017" = "Koʻrinish rejimi";
-"settings.label.018" = "Urgʻu rangi";
 "settings.label.019" = "Interfeys va displey";
 "settings.label.026" = "HEVC / H.264 videoni VideoToolbox orqali apparat dekodlash";
 "settings.label.027" = "Standart afzal versiya";
@@ -1152,7 +1150,6 @@
 "settings.toast.072" = "Vaqtinchalik kesh tozalandi";
 "settings.toast.084" = "Rasm va metamaʼlumot keshi tozalandi";
 "settings.toggle.020" = "Yon panelni yigʻilgan holda ochish";
-"settings.toggle.021" = "Shaffof interfeys materiali";
 "settings.toggle.022" = "Kartada reyting";
 "settings.toggle.023" = "Media spetsifikatsiyalari statistikasi";
 "settings.toggle.025" = "Apparat dekodlash";
@@ -1294,18 +1291,11 @@
 "tab.search" = "Qidiruv";
 "tab.servers" = "Serverlar";
 "tab.settings" = "Sozlamalar";
-"theme.accent.appleMusicRed" = "Musiqa qizili";
-"theme.accent.blue" = "Klassik koʻk";
-"theme.accent.cyan" = "Qutb moviysi";
-"theme.accent.green" = "Zumrad yashil";
-"theme.accent.indigo" = "Kosmik indigo";
-"theme.accent.monochrome" = "Oq-qora minimal";
-"theme.accent.orange" = "Yorqin toʻq sariq";
-"theme.accent.pink" = "Sakura pushti";
-"theme.accent.purple" = "Neon binafsha";
-"theme.appearance.auto" = "Tizim boʻyicha";
+"theme.appearance.auto" = "Tizim";
 "theme.appearance.dark" = "Qorongʻi";
-"theme.appearance.light" = "Yorugʻ (standart)";
+"theme.appearance.darkFrosted" = "Qorongʻi shisha";
+"theme.appearance.light" = "Yorugʻ";
+"theme.appearance.lightFrosted" = "Yorugʻ shisha";
 "time.ago.days" = "%@ kun oldin";
 "time.ago.hours" = "%@ soat oldin";
 "time.ago.justWatched" = "Hozirgina koʻrildi";

@@ -64,7 +64,7 @@ private final class NativeHomeShelfView: FlippedLayerHostView, NSCollectionViewD
     private var prefetchTasks: [IndexPath: Task<Void, Never>] = [:]
 
     private var lastTitle: String?
-    private var lastIsLightMode: Bool?
+    private var lastSurfaceStyle: DonbySurfaceStyle?
     private(set) var isViewportActive: Bool = false
     private var didPrefetchLeadingForCurrentItems: Bool = false
     private let isActivelyScrolling: () -> Bool
@@ -237,7 +237,7 @@ private final class NativeHomeShelfView: FlippedLayerHostView, NSCollectionViewD
         self.onOpenLibrary = onOpenLibrary
 
         let prevAppearance = self.cardAppearance
-        let themeChanged = (lastIsLightMode != appearance.isLightMode)
+        let themeChanged = (lastSurfaceStyle != appearance.surfaceStyle)
         let itemsChanged = (self.items != section.items)
         let countsChanged = (self.countsByLibrary != section.countsByLibrary)
         let visualThemeMatches = prevAppearance.map { appearance.matchesVisualTheme(of: $0) } ?? false
@@ -249,9 +249,9 @@ private final class NativeHomeShelfView: FlippedLayerHostView, NSCollectionViewD
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         if themeChanged {
-            lastIsLightMode = appearance.isLightMode
-            let canvasNS = NativeCardLayerCache.canvasNSColor(isLight: appearance.isLightMode)
-            layer?.backgroundColor = canvasNS.cgColor
+            lastSurfaceStyle = appearance.surfaceStyle
+            let canvasNS = NativeCardLayerCache.canvasNSColor(for: appearance.surfaceStyle)
+            layer?.backgroundColor = NativeCardLayerCache.canvasCGColor(for: appearance.surfaceStyle)
             collectionView.backgroundColors = [canvasNS]
             titleLayer.foregroundColor = NativeCardLayerCache.primaryTextCGColor(isLight: appearance.isLightMode)
             updateMoreButtonStyle(isLight: appearance.isLightMode)
@@ -462,10 +462,11 @@ public struct NativeEmbyHomeView: NSViewRepresentable {
 
     public func makeNSView(context: Context) -> NSScrollView {
         let scrollView = NonDraggableScrollView(frame: NSRect(x: 0, y: 0, width: 960, height: 680))
-        scrollView.drawsBackground = true
-        let canvasNS = NativeCardLayerCache.canvasNSColor(isLight: appearance.isLightMode)
+        let isFrosted = appearance.surfaceStyle.isFrosted
+        let canvasNS = NativeCardLayerCache.canvasNSColor(for: appearance.surfaceStyle)
+        scrollView.drawsBackground = !isFrosted
         scrollView.backgroundColor = canvasNS
-        scrollView.contentView.drawsBackground = true
+        scrollView.contentView.drawsBackground = !isFrosted
         scrollView.contentView.backgroundColor = canvasNS
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = false
@@ -475,7 +476,7 @@ public struct NativeEmbyHomeView: NSViewRepresentable {
 
         let documentView = FlippedLayerHostView(frame: NSRect(x: 0, y: 0, width: 960, height: 680))
         documentView.wantsLayer = true
-        documentView.layer?.backgroundColor = NativeCardLayerCache.canvasNSColor(isLight: appearance.isLightMode).cgColor
+        documentView.layer?.backgroundColor = NativeCardLayerCache.canvasCGColor(for: appearance.surfaceStyle)
         scrollView.documentView = documentView
 
         scrollView.onWidthChanged = { [weak coordinator = context.coordinator] width in
@@ -628,7 +629,7 @@ public struct NativeEmbyHomeView: NSViewRepresentable {
                 return
             }
 
-            let themeChanged = (lastAppearance?.isLightMode != appearance.isLightMode)
+            let themeChanged = (lastAppearance?.surfaceStyle != appearance.surfaceStyle)
             let visualThemeChanged = lastAppearance.map { !appearance.matchesVisualTheme(of: $0) } ?? true
             let carouselChanged = (lastShowCarousel != showCarousel) || (lastIsLoadingHome != isLoadingHome) ||
                 (lastCarouselItems != carouselItems) || visualThemeChanged
@@ -646,10 +647,13 @@ public struct NativeEmbyHomeView: NSViewRepresentable {
             lastAppearance = appearance
 
             if themeChanged, let scrollView, let documentView {
-                let canvasNS = NativeCardLayerCache.canvasNSColor(isLight: appearance.isLightMode)
+                let isFrosted = appearance.surfaceStyle.isFrosted
+                let canvasNS = NativeCardLayerCache.canvasNSColor(for: appearance.surfaceStyle)
+                scrollView.drawsBackground = !isFrosted
                 scrollView.backgroundColor = canvasNS
+                scrollView.contentView.drawsBackground = !isFrosted
                 scrollView.contentView.backgroundColor = canvasNS
-                documentView.layer?.backgroundColor = canvasNS.cgColor
+                documentView.layer?.backgroundColor = NativeCardLayerCache.canvasCGColor(for: appearance.surfaceStyle)
             }
 
             if carouselChanged {

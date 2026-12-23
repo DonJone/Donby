@@ -654,7 +654,7 @@ public struct TraktSettingsView: View {
         VStack(alignment: .leading, spacing: spacing) { content() }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(18)
-            .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+            .background(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)

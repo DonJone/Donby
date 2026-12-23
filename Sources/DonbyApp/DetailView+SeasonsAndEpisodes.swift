@@ -77,13 +77,13 @@ extension DetailView {
                             ForEach(0..<4, id: \.self) { _ in
                                 VStack(alignment: .leading, spacing: 8) {
                                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .fill(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+                                        .fill(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
                                         .frame(width: 256, height: 144)
                                     RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                        .fill(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+                                        .fill(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
                                         .frame(width: 140, height: 14)
                                     RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                        .fill(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+                                        .fill(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
                                         .frame(width: 96, height: 12)
                                 }
                                 .frame(width: 256)

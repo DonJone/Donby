@@ -251,10 +251,10 @@ struct DownloadsSeriesBreadcrumbHeader: View {
         .padding(.horizontal, 24)
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .frame(height: 54)
-        .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+        .background(DonbyGlassPalette.canvas(for: appState.surfaceStyle))
         .overlay(
             Rectangle()
-                .fill(DonbyGlassPalette.separator(isLight: appState.isLightMode))
+                .fill(DonbyGlassPalette.separator(for: appState.surfaceStyle))
                 .frame(height: 0.6),
             alignment: .bottom
         )
@@ -479,6 +479,7 @@ struct DownloadsSeriesDetailView: View {
 }
 
 private struct OfflineEpisodeRowCard: View, Equatable {
+    @Environment(\.donbySurfaceStyle) private var surfaceStyle
     let episode: EmbyItem
     let server: EmbyServerConfig?
     let isWatched: Bool
@@ -642,12 +643,12 @@ private struct OfflineEpisodeRowCard: View, Equatable {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(DonbyGlassPalette.cardBackground(isLight: isLightMode))
+        .background(DonbyGlassPalette.cardBackground(for: surfaceStyle))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(
-                    isHovered ? accentColor.opacity(0.35) : DonbyGlassPalette.separator(isLight: isLightMode),
+                    isHovered ? accentColor.opacity(0.35) : DonbyGlassPalette.cardBorder(for: surfaceStyle),
                     lineWidth: isHovered ? 0.85 : 0.65
                 )
         )

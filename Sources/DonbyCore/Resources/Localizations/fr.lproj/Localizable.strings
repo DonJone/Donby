@@ -1031,7 +1031,6 @@
 "server.toggle.013" = "Afficher l’icône du serveur";
 "server.toggle.014" = "Afficher le temps de visionnage";
 "server.toggle.015" = "Afficher la recherche";
-"server.toggle.016" = "Halo lumineux des cartes";
 "server.type.feiniu.full" = "Feiniu Vidéo (fnOS)";
 "server.type.feiniu.short" = "Feiniu Vidéo";
 "server.type.uhdNative" = "API native UHDNow";
@@ -1077,7 +1076,6 @@
 "settings.label.014" = "Dossier par défaut";
 "settings.label.015" = "Dossier ouvert à l’accès à la page Fichiers";
 "settings.label.017" = "Apparence";
-"settings.label.018" = "Couleur d’accentuation";
 "settings.label.019" = "Interface et affichage";
 "settings.label.026" = "Décodage HEVC / H.264 accéléré par VideoToolbox";
 "settings.label.027" = "Version préférée par défaut";
@@ -1152,7 +1150,6 @@
 "settings.toast.072" = "Cache temporaire vidé";
 "settings.toast.084" = "Cache des images et métadonnées vidé";
 "settings.toggle.020" = "Réduire la barre latérale par défaut";
-"settings.toggle.021" = "Matériau translucide";
 "settings.toggle.022" = "Afficher les notes sur les cartes";
 "settings.toggle.023" = "Afficher les statistiques de format";
 "settings.toggle.025" = "Utiliser le décodage matériel";
@@ -1294,18 +1291,11 @@
 "tab.search" = "Rechercher";
 "tab.servers" = "Serveurs";
 "tab.settings" = "Réglages";
-"theme.accent.appleMusicRed" = "Rouge musique";
-"theme.accent.blue" = "Bleu classique";
-"theme.accent.cyan" = "Cyan aurore";
-"theme.accent.green" = "Vert émeraude";
-"theme.accent.indigo" = "Indigo profond";
-"theme.accent.monochrome" = "Monochrome";
-"theme.accent.orange" = "Orange vif";
-"theme.accent.pink" = "Rose sakura";
-"theme.accent.purple" = "Violet néon";
 "theme.appearance.auto" = "Automatique";
 "theme.appearance.dark" = "Sombre";
-"theme.appearance.light" = "Clair (par défaut)";
+"theme.appearance.darkFrosted" = "Sombre givré";
+"theme.appearance.light" = "Clair";
+"theme.appearance.lightFrosted" = "Clair givré";
 "time.ago.days" = "Il y a %@ j";
 "time.ago.hours" = "Il y a %@ h";
 "time.ago.justWatched" = "Vu à l’instant";
