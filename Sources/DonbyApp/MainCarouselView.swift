@@ -347,10 +347,10 @@ public struct MainCarouselView: View {
                                 }
                             }
                         }
+                        .padding(.trailing, 132) // reserve room for bottom-right page dots only
                     }
                     .padding(.horizontal, 28)
                     .padding(.bottom, 24)
-                    .padding(.trailing, 160) // reserve room for indicators
                 }
                 .frame(height: stateBox.height)
                 .onReceive(swipePublisher ?? Empty<Int, Never>().eraseToAnyPublisher()) { delta in

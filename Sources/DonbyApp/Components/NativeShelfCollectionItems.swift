@@ -111,13 +111,13 @@ final class NativeLandscapeCollectionItem: NSCollectionViewItem, HoverableCollec
         playLayer.isHidden = true
         cardContainerLayer.addSublayer(playLayer)
 
-        let textWidth = Self.itemSize.width - 28
+        let textWidth = CGFloat(CardTextBitmapCache.exactPixelWidth(Self.itemSize.width - 28))
         textBlockLayer.isOpaque = true
         textBlockLayer.backgroundColor = NativeCardLayerCache.canvasDarkCG
         textBlockLayer.contentsScale = 2.0
         textBlockLayer.contentsGravity = .resize
         textBlockLayer.actions = NativeCardLayerCache.noImplicitActions
-        textBlockLayer.frame = CGRect(x: 0, y: Self.thumbHeight + 5.5, width: textWidth, height: 35.0)
+        textBlockLayer.frame = CGRect(x: 0, y: Self.thumbHeight + 6.0, width: textWidth, height: 35.0)
 
         infoIconLayer.frame = CGRect(x: Self.itemSize.width - 22, y: Self.thumbHeight + 11, width: 22, height: 22)
         infoIconLayer.contentsScale = 2.0

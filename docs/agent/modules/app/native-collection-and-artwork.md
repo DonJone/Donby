@@ -1,11 +1,11 @@
 # App Sub-Map: 120Hz Native Collection Views & Artwork Pipeline
 
-> Last synced: `v2.2.5`. Parent: [app/INDEX.md](INDEX.md). Covers 14 files under `Sources/DonbyApp/Components/`.
+> Last synced: `v2.2.31`. Parent: [app/INDEX.md](INDEX.md). Covers 14 files under `Sources/DonbyApp/Components/`.
 
 ## 1. File Inventory & Responsibilities
 - **AppKit 120Hz `NSCollectionView` / `CALayer` Stack**:
   - `Components/NativeCollectionHost.swift` — `FlippedLayerHostView`, `LayerOnlyCellRootView`, `NonDraggableScrollView`, `HorizontalShelfScrollView`, `HoverableCollectionItem`, `InteractiveCollectionView`, `ScrollHoverGate`, `NativeCardActionDelegate`.
-  - `Components/NativeCardRenderCaches.swift` — `@MainActor NativeCardLayerCache` (sRGB normalization, bounded offscreen `CGContext` gradient/symbol/pill caches: `pillCache` 512, `iconCache` 256, `symbolCGCache` 256, `configureBadgeLayer`), `CardTextBitmapCache` (`@unchecked Sendable` + `NSLock` + `OperationQueue` `com.don.CardTextRender` off-main-thread CoreText rasterizer).
+  - `Components/NativeCardRenderCaches.swift` — `@MainActor NativeCardLayerCache` (sRGB normalization, bounded offscreen `CGContext` gradient/symbol/pill caches with font smoothing disabled for crisp Retina glyphs: `pillCache` 512, `iconCache` 256, `symbolCGCache` 256, `configureBadgeLayer`), `CardTextBitmapCache` (`@unchecked Sendable` + `NSLock` + `OperationQueue` `com.don.CardTextRender` off-main-thread 1:1 `exactPixelWidth` CoreText rasterizer).
   - `Components/NativePosterCollectionItem.swift` — pure `CALayer` dynamic-width poster cell shared by `NativePosterGridView` and `NativeEmbyHomeView`.
   - `Components/NativeShelfCollectionItems.swift` — pure `CALayer` fixed-size shelf cells (`NativeLandscapeCollectionItem` `248x180`, `NativeLibraryCollectionItem` `205x112`) and `private createTextLayer`.
   - `Components/NativeEmbyHomeView.swift` — 120Hz ProMotion vertical stack of horizontal shelves backed by `HorizontalShelfScrollView` + `InteractiveCollectionView`, with O(1) `homeRevision` fast-path, cold-load hero skeleton reservation (`showCarousel && carouselItems.isEmpty && isLoadingHome`), Combine `downloadStatusStore.$statusIndex` subscription, visible-cell-only badge updates, `-360pt` active viewport activation with horizontal right-edge lookahead, and `-960pt` vertical shelf lookahead (`prefetchLeadingItems`).

@@ -58,7 +58,7 @@ extension DetailView {
                     .frame(minHeight: 58, alignment: .bottomLeading)
 
                     HStack(alignment: .top, spacing: 28) {
-                        // Left Column: Action Buttons (Stacked: Circle Buttons above Wide Play Capsule)
+                        // Left Column: Action Buttons (Stacked: Circle Buttons above Play Capsule + Centered 4x2 Ratings)
                         VStack(alignment: .leading, spacing: 12) {
                             // Circular action buttons row
                             HStack(alignment: .center, spacing: 11) {
@@ -208,50 +208,63 @@ extension DetailView {
                                 detailDownloadButton
                             }
 
-                            // Main Wide Frosted Capsule Play Button
-                            LiquidGlassCapsuleButton(
-                                title: mainPlayButtonTitle,
-                                systemImage: "play.fill",
-                                tint: nil,
-                                progressFraction: (item.isSeries ? (heroTargetEpisode?.progressFraction ?? item.progressFraction) : item.progressFraction),
-                                horizontalPadding: 24,
-                                verticalPadding: 11,
-                                fontSize: 13.5
-                            ) {
-                                let playTarget = heroResolvedPlayTarget
-                                if playTarget.isEpisode {
-                                    appState.rememberDetailFocusedEpisode(
-                                        seriesKey: detailSeriesKey,
-                                        seasonNumber: playTarget.parentIndexNumber ?? selectedSeasonIndex,
-                                        episodeId: playTarget.id
-                                    )
+                            // Main Play Capsule + Centered 4x2 Ratings locked to the exact 8-circle bar width (381pt)
+                            // Note: Must use fixed `.frame(width: 381)` (not `maxWidth:`) so the outer HStack's
+                            // equal-split proposal never shrinks the ratings column below 223pt and forces 3 rows.
+                            HStack(alignment: .center, spacing: 16) {
+                                LiquidGlassCapsuleButton(
+                                    title: mainPlayButtonTitle,
+                                    systemImage: "play.fill",
+                                    tint: nil,
+                                    progressFraction: (item.isSeries ? (heroTargetEpisode?.progressFraction ?? item.progressFraction) : item.progressFraction),
+                                    horizontalPadding: 22,
+                                    verticalPadding: 11,
+                                    fontSize: 13.5,
+                                    minWidth: 142
+                                ) {
+                                    let playTarget = heroResolvedPlayTarget
+                                    if playTarget.isEpisode {
+                                        appState.rememberDetailFocusedEpisode(
+                                            seriesKey: detailSeriesKey,
+                                            seasonNumber: playTarget.parentIndexNumber ?? selectedSeasonIndex,
+                                            episodeId: playTarget.id
+                                        )
+                                    }
+                                    let targetServer = effectiveDetailServer
+                                    Task {
+                                        await appState.startPlayback(
+                                            item: playTarget,
+                                            episodesQueue: episodes,
+                                            preferredSourceId: playTarget.id == item.id ? selectedSourceId : nil,
+                                            audioStreamIndex: selectedAudioIndex,
+                                            subtitleStreamIndex: didUserSelectSubtitle ? selectedSubtitleIndex : nil,
+                                            subtitleExplicitlyOff: didUserDisableSubtitle,
+                                            serverOverride: targetServer
+                                        )
+                                    }
                                 }
-                                let targetServer = effectiveDetailServer
-                                Task {
-                                    await appState.startPlayback(
-                                        item: playTarget,
-                                        episodesQueue: episodes,
-                                        preferredSourceId: playTarget.id == item.id ? selectedSourceId : nil,
-                                        audioStreamIndex: selectedAudioIndex,
-                                        subtitleStreamIndex: didUserSelectSubtitle ? selectedSubtitleIndex : nil,
-                                        subtitleExplicitlyOff: didUserDisableSubtitle,
-                                        serverOverride: targetServer
-                                    )
-                                }
+                                .fixedSize()
+
+                                HeroRatingBadgesRow(
+                                    item: item,
+                                    ratings: effectiveDetailRatings,
+                                    isLightSurface: appState.isLightMode,
+                                    fontSize: 11.2,
+                                    iconHeight: 13,
+                                    horizontalSpacing: 10.5,
+                                    minHorizontalSpacing: 4.5,
+                                    verticalSpacing: 5,
+                                    itemSpacing: 3.5,
+                                    maxColumnsPerRow: 4,
+                                    rowAlignment: .center
+                                )
                             }
+                            .frame(width: 381, alignment: .leading)
                         }
+                        .frame(width: 381, alignment: .leading)
 
-                        // Right Column: Multi-Platform Ratings, Genres, Specs & Synopsis
+                        // Right Column: Genres, Specs & Synopsis
                         VStack(alignment: .leading, spacing: 7) {
-                            HeroRatingBadgesRow(
-                                item: item,
-                                ratings: effectiveDetailRatings,
-                                isLightSurface: appState.isLightMode,
-                                fontSize: 13.5,
-                                iconHeight: 17
-                            )
-                            .frame(minHeight: 24, alignment: .leading)
-
                             if (item.genres?.isEmpty == false) || heroDownloadedBadgeText != nil {
                                 HStack(spacing: 8) {
                                     if let genres = item.genres, !genres.isEmpty {

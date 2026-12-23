@@ -259,4 +259,43 @@ struct HUDHonestyInvariantTests {
             #expect(DKSuperFrameBypassReason.allCases.contains(reason))
         }
     }
+
+    @MainActor
+    @Test func subtitleViewportMetricsUsesNativeRetinaAnd4KResolution() {
+        let view = DKMetalLayerView(frame: CGRect(x: 0, y: 0, width: 1512, height: 982))
+
+        // 14" MacBook Pro Retina (3024x1964) should stay 1:1 pixel-exact (no 1920px downscale)
+        view.sizeLock.lock()
+        view.cachedDrawableSize = CGSize(width: 3024, height: 1964)
+        view.sizeLock.unlock()
+        let mbp = view.subtitleViewportMetrics(videoWidth: 3840, videoHeight: 1600)
+        #expect(mbp.canvasW == 3024)
+        #expect(mbp.canvasH == 1964)
+        #expect(mbp.marginT > 0 && mbp.marginB > 0)
+
+        // 4K full screen (3840x2160) should stay 1:1 pixel-exact
+        view.sizeLock.lock()
+        view.cachedDrawableSize = CGSize(width: 3840, height: 2160)
+        view.sizeLock.unlock()
+        let uhd = view.subtitleViewportMetrics(videoWidth: 3840, videoHeight: 2160)
+        #expect(uhd.canvasW == 3840)
+        #expect(uhd.canvasH == 2160)
+        #expect(uhd.marginT == 0 && uhd.marginB == 0)
+
+        // 5K full screen (5120x2880) caps cleanly at 3840x2160 preserving 16:9 aspect
+        view.sizeLock.lock()
+        view.cachedDrawableSize = CGSize(width: 5120, height: 2880)
+        view.sizeLock.unlock()
+        let fiveK = view.subtitleViewportMetrics(videoWidth: 3840, videoHeight: 2160)
+        #expect(fiveK.canvasW == 3840)
+        #expect(fiveK.canvasH == 2160)
+
+        // Compact window (720x480) stays 1:1 instead of upscaling to 960px
+        view.sizeLock.lock()
+        view.cachedDrawableSize = CGSize(width: 720, height: 480)
+        view.sizeLock.unlock()
+        let compact = view.subtitleViewportMetrics(videoWidth: 1920, videoHeight: 1080)
+        #expect(compact.canvasW == 720)
+        #expect(compact.canvasH == 480)
+    }
 }

@@ -1,6 +1,6 @@
 # Kernel Sub-Module: Subtitles (`subtitle/`)
 
-> Last synced: `v2.2.0`
+> Last synced: `v2.2.31`
 
 ## 1. Overview & Task-to-File Routing
 - `KernelRust/src/subtitle/` (8 focused submodules): Single-track and dual-track subtitle decoding, normalization, semantic pairing, and async RGBA rasterization.
@@ -24,6 +24,6 @@
   - Recognizes Latin/European (including short accented lines), Cyrillic, Japanese (Kana), and Korean (Hangul) foreign lines before CJK checks for single-track bilingual splitting, supports Chinese speaker-dash punctuation (`？-`/`！-`/`。-`), and aligns `score_auto_subtitle_stream` in `tracks.rs` with word-boundary token matching and forced/commentary/signs gating.
   - Anchors to `1200px` reference viewport height (`PingFang SC` Bold / `PingFangSC-Medium`, primary `58px` `#FFFFFF`, secondary `35px` (`0.60x`) `#FFB22E`), without shrinking font size on 4-line cues.
   - Enforces `±450ms` cluster entry/overhang snap, `<=900ms` intra-cluster split gap bridging, and `<=1800ms` bidirectional safe tail-hold.
-- **PGS Overrides & Dual Compositing**: Dark-outline-preserving HDR highlight normalization, pale-yellow enrichment to `#FFB22E`, automatic orange-gold tinting for secondary PGS tracks (`0.60x` default scale), clamped `target_bottom` for tall cues, and non-overlapping full-height dual-layer compositing.
+- **PGS Overrides & Dual Compositing**: Dark-outline-preserving HDR highlight normalization, pale-yellow enrichment to `#FFB22E`, automatic orange-gold tinting for secondary PGS tracks (`0.60x` default scale), clamped `target_bottom` for tall cues, native Retina/4K subtitle canvas up to `3840px` long edge, and resolution-scaled non-overlapping full-height dual-layer compositing.
 - **Non-Destructive Secondary Timing**: Evaluates `sec_pts = (pts - secondary_delay_sec) / secondary_time_scale` for `23.976 <-> 25fps` drift correction.
 - **Local Test Matrix**: See git-ignored `docs/agent/local/SUBTITLE_TEST_MEDIA.md`.

@@ -1,6 +1,6 @@
 # Module Map: Metal EDR Video Renderer (`DonbyMetalRenderer`)
 
-> Last synced: `v2.2.30`. Load this doc for CVDisplayLink presentation, Metal shaders, HDR10/Dolby Vision EDR tone mapping, adaptive SDR-to-HDR ITM v2, Super Frame optical-flow MCFI interpolation, discrete/dual-GPU display routing, GPU snapshots, first-frame callbacks, and subtitle overlay rendering.
+> Last synced: `v2.2.31`. Load this doc for CVDisplayLink presentation, Metal shaders, HDR10/Dolby Vision EDR tone mapping, adaptive SDR-to-HDR ITM v2, Super Frame optical-flow MCFI interpolation, discrete/dual-GPU display routing, GPU snapshots, first-frame callbacks, and subtitle overlay rendering.
 
 ## 1. File Inventory & Core Symbols
 - `Sources/DonbyMetalRenderer/DKVideoColorOverride.swift`
@@ -46,7 +46,7 @@
     3. Stage 3 (Color Mode): `original` passthrough, `bwFilm` (Display P3 photometric luminance preserving `> 1.0` EDR highlights + gentle film curve), `highContrastBW` (perceptual grayscale S-curve).
     4. Stage 4 (Procedural Texture): midtone-enveloped screen weave (`screen`) and PTS-seeded organic grain (`filmGrain`, `frameSeed` static while paused).
 - **Full-Viewport Letterbox Subtitles, HUD Avoidance & Instant Paused Redraw (`v1.4.7`)**:
-  - `DKMetalLayerView.subtitleViewportMetrics(videoWidth:videoHeight:)` computes the full-window subtitle canvas (normalized `<=1920px` long edge) and exact letterbox margins, passes them to `dk_player_set_subtitle_viewport`, and draws the subtitle quad at full NDC `scale = (1, 1)` so ASS/SRT/PGS subtitles display freely in black bars.
+  - `DKMetalLayerView.subtitleViewportMetrics(videoWidth:videoHeight:)` computes the full-window subtitle canvas matching native Retina/4K physical drawable pixels (`<=3840px` long edge, 1:1 exact up to 4K) and exact letterbox margins, passes them to `dk_player_set_subtitle_viewport`, and draws the subtitle quad at full NDC `scale = (1, 1)` with pixel-quantized `currentSubtitleLiftNDC` so ASS/SRT/PGS subtitles display razor-sharp in black bars without bilinear upscaling blur.
   - Smoothly interpolates full-viewport `currentSubtitleLiftNDC` when the bottom player control bar is visible so subtitles do not collide with the scrubber.
   - `DKMetalVideoView.subtitleStyleRevision` flags `needsRedrawOnSameFrame = true` in `updateNSView`, bypassing paused DisplayLink throttling so dragging scale/position sliders updates subtitles at 60fps while paused.
   - `DKMetalLayerView` rotates subtitle uploads across a 3-slot `MTLTexture` ring (`subtitleTextures`, `v1.4.21`) so CPU `replace(region:)` never mutates an in-flight GPU texture on 120Hz ProMotion displays.

@@ -10,19 +10,37 @@ public struct HeroRatingBadgesRow: View {
     public var isLightSurface: Bool = false
     public var fontSize: CGFloat = 13.5
     public var iconHeight: CGFloat = 17
+    public var horizontalSpacing: CGFloat = 13
+    public var minHorizontalSpacing: CGFloat = 8
+    public var verticalSpacing: CGFloat = 6
+    public var itemSpacing: CGFloat = 5
+    public var maxColumnsPerRow: Int? = nil
+    public var rowAlignment: HorizontalAlignment = .leading
 
     public init(
         item: EmbyItem,
         ratings: MultiPlatformRatings?,
         isLightSurface: Bool = false,
         fontSize: CGFloat = 13.5,
-        iconHeight: CGFloat = 17
+        iconHeight: CGFloat = 17,
+        horizontalSpacing: CGFloat = 13,
+        minHorizontalSpacing: CGFloat = 8,
+        verticalSpacing: CGFloat = 6,
+        itemSpacing: CGFloat = 5,
+        maxColumnsPerRow: Int? = nil,
+        rowAlignment: HorizontalAlignment = .leading
     ) {
         self.item = item
         self.ratings = ratings
         self.isLightSurface = isLightSurface
         self.fontSize = fontSize
         self.iconHeight = iconHeight
+        self.horizontalSpacing = horizontalSpacing
+        self.minHorizontalSpacing = minHorizontalSpacing
+        self.verticalSpacing = verticalSpacing
+        self.itemSpacing = itemSpacing
+        self.maxColumnsPerRow = maxColumnsPerRow
+        self.rowAlignment = rowAlignment
     }
 
     private var badges: [MultiPlatformRatings.RatingBadgeItem] {
@@ -32,9 +50,15 @@ public struct HeroRatingBadgesRow: View {
     public var body: some View {
         let items = badges
         if !items.isEmpty {
-            RatingBadgesFlowLayout(horizontalSpacing: 13, verticalSpacing: 6) {
+            RatingBadgesFlowLayout(
+                horizontalSpacing: horizontalSpacing,
+                minHorizontalSpacing: minHorizontalSpacing,
+                verticalSpacing: verticalSpacing,
+                maxColumnsPerRow: maxColumnsPerRow,
+                rowAlignment: rowAlignment
+            ) {
                 ForEach(items) { badge in
-                    HStack(spacing: 5) {
+                    HStack(spacing: itemSpacing) {
                         RatingPlatformEmblemView(
                             platform: badge.platform,
                             isPositive: badge.isPositive,
@@ -65,55 +89,164 @@ public struct HeroRatingBadgesRow: View {
     }
 }
 
-// MARK: - Single-Line-Preferred Wrapping Flow Layout
+// MARK: - Single-Line-Preferred, Balanced Wrapping Flow Layout
 
 private struct RatingBadgesFlowLayout: Layout {
     var horizontalSpacing: CGFloat = 13
+    var minHorizontalSpacing: CGFloat = 8
     var verticalSpacing: CGFloat = 6
+    var maxColumnsPerRow: Int? = nil
+    var rowAlignment: HorizontalAlignment = .leading
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let maxWidth = proposal.width ?? .infinity
-        var rowWidth: CGFloat = 0
-        var rowHeight: CGFloat = 0
-        var totalWidth: CGFloat = 0
-        var totalHeight: CGFloat = 0
+    private struct LayoutRow {
+        var indices: [Int]
+        var spacing: CGFloat
+        var width: CGFloat
+        var height: CGFloat
+    }
 
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if rowWidth > 0 && rowWidth + horizontalSpacing + size.width > maxWidth {
-                totalWidth = max(totalWidth, rowWidth)
-                totalHeight += rowHeight + verticalSpacing
-                rowWidth = size.width
-                rowHeight = size.height
-            } else {
-                if rowWidth > 0 { rowWidth += horizontalSpacing }
-                rowWidth += size.width
-                rowHeight = max(rowHeight, size.height)
+    private func rowWidth(for indices: [Int], sizes: [CGSize], spacing: CGFloat) -> CGFloat {
+        guard !indices.isEmpty else { return 0 }
+        let sum = indices.reduce(CGFloat(0)) { $0 + sizes[$1].width }
+        return sum + spacing * CGFloat(indices.count - 1)
+    }
+
+    private func computeRows(maxWidth: CGFloat, sizes: [CGSize]) -> [LayoutRow] {
+        let count = sizes.count
+        guard count > 0 else { return [] }
+
+        let allIndices = Array(0..<count)
+        let totalItemWidth = sizes.reduce(CGFloat(0)) { $0 + $1.width }
+        let maxItemHeight = sizes.map(\.height).max() ?? 0
+        let singleRowAllowed = maxColumnsPerRow.map { count <= $0 } ?? true
+
+        // 1. Prefer a single clean row at default spacing (when allowed by maxColumnsPerRow).
+        if singleRowAllowed {
+            let naturalSingleWidth = totalItemWidth + horizontalSpacing * CGFloat(max(0, count - 1))
+            if !maxWidth.isFinite || naturalSingleWidth <= maxWidth + 0.5 {
+                return [LayoutRow(indices: allIndices, spacing: horizontalSpacing, width: naturalSingleWidth, height: maxItemHeight)]
+            }
+
+            // 2. If all badges fit on one row by gently tightening gap down to minHorizontalSpacing, keep a single row.
+            if count > 1 {
+                let compactSingleWidth = totalItemWidth + minHorizontalSpacing * CGFloat(count - 1)
+                if compactSingleWidth <= maxWidth + 0.5 {
+                    let adaptedSpacing = min(horizontalSpacing, max(minHorizontalSpacing, (maxWidth - totalItemWidth) / CGFloat(count - 1)))
+                    let width = totalItemWidth + adaptedSpacing * CGFloat(count - 1)
+                    return [LayoutRow(indices: allIndices, spacing: adaptedSpacing, width: width, height: maxItemHeight)]
+                }
             }
         }
-        totalWidth = max(totalWidth, rowWidth)
-        totalHeight += rowHeight
+
+        // 3. Multi-row fallback: avoid lonely orphan rows (e.g. 7+1 -> 4+4, 6+1 -> 4+3, 5+1 -> 3+3).
+        // First try a balanced 2-row split (top row >= bottom row), compressing gap down to minHorizontalSpacing if needed.
+        if count >= 2 {
+            var bestSplit: (k: Int, countDiff: Int, maxRowW: CGFloat, topSpacing: CGFloat, botSpacing: CGFloat, topW: CGFloat, botW: CGFloat)?
+            for k in 1..<count {
+                if let maxCols = maxColumnsPerRow, (k > maxCols || (count - k) > maxCols) {
+                    continue
+                }
+                let topIndices = Array(0..<k)
+                let botIndices = Array(k..<count)
+                let topItemSum = topIndices.reduce(CGFloat(0)) { $0 + sizes[$1].width }
+                let botItemSum = botIndices.reduce(CGFloat(0)) { $0 + sizes[$1].width }
+                let topMinW = topItemSum + minHorizontalSpacing * CGFloat(max(0, topIndices.count - 1))
+                let botMinW = botItemSum + minHorizontalSpacing * CGFloat(max(0, botIndices.count - 1))
+                if !maxWidth.isFinite || (topMinW <= maxWidth + 0.5 && botMinW <= maxWidth + 0.5) {
+                    let topSp = topIndices.count > 1 && maxWidth.isFinite
+                        ? min(horizontalSpacing, max(minHorizontalSpacing, (maxWidth - topItemSum) / CGFloat(topIndices.count - 1)))
+                        : horizontalSpacing
+                    let botSp = botIndices.count > 1 && maxWidth.isFinite
+                        ? min(horizontalSpacing, max(minHorizontalSpacing, (maxWidth - botItemSum) / CGFloat(botIndices.count - 1)))
+                        : horizontalSpacing
+                    let sharedSp = min(topSp, botSp)
+                    let topW = rowWidth(for: topIndices, sizes: sizes, spacing: sharedSp)
+                    let botW = rowWidth(for: botIndices, sizes: sizes, spacing: sharedSp)
+                    let topCount = k
+                    let botCount = count - k
+                    let penalty = topCount < botCount ? 1 : 0
+                    let countDiff = abs(topCount - botCount) * 2 + penalty
+                    let maxW = max(topW, botW)
+                    if let current = bestSplit {
+                        if countDiff < current.countDiff || (countDiff == current.countDiff && maxW < current.maxRowW) {
+                            bestSplit = (k, countDiff, maxW, sharedSp, sharedSp, topW, botW)
+                        }
+                    } else {
+                        bestSplit = (k, countDiff, maxW, sharedSp, sharedSp, topW, botW)
+                    }
+                }
+            }
+            if let split = bestSplit {
+                let top = Array(0..<split.k)
+                let bot = Array(split.k..<count)
+                let topH = top.map { sizes[$0].height }.max() ?? 0
+                let botH = bot.map { sizes[$0].height }.max() ?? 0
+                return [
+                    LayoutRow(indices: top, spacing: split.topSpacing, width: split.topW, height: topH),
+                    LayoutRow(indices: bot, spacing: split.botSpacing, width: split.botW, height: botH)
+                ]
+            }
+        }
+
+        // 4. General greedy wrap for ultra-narrow widths (>= 3 rows).
+        var rows: [LayoutRow] = []
+        var cur: [Int] = []
+        var curW: CGFloat = 0
+        var curH: CGFloat = 0
+        for i in 0..<count {
+            let sz = sizes[i]
+            let hitColCap = maxColumnsPerRow.map { cur.count >= $0 } ?? false
+            if !cur.isEmpty && (hitColCap || curW + horizontalSpacing + sz.width > maxWidth + 0.5) {
+                rows.append(LayoutRow(indices: cur, spacing: horizontalSpacing, width: curW, height: curH))
+                cur = [i]
+                curW = sz.width
+                curH = sz.height
+            } else {
+                if !cur.isEmpty { curW += horizontalSpacing }
+                cur.append(i)
+                curW += sz.width
+                curH = max(curH, sz.height)
+            }
+        }
+        if !cur.isEmpty {
+            rows.append(LayoutRow(indices: cur, spacing: horizontalSpacing, width: curW, height: curH))
+        }
+        return rows
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let rows = computeRows(maxWidth: proposal.width ?? .infinity, sizes: sizes)
+        guard !rows.isEmpty else { return .zero }
+        let totalWidth = rows.map(\.width).max() ?? 0
+        let totalHeight = rows.reduce(CGFloat(0)) { $0 + $1.height } + verticalSpacing * CGFloat(max(0, rows.count - 1))
         return CGSize(width: totalWidth, height: totalHeight)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let rows = computeRows(maxWidth: bounds.width, sizes: sizes)
         var y = bounds.minY
-        var rowHeight: CGFloat = 0
-
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if x > bounds.minX && x + size.width > bounds.maxX + 0.5 {
-                x = bounds.minX
-                y += rowHeight + verticalSpacing
-                rowHeight = 0
+        for row in rows {
+            let startX: CGFloat
+            switch rowAlignment {
+            case .center:
+                startX = bounds.minX + max(0, (bounds.width - row.width) * 0.5)
+            case .trailing:
+                startX = bounds.maxX - row.width
+            default:
+                startX = bounds.minX
             }
-            subview.place(
-                at: CGPoint(x: x, y: y + (max(rowHeight, size.height) - size.height) * 0.5),
-                proposal: ProposedViewSize(size)
-            )
-            x += size.width + horizontalSpacing
-            rowHeight = max(rowHeight, size.height)
+            var x = startX
+            for idx in row.indices {
+                let sz = sizes[idx]
+                subviews[idx].place(
+                    at: CGPoint(x: x, y: y + (row.height - sz.height) * 0.5),
+                    proposal: ProposedViewSize(sz)
+                )
+                x += sz.width + row.spacing
+            }
+            y += row.height + verticalSpacing
         }
     }
 }

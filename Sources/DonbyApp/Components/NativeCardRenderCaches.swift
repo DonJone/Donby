@@ -154,6 +154,12 @@ enum NativeCardLayerCache {
             return nil
         }
         ctx.scaleBy(x: scale, y: scale)
+        ctx.setAllowsAntialiasing(true)
+        ctx.setShouldAntialias(true)
+        ctx.setAllowsFontSmoothing(false)
+        ctx.setShouldSmoothFonts(false)
+        ctx.setAllowsFontSubpixelPositioning(true)
+        ctx.setShouldSubpixelPositionFonts(true)
         let prevGC = NSGraphicsContext.current
         NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
         draw(ctx, CGRect(x: 0, y: 0, width: widthPt, height: heightPt))
@@ -607,21 +613,19 @@ final class CardTextBitmapCache: @unchecked Sendable {
         return cachedColorSpace
     }
 
-    private static func quantizedWidth(_ width: CGFloat) -> Int {
-        let step = 8
-        let rounded = Int((width / CGFloat(step)).rounded()) * step
-        return max(64, rounded)
+    static func exactPixelWidth(_ width: CGFloat) -> Int {
+        max(64, Int(floor(width)))
     }
 
     func cached(title: String, subtitle: String, width: CGFloat, isLightMode: Bool) -> CGImage? {
-        let bucketW = Self.quantizedWidth(width)
-        let key = "\(isLightMode ? 1 : 0)|\(bucketW)|\(title)\u{1F}\(subtitle)" as NSString
+        let exactW = Self.exactPixelWidth(width)
+        let key = "\(isLightMode ? 1 : 0)|\(exactW)|\(title)\u{1F}\(subtitle)" as NSString
         return cache.object(forKey: key)
     }
 
     func cacheKey(title: String, subtitle: String, width: CGFloat, isLightMode: Bool) -> String {
-        let bucketW = Self.quantizedWidth(width)
-        return "\(isLightMode ? 1 : 0)|\(bucketW)|\(title)\u{1F}\(subtitle)"
+        let exactW = Self.exactPixelWidth(width)
+        return "\(isLightMode ? 1 : 0)|\(exactW)|\(title)\u{1F}\(subtitle)"
     }
 
     func renderAsync(
@@ -645,17 +649,17 @@ final class CardTextBitmapCache: @unchecked Sendable {
 
     @discardableResult
     func renderOrCached(title: String, subtitle: String, width: CGFloat, isLightMode: Bool) -> CGImage? {
-        let bucketW = Self.quantizedWidth(width)
-        let key = "\(isLightMode ? 1 : 0)|\(bucketW)|\(title)\u{1F}\(subtitle)" as NSString
+        let exactW = Self.exactPixelWidth(width)
+        let key = "\(isLightMode ? 1 : 0)|\(exactW)|\(title)\u{1F}\(subtitle)" as NSString
         if let hit = cache.object(forKey: key) {
             return hit
         }
 
-        let wPt = CGFloat(bucketW)
+        let wPt = CGFloat(exactW)
         let hPt: CGFloat = 35.0
         let scale: CGFloat = 2.0
-        let pixelW = Int(ceil(wPt * scale))
-        let pixelH = Int(ceil(hPt * scale))
+        let pixelW = exactW * Int(scale)
+        let pixelH = Int(hPt * scale)
         let bitmapInfo = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue
 
         guard let ctx = CGContext(
@@ -671,6 +675,13 @@ final class CardTextBitmapCache: @unchecked Sendable {
         }
 
         ctx.scaleBy(x: scale, y: scale)
+        ctx.setAllowsAntialiasing(true)
+        ctx.setShouldAntialias(true)
+        // Disable macOS stem-dilation font smoothing so small 11-12.5pt Retina glyphs stay razor-sharp on dark/light cards
+        ctx.setAllowsFontSmoothing(false)
+        ctx.setShouldSmoothFonts(false)
+        ctx.setAllowsFontSubpixelPositioning(true)
+        ctx.setShouldSubpixelPositionFonts(true)
         ctx.setFillColor(isLightMode ? canvasLightCG : canvasDarkCG)
         ctx.fill(CGRect(x: 0, y: 0, width: wPt, height: hPt))
         ctx.textMatrix = .identity

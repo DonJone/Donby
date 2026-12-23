@@ -288,7 +288,9 @@ public final class DKMetalLayerView: NSView {
             if subBottomNDC < controlsTopNDC {
                 let rawLift = controlsTopNDC - subBottomNDC
                 let maxLift = max(0.0, 0.92 - subTopNDC)
-                targetNDC = min(maxLift, max(0.0, rawLift))
+                let clampedLift = min(maxLift, max(0.0, rawLift))
+                let drawH = Float(max(1.0, cachedDrawableSize.height))
+                targetNDC = (clampedLift * 0.5 * drawH).rounded() * 2.0 / drawH
             } else {
                 targetNDC = 0.0
             }
@@ -614,6 +616,9 @@ public final class DKMetalLayerView: NSView {
         liveResizeWorkItem = nil
         lastDrawableResizeUptime = now
 
+        if metalLayer.contentsScale != scale {
+            metalLayer.contentsScale = scale
+        }
         if metalLayer.drawableSize != targetSize {
             metalLayer.drawableSize = targetSize
         }

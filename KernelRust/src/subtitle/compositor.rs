@@ -79,9 +79,14 @@ impl SubtitleEngine {
         mut canvas_w: i32,
         mut canvas_h: i32,
     ) -> (bool, *const u8, i32, i32, u64) {
-        if canvas_w > 1920 {
-            canvas_h = ((canvas_h * 1920) / canvas_w).max(1);
-            canvas_w = 1920;
+        const MAX_SUB_CANVAS_EDGE: i32 = 3840;
+        if canvas_w > MAX_SUB_CANVAS_EDGE {
+            canvas_h = ((canvas_h as i64 * MAX_SUB_CANVAS_EDGE as i64) / canvas_w as i64).max(1) as i32;
+            canvas_w = MAX_SUB_CANVAS_EDGE;
+        }
+        if canvas_h > MAX_SUB_CANVAS_EDGE {
+            canvas_w = ((canvas_w as i64 * MAX_SUB_CANVAS_EDGE as i64) / canvas_h as i64).max(1) as i32;
+            canvas_h = MAX_SUB_CANVAS_EDGE;
         }
         if !self.has_bitmap_subs
             && !self.secondary_has_bitmap_subs
@@ -600,7 +605,10 @@ pub(super) fn composite_dual_layers(
     if !pri.active && !sec.active {
         return (out_y0, out_y1);
     }
-    let gap = ((if sub_style.dual_gap_px >= 0.0 { sub_style.dual_gap_px } else { 10.0 }).round() as i32).clamp(0, 80);
+    let h_scale = ((dst_h as f32) / 1080.0).max(0.5);
+    let base_gap = if sub_style.dual_gap_px >= 0.0 { sub_style.dual_gap_px } else { 10.0 };
+    let gap = ((base_gap * h_scale).round() as i32).clamp(0, (80.0 * h_scale).round() as i32);
+    let top_min_pad = (14.0 * h_scale).round() as i32;
     let primary_on_top = sub_style.primary_on_top;
     let layout_mode = sub_style.dual_layout_mode;
 
@@ -610,7 +618,7 @@ pub(super) fn composite_dual_layers(
     }
     if !pri.active && sec.active {
         let sec_shift = if layout_mode == 1 {
-            (margin_t / 4 + 14).max(14) - sec.y0
+            (margin_t / 4 + top_min_pad).max(top_min_pad) - sec.y0
         } else {
             0
         };
@@ -620,13 +628,13 @@ pub(super) fn composite_dual_layers(
 
     if layout_mode == 1 {
         blit_sub_layer_shifted(pri, pri_buf, dst_rgba, dst_w, dst_h, 0, &mut out_y0, &mut out_y1);
-        let top_pad = (margin_t / 4 + 14).max(14);
+        let top_pad = (margin_t / 4 + top_min_pad).max(top_min_pad);
         blit_sub_layer_shifted(sec, sec_buf, dst_rgba, dst_w, dst_h, top_pad - sec.y0, &mut out_y0, &mut out_y1);
         return (out_y0, out_y1);
     }
 
     let anchor_bottom = pri.y1.max(sec.y1);
-    let top_pad = (margin_t / 4 + 14).max(14);
+    let top_pad = (margin_t / 4 + top_min_pad).max(top_min_pad);
     if primary_on_top {
         let sec_shift = anchor_bottom - sec.y1;
         let sec_placed_y0 = sec.y0 + sec_shift;
