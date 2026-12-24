@@ -847,7 +847,7 @@
 "player.menu.skip.section" = "Generic și memorare pe sezon";
 "player.menu.skip.set_intro_end" = "Setați poziția curentă ca sfârșit al genericului de început";
 "player.menu.skip.set_outro_start" = "Setați poziția curentă ca început al genericului de final";
-"player.menu.speed.item" = "Viteză %.2gx";
+"player.menu.speed.item" = "Viteză %.3gx";
 "player.menu.speed.title" = "Alegeți viteza de redare";
 "player.menu.toggle_fullscreen" = "Comutați ecranul complet (F)";
 "player.menu.view_logs" = "Vedeți jurnalul (L)";

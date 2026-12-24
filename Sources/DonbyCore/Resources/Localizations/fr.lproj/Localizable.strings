@@ -847,7 +847,7 @@
 "player.menu.skip.section" = "Intro, générique et mémoire par saison";
 "player.menu.skip.set_intro_end" = "Définir comme fin de l’intro de la saison";
 "player.menu.skip.set_outro_start" = "Définir comme début du générique de la saison";
-"player.menu.speed.item" = "%.2gx";
+"player.menu.speed.item" = "%.3gx";
 "player.menu.speed.title" = "Vitesse de lecture";
 "player.menu.toggle_fullscreen" = "Plein écran (F)";
 "player.menu.view_logs" = "Afficher le journal (L)";

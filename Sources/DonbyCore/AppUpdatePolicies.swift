@@ -1,7 +1,7 @@
 import Foundation
 
 public enum DonbyAppInfo {
-    public static let fallbackVersion = "2.2.38"
+    public static let fallbackVersion = "2.2.39"
     public static var version: String {
         (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? fallbackVersion
     }
@@ -617,10 +617,67 @@ public enum AppVersionComparator {
         let notes: String?
     }
 
+    public struct GitHubAtomReleaseEntry: Equatable, Sendable {
+        public let tagName: String
+        public let title: String
+        public let isPrerelease: Bool
+        public init(tagName: String, title: String, isPrerelease: Bool) {
+            self.tagName = tagName; self.title = title; self.isPrerelease = isPrerelease
+        }
+    }
+
+    private final class GitHubAtomParser: NSObject, XMLParserDelegate {
+        var entries: [GitHubAtomReleaseEntry] = []
+        private var inEntry = false, curEl = "", curTitle = "", curId = "", curLinkTag = ""
+        func parser(_ p: XMLParser, didStartElement el: String, namespaceURI: String?, qualifiedName: String?, attributes attrs: [String: String] = [:]) {
+            curEl = el
+            if el == "entry" {
+                inEntry = true; curTitle = ""; curId = ""; curLinkTag = ""
+            } else if inEntry && el == "link", let href = attrs["href"], let r = href.range(of: "/releases/tag/") {
+                let raw = String(href[r.upperBound...]).split(separator: "?").first.map(String.init) ?? ""
+                curLinkTag = raw.removingPercentEncoding ?? raw
+            }
+        }
+        func parser(_ p: XMLParser, foundCharacters s: String) {
+            guard inEntry else { return }
+            if curEl == "title" { curTitle += s } else if curEl == "id" { curId += s }
+        }
+        func parser(_ p: XMLParser, didEndElement el: String, namespaceURI: String?, qualifiedName: String?) {
+            if el == "entry" && inEntry {
+                let idTag = curId.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "/").last.map(String.init) ?? ""
+                let tag = !curLinkTag.isEmpty ? curLinkTag : idTag
+                let title = curTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !tag.isEmpty {
+                    let lt = title.lowercased(), ltag = tag.lowercased()
+                    let isPre = lt.contains("pre-release") || lt.contains("prerelease") || lt.contains("beta") || lt.contains("alpha")
+                        || ltag.contains("-beta") || ltag.contains("-alpha") || ltag.contains("-rc")
+                    entries.append(GitHubAtomReleaseEntry(tagName: tag, title: title.isEmpty ? tag : title, isPrerelease: isPre))
+                }
+                inEntry = false
+            }
+            curEl = ""
+        }
+    }
+
+    public static func parseGitHubReleasesAtomEntries(data: Data) -> [GitHubAtomReleaseEntry] {
+        let delegate = GitHubAtomParser()
+        let parser = XMLParser(data: data)
+        parser.delegate = delegate
+        guard parser.parse() else { return [] }
+        var seen = Set<String>()
+        return delegate.entries.filter { seen.insert($0.tagName).inserted }.sorted { a, b in
+            if isVersion(a.tagName, newerThan: b.tagName) { return true }
+            if isVersion(b.tagName, newerThan: a.tagName) { return false }
+            return a.tagName > b.tagName
+        }
+    }
+
     public static func parseStaticManifestJSON(
         data: Data,
         preferredArch: String = DonbyAppInfo.preferredUpdateArchitecture,
-        releaseBaseURL: URL = URL(string: "https://github.com/DonJone/Donby/releases")!
+        releaseBaseURL: URL = URL(string: "https://github.com/DonJone/Donby/releases")!,
+        titleOverride: String? = nil,
+        isPrerelease: Bool = false
     ) throws -> AppReleaseInfo {
         guard let dto = try? JSONDecoder().decode(StaticManifestDTO.self, from: data) else {
             throw AppUpdateParseError.invalidPayload
@@ -688,13 +745,17 @@ public enum AppVersionComparator {
                 expectedSHA256: rawDmgSha
             )
         }
+        let cleanTitle = (titleOverride?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
+            ? titleOverride!.trimmingCharacters(in: .whitespacesAndNewlines)
+            : "v\(norm)"
         return AppReleaseInfo(
             tagName: tag,
             version: norm,
-            name: "v\(norm)",
+            name: cleanTitle,
             body: (dto.notes ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
             htmlURL: htmlURL,
             publishedAt: dto.published_at.flatMap { parseISO8601Date($0) },
+            isPrerelease: isPrerelease,
             zipAsset: zipAsset,
             dmgAsset: dmgAsset,
             checksumAsset: nil

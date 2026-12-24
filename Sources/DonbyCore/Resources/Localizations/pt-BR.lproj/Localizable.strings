@@ -847,7 +847,7 @@
 "player.menu.skip.section" = "Abertura, Créditos e Memória por Temporada";
 "player.menu.skip.set_intro_end" = "Definir Posição Atual como Fim da Abertura da Temporada";
 "player.menu.skip.set_outro_start" = "Definir Posição Atual como Início dos Créditos da Temporada";
-"player.menu.speed.item" = "%.2gx";
+"player.menu.speed.item" = "%.3gx";
 "player.menu.speed.title" = "Escolher Velocidade";
 "player.menu.toggle_fullscreen" = "Alternar Tela Cheia (F)";
 "player.menu.view_logs" = "Ver Registros (L)";

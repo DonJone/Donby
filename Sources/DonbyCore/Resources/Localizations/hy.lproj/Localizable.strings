@@ -847,7 +847,7 @@
 "player.menu.skip.section" = "Ներածություն, վերջնագրեր և հիշողություն";
 "player.menu.skip.set_intro_end" = "Նշել որպես ներածության ավարտ";
 "player.menu.skip.set_outro_start" = "Նշել որպես վերջնագրերի սկիզբ";
-"player.menu.speed.item" = "%.2gx";
+"player.menu.speed.item" = "%.3gx";
 "player.menu.speed.title" = "Նվագարկման արագություն";
 "player.menu.toggle_fullscreen" = "Լիաէկրան (F)";
 "player.menu.view_logs" = "Դիտել մատյանը (L)";

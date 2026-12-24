@@ -847,7 +847,7 @@
 "player.menu.skip.section" = "Кіріспе, соңғы титрлер және маусым жады";
 "player.menu.skip.set_intro_end" = "Ағымдағы орынды маусым кіріспесінің соңы ету";
 "player.menu.skip.set_outro_start" = "Ағымдағы орынды маусым титрлерінің басы ету";
-"player.menu.speed.item" = "%.2gx жылдамдық";
+"player.menu.speed.item" = "%.3gx жылдамдық";
 "player.menu.speed.title" = "Ойнату жылдамдығын таңдау";
 "player.menu.toggle_fullscreen" = "Толық экран (F)";
 "player.menu.view_logs" = "Жұмыс журналын көру (L)";

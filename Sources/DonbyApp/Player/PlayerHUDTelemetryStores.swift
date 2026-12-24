@@ -157,6 +157,7 @@ final class PlayerTelemetryBox {
     var duration: Double { clock.duration }
     var displayDownloadSpeedMBs: Double { speed.displayDownloadSpeedMBs }
     var kernelStats: DKRuntimeStats { mediaStats.kernelStats }
+    var playbackRate: Double = 1.0
 
     func updateCurrentTime(_ value: Double, force: Bool = false, syncLegacy: Bool = false) {
         clock.updateCurrentTime(value, force: force)
@@ -312,6 +313,7 @@ final class PlayerDetailedStatsHUDStore: ObservableObject {
         bitrateMbps = stats.video_bitrate_mbps
         bufferedAheadSec = telemetryBox.bufferedAheadSeconds
         wireSpeedMBs = wireSpeed?.displayDownloadSpeedMBs ?? telemetryBox.displayDownloadSpeedMBs
+        playbackRate = telemetryBox.playbackRate
     }
 
     var itmDisplayActive: Bool {

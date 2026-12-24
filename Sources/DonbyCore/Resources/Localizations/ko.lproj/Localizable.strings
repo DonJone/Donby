@@ -847,7 +847,7 @@
 "player.menu.skip.section" = "오프닝·엔딩 및 시즌별 기억";
 "player.menu.skip.set_intro_end" = "현재 위치를 이번 시즌 오프닝 끝으로 설정";
 "player.menu.skip.set_outro_start" = "현재 위치를 이번 시즌 엔딩 시작으로 설정";
-"player.menu.speed.item" = "%.2gx 속도";
+"player.menu.speed.item" = "%.3gx 속도";
 "player.menu.speed.title" = "재생 속도 선택";
 "player.menu.toggle_fullscreen" = "전체 화면 전환 (F)";
 "player.menu.view_logs" = "실행 로그 보기 (L)";

@@ -847,7 +847,7 @@
 "player.menu.skip.section" = "Giriş, sonluq və mövsüm yaddaşı";
 "player.menu.skip.set_intro_end" = "Cari mövqeyi bu mövsümün giriş sonu kimi təyin et";
 "player.menu.skip.set_outro_start" = "Cari mövqeyi bu mövsümün sonluq başlanğıcı kimi təyin et";
-"player.menu.speed.item" = "%.2gx sürət";
+"player.menu.speed.item" = "%.3gx sürət";
 "player.menu.speed.title" = "Oxutma sürətini seç";
 "player.menu.toggle_fullscreen" = "Tam ekran (F)";
 "player.menu.view_logs" = "İş jurnalına bax (L)";

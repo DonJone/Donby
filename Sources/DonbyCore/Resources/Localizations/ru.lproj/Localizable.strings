@@ -847,7 +847,7 @@
 "player.menu.skip.section" = "Заставка, титры и память сезона";
 "player.menu.skip.set_intro_end" = "Конец заставки сезона здесь";
 "player.menu.skip.set_outro_start" = "Начало титров сезона здесь";
-"player.menu.speed.item" = "%.2gx";
+"player.menu.speed.item" = "%.3gx";
 "player.menu.speed.title" = "Скорость воспроизведения";
 "player.menu.toggle_fullscreen" = "Полный экран (F)";
 "player.menu.view_logs" = "Журнал (L)";

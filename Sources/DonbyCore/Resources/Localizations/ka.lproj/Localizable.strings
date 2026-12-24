@@ -847,7 +847,7 @@
 "player.menu.skip.section" = "შესავალი, ფინალი და სეზონის მეხსიერება";
 "player.menu.skip.set_intro_end" = "აქ მთავრდება სეზონის შესავალი";
 "player.menu.skip.set_outro_start" = "აქ იწყება სეზონის ფინალი";
-"player.menu.speed.item" = "%.2gx";
+"player.menu.speed.item" = "%.3gx";
 "player.menu.speed.title" = "დაკვრის სიჩქარე";
 "player.menu.toggle_fullscreen" = "სრული ეკრანი (F)";
 "player.menu.view_logs" = "ჟურნალის ნახვა (L)";

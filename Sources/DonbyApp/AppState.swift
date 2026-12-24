@@ -559,10 +559,7 @@ public final class AppState: ObservableObject {
             }
         }
 
-        Task {
-            try? await Task.sleep(nanoseconds: 3_000_000_000)
-            await AppUpdateManager.shared.checkForUpdatesIfAutoEnabled()
-        }
+        AppUpdateManager.shared.startAutoUpdateMonitoring()
 
         AppUpdateManager.shared.onBeforeTerminationForUpdate = { [weak self] in
             self?.prepareForTermination()

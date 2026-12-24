@@ -847,7 +847,7 @@
 "player.menu.skip.section" = "Муқаддима, хотима ва хотираи фасл";
 "player.menu.skip.set_intro_end" = "Ин ҷо — охири муқаддимаи фасл";
 "player.menu.skip.set_outro_start" = "Ин ҷо — оғози хотимаи фасл";
-"player.menu.speed.item" = "%.2gx";
+"player.menu.speed.item" = "%.3gx";
 "player.menu.speed.title" = "Суръати пахш";
 "player.menu.toggle_fullscreen" = "Тамоми экран (F)";
 "player.menu.view_logs" = "Қайдҳои кор (L)";

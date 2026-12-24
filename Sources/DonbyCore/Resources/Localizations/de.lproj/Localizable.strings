@@ -847,7 +847,7 @@
 "player.menu.skip.section" = "Vorspann/Abspann je Staffel";
 "player.menu.skip.set_intro_end" = "Als Vorspann-Ende der Staffel festlegen";
 "player.menu.skip.set_outro_start" = "Als Abspann-Beginn der Staffel festlegen";
-"player.menu.speed.item" = "%.2gx";
+"player.menu.speed.item" = "%.3gx";
 "player.menu.speed.title" = "Wiedergabegeschwindigkeit";
 "player.menu.toggle_fullscreen" = "Vollbild ein/aus (F)";
 "player.menu.view_logs" = "Protokoll anzeigen (L)";

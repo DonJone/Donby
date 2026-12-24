@@ -368,6 +368,106 @@ struct PlayerCircleMenu<Content: View, MenuItems: View>: View {
     }
 }
 
+enum PlayerPlaybackSpeedFormatter {
+    static func shortLabel(for rate: Float) -> String {
+        let clamped = rate.isFinite ? min(max(Double(rate), 0.25), 4.0) : 1.0
+        let rounded = (clamped * 100.0).rounded() / 100.0
+        if abs(rounded - rounded.rounded()) < 0.005 {
+            return "\(Int(rounded.rounded()))x"
+        }
+        if abs(rounded * 10.0 - (rounded * 10.0).rounded()) < 0.005 {
+            return String(format: "%.1fx", rounded)
+        }
+        return String(format: "%.2fx", rounded)
+    }
+
+    static func menuItemLabel(for rate: Double) -> String {
+        L10n.f("player.menu.speed.item", "%.3gx 倍速", rate)
+    }
+}
+
+private struct PlayerSpeedPillVisual: View {
+    let label: String
+    let accentColor: Color
+    let isModified: Bool
+    let hoverBox: DonbyMenuHoverBox
+    @State private var isHovered = false
+
+    var body: some View {
+        let isCompact = label.count <= 2
+        ZStack {
+            Capsule()
+                .fill(
+                    isModified
+                        ? accentColor.opacity(isHovered ? 0.28 : 0.16)
+                        : Color.white.opacity(isHovered ? 0.18 : 0.0)
+                )
+            Capsule()
+                .strokeBorder(
+                    isModified
+                        ? accentColor.opacity(isHovered ? 1.0 : 0.92)
+                        : Color.white.opacity(isHovered ? 0.95 : 0.72),
+                    lineWidth: isModified ? 1.3 : 1.15
+                )
+            Text(label)
+                .font(.system(size: isCompact ? 10.5 : 10.0, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .foregroundStyle(
+                    isModified
+                        ? accentColor
+                        : Color.white.opacity(isHovered ? 1.0 : 0.92)
+                )
+                .padding(.horizontal, isCompact ? 0 : 7)
+        }
+        .frame(minWidth: 26, minHeight: 26, maxHeight: 26)
+        .fixedSize(horizontal: true, vertical: false)
+        .animation(.easeOut(duration: 0.14), value: isHovered)
+        .animation(.easeOut(duration: 0.16), value: isModified)
+        .onAppear {
+            hoverBox.onHoverChange = { isHovered = $0 }
+            isHovered = hoverBox.isHovered
+        }
+    }
+}
+
+struct PlayerSpeedCircleMenu<MenuItems: View>: View {
+    let playbackSpeed: Float
+    let accentColor: Color
+    @ViewBuilder let menuItems: () -> MenuItems
+    @State private var hoverBox = DonbyMenuHoverBox()
+
+    var body: some View {
+        let label = PlayerPlaybackSpeedFormatter.shortLabel(for: playbackSpeed)
+        let isModified = abs(playbackSpeed - 1.0) > 0.01
+        let tooltip = "\(L10n.t("player.hud.speed", "播放速度")) · \(label)"
+
+        PlayerSpeedPillVisual(
+            label: label,
+            accentColor: accentColor,
+            isModified: isModified,
+            hoverBox: hoverBox
+        )
+        .allowsHitTesting(false)
+        .overlay {
+            Menu {
+                menuItems()
+            } label: {
+                Color.clear
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Capsule())
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .onHover { hoverBox.setHovered($0) }
+        }
+        .contentShape(Capsule())
+        .help(tooltip)
+    }
+}
+
 /// Custom Liquid Glass video scrubber with real-time ahead-of-playhead buffered progress indicator
 struct PlayerTimelineScrubberView: View {
     let currentTime: Double

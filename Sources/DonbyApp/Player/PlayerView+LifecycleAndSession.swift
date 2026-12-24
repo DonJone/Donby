@@ -558,6 +558,9 @@ extension PlayerView {
         if paused {
             let exactPos = dk_player_get_position(handle)
             dk_player_pause(handle)
+            autoHideBox.liveCurrentTime = exactPos
+            autoHideBox.lastObservedPos = exactPos
+            autoHideBox.lastObservedPosUptime = ProcessInfo.processInfo.systemUptime
             isPlaying = false
             handlePauseAudioRoute(elapsedOverride: exactPos)
             saveCurrentWatchProgress(isFinal: false)
@@ -574,7 +577,9 @@ extension PlayerView {
                 telemetryBox.updateCurrentTime(0, force: true, syncLegacy: activeDrawer == .mediaInfo)
                 dk_player_seek(handle, 0, true)
             } else {
-                autoHideBox.lastObservedPos = dk_player_get_position(handle)
+                let exactPos = dk_player_get_position(handle)
+                autoHideBox.liveCurrentTime = exactPos
+                autoHideBox.lastObservedPos = exactPos
                 autoHideBox.lastObservedPosUptime = ProcessInfo.processInfo.systemUptime
                 isWaitingForSeekOrBuffer = false
             }
@@ -617,6 +622,7 @@ extension PlayerView {
         } else if rate.isFinite {
             playbackSpeed = Float(min(max(rate, 0.5), 2.0))
         }
+        telemetryBox.playbackRate = Double(playbackSpeed)
         syncNowPlayingState(isPlaying: isPlaying)
     }
 

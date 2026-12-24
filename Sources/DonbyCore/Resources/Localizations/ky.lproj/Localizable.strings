@@ -847,7 +847,7 @@
 "player.menu.skip.section" = "Киришүү, аягы жана сезон боюнча эстеп калуу";
 "player.menu.skip.set_intro_end" = "Учурдагы позицияны сезондун киришүүсүнүн аягы катары коюу";
 "player.menu.skip.set_outro_start" = "Учурдагы позицияны сезондун аягынын башы катары коюу";
-"player.menu.speed.item" = "%.2gx ылдамдык";
+"player.menu.speed.item" = "%.3gx ылдамдык";
 "player.menu.speed.title" = "Ойнотуу ылдамдыгын тандоо";
 "player.menu.toggle_fullscreen" = "Толук экран (F)";
 "player.menu.view_logs" = "Иштөө журналын көрүү (L)";

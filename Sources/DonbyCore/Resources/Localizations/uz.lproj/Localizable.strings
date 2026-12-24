@@ -847,7 +847,7 @@
 "player.menu.skip.section" = "Kirish, yakun va mavsum xotirasi";
 "player.menu.skip.set_intro_end" = "Joriy joyni mavsum kirishi oxiri deb belgilash";
 "player.menu.skip.set_outro_start" = "Joriy joyni mavsum yakuni boshi deb belgilash";
-"player.menu.speed.item" = "%.2gx tezlik";
+"player.menu.speed.item" = "%.3gx tezlik";
 "player.menu.speed.title" = "Ijro tezligini tanlash";
 "player.menu.toggle_fullscreen" = "Toʻliq ekran (F)";
 "player.menu.view_logs" = "Ish jurnalini koʻrish (L)";
