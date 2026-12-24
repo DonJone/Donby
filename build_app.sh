@@ -50,10 +50,15 @@ fi
 echo "==> Building Rust playback kernel (libdonby_kernel.a, arch=${DONBY_ARCH})..."
 ./build_kernel.sh
 
+BIN_DIR="$(swift build "${BUILD_SYS_ARGS[@]}" "${SWIFT_ARCH_ARGS[@]}" --sdk "$SDK_PATH" -c "$BUILD_CONFIG" --show-bin-path)"
+BIN_PATH="${BIN_DIR}/Donby"
+if [ -f "build_kernel/libdonby_kernel.a" ] && [ -f "$BIN_PATH" ] && [ "build_kernel/libdonby_kernel.a" -nt "$BIN_PATH" ]; then
+    echo "==> Kernel staticlib updated; forcing Donby executable relink..."
+    rm -f "$BIN_PATH"
+fi
+
 echo "==> Building Donby (${BUILD_CONFIG}, arch=${DONBY_ARCH}) binary..."
 swift build "${BUILD_SYS_ARGS[@]}" "${SWIFT_ARCH_ARGS[@]}" --sdk "$SDK_PATH" -c "$BUILD_CONFIG" "${SWIFT_OPT_ARGS[@]}"
-
-BIN_PATH="$(swift build "${BUILD_SYS_ARGS[@]}" "${SWIFT_ARCH_ARGS[@]}" --sdk "$SDK_PATH" -c "$BUILD_CONFIG" --show-bin-path)/Donby"
 APP_DIR="${DONBY_APP_DIR:-/Applications/Donby.app}"
 
 # Always remove any stray workspace ./Donby.app so LaunchServices & Dock never see two Donby.app bundles
@@ -96,7 +101,7 @@ if [ -d "$LOCALIZATIONS_SRC" ]; then
     done
 fi
 
-APP_VERSION="${DONBY_VERSION:-2.2.35}"
+APP_VERSION="${DONBY_VERSION:-2.2.36}"
 BUILD_NUMBER="${DONBY_BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
 MIN_MACOS="${DONBY_MIN_MACOS:-13.0}"
 

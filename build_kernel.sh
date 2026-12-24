@@ -4,6 +4,24 @@ set -euo pipefail
 cd "$(dirname "$0")"
 export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-13.0}"
 
+# When building against an isolated compat deps prefix (e.g. ~/donby-deps-arm64/donby-prefix),
+# prefer the prefix's conda-forge Rust toolchain (minos 11.0 libstd) over host Homebrew rustc
+# (whose libstd tracks the host macOS version) and isolate its Cargo target directory so dev and
+# release builds never invalidate each other's caches.
+TARGET_BASE="KernelRust/target"
+if [ -n "${DONBY_DEPS_PREFIX:-}" ]; then
+    COMPAT_BIN_DIR="$(cd "$(dirname "${DONBY_DEPS_PREFIX}")" 2>/dev/null && pwd)/bin"
+    if [ -x "${COMPAT_BIN_DIR}/cargo" ] && [ -x "${COMPAT_BIN_DIR}/rustc" ]; then
+        export PATH="${COMPAT_BIN_DIR}:${PATH}"
+        if [ -z "${CARGO_TARGET_DIR:-}" ]; then
+            export CARGO_TARGET_DIR="$(pwd)/KernelRust/target-compat"
+        fi
+    fi
+fi
+if [ -n "${CARGO_TARGET_DIR:-}" ]; then
+    TARGET_BASE="${CARGO_TARGET_DIR}"
+fi
+
 HOST_ARCH="$(uname -m)"
 TARGET_ARCH="${DONBY_ARCH:-$HOST_ARCH}"
 PROFILE="${DONBY_RUST_PROFILE:-release}"
@@ -34,17 +52,17 @@ if [ "$TARGET_ARCH" = "universal" ]; then
     TMP_LIB="$(mktemp "${TMPDIR:-/tmp}/libdonby_kernel.XXXXXX.a")"
     trap 'rm -f "$TMP_LIB"' EXIT
     lipo -create \
-        "KernelRust/target/aarch64-apple-darwin/${PROFILE_DIR}/libdonby_kernel_rs.a" \
-        "KernelRust/target/x86_64-apple-darwin/${PROFILE_DIR}/libdonby_kernel_rs.a" \
+        "${TARGET_BASE}/aarch64-apple-darwin/${PROFILE_DIR}/libdonby_kernel_rs.a" \
+        "${TARGET_BASE}/x86_64-apple-darwin/${PROFILE_DIR}/libdonby_kernel_rs.a" \
         -output "$TMP_LIB"
     RUST_OUT="$TMP_LIB"
 elif [ "$TARGET_ARCH" = "$HOST_ARCH" ]; then
     cargo build "${CARGO_ARGS[@]}"
-    RUST_OUT="KernelRust/target/${PROFILE_DIR}/libdonby_kernel_rs.a"
+    RUST_OUT="${TARGET_BASE}/${PROFILE_DIR}/libdonby_kernel_rs.a"
 else
     RUST_TARGET="$(rust_target_for_arch "$TARGET_ARCH")"
     cargo build "${CARGO_ARGS[@]}" --target "$RUST_TARGET"
-    RUST_OUT="KernelRust/target/${RUST_TARGET}/${PROFILE_DIR}/libdonby_kernel_rs.a"
+    RUST_OUT="${TARGET_BASE}/${RUST_TARGET}/${PROFILE_DIR}/libdonby_kernel_rs.a"
 fi
 
 if [ ! -f "$OUT_LIB" ] || ! cmp -s "$RUST_OUT" "$OUT_LIB"; then
