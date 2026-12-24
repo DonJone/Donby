@@ -281,8 +281,7 @@ public struct LiquidGlassCircleButton: View {
             }
             .frame(width: size, height: size)
             .contentShape(Circle())
-            .scaleEffect(isHovered ? 1.05 : 1.0)
-            .animation(.easeOut(duration: 0.15), value: isHovered)
+            .animation(.easeOut(duration: 0.12), value: isHovered)
         }
         .buttonStyle(.plain)
         .frame(width: size, height: size)
@@ -323,8 +322,7 @@ public struct LiquidGlassVectorCircleButton<Icon: View>: View {
             }
             .frame(width: size, height: size)
             .contentShape(Circle())
-            .scaleEffect(isHovered ? 1.05 : 1.0)
-            .animation(.easeOut(duration: 0.15), value: isHovered)
+            .animation(.easeOut(duration: 0.12), value: isHovered)
         }
         .buttonStyle(.plain)
         .frame(width: size, height: size)
@@ -374,8 +372,7 @@ private struct LiquidGlassCircleMenuVisual: View {
                 .foregroundStyle(effectiveIconColor)
         }
         .frame(width: size, height: size)
-        .scaleEffect(isHovered ? 1.05 : 1.0)
-        .animation(.easeOut(duration: 0.15), value: isHovered)
+        .animation(.easeOut(duration: 0.12), value: isHovered)
         .onAppear {
             hoverBox.onHoverChange = { isHovered = $0 }
             isHovered = hoverBox.isHovered

@@ -33,49 +33,53 @@ public struct ServerIconView: View {
     }
 }
 
-/// Pure code Emby green emerald mark
+/// Flat official Emby stepped-diamond brand mark (#52B54B) with crisp white play triangle.
 public struct EmbyVectorMark: View {
     public var size: CGFloat = 30
     public init(size: CGFloat = 30) { self.size = size }
-    public var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [Color(red: 0.08, green: 0.24, blue: 0.15), Color(red: 0.04, green: 0.13, blue: 0.08)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
-                        .strokeBorder(Color(red: 0.20, green: 0.84, blue: 0.40).opacity(0.35), lineWidth: 0.8)
-                )
 
-            Canvas { context, canvasSize in
-                let w = canvasSize.width
-                let h = canvasSize.height
-                var diamond = Path()
-                diamond.move(to: CGPoint(x: w * 0.50, y: h * 0.16))
-                diamond.addLine(to: CGPoint(x: w * 0.84, y: h * 0.50))
-                diamond.addLine(to: CGPoint(x: w * 0.50, y: h * 0.84))
-                diamond.addLine(to: CGPoint(x: w * 0.16, y: h * 0.50))
-                diamond.closeSubpath()
-                context.fill(
-                    diamond,
-                    with: .linearGradient(
-                        Gradient(colors: [Color(red: 0.32, green: 0.90, blue: 0.50), Color(red: 0.11, green: 0.68, blue: 0.33)]),
-                        startPoint: CGPoint(x: w * 0.2, y: h * 0.2),
-                        endPoint: CGPoint(x: w * 0.8, y: h * 0.8)
-                    )
-                )
-                var play = Path()
-                play.move(to: CGPoint(x: w * 0.41, y: h * 0.35))
-                play.addLine(to: CGPoint(x: w * 0.66, y: h * 0.50))
-                play.addLine(to: CGPoint(x: w * 0.41, y: h * 0.65))
-                play.closeSubpath()
-                context.fill(play, with: .color(.white))
+    private static let embyGreen = Color(red: 0.322, green: 0.710, blue: 0.294) // #52B54B
+
+    public var body: some View {
+        Canvas { context, canvasSize in
+            let side = min(canvasSize.width, canvasSize.height)
+            let inset = side * 0.03
+            let s = side - inset * 2
+            let ox = (canvasSize.width - s) * 0.5
+            let oy = (canvasSize.height - s) * 0.5
+            func pt(_ nx: CGFloat, _ ny: CGFloat) -> CGPoint {
+                CGPoint(x: ox + nx * s, y: oy + ny * s)
             }
+
+            // Official 45-degree stepped-diamond Emby silhouette (exact 4-fold symmetric geometry)
+            let vertices: [(CGFloat, CGFloat)] = [
+                (0.460, 0.000),
+                (0.192, 0.268),
+                (0.232, 0.308),
+                (0.000, 0.540),
+                (0.268, 0.808),
+                (0.308, 0.768),
+                (0.540, 1.000),
+                (0.808, 0.732),
+                (0.768, 0.692),
+                (1.000, 0.460),
+                (0.732, 0.192),
+                (0.692, 0.232),
+            ]
+            var emblem = Path()
+            emblem.move(to: pt(vertices[0].0, vertices[0].1))
+            for v in vertices.dropFirst() {
+                emblem.addLine(to: pt(v.0, v.1))
+            }
+            emblem.closeSubpath()
+            context.fill(emblem, with: .color(Self.embyGreen))
+
+            var play = Path()
+            play.move(to: pt(0.384, 0.307))
+            play.addLine(to: pt(0.716, 0.500))
+            play.addLine(to: pt(0.384, 0.693))
+            play.closeSubpath()
+            context.fill(play, with: .color(.white))
         }
         .frame(width: size, height: size)
     }
