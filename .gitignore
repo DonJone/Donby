@@ -5,6 +5,7 @@ build_kernel/
 dist/
 *.dmg
 KernelRust/target/
+KernelRust/target-compat/
 Resources/AppIcon.iconset/
 tmp/
 uhdnowdoc.md

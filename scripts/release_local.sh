@@ -94,13 +94,27 @@ fi
 HOST_MACOS_VERSION="$(sw_vers -productVersion 2>/dev/null || echo "0.0")"
 HOST_MACOS_MAJOR="${HOST_MACOS_VERSION%%.*}"
 MAX_COMPAT_MAJOR="${DONBY_MAX_DYLIB_MINOS:-15}"
-# Dylib-compat redline (non-bypassable): --force-local-upload may skip the proactive
-# host-version delegation below, but it never skips the actual safety gate -- every local
-# package_dmg.sh invocation always forces DONBY_STRICT_DYLIB_COMPAT=1, and a compat
-# failure always falls back to CI delegation instead of uploading an incompatible bundle.
-if [ "$FORCE_LOCAL_UPLOAD" != "1" ] && [ "$CI_RELEASE" != "1" ] && [ "${HOST_MACOS_MAJOR:-0}" -gt "$MAX_COMPAT_MAJOR" ]; then
-    echo "==> Host macOS ${HOST_MACOS_VERSION} > ${MAX_COMPAT_MAJOR}: delegating release binary packaging to GitHub Actions (macos-15 + macos-15-intel) so bundled Homebrew dylibs stay compatible with macOS 15.x."
-    CI_RELEASE=1
+# Auto-select an installed isolated compat dependency prefix (from scripts/setup_compat_deps.sh)
+# when running on a host newer than MAX_COMPAT_MAJOR so local packaging stays macOS 15-compatible
+# while still enforcing DONBY_STRICT_DYLIB_COMPAT=1.
+COMPAT_PREFIX_CANDIDATE="${DONBY_DEPS_PREFIX:-${DONBY_COMPAT_DEPS_ROOT:-${HOME}/donby-deps-${ARCH}}/donby-prefix}"
+HAS_COMPAT_PREFIX=0
+if [ -f "${COMPAT_PREFIX_CANDIDATE}/include/libavcodec/avcodec.h" ] && [ -e "${COMPAT_PREFIX_CANDIDATE}/lib/libavcodec.dylib" ]; then
+    HAS_COMPAT_PREFIX=1
+fi
+# Dylib-compat redline (non-bypassable): --force-local-upload or an isolated compat prefix
+# may skip the proactive host-version delegation below, but never skip the actual safety gate --
+# every local package_dmg.sh invocation always forces DONBY_STRICT_DYLIB_COMPAT=1, and a compat
+# failure without --force-local-upload still falls back to CI delegation instead of uploading an incompatible bundle.
+if [ "$CI_RELEASE" != "1" ] && [ "${HOST_MACOS_MAJOR:-0}" -gt "$MAX_COMPAT_MAJOR" ]; then
+    if [ "$HAS_COMPAT_PREFIX" = "1" ]; then
+        export DONBY_DEPS_PREFIX="${COMPAT_PREFIX_CANDIDATE}"
+        echo "==> Host macOS ${HOST_MACOS_VERSION} > ${MAX_COMPAT_MAJOR}: using isolated compat deps prefix (${DONBY_DEPS_PREFIX}) with strict macOS ${MAX_COMPAT_MAJOR} dylib compat gate."
+    elif [ "$FORCE_LOCAL_UPLOAD" != "1" ]; then
+        echo "==> Host macOS ${HOST_MACOS_VERSION} > ${MAX_COMPAT_MAJOR}: no isolated compat deps prefix found; delegating release binary packaging to GitHub Actions (macos-15 + macos-15-intel) so bundled Homebrew dylibs stay compatible with macOS 15.x."
+        echo "    Tip: run ./scripts/setup_compat_deps.sh to enable local macOS ${MAX_COMPAT_MAJOR}-compatible packaging."
+        CI_RELEASE=1
+    fi
 fi
 
 echo "==> [0/4] Running agent docs & source size gate..."

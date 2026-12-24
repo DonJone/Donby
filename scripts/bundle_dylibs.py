@@ -228,7 +228,7 @@ def bundle_app(app_path: str) -> None:
         for raw_dep in deps:
             if is_system_lib(raw_dep):
                 continue
-            if raw_dep.startswith("@rpath/"):
+            if is_dylib and raw_dep.startswith("@rpath/"):
                 cand_name = raw_dep[len("@rpath/") :]
                 cand_in_fw = os.path.join(frameworks_dir, cand_name)
                 if os.path.exists(cand_in_fw):

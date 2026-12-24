@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 DEFAULT_VERSION="$(sed -n 's/^APP_VERSION="\${DONBY_VERSION:-\(.*\)}"$/\1/p' build_app.sh | head -n 1)"
-VERSION="${DONBY_VERSION:-${DEFAULT_VERSION:-2.2.35}}"
+VERSION="${DONBY_VERSION:-${DEFAULT_VERSION:-2.2.36}}"
 ARCH="${DONBY_ARCH:-$(uname -m)}"
 APP_NAME="Donby"
 DIST_DIR="dist"
@@ -24,12 +24,22 @@ fi
 
 echo "==> [1/4] Building standalone ${APP_DIR} (v${VERSION}, ${ARCH})..."
 STRICT_COMPAT="${DONBY_STRICT_DYLIB_COMPAT:-1}"
+MAX_COMPAT_MAJOR="${DONBY_MAX_DYLIB_MINOS:-15}"
+HOST_MACOS_VERSION="$(sw_vers -productVersion 2>/dev/null || echo "0.0")"
+HOST_MACOS_MAJOR="${HOST_MACOS_VERSION%%.*}"
+if [ -z "${CI:-}" ] && [ -z "${DONBY_DEPS_PREFIX:-}" ] && [ "${HOST_MACOS_MAJOR:-0}" -gt "$MAX_COMPAT_MAJOR" ]; then
+    DEFAULT_COMPAT_PREFIX="${DONBY_COMPAT_DEPS_ROOT:-${HOME}/donby-deps-${ARCH}}/donby-prefix"
+    if [ -f "${DEFAULT_COMPAT_PREFIX}/include/libavcodec/avcodec.h" ] && [ -e "${DEFAULT_COMPAT_PREFIX}/lib/libavcodec.dylib" ]; then
+        export DONBY_DEPS_PREFIX="${DEFAULT_COMPAT_PREFIX}"
+        echo "==> Using isolated compat media deps prefix: ${DONBY_DEPS_PREFIX}"
+    fi
+fi
 DONBY_ARCH="$ARCH" DONBY_VERSION="$VERSION" DONBY_APP_DIR="$APP_DIR" BUNDLE_DYLIBS=1 DONBY_STRICT_DYLIB_COMPAT="$STRICT_COMPAT" ./build_app.sh
 
 echo "==> [1.5/4] Verifying standalone dylib closure & signature..."
 codesign --verify --deep --strict "$APP_DIR"
-if otool -L "${APP_DIR}/Contents/MacOS/Donby" "${APP_DIR}/Contents/Frameworks/"*.dylib | grep -E "(/opt/homebrew|/usr/local)"; then
-    echo "ERROR: Found unbundled external Homebrew dylib paths!" >&2
+if otool -L "${APP_DIR}/Contents/MacOS/Donby" "${APP_DIR}/Contents/Frameworks/"*.dylib | grep -E "(/opt/homebrew|/usr/local|${HOME}/donby-deps|/usr/lib/libhvf\.dylib)"; then
+    echo "ERROR: Found unbundled external Homebrew/compat-prefix or incompatible macOS 26+ dylib paths!" >&2
     exit 1
 fi
 
@@ -67,11 +77,13 @@ echo "==> [3/4] Creating compressed UDZO disk image: ${DMG_PATH}..."
 mkdir -p "$DIST_DIR"
 rm -f "$DMG_PATH"
 
-# Retry up to 3 times in case Spotlight/fsevents briefly holds the staging mount on CI runners
+# Use HFS+ inside UDZO for universal macOS 13+ mount compatibility and to avoid
+# macOS 27 diskimagesiod lingering locks on newly created APFS DMGs during verify.
 attempt=1
 until hdiutil create \
     -volname "$APP_NAME" \
     -srcfolder "$STAGING_DIR" \
+    -fs HFS+ \
     -ov \
     -format UDZO \
     -imagekey zlib-level=9 \
