@@ -1152,6 +1152,7 @@
 "settings.toggle.020" = "기본적으로 사이드바 접기";
 "settings.toggle.022" = "카드에 평점 표시";
 "settings.toggle.023" = "미디어 사양 통계 표시";
+"settings.toggle.shelfScrollButtons" = "목록 좌우 스크롤 버튼";
 "settings.toggle.025" = "하드웨어 디코딩 사용";
 "settings.toggle.031" = "재생 화면에 남은 시간 표시";
 "settings.toggle.037" = "오프닝·엔딩 자동 건너뛰기";

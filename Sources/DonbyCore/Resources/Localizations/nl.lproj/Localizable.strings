@@ -1152,6 +1152,7 @@
 "settings.toggle.020" = "Navigatiekolom standaard ingeklapt";
 "settings.toggle.022" = "Toon beoordelingen op kaarten";
 "settings.toggle.023" = "Toon mediaspecificaties";
+"settings.toggle.shelfScrollButtons" = "Knoppen voor horizontaal scrollen";
 "settings.toggle.025" = "Gebruik hardwaredecodering";
 "settings.toggle.031" = "Toon resterende tijd in speler";
 "settings.toggle.037" = "Sla intro en aftiteling automatisch over";

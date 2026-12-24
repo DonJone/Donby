@@ -516,7 +516,7 @@ extension UHDStreamClient {
             token: server.accessToken
         )
         let data = try await performRequest([UHDGenreDTO].self, request: req, priority: .normal)
-        return data.map { UHDGenreInfo(id: $0.id, name: $0.name, slug: $0.slug ?? "") }
+        return data.map { UHDGenreInfo(id: $0.id, name: $0.name, slug: $0.resolvedSlugs.first ?? "", slugs: $0.resolvedSlugs) }
     }
 
     public func fetchPersonDetail(server: EmbyServerConfig, personId: String) async throws -> UHDPersonDetail {

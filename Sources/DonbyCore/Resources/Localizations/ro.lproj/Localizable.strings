@@ -1152,6 +1152,7 @@
 "settings.toggle.020" = "Bară laterală restrânsă implicit";
 "settings.toggle.022" = "Evaluări pe carduri";
 "settings.toggle.023" = "Statistici specificații media";
+"settings.toggle.shelfScrollButtons" = "Butoane de derulare stânga/dreapta";
 "settings.toggle.025" = "Decodare hardware";
 "settings.toggle.031" = "Timp rămas în player";
 "settings.toggle.037" = "Omite automat genericul";

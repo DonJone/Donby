@@ -59,36 +59,6 @@ public struct DonbyGlassContainer<Content: View>: View {
     }
 }
 
-private enum DonbyLiquidGlassSurfaceStyle {
-    static func colors(
-        isLight: Bool,
-        isFrosted: Bool,
-        tint: Color?,
-        isHovered: Bool,
-        isRect: Bool
-    ) -> (fill: Color, border: Color, shadow: Color) {
-        let fill: Color = tint ?? {
-            if isLight {
-                return Color.white.opacity(isFrosted ? (isHovered ? 0.90 : (isRect ? 0.72 : 0.76)) : (isHovered ? 0.94 : 0.88))
-            }
-            if isFrosted {
-                return Color.white.opacity(isHovered ? (isRect ? 0.16 : 0.20) : (isRect ? 0.10 : 0.13))
-            }
-            return (isRect ? Color(red: 0.145, green: 0.160, blue: 0.205) : Color(red: 0.165, green: 0.178, blue: 0.218))
-                .opacity(isHovered ? 0.96 : 0.90)
-        }()
-        let border: Color = tint != nil
-            ? Color.white.opacity(0.18)
-            : (isLight
-                ? (isFrosted ? Color.white.opacity(0.92) : Color.black.opacity(0.06))
-                : Color.white.opacity(isFrosted ? (isHovered ? 0.28 : 0.20) : (isHovered ? 0.16 : 0.10)))
-        let shadow: Color = tint != nil
-            ? tint!.opacity(isHovered ? 0.35 : 0.20)
-            : (isLight ? Color.black.opacity(isHovered ? 0.08 : 0.04) : Color.black.opacity(isHovered ? 0.25 : 0.15))
-        return (fill, border, shadow)
-    }
-}
-
 private struct DonbyLiquidGlassCapsuleModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.donbySurfaceStyle) private var surfaceStyle
@@ -97,13 +67,16 @@ private struct DonbyLiquidGlassCapsuleModifier: ViewModifier {
     let isHovered: Bool
 
     func body(content: Content) -> some View {
-        let c = DonbyLiquidGlassSurfaceStyle.colors(
-            isLight: colorScheme == .light, isFrosted: surfaceStyle.isFrosted,
-            tint: tint, isHovered: isHovered, isRect: false
-        )
         content
-            .background(Capsule(style: .continuous).fill(c.fill).shadow(color: c.shadow, radius: isHovered ? 5 : 2.5, y: isHovered ? 2 : 1))
-            .overlay(Capsule(style: .continuous).strokeBorder(c.border, lineWidth: 0.65))
+            .background(
+                DonbyOpticalGlassShapeBackground(
+                    shape: Capsule(style: .continuous),
+                    isLight: colorScheme == .light,
+                    isFrosted: surfaceStyle.isFrosted,
+                    isHovered: isHovered,
+                    tint: tint
+                )
+            )
     }
 }
 
@@ -116,14 +89,17 @@ private struct DonbyLiquidGlassRectModifier: ViewModifier {
     let isHovered: Bool
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        let c = DonbyLiquidGlassSurfaceStyle.colors(
-            isLight: colorScheme == .light, isFrosted: surfaceStyle.isFrosted,
-            tint: tint, isHovered: isHovered, isRect: true
-        )
         content
-            .background(shape.fill(c.fill).shadow(color: c.shadow, radius: isHovered ? 5 : 2.5, y: isHovered ? 2 : 1))
-            .overlay(shape.strokeBorder(c.border, lineWidth: 0.65))
+            .background(
+                DonbyOpticalGlassShapeBackground(
+                    shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous),
+                    isLight: colorScheme == .light,
+                    isFrosted: surfaceStyle.isFrosted,
+                    isHovered: isHovered,
+                    isRect: true,
+                    tint: tint
+                )
+            )
     }
 }
 
@@ -266,6 +242,7 @@ public struct LiquidGlassCapsuleButton: View {
 
 public struct LiquidGlassCircleButton: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.donbySurfaceStyle) private var surfaceStyle
     public let systemImage: String
     public var iconColor: Color? = nil
     public var size: CGFloat = 38
@@ -296,12 +273,7 @@ public struct LiquidGlassCircleButton: View {
     public var body: some View {
         Button(action: action) {
             ZStack {
-                Circle()
-                    .fill(Color.white.opacity(isHovered ? 1.0 : 0.95))
-                    .shadow(color: Color.black.opacity(isHovered ? 0.20 : 0.11), radius: isHovered ? 6 : 4, y: 2)
-
-                Circle()
-                    .strokeBorder(Color.black.opacity(0.06), lineWidth: 0.65)
+                DonbyHeroGlassCircleBackground(isFrosted: surfaceStyle.isFrosted, isHovered: isHovered)
 
                 Image(systemName: systemImage)
                     .font(.system(size: size * 0.38, weight: .semibold))
@@ -322,6 +294,7 @@ public struct LiquidGlassCircleButton: View {
 
 /// Sculpted Liquid Glass circular button accepting a custom geometric Canvas vector icon
 public struct LiquidGlassVectorCircleButton<Icon: View>: View {
+    @Environment(\.donbySurfaceStyle) private var surfaceStyle
     public var size: CGFloat = 38
     public var tooltip: String = ""
     public let action: () -> Void
@@ -344,12 +317,7 @@ public struct LiquidGlassVectorCircleButton<Icon: View>: View {
     public var body: some View {
         Button(action: action) {
             ZStack {
-                Circle()
-                    .fill(Color.white.opacity(isHovered ? 1.0 : 0.95))
-                    .shadow(color: Color.black.opacity(isHovered ? 0.20 : 0.11), radius: isHovered ? 6 : 4, y: 2)
-
-                Circle()
-                    .strokeBorder(Color.black.opacity(0.06), lineWidth: 0.65)
+                DonbyHeroGlassCircleBackground(isFrosted: surfaceStyle.isFrosted, isHovered: isHovered)
 
                 icon()
             }
@@ -385,6 +353,7 @@ public final class DonbyMenuHoverBox {
 
 /// Isolated hover chrome for `LiquidGlassCircleMenu` rendered outside `Menu` so macOS never strips its circle/shadow.
 private struct LiquidGlassCircleMenuVisual: View {
+    @Environment(\.donbySurfaceStyle) private var surfaceStyle
     let systemImage: String
     let iconColor: Color?
     let size: CGFloat
@@ -398,12 +367,7 @@ private struct LiquidGlassCircleMenuVisual: View {
 
     var body: some View {
         ZStack {
-            Circle()
-                .fill(Color.white.opacity(isHovered ? 1.0 : 0.95))
-                .shadow(color: Color.black.opacity(isHovered ? 0.20 : 0.11), radius: isHovered ? 6 : 4, y: 2)
-
-            Circle()
-                .strokeBorder(Color.black.opacity(0.06), lineWidth: 0.65)
+            DonbyHeroGlassCircleBackground(isFrosted: surfaceStyle.isFrosted, isHovered: isHovered)
 
             Image(systemName: systemImage)
                 .font(.system(size: size * 0.38, weight: .semibold))

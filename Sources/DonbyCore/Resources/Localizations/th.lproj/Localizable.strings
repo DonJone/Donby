@@ -1152,6 +1152,7 @@
 "settings.toggle.020" = "ยุบแถบด้านข้างเป็นค่าเริ่มต้น";
 "settings.toggle.022" = "แสดงคะแนนบนการ์ด";
 "settings.toggle.023" = "แสดงสถิติสเปกสื่อ";
+"settings.toggle.shelfScrollButtons" = "ปุ่มเลื่อนซ้าย/ขวาของแถวรายการ";
 "settings.toggle.025" = "ใช้การถอดรหัสด้วยฮาร์ดแวร์";
 "settings.toggle.031" = "แสดงเวลาที่เหลือในหน้าเล่น";
 "settings.toggle.037" = "ข้ามอินโทรและเครดิตอัตโนมัติ";

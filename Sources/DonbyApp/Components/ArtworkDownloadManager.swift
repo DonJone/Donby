@@ -458,6 +458,13 @@ public final class ArtworkDownloadManager: @unchecked Sendable {
         negativeLock.unlock()
     }
 
+    public func clearNegativeMiss(for url: URL) {
+        let key = url.absoluteString
+        negativeLock.lock()
+        negativeMisses.removeValue(forKey: key)
+        negativeLock.unlock()
+    }
+
     public func clearNegativeCache() {
         negativeLock.lock()
         negativeMisses.removeAll(keepingCapacity: false)

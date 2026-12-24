@@ -40,6 +40,7 @@ struct DanmakuSettingsCardContainer<Content: View>: View {
 /// 26pt round icon button with a tooltip; dims to 0.35 opacity when disabled.
 struct DanmakuIconActionButton: View {
     @EnvironmentObject private var appState: AppState
+    @State private var isHovered: Bool = false
 
     let symbol: String
     let help: String
@@ -59,10 +60,22 @@ struct DanmakuIconActionButton: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 .frame(width: 26, height: 26)
-                .background(Circle().fill(DanmakuSettingsChrome.subtleFill(isLight: appState.isLightMode)))
+                .background {
+                    if appState.surfaceStyle.isFrosted {
+                        DonbyOpticalGlassShapeBackground(
+                            shape: Circle(),
+                            isLight: appState.isLightMode,
+                            isFrosted: true,
+                            isHovered: isHovered && !disabled
+                        )
+                    } else {
+                        Circle().fill(DanmakuSettingsChrome.subtleFill(isLight: appState.isLightMode))
+                    }
+                }
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
         .disabled(disabled)
         .opacity(disabled ? 0.35 : 1)
         .help(help)

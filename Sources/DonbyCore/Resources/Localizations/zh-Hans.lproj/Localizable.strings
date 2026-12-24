@@ -1152,6 +1152,7 @@
 "settings.toggle.020" = "默认折叠侧边栏";
 "settings.toggle.022" = "卡片显示评分";
 "settings.toggle.023" = "显示媒体规格统计";
+"settings.toggle.shelfScrollButtons" = "列表左右翻页按钮";
 "settings.toggle.025" = "使用硬件解码";
 "settings.toggle.031" = "播放页面显示剩余时长";
 "settings.toggle.037" = "自动跳过片头片尾";

@@ -512,7 +512,8 @@ public final class ArtworkImageCache: @unchecked Sendable {
         maxPixelSize: Int = 500,
         aliases: [String] = [],
         priority: Operation.QueuePriority = .normal,
-        escalator: ArtworkPriorityEscalator? = nil
+        escalator: ArtworkPriorityEscalator? = nil,
+        overwriteThumb: Bool = false
     ) async -> CGImage? {
         await runOnDecodeQueue(priority: priority, escalator: escalator) { [weak self] op in
             if op?.isCancelled == true { return nil }
@@ -533,7 +534,7 @@ public final class ArtworkImageCache: @unchecked Sendable {
                 guard let self else { return }
                 self.writeRawDataToDisk(data, baseDir: self.cacheDirectoryURL, key: key, aliases: aliases)
                 if let diskThumbURL, let cgImg, data.count > 24_000 {
-                    self.persistDiskThumbnail(cgImg, to: diskThumbURL)
+                    self.persistDiskThumbnail(cgImg, to: diskThumbURL, overwrite: overwriteThumb)
                 }
                 self.recordDiskWriteAndPruneIfNeeded()
             }
@@ -547,8 +548,8 @@ public final class ArtworkImageCache: @unchecked Sendable {
         return Int64(st.st_size)
     }
 
-    private func persistDiskThumbnail(_ image: CGImage, to url: URL) {
-        guard !fileManager.fileExists(atPath: url.path) else { return }
+    private func persistDiskThumbnail(_ image: CGImage, to url: URL, overwrite: Bool = false) {
+        guard overwrite || !fileManager.fileExists(atPath: url.path) else { return }
         let hasAlpha: Bool = {
             switch image.alphaInfo {
             case .first, .last, .premultipliedFirst, .premultipliedLast, .alphaOnly:

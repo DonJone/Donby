@@ -1152,6 +1152,7 @@
 "settings.toggle.020" = "Thu gọn thanh bên mặc định";
 "settings.toggle.022" = "Hiện điểm đánh giá trên thẻ";
 "settings.toggle.023" = "Hiện thống kê thông số media";
+"settings.toggle.shelfScrollButtons" = "Nút cuộn trái/phải cho danh sách";
 "settings.toggle.025" = "Dùng giải mã phần cứng";
 "settings.toggle.031" = "Hiện thời gian còn lại khi phát";
 "settings.toggle.037" = "Tự động bỏ qua phần mở đầu và phần kết";

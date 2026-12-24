@@ -252,6 +252,18 @@ public struct UHDSpeedTestNetworkInfo: Codable, Equatable, Sendable {
     public let provinceName: String
     public let isp: String
     public let displayLocation: String
+    public let scope: String?
+    public let continent: String?
+    public let subRegion: String?
+    public let subRegionName: String?
+    public let state: String?
+    public let city: String?
+    public let district: String?
+    public let ispName: String?
+    public let ispRaw: String?
+    public let line: String?
+    public let asn: Int64?
+    public let org: String?
 
     public init(
         ip: String = "",
@@ -262,7 +274,19 @@ public struct UHDSpeedTestNetworkInfo: Codable, Equatable, Sendable {
         province: String = "",
         provinceName: String = "",
         isp: String = "",
-        displayLocation: String = "未知"
+        displayLocation: String = "未知",
+        scope: String? = nil,
+        continent: String? = nil,
+        subRegion: String? = nil,
+        subRegionName: String? = nil,
+        state: String? = nil,
+        city: String? = nil,
+        district: String? = nil,
+        ispName: String? = nil,
+        ispRaw: String? = nil,
+        line: String? = nil,
+        asn: Int64? = nil,
+        org: String? = nil
     ) {
         self.ip = ip
         self.country = country
@@ -273,15 +297,32 @@ public struct UHDSpeedTestNetworkInfo: Codable, Equatable, Sendable {
         self.provinceName = provinceName
         self.isp = isp
         self.displayLocation = displayLocation.isEmpty ? "未知" : displayLocation
+        self.scope = scope
+        self.continent = continent
+        self.subRegion = subRegion
+        self.subRegionName = subRegionName
+        self.state = state
+        self.city = city
+        self.district = district
+        self.ispName = ispName
+        self.ispRaw = ispRaw
+        self.line = line
+        self.asn = asn
+        self.org = org
     }
 
     public var isChinaMainlandExit: Bool {
-        country.uppercased() == "CN"
+        if let normalizedScope = scope?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+           !normalizedScope.isEmpty {
+            return normalizedScope == "mainland"
+        }
+        return country.uppercased() == "CN"
     }
 
     public var compactSummary: String {
         let locCandidate = (!displayLocation.isEmpty && displayLocation != "未知") ? displayLocation : country
-        return UHDDisplayNormalizer.formatExitBadge(location: locCandidate, isp: isp) ?? L10n.t("uhd.exit.unknown", "未知出口")
+        let effectiveISP = (ispName?.isEmpty == false) ? ispName! : isp
+        return UHDDisplayNormalizer.formatExitBadge(location: locCandidate, isp: effectiveISP) ?? L10n.t("uhd.exit.unknown", "未知出口")
     }
 }
 
@@ -429,11 +470,28 @@ public struct UHDGenreInfo: Codable, Identifiable, Equatable, Sendable {
     public let id: String
     public let name: String
     public let slug: String
+    public let slugs: [String]
 
-    public init(id: String, name: String, slug: String = "") {
+    public init(id: String, name: String, slug: String = "", slugs: [String] = []) {
         self.id = id
         self.name = name
-        self.slug = slug
+        let normalizedSlugs = slugs.isEmpty ? (slug.isEmpty ? [] : [slug]) : slugs
+        self.slugs = normalizedSlugs
+        self.slug = !slug.isEmpty ? slug : (normalizedSlugs.first ?? "")
+    }
+}
+
+public struct UHDTeamCollectionCover: Codable, Identifiable, Equatable, Sendable {
+    public let id: String
+    public let name: String
+    public let hasCustomCover: Bool
+    public let posterURL: String
+
+    public init(id: String, name: String, hasCustomCover: Bool, posterURL: String) {
+        self.id = id
+        self.name = name
+        self.hasCustomCover = hasCustomCover
+        self.posterURL = posterURL
     }
 }
 

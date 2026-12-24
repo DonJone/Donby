@@ -1152,6 +1152,7 @@
 "settings.toggle.020" = "Réduire la barre latérale par défaut";
 "settings.toggle.022" = "Afficher les notes sur les cartes";
 "settings.toggle.023" = "Afficher les statistiques de format";
+"settings.toggle.shelfScrollButtons" = "Boutons de défilement gauche/droite";
 "settings.toggle.025" = "Utiliser le décodage matériel";
 "settings.toggle.031" = "Afficher la durée restante pendant la lecture";
 "settings.toggle.037" = "Ignorer automatiquement l’intro et le générique";

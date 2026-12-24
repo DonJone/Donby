@@ -1152,6 +1152,7 @@
 "settings.toggle.020" = "Згортваць бакавую панэль";
 "settings.toggle.022" = "Рэйтынгі на картках";
 "settings.toggle.023" = "Статыстыка фарматаў медыя";
+"settings.toggle.shelfScrollButtons" = "Кнопкі пракруткі спісаў улева і ўправа";
 "settings.toggle.025" = "Апаратнае дэкадаванне";
 "settings.toggle.031" = "Паказваць рэшту часу ў плэеры";
 "settings.toggle.037" = "Аўтаматычна прапускаць застаўку і цітры";

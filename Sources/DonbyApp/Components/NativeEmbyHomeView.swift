@@ -56,6 +56,7 @@ private final class NativeHomeShelfView: FlippedLayerHostView, NSCollectionViewD
     private let moreButton = NSButton(frame: .zero)
     private let horizontalScrollView = HorizontalShelfScrollView(frame: .zero)
     private let collectionView = InteractiveCollectionView(frame: .zero)
+    private var scrollButtonsController: NativeShelfScrollButtonsController?
 
     private var items: [EmbyItem] = []
     private var countsByLibrary: [String: Int] = [:]
@@ -147,20 +148,29 @@ private final class NativeHomeShelfView: FlippedLayerHostView, NSCollectionViewD
 
         horizontalScrollView.documentView = collectionView
         addSubview(horizontalScrollView)
+        scrollButtonsController = NativeShelfScrollButtonsController(
+            hostView: self,
+            scrollView: horizontalScrollView,
+            collectionView: collectionView,
+            kind: kind
+        )
     }
 
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    deinit {
-        for (_, task) in prefetchTasks {
-            task.cancel()
+    deinit { for (_, task) in prefetchTasks { task.cancel() } }
+
+    func clearHover() { collectionView.clearHover() }
+
+    func refreshLibraryCoverIfVisible(itemId: String) {
+        guard kind == .library else { return }
+        for visibleItem in collectionView.visibleItems() {
+            guard let cell = visibleItem as? NativeLibraryCollectionItem,
+                  let ip = collectionView.indexPath(for: visibleItem),
+                  ip.item >= 0, ip.item < items.count,
+                  items[ip.item].id == itemId else { continue }
+            cell.reloadCoverFromCacheIfNeeded()
         }
-    }
-
-    func clearHover() {
-        collectionView.clearHover()
     }
 
     func setViewportActive(_ active: Bool) {
@@ -240,11 +250,12 @@ private final class NativeHomeShelfView: FlippedLayerHostView, NSCollectionViewD
         let themeChanged = (lastSurfaceStyle != appearance.surfaceStyle)
         let itemsChanged = (self.items != section.items)
         let countsChanged = (self.countsByLibrary != section.countsByLibrary)
-        let visualThemeMatches = prevAppearance.map { appearance.matchesVisualTheme(of: $0) } ?? false
+        let visualThemeMatches = prevAppearance.map { appearance.matchesCellVisualTheme(of: $0) } ?? false
         let statusIndexChanged = (prevAppearance?.downloadStatusIndex != appearance.downloadStatusIndex)
 
         self.library = section.library
         self.cardAppearance = appearance
+        scrollButtonsController?.configure(isEnabled: appearance.showShelfScrollButtons, surfaceStyle: appearance.surfaceStyle)
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -256,22 +267,18 @@ private final class NativeHomeShelfView: FlippedLayerHostView, NSCollectionViewD
             titleLayer.foregroundColor = NativeCardLayerCache.primaryTextCGColor(isLight: appearance.isLightMode)
             updateMoreButtonStyle(isLight: appearance.isLightMode)
         }
-        if lastTitle != section.title {
-            lastTitle = section.title
-            titleLayer.string = section.title
-        }
+        if lastTitle != section.title { lastTitle = section.title; titleLayer.string = section.title }
         moreButton.isHidden = (section.library == nil)
         CATransaction.commit()
 
         if itemsChanged || countsChanged || !visualThemeMatches {
-            for (_, task) in prefetchTasks {
-                task.cancel()
-            }
+            for (_, task) in prefetchTasks { task.cancel() }
             prefetchTasks.removeAll()
             didPrefetchLeadingForCurrentItems = false
             self.items = section.items
             self.countsByLibrary = section.countsByLibrary
             collectionView.reloadData()
+            scrollButtonsController?.scheduleVisibilityRefresh()
         } else if statusIndexChanged, let prevIndex = prevAppearance?.downloadStatusIndex {
             refreshVisibleDownloadCells(prevIndex: prevIndex, appearance: appearance)
         }
@@ -336,28 +343,16 @@ private final class NativeHomeShelfView: FlippedLayerHostView, NSCollectionViewD
         CATransaction.commit()
         moreButton.frame = NSRect(x: max(24, width - 24 - 56), y: 0, width: 56, height: 22)
         let targetScrollFrame = NSRect(x: 0, y: 30, width: width, height: max(0, height - 30))
-        if horizontalScrollView.frame != targetScrollFrame {
-            horizontalScrollView.frame = targetScrollFrame
-        }
+        if horizontalScrollView.frame != targetScrollFrame { horizontalScrollView.frame = targetScrollFrame }
+        scrollButtonsController?.layoutButtons(inShelfBounds: bounds)
     }
 
     // MARK: - NativeCardActionDelegate
-    func cardDidSelect(_ item: EmbyItem) {
-        if kind == .library {
-            onOpenLibrary?(item)
-        } else {
-            onSelectItem?(item)
-        }
-    }
-
-    func cardDidPlay(_ item: EmbyItem) {
-        onPlayItem?(item)
-    }
+    func cardDidSelect(_ item: EmbyItem) { if kind == .library { onOpenLibrary?(item) } else { onSelectItem?(item) } }
+    func cardDidPlay(_ item: EmbyItem) { onPlayItem?(item) }
 
     // MARK: - NSCollectionViewDataSource
-    func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int {
-        items.count
-    }
+    func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int { items.count }
 
     func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
         let item = items[indexPath.item]
@@ -595,15 +590,18 @@ public struct NativeEmbyHomeView: NSViewRepresentable {
                     self?.updateShelfViewportVisibility()
                 }
             })
+            observers.append(nc.addObserver(forName: .donbyLibraryCoverDidUpdate, object: nil, queue: .main) { [weak self] note in
+                let itemId = note.userInfo?["itemId"] as? String
+                MainActor.assumeIsolated {
+                    guard let self, let itemId else { return }
+                    for shelf in self.orderedShelfViews where shelf.kind == .library { shelf.refreshLibraryCoverIfVisible(itemId: itemId) }
+                }
+            })
 
             cancellables.removeAll()
             appState.downloadStatusStore.$statusIndex
                 .dropFirst()
-                .sink { [weak self] nextIndex in
-                    MainActor.assumeIsolated {
-                        self?.applyDownloadStatusIndex(nextIndex)
-                    }
-                }
+                .sink { [weak self] nextIndex in MainActor.assumeIsolated { self?.applyDownloadStatusIndex(nextIndex) } }
                 .store(in: &cancellables)
         }
 

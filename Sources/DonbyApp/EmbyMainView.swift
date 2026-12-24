@@ -255,6 +255,7 @@ public struct EmbyMainView: View {
                         Toggle(L10n.t("home.main.toggle.012", "显示继续观看"), isOn: $appState.showContinueWatching)
                         Toggle(L10n.t("home.main.toggle.013", "显示我的收藏"), isOn: $appState.showFavorites)
                         Toggle(L10n.t("home.main.toggle.014", "隐藏已观看项目"), isOn: $appState.hideWatchedInLatest)
+                        Toggle(L10n.t("settings.toggle.shelfScrollButtons", "列表左右翻页按钮"), isOn: $appState.showShelfScrollButtons)
                         Divider()
                         Button {
                             showViewOptionsPopover = false

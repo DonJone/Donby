@@ -5,6 +5,10 @@ import DonbyCore
 import DonbyNetwork
 import DonbyKernelC
 
+public extension Notification.Name {
+    static let donbyLibraryCoverDidUpdate = Notification.Name("com.don.Donby.libraryCoverDidUpdate")
+}
+
 // MARK: - High-Resolution Media Artwork View (Real Bundled Posters + Live Emby Server Artwork)
 public struct MediaArtworkView: View {
     @Environment(\.colorScheme) private var colorScheme
@@ -139,9 +143,46 @@ public struct MediaArtworkView: View {
         return urls
     }
 
+    nonisolated static func fnv1a64(_ bytes: some Sequence<UInt8>) -> UInt64 {
+        var hash: UInt64 = 14_695_981_039_346_656_037
+        for byte in bytes {
+            hash ^= UInt64(byte)
+            hash &*= 1_099_511_628_211
+        }
+        return hash
+    }
+
+    /// Host-agnostic path+query fingerprint for direct UHD/external artwork URLs.
+    /// Switching CDN lines (host/port change, same `/img/...` path+query) keeps the same cache key,
+    /// while any server-side cover URL update (e.g. team custom cover or versioned hash) busts stale cache immediately.
+    nonisolated public static func directURLPathFingerprint(for item: EmbyItem, kind: EmbyImageKind) -> String? {
+        let raw: String? = switch kind {
+        case .primary: item.uhdPosterURL ?? item.uhdThumbURL ?? item.uhdBackdropURL
+        case .backdrop: item.uhdBackdropURL ?? item.uhdThumbURL ?? item.uhdPosterURL
+        case .thumb: item.uhdThumbURL ?? item.uhdBackdropURL ?? item.uhdPosterURL
+        case .logo: item.uhdLogoURL
+        }
+        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
+            return nil
+        }
+        let normalizedPathAndQuery: String
+        if let comps = URLComponents(string: trimmed) {
+            let path = comps.percentEncodedPath.isEmpty ? trimmed : comps.percentEncodedPath
+            if let q = comps.percentEncodedQuery, !q.isEmpty {
+                normalizedPathAndQuery = "\(path)?\(q)"
+            } else {
+                normalizedPathAndQuery = path
+            }
+        } else {
+            normalizedPathAndQuery = trimmed
+        }
+        return String(format: "%016llx", fnv1a64(normalizedPathAndQuery.utf8))
+    }
+
     nonisolated public static func cacheKeys(for item: EmbyItem, kind: EmbyImageKind) -> [String] {
         let srvPrefix = (item.serverId?.isEmpty == false) ? "\(item.serverId!)_" : ""
-        let primaryKey = "\(srvPrefix)item_\(item.id)_\(kind.rawValue)"
+        let urlSuffix = directURLPathFingerprint(for: item, kind: kind).map { "_u\($0)" } ?? ""
+        let primaryKey = "\(srvPrefix)item_\(item.id)_\(kind.rawValue)\(urlSuffix)"
         if kind == .backdrop {
             var keys = [primaryKey]
             if item.isEpisode, let sId = item.seriesId {
@@ -150,7 +191,7 @@ public struct MediaArtworkView: View {
             if (item.backdropImageTags ?? []).isEmpty,
                item.imageTags?["Primary"] != nil,
                (item.isFolder == true || (item.primaryImageAspectRatio ?? 0) >= 1.2) {
-                keys.append("\(srvPrefix)item_\(item.id)_primary")
+                keys.append("\(srvPrefix)item_\(item.id)_primary\(urlSuffix)")
             }
             return keys
         }
@@ -239,6 +280,15 @@ public struct MediaArtworkView: View {
                             continue
                         }
                         guard (200...299).contains(http.statusCode), data.count > 128 else { continue }
+                        if item.isFolder == true || item.type == "CollectionFolder" {
+                            let valKey = "\(primaryKey)#\(url.path)\(url.query.map { "?\($0)" } ?? "")"
+                            HomeArtworkPrewarmer.shared.recordLibraryCoverValidator(
+                                key: valKey,
+                                etag: http.value(forHTTPHeaderField: "ETag"),
+                                lastModified: http.value(forHTTPHeaderField: "Last-Modified"),
+                                data: data
+                            )
+                        }
                         var aliases = [url.absoluteString]
                         if kind == .backdrop, item.isEpisode, let sId = item.seriesId {
                             aliases.append("series_\(sId)_backdrop")

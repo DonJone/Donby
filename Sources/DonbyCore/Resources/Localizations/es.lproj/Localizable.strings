@@ -1152,6 +1152,7 @@
 "settings.toggle.020" = "Contraer barra lateral por defecto";
 "settings.toggle.022" = "Mostrar valoraciones en tarjetas";
 "settings.toggle.023" = "Mostrar especificaciones técnicas";
+"settings.toggle.shelfScrollButtons" = "Botones de desplazamiento lateral";
 "settings.toggle.025" = "Usar decodificación por hardware";
 "settings.toggle.031" = "Mostrar tiempo restante al reproducir";
 "settings.toggle.037" = "Omitir introducción y créditos automáticamente";

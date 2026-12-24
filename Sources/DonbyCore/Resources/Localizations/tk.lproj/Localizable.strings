@@ -1152,6 +1152,7 @@
 "settings.toggle.020" = "Gapdal paneli deslapky ýygyrmak";
 "settings.toggle.022" = "Kartlarda bahany görkezmek";
 "settings.toggle.023" = "Media aýratynlyk statistikasyny görkezmek";
+"settings.toggle.shelfScrollButtons" = "Sanawy çepe/saga süýşürmek düwmeleri";
 "settings.toggle.025" = "Enjam dekodirlemesi";
 "settings.toggle.031" = "Pleýerde galan wagty görkezmek";
 "settings.toggle.037" = "Girişi we finaly awtomatik geçmek";

@@ -1152,6 +1152,7 @@
 "settings.toggle.020" = "Yon panelni yigʻilgan holda ochish";
 "settings.toggle.022" = "Kartada reyting";
 "settings.toggle.023" = "Media spetsifikatsiyalari statistikasi";
+"settings.toggle.shelfScrollButtons" = "Ro'yxatni chapga/o'ngga surish tugmalari";
 "settings.toggle.025" = "Apparat dekodlash";
 "settings.toggle.031" = "Ijroda qolgan vaqtni koʻrsatish";
 "settings.toggle.037" = "Kirish va yakunni avto oʻtkazish";

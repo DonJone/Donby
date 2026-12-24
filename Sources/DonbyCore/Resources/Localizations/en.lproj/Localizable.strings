@@ -1152,6 +1152,7 @@
 "settings.toggle.020" = "Collapse Sidebar by Default";
 "settings.toggle.022" = "Show Ratings on Cards";
 "settings.toggle.023" = "Show Media Spec Stats";
+"settings.toggle.shelfScrollButtons" = "Shelf Left/Right Scroll Buttons";
 "settings.toggle.025" = "Use Hardware Decoding";
 "settings.toggle.031" = "Show Remaining Time in Player";
 "settings.toggle.037" = "Skip Intro and Credits Automatically";

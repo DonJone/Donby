@@ -163,16 +163,19 @@ struct UHDAudioTrackDTO: Decodable {
     let language: String?
     let title: String?
     let codecName: String?
+    let profile: String?
     let bitRate: Int64?
+    let bitDepth: Int?
     let channels: Int?
     let channelLayout: String?
     let sampleRate: String?
     let isDefault: Bool
 
     enum CodingKeys: String, CodingKey {
-        case index, language, title, channels
+        case index, language, title, profile, channels
         case codecName = "codec_name"
         case bitRate = "bit_rate"
+        case bitDepth = "bit_depth"
         case channelLayout = "channel_layout"
         case sampleRate = "sample_rate"
         case isDefault = "is_default"
