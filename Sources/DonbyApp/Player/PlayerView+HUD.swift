@@ -159,6 +159,7 @@ extension PlayerView {
             canPlayPreviousEpisode: canPlayPrev,
             canPlayNextEpisode: canPlayNext,
             isPlaying: isPlaying,
+            playbackSpeed: playbackSpeed,
             enableHardwareDecode: appState.enableHardwareDecode,
             activeLineName: resolvedServer.activeLineName,
             subtitleTooltip: subtitleTooltip,
@@ -366,7 +367,7 @@ extension PlayerView {
 
     @ViewBuilder
     private var speedMenuContent: some View {
-        Text(L10n.t("player.menu.speed.title", "选择播放倍速"))
+        Text("\(L10n.t("player.menu.speed.title", "选择播放倍速")) · \(PlayerPlaybackSpeedFormatter.shortLabel(for: playbackSpeed))")
         Divider()
         if !canChangeSpeedInRoom {
             Text(L10n.t("player.menu.speed.room_locked", "房间由房主控制播放速度"))
@@ -376,14 +377,11 @@ extension PlayerView {
                 guard canChangeSpeedInRoom else { return }
                 applyRemoteRate(spd)
                 companionBox.companion?.onLocalRateChanged(rate: Double(playbackSpeed), isPlaying: isPlaying, livePos: autoHideBox.liveCurrentTime)
+                appState.showToast("\(L10n.t("player.hud.speed", "播放速度")) \(PlayerPlaybackSpeedFormatter.shortLabel(for: playbackSpeed))", icon: "speedometer")
             } label: {
                 let isSel = abs(playbackSpeed - Float(spd)) < 0.05
-                let title = L10n.f("player.menu.speed.item", "%.2gx 倍速", spd)
-                if isSel {
-                    Label(title, systemImage: "checkmark")
-                } else {
-                    Text(title)
-                }
+                let title = PlayerPlaybackSpeedFormatter.menuItemLabel(for: spd)
+                if isSel { Label(title, systemImage: "checkmark") } else { Text(title) }
             }
         }
     }
@@ -530,6 +528,8 @@ private struct PlayerTopSpeedView: View {
 private struct PlayerSpecBadgeHostView: View {
     @ObservedObject var statsStore: PlayerMediaStatsStore
     let currentItem: EmbyItem
+    let playbackSpeed: Float
+    let accentColor: Color
 
     var body: some View {
         let stats = statsStore.kernelStats
@@ -542,20 +542,23 @@ private struct PlayerSpecBadgeHostView: View {
             if let br = PlayerMediaSpecFormatter.bitrateString(stats: stats, currentItem: currentItem) {
                 badge(br)
             }
+            if abs(playbackSpeed - 1.0) > 0.01 {
+                badge(PlayerPlaybackSpeedFormatter.shortLabel(for: playbackSpeed), accent: accentColor)
+            }
         }
     }
 
-    private func badge(_ text: String) -> some View {
+    private func badge(_ text: String, accent: Color? = nil) -> some View {
         Text(text)
             .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-            .foregroundStyle(.white.opacity(0.94))
+            .foregroundStyle(accent ?? .white.opacity(0.94))
             .padding(.horizontal, 6)
             .padding(.vertical, 2.5)
-            .background(Color(red: 0.05, green: 0.055, blue: 0.07).opacity(0.68))
+            .background(accent?.opacity(0.18) ?? Color(red: 0.05, green: 0.055, blue: 0.07).opacity(0.68))
             .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.6)
+                    .strokeBorder(accent?.opacity(0.75) ?? Color.white.opacity(0.16), lineWidth: accent != nil ? 0.8 : 0.6)
             )
     }
 }
@@ -619,6 +622,7 @@ private struct PlayerBottomControlBarView<
     let canPlayPreviousEpisode: Bool
     let canPlayNextEpisode: Bool
     let isPlaying: Bool
+    let playbackSpeed: Float
     let enableHardwareDecode: Bool
     let activeLineName: String
     let subtitleTooltip: String
@@ -647,7 +651,7 @@ private struct PlayerBottomControlBarView<
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PlayerSpecBadgeHostView(statsStore: statsStore, currentItem: currentItem)
+            PlayerSpecBadgeHostView(statsStore: statsStore, currentItem: currentItem, playbackSpeed: playbackSpeed, accentColor: accentColor)
                 .padding(.leading, 14)
                 .padding(.bottom, 8)
 
@@ -759,10 +763,7 @@ private struct PlayerBottomControlBarView<
                         showDetailedStatsHUD: $showDetailedStatsHUD
                     )
 
-                    PlayerCircleMenu(tooltip: L10n.t("player.hud.speed", "播放速度")) {
-                        Image(systemName: "speedometer")
-                            .font(.system(size: 11.5, weight: .semibold))
-                    } menuItems: {
+                    PlayerSpeedCircleMenu(playbackSpeed: playbackSpeed, accentColor: accentColor) {
                         speedMenu()
                     }
 

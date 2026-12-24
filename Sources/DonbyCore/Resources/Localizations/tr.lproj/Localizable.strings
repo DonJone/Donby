@@ -847,7 +847,7 @@
 "player.menu.skip.section" = "Giriş, Jenerik ve Sezon Belleği";
 "player.menu.skip.set_intro_end" = "Bu Konumu Sezonun Giriş Sonu Yap";
 "player.menu.skip.set_outro_start" = "Bu Konumu Sezonun Jenerik Başlangıcı Yap";
-"player.menu.speed.item" = "%.2gx Hız";
+"player.menu.speed.item" = "%.3gx Hız";
 "player.menu.speed.title" = "Oynatma Hızı Seç";
 "player.menu.toggle_fullscreen" = "Tam Ekranı Aç/Kapat (F)";
 "player.menu.view_logs" = "Çalışma Günlüğünü Gör (L)";

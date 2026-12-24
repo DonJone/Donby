@@ -847,7 +847,7 @@
 "player.menu.skip.section" = "Intro, aftiteling en seizoensgeheugen";
 "player.menu.skip.set_intro_end" = "Stel huidige positie in als einde intro";
 "player.menu.skip.set_outro_start" = "Stel huidige positie in als begin aftiteling";
-"player.menu.speed.item" = "%.2gx";
+"player.menu.speed.item" = "%.3gx";
 "player.menu.speed.title" = "Kies afspeelsnelheid";
 "player.menu.toggle_fullscreen" = "Volledig scherm (F)";
 "player.menu.view_logs" = "Toon logboek (L)";

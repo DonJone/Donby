@@ -847,7 +847,7 @@
 "player.menu.skip.section" = "Sigla, titoli di coda e memoria per stagione";
 "player.menu.skip.set_intro_end" = "Imposta qui la fine della sigla della stagione";
 "player.menu.skip.set_outro_start" = "Imposta qui l'inizio dei titoli di coda della stagione";
-"player.menu.speed.item" = "%.2gx";
+"player.menu.speed.item" = "%.3gx";
 "player.menu.speed.title" = "Velocità di riproduzione";
 "player.menu.toggle_fullscreen" = "Schermo intero (F)";
 "player.menu.view_logs" = "Mostra log (L)";

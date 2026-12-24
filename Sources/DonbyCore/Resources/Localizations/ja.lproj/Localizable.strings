@@ -847,7 +847,7 @@
 "player.menu.skip.section" = "オープニング・エンディングとシーズン記憶";
 "player.menu.skip.set_intro_end" = "現在位置をこのシーズンのオープニング終了に設定";
 "player.menu.skip.set_outro_start" = "現在位置をこのシーズンのエンディング開始に設定";
-"player.menu.speed.item" = "%.2gx 倍速";
+"player.menu.speed.item" = "%.3gx 倍速";
 "player.menu.speed.title" = "再生速度を選択";
 "player.menu.toggle_fullscreen" = "フルスクリーンを切り替え（F）";
 "player.menu.view_logs" = "実行ログを表示（L）";

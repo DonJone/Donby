@@ -847,7 +847,7 @@
 "player.menu.skip.section" = "อินโทร เครดิต และการจดจำต่อซีซัน";
 "player.menu.skip.set_intro_end" = "ตั้งตำแหน่งนี้เป็นจุดจบอินโทรของซีซัน";
 "player.menu.skip.set_outro_start" = "ตั้งตำแหน่งนี้เป็นจุดเริ่มเครดิตของซีซัน";
-"player.menu.speed.item" = "ความเร็ว %.2gx";
+"player.menu.speed.item" = "ความเร็ว %.3gx";
 "player.menu.speed.title" = "เลือกความเร็วการเล่น";
 "player.menu.toggle_fullscreen" = "สลับเต็มหน้าจอ (F)";
 "player.menu.view_logs" = "ดูบันทึกการทำงาน (L)";

@@ -276,6 +276,7 @@ public struct PlayerView: View {
                 playbackRate: Double(playbackSpeed),
                 style: danmakuStore.style,
                 timeOffsetSeconds: danmakuController.timeOffsetSeconds,
+                seekGeneration: seekGeneration,
                 timeProvider: {
                     (autoHideBox.liveCurrentTime, autoHideBox.lastObservedPosUptime > 0 ? autoHideBox.lastObservedPosUptime : ProcessInfo.processInfo.systemUptime)
                 }
@@ -437,6 +438,7 @@ public struct PlayerView: View {
         .onAppear {
             let defaultSpeed = Float(appState.defaultPlaySpeed)
             playbackSpeed = defaultSpeed.isFinite ? min(max(defaultSpeed, 0.5), 2.0) : 1.0
+            telemetryBox.playbackRate = Double(playbackSpeed)
             isWindowPinned = PlayerWindowController.shared.isPinnedOnTop
             PlayerWindowController.shared.onWindowCloseRequested = {
                 exitPlayer()

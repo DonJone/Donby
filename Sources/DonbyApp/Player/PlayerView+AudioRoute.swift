@@ -250,7 +250,9 @@ extension PlayerView {
                 DonbyLogger.shared.log("音频路由仲裁已将默认输出切回当前 Mac，重建 AudioQueue", level: .info, subsystem: "Player")
                 dk_player_notify_audio_route_change(handle)
             }
-            self.autoHideBox.lastObservedPos = didSeekFromEnded ? 0 : dk_player_get_position(handle)
+            let resumedPos = didSeekFromEnded ? 0 : dk_player_get_position(handle)
+            self.autoHideBox.liveCurrentTime = resumedPos
+            self.autoHideBox.lastObservedPos = resumedPos
             self.autoHideBox.lastObservedPosUptime = ProcessInfo.processInfo.systemUptime
             dk_player_play(handle)
             self.syncNowPlayingState(isPlaying: true)

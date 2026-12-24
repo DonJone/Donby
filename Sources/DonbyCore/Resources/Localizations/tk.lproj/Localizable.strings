@@ -847,7 +847,7 @@
 "player.menu.skip.section" = "Giriş, final we möwsüm ýatlamasy";
 "player.menu.skip.set_intro_end" = "Häzirki ýeri möwsümiň giriş soňy etmek";
 "player.menu.skip.set_outro_start" = "Häzirki ýeri möwsümiň final başy etmek";
-"player.menu.speed.item" = "%.2gx tizlik";
+"player.menu.speed.item" = "%.3gx tizlik";
 "player.menu.speed.title" = "Oýnatmak tizligini saýlamak";
 "player.menu.toggle_fullscreen" = "Doly ekran (F)";
 "player.menu.view_logs" = "Iş žurnalyny görmek (L)";

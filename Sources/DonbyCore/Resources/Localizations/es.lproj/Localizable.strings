@@ -847,7 +847,7 @@
 "player.menu.skip.section" = "Introducción, créditos y memoria por temporada";
 "player.menu.skip.set_intro_end" = "Marcar aquí el fin de la introducción";
 "player.menu.skip.set_outro_start" = "Marcar aquí el inicio de los créditos";
-"player.menu.speed.item" = "%.2gx";
+"player.menu.speed.item" = "%.3gx";
 "player.menu.speed.title" = "Velocidad de reproducción";
 "player.menu.toggle_fullscreen" = "Pantalla completa (F)";
 "player.menu.view_logs" = "Ver registro de actividad (L)";

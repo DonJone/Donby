@@ -175,6 +175,7 @@ public struct MainWindowView: View {
         }
         .onAppear {
             WatchPartySessionManager.shared.bindAppState(appState)
+            presentPendingUpdatePromptIfEligible()
             if let win = NSApp.windows.first(where: { !($0 is DonbyPlayerWindow) && $0.isVisible }) ?? NSApp.mainWindow {
                 appState.isWindowFullScreen = win.styleMask.contains(.fullScreen)
             }
@@ -208,6 +209,16 @@ public struct MainWindowView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { note in
             guard !(note.object is DonbyPlayerWindow) else { return }
             appState.isWindowFullScreen = false
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await updater.checkForUpdatesOnAppActiveIfNeeded() }
+            presentPendingUpdatePromptIfEligible()
+        }
+        .donbyOnChange(of: updater.hasPendingAutoPrompt) { pending in
+            if pending { presentPendingUpdatePromptIfEligible() }
+        }
+        .donbyOnChange(of: appState.serverEditorRequest == nil && appState.linePickerServer == nil && appState.activePersonSheet == nil && !appState.showLogViewer && appState.activePlayback == nil) { clear in
+            if clear { presentPendingUpdatePromptIfEligible() }
         }
         .sheet(item: $appState.serverEditorRequest) { req in
             ServerConfigSheet(existingServer: req.existingServer, preferredType: req.preferredType)
@@ -255,6 +266,21 @@ public struct MainWindowView: View {
             .preferredColorScheme(appState.colorScheme)
             .tint(appState.accentColor)
         }
+    }
+
+    private func presentPendingUpdatePromptIfEligible() {
+        guard updater.hasPendingAutoPrompt, !updater.showUpdatePromptSheet else { return }
+        guard appState.serverEditorRequest == nil,
+              appState.linePickerServer == nil,
+              appState.activePersonSheet == nil,
+              !appState.showLogViewer,
+              appState.activePlayback == nil,
+              NSApp.modalWindow == nil else {
+            return
+        }
+        let mainWin = NSApp.windows.first(where: { !($0 is DonbyPlayerWindow) && $0.isVisible })
+        guard let mainWin, mainWin.attachedSheet == nil else { return }
+        _ = updater.consumePendingAutoPromptIfAvailable()
     }
 
     private func handleBrowseEscape() -> Bool {
@@ -424,10 +450,14 @@ private struct SidebarTabItemButton: View {
 
                 Spacer()
 
-                if tab == .settings && updater.availableRelease != nil {
-                    Circle()
-                        .fill(isSelected ? selectedFg : appState.accentColor)
-                        .frame(width: 7, height: 7)
+                if tab == .settings, let rel = updater.availableRelease {
+                    Text("v\(rel.version)")
+                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                        .foregroundStyle(isSelected ? selectedFg : appState.accentColor)
+                        .padding(.horizontal, 5.5)
+                        .padding(.vertical, 1.5)
+                        .background((isSelected ? selectedFg : appState.accentColor).opacity(0.16))
+                        .clipShape(Capsule())
                 }
 
                 if isPinned {

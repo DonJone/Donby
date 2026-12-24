@@ -158,6 +158,49 @@ struct PlatformAndArchitectureTests {
 
         let x64OnLegacy = try AppVersionComparator.parseStaticManifestJSON(data: legacyArmManifest, preferredArch: "x86_64")
         #expect(x64OnLegacy.preferredUpdateAsset == nil)
+
+        let preReleaseStatic = try AppVersionComparator.parseStaticManifestJSON(
+            data: multiArchManifest,
+            preferredArch: "arm64",
+            titleOverride: "v2.1.3 (Pre-release)",
+            isPrerelease: true
+        )
+        #expect(preReleaseStatic.isPrerelease == true)
+        #expect(preReleaseStatic.name == "v2.1.3 (Pre-release)")
+        #expect(preReleaseStatic.zipAsset?.name == "Donby-2.1.3-macOS-arm64.app.zip")
+    }
+
+    @Test func gitHubReleasesAtomFeedParsesPrereleaseAndStableEntriesInVersionOrder() {
+        let atomXML = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <feed xmlns="http://www.w3.org/2005/Atom">
+          <entry>
+            <id>tag:github.com,2008:Repository/1482462629/v2.2.37</id>
+            <link rel="alternate" type="text/html" href="https://github.com/DonJone/Donby/releases/tag/v2.2.37"/>
+            <title>v2.2.37 (Pre-release)</title>
+          </entry>
+          <entry>
+            <id>tag:github.com,2008:Repository/1482462629/v2.2.38</id>
+            <link rel="alternate" type="text/html" href="https://github.com/DonJone/Donby/releases/tag/v2.2.38"/>
+            <title>v2.2.38 (Pre-release)</title>
+          </entry>
+          <entry>
+            <id>tag:github.com,2008:Repository/1482462629/v2.2.35</id>
+            <link rel="alternate" type="text/html" href="https://github.com/DonJone/Donby/releases/tag/v2.2.35"/>
+            <title>Christmas Eve Update</title>
+          </entry>
+        </feed>
+        """.data(using: .utf8)!
+
+        let entries = AppVersionComparator.parseGitHubReleasesAtomEntries(data: atomXML)
+        #expect(entries.count == 3)
+        #expect(entries[0].tagName == "v2.2.38")
+        #expect(entries[0].isPrerelease == true)
+        #expect(entries[1].tagName == "v2.2.37")
+        #expect(entries[1].isPrerelease == true)
+        #expect(entries[2].tagName == "v2.2.35")
+        #expect(entries[2].title == "Christmas Eve Update")
+        #expect(entries[2].isPrerelease == false)
     }
 
     @Test func machOHeaderArchitectureDetection() {

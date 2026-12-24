@@ -847,7 +847,7 @@
 "player.menu.skip.section" = "Заставка, титри й пам’ять сезону";
 "player.menu.skip.set_intro_end" = "Позначити кінець заставки сезону тут";
 "player.menu.skip.set_outro_start" = "Позначити початок титрів сезону тут";
-"player.menu.speed.item" = "%.2gx";
+"player.menu.speed.item" = "%.3gx";
 "player.menu.speed.title" = "Швидкість відтворення";
 "player.menu.toggle_fullscreen" = "На весь екран (F)";
 "player.menu.view_logs" = "Журнал роботи (L)";

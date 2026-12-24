@@ -847,7 +847,7 @@
 "player.menu.skip.section" = "片頭片尾與依季記憶";
 "player.menu.skip.set_intro_end" = "將目前位置設為本季片頭結束點";
 "player.menu.skip.set_outro_start" = "將目前位置設為本季片尾開始點";
-"player.menu.speed.item" = "%.2gx 倍速";
+"player.menu.speed.item" = "%.3gx 倍速";
 "player.menu.speed.title" = "選擇播放速度";
 "player.menu.toggle_fullscreen" = "切換全螢幕（F）";
 "player.menu.view_logs" = "查看執行記錄（L）";

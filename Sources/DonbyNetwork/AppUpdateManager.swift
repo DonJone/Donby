@@ -22,17 +22,19 @@ public final class AppUpdateManager: ObservableObject {
     public static let shared = AppUpdateManager()
     public static let githubLatestReleaseAPI = URL(string: "https://api.github.com/repos/DonJone/Donby/releases/latest")!
     public static let githubReleasesListAPI = URL(string: "https://api.github.com/repos/DonJone/Donby/releases?per_page=15")!
+    public static let githubReleasesAtomURL = URL(string: "https://github.com/DonJone/Donby/releases.atom")!
     public static let githubStaticManifestURL = URL(string: "https://github.com/DonJone/Donby/releases/latest/download/latest.json")!
     public static let githubReleasesPageURL = URL(string: "https://github.com/DonJone/Donby/releases")!
 
-    @Published public private(set) var state: AppUpdateState = .idle
-    @Published public private(set) var availableRelease: AppReleaseInfo? = nil
+    @Published public internal(set) var state: AppUpdateState = .idle
+    @Published public internal(set) var availableRelease: AppReleaseInfo? = nil
     @Published public var showUpdatePromptSheet: Bool = false
+    @Published public var hasPendingAutoPrompt: Bool = false
     public private(set) var isTerminatingForUpdate: Bool = false
 
     @AppStorage("donby.autoCheckForUpdates") public var autoCheckEnabled: Bool = true
     @AppStorage("donby.updateChannel") public var updateChannelRaw: String = AppUpdateChannel.stable.rawValue
-    @AppStorage("donby.lastUpdateCheckTimestamp") private var lastCheckTimestamp: Double = 0
+    @AppStorage("donby.lastUpdateCheckTimestamp") var lastCheckTimestamp: Double = 0
     @AppStorage("donby.skippedUpdateVersion") public var skippedVersion: String = ""
 
     public var updateChannel: AppUpdateChannel {
@@ -41,7 +43,10 @@ public final class AppUpdateManager: ObservableObject {
     }
 
     private var activeDownloadTask: Task<Void, Never>? = nil
-    private var didAutoCheckThisSession: Bool = false
+    var autoCheckLoopTask: Task<Void, Never>? = nil
+    var lastAutoCheckAttemptUptime: TimeInterval = 0
+    var lastAutoCheckSucceeded: Bool = false
+    var lastPromptedVersionInSession: String = ""
     public var onBeforeTerminationForUpdate: (@MainActor () -> Void)? = nil
 
     private init() {}
@@ -63,116 +68,10 @@ public final class AppUpdateManager: ObservableObject {
         }
     }
 
-    public func checkForUpdatesIfAutoEnabled() async {
-        guard autoCheckEnabled, !didAutoCheckThisSession else { return }
-        didAutoCheckThisSession = true
-        await checkForUpdates(manual: false)
-    }
-
-    public func checkForUpdates(manual: Bool) async {
-        guard !isBusy else { return }
-        state = .checking
-        if manual {
-            didAutoCheckThisSession = true
-        }
-
-        do {
-            guard let release = try await fetchLatestReleaseInfo() else {
-                lastCheckTimestamp = Date().timeIntervalSince1970
-                availableRelease = nil
-                state = .upToDate(currentVersion: Self.currentVersion)
-                return
-            }
-            lastCheckTimestamp = Date().timeIntervalSince1970
-
-            if AppVersionComparator.isVersion(release.version, newerThan: Self.currentVersion) {
-                availableRelease = release
-                state = .available(release)
-                DonbyLogger.shared.log("检测到 Donby 新版本 v\(release.version) (当前 v\(Self.currentVersion))", level: .info, subsystem: "Updater")
-                if !manual && release.version != skippedVersion {
-                    showUpdatePromptSheet = true
-                }
-            } else {
-                availableRelease = nil
-                state = .upToDate(currentVersion: Self.currentVersion)
-                DonbyLogger.shared.log("当前版本 v\(Self.currentVersion) 已是最新", level: .info, subsystem: "Updater")
-            }
-        } catch {
-            DonbyLogger.shared.log("检查更新失败: \(error.localizedDescription)", level: .warning, subsystem: "Updater")
-            if manual {
-                state = .error(message: L10n.f("update.error.checkFailed", "检查更新失败：%@", String(describing: error.localizedDescription)))
-            } else {
-                state = availableRelease.map { .available($0) } ?? .idle
-            }
-        }
-    }
-
-    private func fetchLatestReleaseInfo() async throws -> AppReleaseInfo? {
-        let preferredArch = DonbyAppInfo.preferredUpdateArchitecture
-
-        let channel = updateChannel
-        if channel == .prerelease {
-            var listReq = URLRequest(url: Self.githubReleasesListAPI, timeoutInterval: 10)
-            listReq.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-            listReq.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
-            listReq.setValue("Donby/\(Self.currentVersion)", forHTTPHeaderField: "User-Agent")
-
-            if let (data, response) = try? await URLSession.shared.data(for: listReq),
-               let http = response as? HTTPURLResponse {
-                if http.statusCode == 404 {
-                    return nil
-                }
-                if (200...299).contains(http.statusCode),
-                   let parsed = try? AppVersionComparator.parseGitHubReleasesList(
-                       data: data,
-                       preferredArch: preferredArch,
-                       includePrereleases: true
-                   ),
-                   parsed.preferredUpdateAsset != nil {
-                    return parsed
-                }
-            }
-        }
-
-        var req = URLRequest(url: Self.githubLatestReleaseAPI, timeoutInterval: 10)
-        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        req.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
-        req.setValue("Donby/\(Self.currentVersion)", forHTTPHeaderField: "User-Agent")
-
-        if let (data, response) = try? await URLSession.shared.data(for: req),
-           let http = response as? HTTPURLResponse {
-            if http.statusCode == 404 {
-                return nil
-            }
-            if (200...299).contains(http.statusCode),
-               let parsed = try? AppVersionComparator.parseGitHubLatestRelease(data: data, preferredArch: preferredArch),
-               parsed.preferredUpdateAsset != nil {
-                return parsed
-            }
-        }
-
-        // Static release manifest fallback avoids REST API rate limits (403/429) and transient API issues
-        var staticReq = URLRequest(url: Self.githubStaticManifestURL, timeoutInterval: 12)
-        staticReq.setValue("Donby/\(Self.currentVersion)", forHTTPHeaderField: "User-Agent")
-        let (manifestData, manifestResp) = try await URLSession.shared.data(for: staticReq)
-        guard let http = manifestResp as? HTTPURLResponse else {
-            throw URLError(.badServerResponse)
-        }
-        if http.statusCode == 404 {
-            return nil
-        }
-        guard (200...299).contains(http.statusCode) else {
-            throw NSError(domain: "DonbyUpdater", code: http.statusCode, userInfo: [
-                NSLocalizedDescriptionKey: L10n.f("update.error.httpStatus", "GitHub 更新源返回状态码 %@", String(describing: http.statusCode))
-            ])
-        }
-        let parsedStatic = try AppVersionComparator.parseStaticManifestJSON(data: manifestData, preferredArch: preferredArch)
-        return parsedStatic.preferredUpdateAsset != nil ? parsedStatic : nil
-    }
-
     public func skipVersion(_ release: AppReleaseInfo) {
         skippedVersion = release.version
         showUpdatePromptSheet = false
+        hasPendingAutoPrompt = false
         if availableRelease?.version == release.version {
             availableRelease = nil
         }

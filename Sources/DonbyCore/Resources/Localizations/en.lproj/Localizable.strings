@@ -847,7 +847,7 @@
 "player.menu.skip.section" = "Intro, Credits & Per-Season Memory";
 "player.menu.skip.set_intro_end" = "Set Current Position as Season Intro End";
 "player.menu.skip.set_outro_start" = "Set Current Position as Season Credits Start";
-"player.menu.speed.item" = "%.2gx";
+"player.menu.speed.item" = "%.3gx";
 "player.menu.speed.title" = "Playback Speed";
 "player.menu.toggle_fullscreen" = "Toggle Full Screen (F)";
 "player.menu.view_logs" = "View Logs (L)";

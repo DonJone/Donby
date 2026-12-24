@@ -495,7 +495,7 @@ extension PlayerView {
                 }
                 self.isOpeningMedia = false
 
-                dk_player_set_rate(validHandle, speed); self.playbackSpeed = dk_player_get_rate(validHandle)
+                dk_player_set_rate(validHandle, speed); self.playbackSpeed = dk_player_get_rate(validHandle); self.telemetryBox.playbackRate = Double(self.playbackSpeed)
                 dk_player_set_volume(validHandle, vol, muted)
                 self.applyKernelSubtitleStyle()
 

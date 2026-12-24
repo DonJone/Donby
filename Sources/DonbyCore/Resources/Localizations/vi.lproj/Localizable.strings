@@ -847,7 +847,7 @@
 "player.menu.skip.section" = "Mở đầu, phần kết và ghi nhớ theo mùa";
 "player.menu.skip.set_intro_end" = "Đặt vị trí hiện tại là điểm kết thúc mở đầu của mùa";
 "player.menu.skip.set_outro_start" = "Đặt vị trí hiện tại là điểm bắt đầu phần kết của mùa";
-"player.menu.speed.item" = "Tốc độ %.2gx";
+"player.menu.speed.item" = "Tốc độ %.3gx";
 "player.menu.speed.title" = "Chọn tốc độ phát";
 "player.menu.toggle_fullscreen" = "Bật/tắt toàn màn hình (F)";
 "player.menu.view_logs" = "Xem nhật ký hoạt động (L)";

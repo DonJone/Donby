@@ -160,6 +160,7 @@ public struct DanmakuLiveOverlayView: NSViewRepresentable {
     public let playbackRate: Double
     public let style: DanmakuStyleSettings
     public let timeOffsetSeconds: Double
+    public let seekGeneration: Int
     public let timeProvider: () -> (baseTime: Double, baseUptime: TimeInterval)
 
     public init(
@@ -169,6 +170,7 @@ public struct DanmakuLiveOverlayView: NSViewRepresentable {
         playbackRate: Double,
         style: DanmakuStyleSettings,
         timeOffsetSeconds: Double = 0,
+        seekGeneration: Int = 0,
         timeProvider: @escaping () -> (baseTime: Double, baseUptime: TimeInterval)
     ) {
         self.track = track
@@ -177,6 +179,7 @@ public struct DanmakuLiveOverlayView: NSViewRepresentable {
         self.playbackRate = playbackRate
         self.style = style
         self.timeOffsetSeconds = timeOffsetSeconds
+        self.seekGeneration = seekGeneration
         self.timeProvider = timeProvider
     }
 
@@ -189,6 +192,7 @@ public struct DanmakuLiveOverlayView: NSViewRepresentable {
             playbackRate: playbackRate,
             style: style,
             timeOffsetSeconds: timeOffsetSeconds,
+            seekGeneration: seekGeneration,
             timeProvider: timeProvider
         )
         return view
@@ -202,6 +206,7 @@ public struct DanmakuLiveOverlayView: NSViewRepresentable {
             playbackRate: playbackRate,
             style: style,
             timeOffsetSeconds: timeOffsetSeconds,
+            seekGeneration: seekGeneration,
             timeProvider: timeProvider
         )
     }
@@ -225,11 +230,14 @@ public final class DanmakuSpriteHostView: NSView {
         let isStatic: Bool
         let isBottom: Bool
         let startTime: Double
+        let layerStartTime: CFTimeInterval
         let duration: Double
         let width: CGFloat
         let height: CGFloat
         let speedPxPerSec: CGFloat
     }
+
+    private let spriteContainerLayer = CALayer()
 
     private var track: DanmakuTrack?
     private var trackRevision: UInt64 = 0
@@ -239,6 +247,7 @@ public final class DanmakuSpriteHostView: NSView {
     private var playbackRate: Double = 1.0
     private var style: DanmakuStyleSettings = .default
     private var timeOffsetSeconds: Double = 0.0
+    private var lastSeekGeneration: Int = -1
     private var timeProvider: (() -> (baseTime: Double, baseUptime: TimeInterval))?
 
     private var timer: Timer?
@@ -258,6 +267,10 @@ public final class DanmakuSpriteHostView: NSView {
         wantsLayer = true
         layer?.masksToBounds = true
         layer?.backgroundColor = NSColor.clear.cgColor
+        spriteContainerLayer.masksToBounds = true
+        spriteContainerLayer.backgroundColor = NSColor.clear.cgColor
+        spriteContainerLayer.frame = bounds
+        layer?.addSublayer(spriteContainerLayer)
     }
 
     @available(*, unavailable)
@@ -274,6 +287,13 @@ public final class DanmakuSpriteHostView: NSView {
     public override func layout() {
         super.layout()
         let size = bounds.size
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if spriteContainerLayer.superlayer == nil, let rootLayer = layer {
+            rootLayer.addSublayer(spriteContainerLayer)
+        }
+        spriteContainerLayer.frame = bounds
+        CATransaction.commit()
         if lastLayoutSize != .zero,
            (abs(lastLayoutSize.width - size.width) > 4 || abs(lastLayoutSize.height - size.height) > 4) {
             clearAllSprites()
@@ -289,6 +309,7 @@ public final class DanmakuSpriteHostView: NSView {
         playbackRate: Double,
         style: DanmakuStyleSettings,
         timeOffsetSeconds: Double,
+        seekGeneration: Int = 0,
         timeProvider: @escaping () -> (baseTime: Double, baseUptime: TimeInterval)
     ) {
         let newRev = track?.revision ?? 0
@@ -306,6 +327,8 @@ public final class DanmakuSpriteHostView: NSView {
             abs(self.style.speed - style.speed) > 0.02
         )
         let offsetChanged = abs(self.timeOffsetSeconds - timeOffsetSeconds) > 0.01
+        let didSeek = (lastSeekGeneration != -1 && seekGeneration != lastSeekGeneration)
+        lastSeekGeneration = seekGeneration
 
         self.track = track
         self.trackRevision = newRev
@@ -319,14 +342,24 @@ public final class DanmakuSpriteHostView: NSView {
         if !isEnabled || track == nil || (track?.comments.isEmpty ?? true) {
             stopTimer()
             clearAllSprites()
+            lastObservedTime = -1
             isHidden = true
             return
         }
 
         isHidden = false
-        layer?.opacity = Float(max(0.15, min(1.0, style.opacity)))
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if spriteContainerLayer.superlayer == nil, let rootLayer = layer {
+            rootLayer.addSublayer(spriteContainerLayer)
+        }
+        if spriteContainerLayer.frame != bounds {
+            spriteContainerLayer.frame = bounds
+        }
+        spriteContainerLayer.opacity = Float(max(0.15, min(1.0, style.opacity)))
+        CATransaction.commit()
 
-        if trackChanged || styleNeedsRespawn || offsetChanged {
+        if trackChanged || styleNeedsRespawn || offsetChanged || didSeek {
             clearAllSprites()
             lastObservedTime = -1
         }
@@ -337,11 +370,6 @@ public final class DanmakuSpriteHostView: NSView {
         } else {
             pauseHostLayerIfNeeded()
             stopTimer()
-            let now = currentDanmakuTime()
-            if lastObservedTime >= 0, (now < lastObservedTime - 0.25 || (now - lastObservedTime) > 1.8) {
-                clearAllSprites()
-                lastObservedTime = -1
-            }
         }
     }
 
@@ -352,28 +380,38 @@ public final class DanmakuSpriteHostView: NSView {
     }
 
     private func pauseHostLayerIfNeeded() {
-        guard !isLayerPaused, let hostLayer = layer else { return }
-        let pausedTime = hostLayer.convertTime(CACurrentMediaTime(), from: nil)
-        hostLayer.speed = 0.0
-        hostLayer.timeOffset = pausedTime
+        guard !isLayerPaused else { return }
+        let pausedLocalTime = spriteContainerLayer.convertTime(CACurrentMediaTime(), from: nil)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        spriteContainerLayer.speed = 0.0
+        spriteContainerLayer.beginTime = 0.0
+        spriteContainerLayer.timeOffset = pausedLocalTime
+        CATransaction.commit()
         isLayerPaused = true
     }
 
     private func resumeHostLayerIfNeeded() {
-        guard let hostLayer = layer else { return }
         let targetSpeed = Float(playbackRate)
+        let nowMedia = CACurrentMediaTime()
+        let parentNow = spriteContainerLayer.superlayer?.convertTime(nowMedia, from: nil) ?? nowMedia
         if isLayerPaused {
-            let pausedTime = hostLayer.timeOffset
-            hostLayer.speed = targetSpeed
-            hostLayer.timeOffset = 0.0
-            hostLayer.beginTime = 0.0
-            let timeSincePause = hostLayer.convertTime(CACurrentMediaTime(), from: nil) - pausedTime
-            hostLayer.beginTime = timeSincePause
+            let pausedLocalTime = spriteContainerLayer.timeOffset
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            spriteContainerLayer.speed = targetSpeed
+            spriteContainerLayer.beginTime = parentNow
+            spriteContainerLayer.timeOffset = pausedLocalTime
+            CATransaction.commit()
             isLayerPaused = false
-        } else if abs(hostLayer.speed - targetSpeed) > 0.001 {
-            let currentLayerTime = hostLayer.convertTime(CACurrentMediaTime(), from: nil)
-            hostLayer.speed = targetSpeed
-            hostLayer.beginTime = CACurrentMediaTime() - (currentLayerTime / Double(targetSpeed))
+        } else if abs(spriteContainerLayer.speed - targetSpeed) > 0.001 {
+            let currentLocalTime = spriteContainerLayer.convertTime(nowMedia, from: nil)
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            spriteContainerLayer.speed = targetSpeed
+            spriteContainerLayer.beginTime = parentNow
+            spriteContainerLayer.timeOffset = currentLocalTime
+            CATransaction.commit()
         }
     }
 
@@ -427,7 +465,7 @@ public final class DanmakuSpriteHostView: NSView {
     private func currentDanmakuTime() -> Double {
         guard let provider = timeProvider else { return 0 }
         let sample = provider()
-        let dt = isPlaying ? max(0, min(1.5, ProcessInfo.processInfo.systemUptime - sample.baseUptime)) : 0
+        let dt = isPlaying ? max(0, min(0.35, ProcessInfo.processInfo.systemUptime - sample.baseUptime)) : 0
         return max(0, sample.baseTime + dt * playbackRate + timeOffsetSeconds)
     }
 
@@ -451,16 +489,23 @@ public final class DanmakuSpriteHostView: NSView {
         }
         let width = bounds.width
         let height = bounds.height
-        guard width > 60, height > 60, let hostLayer = layer else { return }
+        guard width > 60, height > 60 else { return }
 
-        let now = currentDanmakuTime()
+        let rawNow = currentDanmakuTime()
+        let now: Double
 
-        // Detect seek or initial positioning -> O(log N) jump
-        if lastObservedTime < 0 || now < lastObservedTime - 0.25 || (now - lastObservedTime) > 1.8 {
+        // Detect untracked large jump or initial positioning -> O(log N) jump.
+        // Small post-resume clock settle dips (< 2.0s) stay monotonic without wiping active sprites.
+        if lastObservedTime < 0 || rawNow < lastObservedTime - 2.0 || (rawNow - lastObservedTime) > 3.5 {
             clearAllSprites()
+            now = rawNow
             nextIndex = lowerBound(comments: comments, time: max(0, now - 0.15))
+        } else {
+            now = max(rawNow, lastObservedTime)
         }
         lastObservedTime = now
+
+        let currentLayerTime = spriteContainerLayer.convertTime(CACurrentMediaTime(), from: nil)
 
         let laneHeight = CGFloat(ceil(style.fontSize * 1.48))
         let usableScrollHeight = max(laneHeight * 3, (height - Self.topMargin - 24) * CGFloat(style.displayArea.heightFraction))
@@ -472,12 +517,12 @@ public final class DanmakuSpriteHostView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
 
-        // 1. Prune expired sprites
+        // 1. Prune expired sprites against the container layer clock so pause/resume & rate scaling match 1:1
         var writeIdx = 0
         for i in 0..<activeSprites.count {
             let sprite = activeSprites[i]
-            let age = now - sprite.startTime
-            if age > sprite.duration {
+            let layerAge = currentLayerTime - sprite.layerStartTime
+            if layerAge > sprite.duration + 0.15 {
                 recycleLayer(sprite.layer)
                 continue
             }
@@ -529,7 +574,7 @@ public final class DanmakuSpriteHostView: NSView {
                 chosenLane = pickScrollLane(
                     maxLanes: maxScrollLanes,
                     screenWidth: width,
-                    now: now,
+                    currentLayerTime: currentLayerTime,
                     candidateSpeed: candidateSpeed
                 )
             }
@@ -541,6 +586,8 @@ public final class DanmakuSpriteHostView: NSView {
             spriteLayer.contentsScale = scale
             spriteLayer.bounds = CGRect(origin: .zero, size: itemSize)
             spriteLayer.opacity = 1.0
+
+            spriteContainerLayer.addSublayer(spriteLayer)
 
             if c.isStatic {
                 let y: CGFloat = c.isBottom
@@ -556,6 +603,7 @@ public final class DanmakuSpriteHostView: NSView {
                 let anim = CABasicAnimation(keyPath: "position.x")
                 anim.fromValue = startX
                 anim.toValue = endX
+                anim.beginTime = currentLayerTime
                 anim.duration = effectiveLife
                 anim.timingFunction = CAMediaTimingFunction(name: .linear)
                 anim.isRemovedOnCompletion = false
@@ -563,7 +611,6 @@ public final class DanmakuSpriteHostView: NSView {
                 spriteLayer.add(anim, forKey: "danmakuScroll")
             }
 
-            hostLayer.addSublayer(spriteLayer)
             activeSprites.append(
                 ActiveSprite(
                     layer: spriteLayer,
@@ -571,6 +618,7 @@ public final class DanmakuSpriteHostView: NSView {
                     isStatic: c.isStatic,
                     isBottom: c.isBottom,
                     startTime: now,
+                    layerStartTime: currentLayerTime,
                     duration: effectiveLife,
                     width: itemSize.width,
                     height: itemSize.height,
@@ -586,7 +634,7 @@ public final class DanmakuSpriteHostView: NSView {
     private func pickScrollLane(
         maxLanes: Int,
         screenWidth: CGFloat,
-        now: Double,
+        currentLayerTime: CFTimeInterval,
         candidateSpeed: CGFloat
     ) -> Int? {
         let minGap: CGFloat = 28
@@ -595,7 +643,7 @@ public final class DanmakuSpriteHostView: NSView {
         for lane in 0..<maxLanes {
             var blocked = false
             for s in activeSprites where !s.isStatic && s.lane == lane {
-                let sAge = max(0, now - s.startTime)
+                let sAge = max(0, currentLayerTime - s.layerStartTime)
                 let sProgress = CGFloat(min(1.0, sAge / max(0.1, s.duration)))
                 let leftX = screenWidth - sProgress * (screenWidth + s.width + 32)
                 let rightEdge = leftX + s.width

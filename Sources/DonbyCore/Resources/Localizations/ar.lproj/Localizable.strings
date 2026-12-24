@@ -847,7 +847,7 @@
 "player.menu.skip.section" = "المقدمة والنهاية وتذكّر كل موسم";
 "player.menu.skip.set_intro_end" = "تعيين الموضع الحالي كنهاية المقدمة لهذا الموسم";
 "player.menu.skip.set_outro_start" = "تعيين الموضع الحالي كبداية النهاية لهذا الموسم";
-"player.menu.speed.item" = "%.2gx";
+"player.menu.speed.item" = "%.3gx";
 "player.menu.speed.title" = "اختيار سرعة التشغيل";
 "player.menu.toggle_fullscreen" = "تبديل ملء الشاشة (F)";
 "player.menu.view_logs" = "عرض سجل التشغيل (L)";
