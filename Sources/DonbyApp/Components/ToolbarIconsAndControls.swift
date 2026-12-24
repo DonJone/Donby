@@ -546,8 +546,7 @@ public struct ToolbarVectorButton<Icon: View>: View {
                 )
             )
             .contentShape(Circle())
-            .scaleEffect(surfaceStyle.isFrosted && isHovered ? 1.03 : 1.0)
-            .animation(.easeOut(duration: 0.14), value: isHovered)
+            .animation(.easeOut(duration: 0.12), value: isHovered)
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
@@ -589,8 +588,7 @@ public struct DonbyToolbarCircleView: View {
             )
         )
         .contentShape(Capsule())
-        .scaleEffect(surfaceStyle.isFrosted && isHovered ? 1.03 : 1.0)
-        .animation(.easeOut(duration: 0.14), value: isHovered)
+        .animation(.easeOut(duration: 0.12), value: isHovered)
         .onHover { isHovered = $0 }
     }
 }

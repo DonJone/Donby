@@ -2,8 +2,8 @@ import AppKit
 import QuartzCore
 import DonbyCore
 
-/// AppKit layer-backed optical-glass edge pill button for horizontal home shelves.
-/// Renders zero-plastic smoked/crystal glass with directional Fresnel rim at 120Hz with zero SwiftUI overhead.
+/// AppKit flat within-window frosted edge pill button for horizontal home shelves.
+/// Uses native `NSVisualEffectView(.withinWindow)` + single flat tint & 0.5pt hairline with zero drop shadow or gloss.
 @MainActor
 final class NativeShelfEdgeScrollButton: NSView {
     enum Direction {
@@ -22,12 +22,10 @@ final class NativeShelfEdgeScrollButton: NSView {
     var onClick: (() -> Void)?
     var onForwardScrollWheel: ((NSEvent) -> Void)?
 
-    private let containerLayer = CALayer()
-    private let baseGradientLayer = CAGradientLayer()
-    private let topSheenLayer = CAGradientLayer()
-    private let rimGradientLayer = CAGradientLayer()
-    private let rimMaskLayer = CAShapeLayer()
-    private let outerHairlineLayer = CAShapeLayer()
+    private let effectView = NSVisualEffectView()
+    private let chromeView = NSView()
+    private let tintLayer = CALayer()
+    private let borderLayer = CAShapeLayer()
     private let iconLayer = CALayer()
 
     private var surfaceStyle: DonbySurfaceStyle = .dark
@@ -42,45 +40,51 @@ final class NativeShelfEdgeScrollButton: NSView {
         self.direction = direction
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.masksToBounds = false
+        layer?.masksToBounds = true
+        layer?.cornerCurve = .continuous
 
-        containerLayer.masksToBounds = false
-        containerLayer.shadowOpacity = 1.0
-        layer?.addSublayer(containerLayer)
+        effectView.blendingMode = .withinWindow
+        effectView.state = .active
+        effectView.wantsLayer = true
+        effectView.layer?.masksToBounds = true
+        effectView.layer?.cornerCurve = .continuous
+        addSubview(effectView)
 
-        baseGradientLayer.masksToBounds = true
-        baseGradientLayer.cornerCurve = .continuous
-        baseGradientLayer.startPoint = CGPoint(x: 0.5, y: 0.0)
-        baseGradientLayer.endPoint = CGPoint(x: 0.5, y: 1.0)
-        containerLayer.addSublayer(baseGradientLayer)
+        chromeView.wantsLayer = true
+        chromeView.layer?.masksToBounds = true
+        chromeView.layer?.cornerCurve = .continuous
+        addSubview(chromeView)
 
-        topSheenLayer.masksToBounds = true
-        topSheenLayer.cornerCurve = .continuous
-        topSheenLayer.startPoint = CGPoint(x: 0.5, y: 0.0)
-        topSheenLayer.endPoint = CGPoint(x: 0.5, y: 0.62)
-        baseGradientLayer.addSublayer(topSheenLayer)
+        tintLayer.masksToBounds = true
+        tintLayer.cornerCurve = .continuous
+        chromeView.layer?.addSublayer(tintLayer)
 
-        rimGradientLayer.startPoint = CGPoint(x: 0.5, y: 0.0)
-        rimGradientLayer.endPoint = CGPoint(x: 0.5, y: 1.0)
-        rimMaskLayer.fillColor = nil
-        rimMaskLayer.strokeColor = NSColor.white.cgColor
-        rimMaskLayer.lineWidth = 0.9
-        rimGradientLayer.mask = rimMaskLayer
-        containerLayer.addSublayer(rimGradientLayer)
-
-        outerHairlineLayer.fillColor = nil
-        outerHairlineLayer.lineWidth = 0.5
-        containerLayer.addSublayer(outerHairlineLayer)
+        borderLayer.fillColor = nil
+        borderLayer.lineWidth = 0.5
+        chromeView.layer?.addSublayer(borderLayer)
 
         iconLayer.contentsGravity = .center
         iconLayer.contentsScale = 2.0
-        containerLayer.addSublayer(iconLayer)
+        chromeView.layer?.addSublayer(iconLayer)
 
         applyVisualStyle(animated: false)
     }
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard !isHidden, alphaValue > 0.01 else { return nil }
+        let local = convert(point, from: superview)
+        return bounds.contains(local) ? self : nil
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let scale = window?.backingScaleFactor {
+            iconLayer.contentsScale = scale
+        }
     }
 
     func updateSurfaceStyle(_ style: DonbySurfaceStyle) {
@@ -113,31 +117,18 @@ final class NativeShelfEdgeScrollButton: NSView {
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        containerLayer.bounds = CGRect(origin: .zero, size: b.size)
-        containerLayer.position = CGPoint(x: b.midX, y: b.midY)
-        baseGradientLayer.frame = b
-        baseGradientLayer.cornerRadius = radius
-        topSheenLayer.frame = b
-        topSheenLayer.cornerRadius = radius
-        rimGradientLayer.frame = b
-        rimMaskLayer.frame = b
-        rimMaskLayer.path = CGPath(
-            roundedRect: b.insetBy(dx: 0.5, dy: 0.5),
-            cornerWidth: max(0, radius - 0.5),
-            cornerHeight: max(0, radius - 0.5),
-            transform: nil
-        )
-        outerHairlineLayer.frame = b
-        outerHairlineLayer.path = CGPath(
-            roundedRect: b,
-            cornerWidth: radius,
-            cornerHeight: radius,
-            transform: nil
-        )
-        containerLayer.shadowPath = CGPath(
-            roundedRect: b,
-            cornerWidth: radius,
-            cornerHeight: radius,
+        layer?.cornerRadius = radius
+        effectView.frame = b
+        effectView.layer?.cornerRadius = radius
+        chromeView.frame = b
+        chromeView.layer?.cornerRadius = radius
+        tintLayer.frame = b
+        tintLayer.cornerRadius = radius
+        borderLayer.frame = b
+        borderLayer.path = CGPath(
+            roundedRect: b.insetBy(dx: 0.25, dy: 0.25),
+            cornerWidth: max(0, radius - 0.25),
+            cornerHeight: max(0, radius - 0.25),
             transform: nil
         )
         iconLayer.frame = b
@@ -182,75 +173,40 @@ final class NativeShelfEdgeScrollButton: NSView {
 
     private func applyVisualStyle(animated: Bool) {
         let isLight = surfaceStyle.isLight
-        let isFrosted = surfaceStyle.isFrosted
         let lit = isHovered || isPressed
+
+        let desiredMaterial: NSVisualEffectView.Material = isLight ? .popover : .hudWindow
+        if effectView.material != desiredMaterial {
+            effectView.material = desiredMaterial
+        }
+        let desiredAppearance = NSAppearance(named: isLight ? .aqua : .darkAqua)
+        if effectView.appearance?.name != desiredAppearance?.name {
+            effectView.appearance = desiredAppearance
+        }
 
         CATransaction.begin()
         CATransaction.setDisableActions(!animated)
-        CATransaction.setAnimationDuration(0.14)
+        CATransaction.setAnimationDuration(0.12)
 
         if isLight {
-            let topAlpha: CGFloat = isFrosted ? (lit ? 0.88 : 0.72) : (lit ? 0.98 : 0.92)
-            let midAlpha: CGFloat = isFrosted ? (lit ? 0.70 : 0.52) : (lit ? 0.94 : 0.86)
-            let botAlpha: CGFloat = isFrosted ? (lit ? 0.78 : 0.62) : (lit ? 0.96 : 0.90)
-            baseGradientLayer.colors = [
-                NSColor(white: 1.0, alpha: topAlpha).cgColor,
-                NSColor(white: 0.98, alpha: midAlpha).cgColor,
-                NSColor(white: 0.99, alpha: botAlpha).cgColor
-            ]
-            baseGradientLayer.locations = [0.0, 0.52, 1.0]
-            topSheenLayer.colors = [
-                NSColor(white: 1.0, alpha: lit ? 0.56 : 0.40).cgColor,
-                NSColor(white: 1.0, alpha: 0.0).cgColor
-            ]
-            rimGradientLayer.colors = [
-                NSColor(white: 1.0, alpha: 0.98).cgColor,
-                NSColor(white: 1.0, alpha: 0.34).cgColor,
-                NSColor(white: 1.0, alpha: 0.16).cgColor,
-                NSColor(white: 1.0, alpha: 0.58).cgColor
-            ]
-            rimGradientLayer.locations = [0.0, 0.32, 0.68, 1.0]
-            outerHairlineLayer.strokeColor = NSColor(white: 0.0, alpha: lit ? 0.15 : 0.10).cgColor
-            containerLayer.shadowColor = NSColor(white: 0.0, alpha: lit ? 0.22 : 0.14).cgColor
-            containerLayer.shadowRadius = lit ? 8 : 5
-            containerLayer.shadowOffset = CGSize(width: 0, height: 2)
+            let alpha: CGFloat = isPressed ? 0.50 : (isHovered ? 0.42 : 0.24)
+            tintLayer.backgroundColor = NSColor(white: 1.0, alpha: alpha).cgColor
+            borderLayer.strokeColor = NSColor(white: 0.0, alpha: lit ? 0.14 : 0.08).cgColor
         } else {
-            let topAlpha: CGFloat = isFrosted ? (lit ? 0.78 : 0.64) : (lit ? 0.92 : 0.80)
-            let botAlpha: CGFloat = isFrosted ? (lit ? 0.86 : 0.74) : (lit ? 0.96 : 0.88)
-            baseGradientLayer.colors = [
-                NSColor(srgbRed: 0.13, green: 0.14, blue: 0.175, alpha: topAlpha).cgColor,
-                NSColor(srgbRed: 0.045, green: 0.05, blue: 0.072, alpha: botAlpha).cgColor
-            ]
-            baseGradientLayer.locations = [0.0, 1.0]
-            topSheenLayer.colors = [
-                NSColor(white: 1.0, alpha: lit ? 0.24 : 0.14).cgColor,
-                NSColor(white: 1.0, alpha: 0.0).cgColor
-            ]
-            rimGradientLayer.colors = [
-                NSColor(white: 1.0, alpha: lit ? 0.56 : 0.38).cgColor,
-                NSColor(white: 1.0, alpha: lit ? 0.20 : 0.11).cgColor,
-                NSColor(white: 1.0, alpha: 0.03).cgColor,
-                NSColor(white: 1.0, alpha: lit ? 0.24 : 0.14).cgColor
-            ]
-            rimGradientLayer.locations = [0.0, 0.30, 0.68, 1.0]
-            outerHairlineLayer.strokeColor = NSColor(white: 0.0, alpha: 0.52).cgColor
-            containerLayer.shadowColor = NSColor(white: 0.0, alpha: lit ? 0.48 : 0.34).cgColor
-            containerLayer.shadowRadius = lit ? 9 : 6
-            containerLayer.shadowOffset = CGSize(width: 0, height: 2.5)
+            let alpha: CGFloat = isPressed ? 0.16 : (isHovered ? 0.12 : 0.05)
+            tintLayer.backgroundColor = NSColor(white: 1.0, alpha: alpha).cgColor
+            borderLayer.strokeColor = NSColor(white: 1.0, alpha: lit ? 0.24 : 0.14).cgColor
         }
 
         let iconColor = isLight
-            ? NSColor(srgbRed: 0.10, green: 0.10, blue: 0.12, alpha: lit ? 1.0 : 0.86)
-            : NSColor(white: 1.0, alpha: lit ? 1.0 : 0.90)
+            ? NSColor(srgbRed: 0.10, green: 0.10, blue: 0.12, alpha: lit ? 1.0 : 0.85)
+            : NSColor(white: 1.0, alpha: lit ? 1.0 : 0.88)
         iconLayer.contents = Self.renderChevronCGImage(symbolName: direction.symbolName, color: iconColor)
-
-        let scale: CGFloat = isPressed ? 0.95 : (isHovered ? 1.04 : 1.0)
-        containerLayer.setAffineTransform(CGAffineTransform(scaleX: scale, y: scale))
         CATransaction.commit()
     }
 
     private static func renderChevronCGImage(symbolName: String, color: NSColor) -> CGImage? {
-        let cfg = NSImage.SymbolConfiguration(pointSize: 13.5, weight: .bold)
+        let cfg = NSImage.SymbolConfiguration(pointSize: 13.0, weight: .semibold)
             .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
         guard let symbol = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)?
             .withSymbolConfiguration(cfg) else { return nil }
