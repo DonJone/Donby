@@ -1152,6 +1152,7 @@
 "settings.toggle.020" = "Comprimi barra laterale all'avvio";
 "settings.toggle.022" = "Valutazioni sulle schede";
 "settings.toggle.023" = "Mostra statistiche dei formati";
+"settings.toggle.shelfScrollButtons" = "Pulsanti di scorrimento laterale";
 "settings.toggle.025" = "Usa decodifica hardware";
 "settings.toggle.031" = "Mostra tempo rimanente nel player";
 "settings.toggle.037" = "Salta automaticamente sigla e titoli di coda";

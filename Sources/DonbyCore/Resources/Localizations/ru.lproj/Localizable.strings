@@ -1152,6 +1152,7 @@
 "settings.toggle.020" = "Свернуть боковую панель";
 "settings.toggle.022" = "Рейтинг на карточках";
 "settings.toggle.023" = "Статистика форматов";
+"settings.toggle.shelfScrollButtons" = "Кнопки прокрутки списков влево и вправо";
 "settings.toggle.025" = "Аппаратное декодирование";
 "settings.toggle.031" = "Оставшееся время в плеере";
 "settings.toggle.037" = "Пропускать заставку и титры";

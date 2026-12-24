@@ -1152,6 +1152,7 @@
 "settings.toggle.020" = "預設收合側邊欄";
 "settings.toggle.022" = "卡片顯示評分";
 "settings.toggle.023" = "顯示媒體規格統計";
+"settings.toggle.shelfScrollButtons" = "列表左右翻頁按鈕";
 "settings.toggle.025" = "使用硬體解碼";
 "settings.toggle.031" = "播放頁面顯示剩餘時間";
 "settings.toggle.037" = "自動跳過片頭片尾";

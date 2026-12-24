@@ -29,13 +29,55 @@ private struct UHDSpeedTestNetworkInfoDTO: Decodable {
     let provinceName: String?
     let isp: String?
     let displayLocation: String?
+    let scope: String?
+    let continent: String?
+    let subRegion: String?
+    let subRegionName: String?
+    let state: String?
+    let city: String?
+    let district: String?
+    let ispName: String?
+    let ispRaw: String?
+    let line: String?
+    let asn: Int64?
+    let org: String?
 
     enum CodingKeys: String, CodingKey {
-        case ip, country, region, province, isp
+        case ip, country, region, province, isp, scope, continent, state, city, district, line, asn, org
         case countryName = "country_name"
         case regionName = "region_name"
         case provinceName = "province_name"
         case displayLocation = "display_location"
+        case subRegion = "sub_region"
+        case subRegionName = "sub_region_name"
+        case ispName = "isp_name"
+        case ispRaw = "isp_raw"
+    }
+
+    func toModel() -> UHDSpeedTestNetworkInfo {
+        UHDSpeedTestNetworkInfo(
+            ip: ip ?? "",
+            country: country ?? "",
+            countryName: countryName ?? "",
+            region: region ?? "",
+            regionName: regionName ?? "",
+            province: province ?? "",
+            provinceName: provinceName ?? "",
+            isp: isp ?? "",
+            displayLocation: displayLocation ?? "未知",
+            scope: scope,
+            continent: continent,
+            subRegion: subRegion,
+            subRegionName: subRegionName,
+            state: state,
+            city: city,
+            district: district,
+            ispName: ispName,
+            ispRaw: ispRaw,
+            line: line,
+            asn: asn,
+            org: org
+        )
     }
 }
 
@@ -469,18 +511,7 @@ extension UHDStreamClient {
         )
         let dto = try await performRequest(UHDSpeedTestNetworkInfoDTO.self, request: netReq, priority: .normal)
         let ms = max(1, Int((CFAbsoluteTimeGetCurrent() - probeStart) * 1000))
-        let info = UHDSpeedTestNetworkInfo(
-            ip: dto.ip ?? "",
-            country: dto.country ?? "",
-            countryName: dto.countryName ?? "",
-            region: dto.region ?? "",
-            regionName: dto.regionName ?? "",
-            province: dto.province ?? "",
-            provinceName: dto.provinceName ?? "",
-            isp: dto.isp ?? "",
-            displayLocation: dto.displayLocation ?? "未知"
-        )
-        return (resolvedBase, info, ms)
+        return (resolvedBase, dto.toModel(), ms)
     }
 
     /// Spec-compliant UHD Speed Test:
@@ -511,17 +542,7 @@ extension UHDStreamClient {
             timeout: 12
         )
         let netInfoDTO = try await performRequest(UHDSpeedTestNetworkInfoDTO.self, request: netInfoReq, priority: .normal)
-        let netInfo = UHDSpeedTestNetworkInfo(
-            ip: netInfoDTO.ip ?? "",
-            country: netInfoDTO.country ?? "",
-            countryName: netInfoDTO.countryName ?? "",
-            region: netInfoDTO.region ?? "",
-            regionName: netInfoDTO.regionName ?? "",
-            province: netInfoDTO.province ?? "",
-            provinceName: netInfoDTO.provinceName ?? "",
-            isp: netInfoDTO.isp ?? "",
-            displayLocation: netInfoDTO.displayLocation ?? "未知"
-        )
+        let netInfo = netInfoDTO.toModel()
         onNetworkInfo?(testBaseURL, netInfo)
         try Task.checkCancellation()
 

@@ -1152,6 +1152,7 @@
 "settings.toggle.020" = "Згортати бічну панель";
 "settings.toggle.022" = "Оцінки на картках";
 "settings.toggle.023" = "Статистика характеристик медіа";
+"settings.toggle.shelfScrollButtons" = "Кнопки прокручування списків ліворуч/праворуч";
 "settings.toggle.025" = "Апаратне декодування";
 "settings.toggle.031" = "Залишок часу в плеєрі";
 "settings.toggle.037" = "Автоматично пропускати заставку й титри";

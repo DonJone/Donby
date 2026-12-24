@@ -1152,6 +1152,7 @@
 "settings.toggle.020" = "サイドバーをデフォルトで折りたたむ";
 "settings.toggle.022" = "カードに評価を表示";
 "settings.toggle.023" = "メディア仕様の統計を表示";
+"settings.toggle.shelfScrollButtons" = "リストの左右スクロールボタン";
 "settings.toggle.025" = "ハードウェアデコードを使用";
 "settings.toggle.031" = "再生画面に残り時間を表示";
 "settings.toggle.037" = "オープニングとエンディングを自動スキップ";

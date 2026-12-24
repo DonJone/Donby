@@ -181,7 +181,13 @@ final class NativePosterCollectionItem: NSCollectionViewItem, HoverableCollectio
             }
             return
         }
-        let sameImageSource = (currentItem?.id == item.id && currentAppearance?.server?.activeBaseURL == appearance.server?.activeBaseURL)
+        let sameImageSource = (
+            currentItem?.id == item.id &&
+            currentItem?.uhdPosterURL == item.uhdPosterURL &&
+            currentItem?.uhdThumbURL == item.uhdThumbURL &&
+            currentItem?.uhdBackdropURL == item.uhdBackdropURL &&
+            currentAppearance?.server?.activeBaseURL == appearance.server?.activeBaseURL
+        )
         currentItem = item
         currentAppearance = appearance
         let widthChanged = abs(currentCardWidth - cardWidth) > 0.5

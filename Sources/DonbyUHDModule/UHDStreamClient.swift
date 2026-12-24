@@ -18,11 +18,23 @@ private struct UHDEnvelope<T: Decodable>: Decodable {
     let ok: Bool
     let data: T?
     let msg: String?
+    let errorCode: String?
+
+    enum CodingKeys: String, CodingKey {
+        case ok, data, msg
+        case errorCode = "error_code"
+    }
 }
 
 private struct UHDOkOnly: Decodable {
     let ok: Bool
     let msg: String?
+    let errorCode: String?
+
+    enum CodingKeys: String, CodingKey {
+        case ok, msg
+        case errorCode = "error_code"
+    }
 }
 
 struct UHDUserStateDTO: Decodable {
@@ -45,14 +57,21 @@ struct UHDGenreDTO: Decodable {
     let id: String
     let name: String
     let slug: String?
+    let slugs: [String]?
 
     enum CodingKeys: String, CodingKey {
-        case id, name, slug
+        case id, name, slug, slugs
+    }
+
+    var resolvedSlugs: [String] {
+        if let slugs, !slugs.isEmpty { return slugs }
+        if let slug, !slug.isEmpty { return [slug] }
+        return []
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        if let intId = try? c.decode(Int.self, forKey: .id) {
+        if let intId = try? c.decode(Int64.self, forKey: .id) {
             self.id = String(intId)
         } else if let strId = try? c.decode(String.self, forKey: .id) {
             self.id = strId
@@ -61,6 +80,7 @@ struct UHDGenreDTO: Decodable {
         }
         self.name = (try? c.decode(String.self, forKey: .name)) ?? ""
         self.slug = try? c.decodeIfPresent(String.self, forKey: .slug)
+        self.slugs = try? c.decodeIfPresent([String].self, forKey: .slugs)
     }
 }
 
@@ -319,7 +339,15 @@ public final class UHDStreamClient: Sendable {
         try await APIRequestGate.shared.withPermit(priority: priority) {
             let (data, response) = try await self.apiSession.data(for: request)
             if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-                let errMsg = (try? JSONDecoder().decode(UHDOkOnly.self, from: data))?.msg ?? ""
+                let errDTO = try? JSONDecoder().decode(UHDOkOnly.self, from: data)
+                let errMsg = errDTO?.msg ?? ""
+                if let code = errDTO?.errorCode, !code.isEmpty {
+                    DonbyLogger.shared.log(
+                        "UHD API HTTP \(http.statusCode) [\(code)] \(request.url?.path ?? "")",
+                        level: .warning,
+                        subsystem: "UHD"
+                    )
+                }
                 throw self.friendlyHTTPError(
                     statusCode: http.statusCode,
                     serverMsg: errMsg,
@@ -343,7 +371,15 @@ public final class UHDStreamClient: Sendable {
         try await APIRequestGate.shared.withPermit(priority: priority) {
             let (data, response) = try await self.apiSession.data(for: request)
             if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-                let errMsg = (try? JSONDecoder().decode(UHDOkOnly.self, from: data))?.msg ?? ""
+                let errDTO = try? JSONDecoder().decode(UHDOkOnly.self, from: data)
+                let errMsg = errDTO?.msg ?? ""
+                if let code = errDTO?.errorCode, !code.isEmpty {
+                    DonbyLogger.shared.log(
+                        "UHD API HTTP \(http.statusCode) [\(code)] \(request.url?.path ?? "")",
+                        level: .warning,
+                        subsystem: "UHD"
+                    )
+                }
                 throw self.friendlyHTTPError(
                     statusCode: http.statusCode,
                     serverMsg: errMsg,

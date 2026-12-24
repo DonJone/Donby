@@ -10,6 +10,7 @@ public struct DonbyCardAppearance: Equatable, Sendable {
     public let accentTextColor: Color
     public let showResolutionBadge: Bool
     public let showRatingBadge: Bool
+    public let showShelfScrollButtons: Bool
     public let isMonochromeTheme: Bool
     public let downloadStatusIndex: DonbyDownloadStatusIndex
 
@@ -21,6 +22,7 @@ public struct DonbyCardAppearance: Equatable, Sendable {
         accentTextColor: Color,
         showResolutionBadge: Bool,
         showRatingBadge: Bool,
+        showShelfScrollButtons: Bool = false,
         isMonochromeTheme: Bool = true,
         downloadStatusIndex: DonbyDownloadStatusIndex = .empty
     ) {
@@ -31,6 +33,7 @@ public struct DonbyCardAppearance: Equatable, Sendable {
         self.accentTextColor = accentTextColor
         self.showResolutionBadge = showResolutionBadge
         self.showRatingBadge = showRatingBadge
+        self.showShelfScrollButtons = showShelfScrollButtons
         self.isMonochromeTheme = isMonochromeTheme
         self.downloadStatusIndex = downloadStatusIndex
     }
@@ -39,7 +42,7 @@ public struct DonbyCardAppearance: Equatable, Sendable {
         server?.usesUHDLogo == true
     }
 
-    public func matchesVisualTheme(of other: DonbyCardAppearance) -> Bool {
+    public func matchesCellVisualTheme(of other: DonbyCardAppearance) -> Bool {
         server?.id == other.server?.id &&
         server?.activeBaseURL == other.server?.activeBaseURL &&
         server?.accessToken == other.server?.accessToken &&
@@ -51,6 +54,11 @@ public struct DonbyCardAppearance: Equatable, Sendable {
         showResolutionBadge == other.showResolutionBadge &&
         showRatingBadge == other.showRatingBadge &&
         isMonochromeTheme == other.isMonochromeTheme
+    }
+
+    public func matchesVisualTheme(of other: DonbyCardAppearance) -> Bool {
+        matchesCellVisualTheme(of: other) &&
+        showShelfScrollButtons == other.showShelfScrollButtons
     }
 
     public static func == (lhs: DonbyCardAppearance, rhs: DonbyCardAppearance) -> Bool {
@@ -67,6 +75,7 @@ public struct DonbyCardAppearance: Equatable, Sendable {
             accentTextColor: accentTextColor,
             showResolutionBadge: showResolutionBadge,
             showRatingBadge: showRatingBadge,
+            showShelfScrollButtons: showShelfScrollButtons,
             isMonochromeTheme: isMonochromeTheme,
             downloadStatusIndex: nextIndex
         )

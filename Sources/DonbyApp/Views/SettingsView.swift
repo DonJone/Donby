@@ -240,6 +240,7 @@ public struct SettingsView: View {
                 Toggle(L10n.t("settings.toggle.020", "默认折叠侧边栏"), isOn: $appState.defaultSidebarCollapsed)
                 Toggle(L10n.t("settings.toggle.022", "卡片显示评分"), isOn: $appState.showRatingBadge)
                 Toggle(L10n.t("settings.toggle.023", "显示媒体规格统计"), isOn: $appState.displayMediaStatistics)
+                Toggle(L10n.t("settings.toggle.shelfScrollButtons", "列表左右翻页按钮"), isOn: $appState.showShelfScrollButtons)
             }
 
             DonbySeasonalSettingsCard()

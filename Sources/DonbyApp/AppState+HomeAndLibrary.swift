@@ -241,6 +241,7 @@ extension AppState {
         }
         if forceRefresh {
             ArtworkDownloadManager.shared.clearNegativeCache()
+            HomeArtworkPrewarmer.shared.invalidateCoverValidationCooldown()
         }
         homeErrorMessage = nil
 
@@ -519,6 +520,11 @@ extension AppState {
                 resumeItems: resumeItems,
                 nextUpItems: nextUpItems,
                 latestByLibrary: latestByLibrary
+            )
+            HomeArtworkPrewarmer.shared.revalidateLibraryCoversIfNeeded(
+                server: activeSrv,
+                libraries: libraryViews,
+                force: false
             )
             PlaybackIntentCoordinator.shared.warmServerOnConnectOrLaunch(server: activeSrv)
             var seenContinue = Set<String>()

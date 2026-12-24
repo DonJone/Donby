@@ -1152,6 +1152,7 @@
 "settings.toggle.020" = "Yan paneli standart olaraq yığ";
 "settings.toggle.022" = "Kartlarda reytinqi göstər";
 "settings.toggle.023" = "Media spesifikasiyası statistikasını göstər";
+"settings.toggle.shelfScrollButtons" = "Siyahı sol/sağ sürüşdürmə düymələri";
 "settings.toggle.025" = "Aparat dekodlaşdırması";
 "settings.toggle.031" = "Oxutmada qalan vaxtı göstər";
 "settings.toggle.037" = "Girişi və sonluğu avtomatik ötür";

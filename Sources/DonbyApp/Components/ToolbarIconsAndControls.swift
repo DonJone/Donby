@@ -530,26 +530,6 @@ public struct ToolbarVectorButton<Icon: View>: View {
         self.icon = icon
     }
 
-    private var fillColor: Color {
-        let isLight = (colorScheme == .light)
-        switch (isLight, surfaceStyle.isFrosted) {
-        case (true, false): return Color.white
-        case (true, true): return Color.white.opacity((isHovered || isActive) ? 0.94 : 0.78)
-        case (false, false): return Color(red: 0.175, green: 0.186, blue: 0.224).opacity((isHovered || isActive) ? 1.0 : 0.92)
-        case (false, true): return Color.white.opacity((isHovered || isActive) ? 0.24 : 0.15)
-        }
-    }
-
-    private var strokeColor: Color {
-        let isLight = (colorScheme == .light)
-        switch (isLight, surfaceStyle.isFrosted) {
-        case (true, false): return Color.black.opacity(0.06)
-        case (true, true): return Color.white.opacity(0.95)
-        case (false, false): return Color.white.opacity((isHovered || isActive) ? 0.18 : 0.11)
-        case (false, true): return Color.white.opacity((isHovered || isActive) ? 0.34 : 0.24)
-        }
-    }
-
     public var body: some View {
         Button(action: action) {
             ZStack {
@@ -557,15 +537,17 @@ public struct ToolbarVectorButton<Icon: View>: View {
             }
             .frame(width: 32, height: 32)
             .background(
-                Circle()
-                    .fill(fillColor)
-                    .shadow(color: Color.black.opacity(colorScheme == .light ? 0.06 : 0.22), radius: (isHovered || isActive) ? 4 : 2, y: 1)
-            )
-            .overlay(
-                Circle()
-                    .strokeBorder(strokeColor, lineWidth: 0.65)
+                DonbyOpticalGlassShapeBackground(
+                    shape: Circle(),
+                    isLight: colorScheme == .light,
+                    isFrosted: surfaceStyle.isFrosted,
+                    isHovered: isHovered,
+                    isActive: isActive
+                )
             )
             .contentShape(Circle())
+            .scaleEffect(surfaceStyle.isFrosted && isHovered ? 1.03 : 1.0)
+            .animation(.easeOut(duration: 0.14), value: isHovered)
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
@@ -579,29 +561,11 @@ public struct DonbyToolbarCircleView: View {
     public let systemName: String
     public var showChevron: Bool = false
 
+    @State private var isHovered: Bool = false
+
     public init(systemName: String, showChevron: Bool = false) {
         self.systemName = systemName
         self.showChevron = showChevron
-    }
-
-    private var fillColor: Color {
-        let isLight = (colorScheme == .light)
-        switch (isLight, surfaceStyle.isFrosted) {
-        case (true, false): return Color.white
-        case (true, true): return Color.white.opacity(0.78)
-        case (false, false): return Color(red: 0.175, green: 0.186, blue: 0.224)
-        case (false, true): return Color.white.opacity(0.15)
-        }
-    }
-
-    private var strokeColor: Color {
-        let isLight = (colorScheme == .light)
-        switch (isLight, surfaceStyle.isFrosted) {
-        case (true, false): return Color.black.opacity(0.06)
-        case (true, true): return Color.white.opacity(0.95)
-        case (false, false): return Color.white.opacity(0.11)
-        case (false, true): return Color.white.opacity(0.24)
-        }
     }
 
     public var body: some View {
@@ -617,15 +581,17 @@ public struct DonbyToolbarCircleView: View {
         }
         .frame(width: showChevron ? 42 : 32, height: 32)
         .background(
-            Capsule()
-                .fill(fillColor)
-                .shadow(color: Color.black.opacity(colorScheme == .light ? 0.05 : 0.22), radius: 2, y: 1)
-        )
-        .overlay(
-            Capsule()
-                .strokeBorder(strokeColor, lineWidth: 0.65)
+            DonbyOpticalGlassShapeBackground(
+                shape: Capsule(style: .continuous),
+                isLight: colorScheme == .light,
+                isFrosted: surfaceStyle.isFrosted,
+                isHovered: isHovered
+            )
         )
         .contentShape(Capsule())
+        .scaleEffect(surfaceStyle.isFrosted && isHovered ? 1.03 : 1.0)
+        .animation(.easeOut(duration: 0.14), value: isHovered)
+        .onHover { isHovered = $0 }
     }
 }
 

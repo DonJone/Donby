@@ -143,6 +143,27 @@ private struct UHDTeamMemberPageDTO: Decodable {
     }
 }
 
+private struct UHDTeamCollectionCoverDTO: Decodable {
+    let id: String
+    let name: String
+    let hasCustomCover: Bool
+    let posterURL: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, name
+        case hasCustomCover = "has_custom_cover"
+        case posterURL = "poster_url"
+    }
+}
+
+private struct UHDTeamCoverUploadResultDTO: Decodable {
+    let posterURL: String
+
+    enum CodingKeys: String, CodingKey {
+        case posterURL = "poster_url"
+    }
+}
+
 extension UHDStreamClient {
     // MARK: - Team Management API v2 (Platform API Key / Owner Only)
 
@@ -311,6 +332,71 @@ extension UHDStreamClient {
             method: "PUT",
             token: server.accessToken,
             bodyData: body
+        )
+        try await performAction(request: req, priority: .normal)
+    }
+
+    // MARK: - Team Collection Covers (Team API v2)
+
+    /// Lists configurable collections and their active team or public covers (`GET /api/v2/team/collections`).
+    public func fetchTeamCollections(server: EmbyServerConfig) async throws -> [UHDTeamCollectionCover] {
+        let req = try makeRequest(
+            baseURL: apiBase(for: server),
+            path: "/api/v2/team/collections",
+            token: server.accessToken
+        )
+        let dtos = try await performRequest([UHDTeamCollectionCoverDTO].self, request: req, priority: .normal)
+        let base = apiBase(for: server)
+        return dtos.map { dto in
+            UHDTeamCollectionCover(
+                id: dto.id,
+                name: dto.name,
+                hasCustomCover: dto.hasCustomCover,
+                posterURL: resolveAbsoluteImageURL(apiBase: base, relativeOrAbsolute: dto.posterURL) ?? dto.posterURL
+            )
+        }
+    }
+
+    /// Uploads or replaces a team custom collection cover (`PUT /api/v2/team/collections/{id}/cover`, static WebP <= 3 MiB).
+    public func uploadTeamCollectionCover(
+        server: EmbyServerConfig,
+        collectionId: String,
+        webpData: Data,
+        filename: String = "cover.webp"
+    ) async throws -> String {
+        let maxBytes = 3 * 1024 * 1024
+        guard !webpData.isEmpty, webpData.count <= maxBytes else {
+            throw EmbyClientError.httpStatus(400, L10n.t("uhd.error.badRequest", "请求参数无效"))
+        }
+        let boundary = "DonbyBoundary-\(UUID().uuidString)"
+        let safeFilename = filename.replacingOccurrences(of: "\"", with: "_")
+        var multipart = Data()
+        multipart.append("--\(boundary)\r\n".data(using: .utf8)!)
+        multipart.append("Content-Disposition: form-data; name=\"file\"; filename=\"\(safeFilename)\"\r\n".data(using: .utf8)!)
+        multipart.append("Content-Type: image/webp\r\n\r\n".data(using: .utf8)!)
+        multipart.append(webpData)
+        multipart.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
+
+        var req = try makeRequest(
+            baseURL: apiBase(for: server),
+            path: "/api/v2/team/collections/\(collectionId)/cover",
+            method: "PUT",
+            token: server.accessToken,
+            timeout: 30
+        )
+        req.httpBody = multipart
+        req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        let dto = try await performRequest(UHDTeamCoverUploadResultDTO.self, request: req, priority: .normal)
+        return resolveAbsoluteImageURL(apiBase: apiBase(for: server), relativeOrAbsolute: dto.posterURL) ?? dto.posterURL
+    }
+
+    /// Restores the public default cover for a collection (`DELETE /api/v2/team/collections/{id}/cover`).
+    public func resetTeamCollectionCover(server: EmbyServerConfig, collectionId: String) async throws {
+        let req = try makeRequest(
+            baseURL: apiBase(for: server),
+            path: "/api/v2/team/collections/\(collectionId)/cover",
+            method: "DELETE",
+            token: server.accessToken
         )
         try await performAction(request: req, priority: .normal)
     }

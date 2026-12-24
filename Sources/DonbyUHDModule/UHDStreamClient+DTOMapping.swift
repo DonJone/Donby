@@ -221,6 +221,8 @@ extension UHDStreamClient {
                     title: audio.title,
                     isDefault: audio.isDefault,
                     bitRate: audio.bitRate.map(Int.init),
+                    bitDepth: audio.bitDepth,
+                    profile: audio.profile,
                     channels: audio.channels,
                     channelLayout: audio.channelLayout,
                     sampleRate: audio.sampleRate.flatMap { Int($0) }

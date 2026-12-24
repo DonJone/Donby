@@ -1152,6 +1152,7 @@
 "settings.toggle.020" = "Seitenleiste standardmäßig einklappen";
 "settings.toggle.022" = "Bewertungen auf Karten";
 "settings.toggle.023" = "Medienformat-Statistik anzeigen";
+"settings.toggle.shelfScrollButtons" = "Linke/rechte Scroll-Tasten für Reihen";
 "settings.toggle.025" = "Hardware-Decodierung";
 "settings.toggle.031" = "Restzeit im Player anzeigen";
 "settings.toggle.037" = "Vorspann & Abspann automatisch überspringen";

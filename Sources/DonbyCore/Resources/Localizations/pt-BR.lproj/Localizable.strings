@@ -1152,6 +1152,7 @@
 "settings.toggle.020" = "Recolher barra lateral por padrão";
 "settings.toggle.022" = "Mostrar avaliações nos cartões";
 "settings.toggle.023" = "Mostrar especificações da mídia";
+"settings.toggle.shelfScrollButtons" = "Botões de rolagem lateral nas listas";
 "settings.toggle.025" = "Usar decodificação por hardware";
 "settings.toggle.031" = "Mostrar tempo restante no player";
 "settings.toggle.037" = "Pular abertura e créditos automaticamente";

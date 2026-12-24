@@ -15,12 +15,22 @@ public final class HomeArtworkPrewarmer: @unchecked Sendable {
         let priority: Operation.QueuePriority
     }
 
+    private struct CoverValidator {
+        var etag: String?
+        var lastModified: String?
+        var bodyFingerprint: UInt64
+        var checkedAt: Date
+    }
+
     private let lock = NSLock()
     private var generation: UInt64 = 0
     private var activeSnapshotTask: Task<Void, Never>?
     private var activeSignature: String?
     private var lastCompletedSignature: String?
     private var lastCompletedAt: Date = .distantPast
+    private let coverValidatorLock = NSLock()
+    private var coverValidators: [String: CoverValidator] = [:]
+    private static let minCoverRevalidateInterval: TimeInterval = 60
 
     private init() {}
 
@@ -33,6 +43,99 @@ public final class HomeArtworkPrewarmer: @unchecked Sendable {
         lastCompletedSignature = nil
         lock.unlock()
         prev?.cancel()
+    }
+
+    public func invalidateCoverValidationCooldown() {
+        coverValidatorLock.lock()
+        for key in coverValidators.keys {
+            coverValidators[key]?.checkedAt = .distantPast
+        }
+        coverValidatorLock.unlock()
+    }
+
+    @discardableResult
+    public func recordLibraryCoverValidator(key: String, etag: String?, lastModified: String?, data: Data) -> Bool {
+        let fp = MediaArtworkView.fnv1a64(data)
+        coverValidatorLock.lock(); defer { coverValidatorLock.unlock() }
+        let changed = coverValidators[key].map { $0.bodyFingerprint != fp } ?? true
+        coverValidators[key] = CoverValidator(etag: etag, lastModified: lastModified, bodyFingerprint: fp, checkedAt: Date())
+        return changed
+    }
+
+    /// Background conditional HTTP revalidation (`If-None-Match` / `If-Modified-Since`) for library collection covers.
+    /// Ensures server-side cover updates (including UHD public/team collection covers) refresh cleanly even when `poster_url` keeps the same path.
+    public func revalidateLibraryCoversIfNeeded(
+        server: EmbyServerConfig,
+        libraries: [EmbyItem],
+        force: Bool = false
+    ) {
+        let targets = libraries.filter { $0.isFolder == true || $0.type == "CollectionFolder" }
+        guard !targets.isEmpty else { return }
+        Task.detached(priority: .utility) { [self] in
+            await withTaskGroup(of: Void.self) { group in
+                for lib in targets.prefix(16) {
+                    group.addTask {
+                        let kind: EmbyImageKind = (lib.backdropImageTags?.isEmpty == false) ? .backdrop : .primary
+                        guard let url = MediaArtworkView.candidateURLs(server: server, item: lib, kind: kind, maxWidth: 440).first,
+                              url.scheme?.lowercased() == "http" || url.scheme?.lowercased() == "https" else { return }
+                        let primaryKey = MediaArtworkView.cacheKeys(for: lib, kind: kind)[0]
+                        let valKey = "\(primaryKey)#\(url.path)\(url.query.map { "?\($0)" } ?? "")"
+                        if force { ArtworkDownloadManager.shared.clearNegativeMiss(for: url) }
+
+                        self.coverValidatorLock.lock()
+                        let existing = self.coverValidators[valKey]
+                        self.coverValidatorLock.unlock()
+                        if !force, let existing, Date().timeIntervalSince(existing.checkedAt) < Self.minCoverRevalidateInterval {
+                            return
+                        }
+
+                        var req = EmbyClient.shared.makeImageRequest(url: url, server: server)
+                        if let existing {
+                            if let etag = existing.etag, !etag.isEmpty { req.setValue(etag, forHTTPHeaderField: "If-None-Match") }
+                            if let lm = existing.lastModified, !lm.isEmpty { req.setValue(lm, forHTTPHeaderField: "If-Modified-Since") }
+                        }
+                        guard let (data, resp) = try? await ArtworkDownloadManager.shared.download(for: req, priority: .low),
+                              let http = resp as? HTTPURLResponse else { return }
+                        if http.statusCode == 304 {
+                            self.coverValidatorLock.lock()
+                            if var updated = self.coverValidators[valKey] {
+                                if let etag = http.value(forHTTPHeaderField: "ETag"), !etag.isEmpty { updated.etag = etag }
+                                if let lm = http.value(forHTTPHeaderField: "Last-Modified"), !lm.isEmpty { updated.lastModified = lm }
+                                updated.checkedAt = Date()
+                                self.coverValidators[valKey] = updated
+                            }
+                            self.coverValidatorLock.unlock()
+                            return
+                        }
+                        guard (200...299).contains(http.statusCode), data.count > 128 else { return }
+                        let changed = self.recordLibraryCoverValidator(
+                            key: valKey,
+                            etag: http.value(forHTTPHeaderField: "ETag"),
+                            lastModified: http.value(forHTTPHeaderField: "Last-Modified"),
+                            data: data
+                        )
+                        guard changed || force else { return }
+                        let targetPx = MediaArtworkView.resolvedTargetPixelSize(kind: kind, maxWidth: 440)
+                        if await ArtworkImageCache.shared.storeRawDataCGAsync(
+                            data,
+                            for: primaryKey,
+                            maxPixelSize: targetPx,
+                            aliases: [url.absoluteString],
+                            priority: .low,
+                            overwriteThumb: true
+                        ) != nil {
+                            await MainActor.run {
+                                NotificationCenter.default.post(
+                                    name: .donbyLibraryCoverDidUpdate,
+                                    object: nil,
+                                    userInfo: ["itemId": lib.id]
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// Prewarms image host connections and decodes/fetches first-screen homepage artwork in strict visual order.

@@ -240,6 +240,7 @@ public final class AppState: ObservableObject {
     }
     @AppStorage("donby.showResolutionBadge") public var showResolutionBadge: Bool = true
     @AppStorage("donby.showRatingBadge") public var showRatingBadge: Bool = true
+    @AppStorage("donby.showShelfScrollButtons") public var showShelfScrollButtons: Bool = false
     @AppStorage("donby.controlBarStyle") public var controlBarStyleRaw: String = ControlBarPositionStyle.float.rawValue
     @AppStorage("donby.showRemainingTime") public var showRemainingTime: Bool = false
     @AppStorage("donby.detailedStatsHUD.v1") public var showDetailedStatsHUD: Bool = false
@@ -420,6 +421,7 @@ public final class AppState: ObservableObject {
             accentTextColor: accentTextColor,
             showResolutionBadge: showResolutionBadge,
             showRatingBadge: showRatingBadge,
+            showShelfScrollButtons: showShelfScrollButtons,
             isMonochromeTheme: isMonochromeTheme,
             downloadStatusIndex: index
         )

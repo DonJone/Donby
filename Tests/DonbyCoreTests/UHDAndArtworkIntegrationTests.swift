@@ -462,4 +462,96 @@ struct UHDAndArtworkIntegrationTests {
         #expect(EmbyServerConfig.matchingUHDAccountIndex(for: otherAccount, in: [existing]) == nil)
         #expect(otherAccount.canonicalServerTag == otherAccount.id.uuidString)
     }
+
+    #if canImport(DonbyUHDModule) && !DONBY_PURE_BUILD
+    @Test func uhdSpeedTestScopeDistinguishesHKMOTWFromChinaMainland() {
+        let hkWithCN = UHDSpeedTestNetworkInfo(
+            ip: "203.0.113.10",
+            country: "CN",
+            isp: "PCCW",
+            displayLocation: "中国香港",
+            scope: "hk",
+            ispName: "PCCW Global"
+        )
+        #expect(hkWithCN.isChinaMainlandExit == false)
+
+        let moWithCN = UHDSpeedTestNetworkInfo(country: "CN", displayLocation: "中国澳门", scope: "mo")
+        #expect(moWithCN.isChinaMainlandExit == false)
+
+        let twWithCN = UHDSpeedTestNetworkInfo(country: "CN", displayLocation: "中国台湾", scope: "tw")
+        #expect(twWithCN.isChinaMainlandExit == false)
+
+        let mainland = UHDSpeedTestNetworkInfo(country: "CN", displayLocation: "中国上海", scope: "mainland")
+        #expect(mainland.isChinaMainlandExit == true)
+
+        let legacyNoScopeCN = UHDSpeedTestNetworkInfo(country: "CN", displayLocation: "中国北京", scope: nil)
+        #expect(legacyNoScopeCN.isChinaMainlandExit == true)
+
+        let overseas = UHDSpeedTestNetworkInfo(country: "US", displayLocation: "美国洛杉矶", scope: "overseas")
+        #expect(overseas.isChinaMainlandExit == false)
+    }
+
+    @Test func uhdGenreSlugsAndTeamCollectionCoverAndAudioTrackProfileMapping() throws {
+        let genreFromSlugs = UHDGenreInfo(id: "18", name: "剧情", slugs: ["drama", "juqing"])
+        #expect(genreFromSlugs.slug == "drama")
+        #expect(genreFromSlugs.slugs == ["drama", "juqing"])
+
+        let genreLegacy = UHDGenreInfo(id: "16", name: "动画", slug: "animation")
+        #expect(genreLegacy.slug == "animation")
+        #expect(genreLegacy.slugs == ["animation"])
+
+        let cover = UHDTeamCollectionCover(
+            id: "01JCOLLECTION0000000000001",
+            name: "全库追新",
+            hasCustomCover: true,
+            posterURL: "/img/team/covers/01JCOLLECTION0000000000001.webp"
+        )
+        let encoded = try JSONEncoder().encode(cover)
+        let decoded = try JSONDecoder().decode(UHDTeamCollectionCover.self, from: encoded)
+        #expect(decoded == cover)
+
+        let videoJSON = """
+        {
+          "asset_id": "01JASSET000000000000000001",
+          "media_id": "01JMEDIA000000000000000001",
+          "name": "Movie.2160p.REMUX.mkv",
+          "display_name": "4K Remux",
+          "container": "mkv",
+          "duration": 7200,
+          "file_size": 50000000000,
+          "bit_rate": 60000000,
+          "width": 3840,
+          "height": 2160,
+          "resolution": 2160,
+          "encoding": "hevc",
+          "video_range": "HDR",
+          "audio_tracks": [
+            {
+              "index": 1,
+              "language": "eng",
+              "title": "English DTS-HD MA 7.1",
+              "codec_name": "dts",
+              "profile": "DTS-HD MA",
+              "bit_rate": 4500000,
+              "bit_depth": 24,
+              "channels": 8,
+              "channel_layout": "7.1",
+              "sample_rate": "48000",
+              "is_default": true
+            }
+          ],
+          "subtitle_tracks": [],
+          "play_url": "/play/video/01JASSET000000000000000001",
+          "download_url": "/download/video/01JASSET000000000000000001"
+        }
+        """.data(using: .utf8)!
+        let videoDTO = try JSONDecoder().decode(UHDVideoAssetDTO.self, from: videoJSON)
+        let source = UHDStreamClient.shared.mapVideoAsset(videoDTO, resolvedBase: "https://media.example.test")
+        let audio = source.mediaStreams?.first(where: { $0.type == "Audio" })
+        #expect(audio?.codec == "dts")
+        #expect(audio?.profile == "DTS-HD MA")
+        #expect(audio?.bitDepth == 24)
+        #expect(audio?.channels == 8)
+    }
+    #endif
 }
