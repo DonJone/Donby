@@ -21,6 +21,7 @@ struct DKVertexUniforms {
 final class DKMetalPipelineSet: @unchecked Sendable {
     let videoPipeline: MTLRenderPipelineState?
     let bgraPipeline: MTLRenderPipelineState?
+    let linearP3Pipeline: MTLRenderPipelineState?
     let subPipeline: MTLRenderPipelineState?
 
     private static let cacheLock = NSLock()
@@ -92,6 +93,13 @@ final class DKMetalPipelineSet: @unchecked Sendable {
             self.bgraPipeline = try? device.makeRenderPipelineState(descriptor: desc)
         } else {
             self.bgraPipeline = nil
+        }
+
+        if let fragLinearP3 = library.makeFunction(name: "fragment_linear_p3") {
+            desc.fragmentFunction = fragLinearP3
+            self.linearP3Pipeline = try? device.makeRenderPipelineState(descriptor: desc)
+        } else {
+            self.linearP3Pipeline = nil
         }
 
         if let fragSub = library.makeFunction(name: "fragment_subtitle") {
@@ -701,6 +709,23 @@ extension DKMetalLayerView {
         outP3 = apply_sdr_to_hdr_gamut_expand(outP3, tm, false, 0u);
         outP3 = apply_color_pipeline_post(outP3, false, in.position.xy, tm, sceneStats);
         return float4(outP3, c.a);
+    }
+
+    // Already-linear Display P3 RGBA16F surface (Super Frame MCFI synthesis & history base).
+    // Preserves linear light & HDR >1.0 headroom without double sRGB decoding or gamut shift,
+    // applying Stages 2-4 color management identically to fragment_video_master.
+    fragment float4 fragment_linear_p3(VertexOut in [[stage_in]],
+                                       texture2d<float, access::sample> tex [[texture(0)]],
+                                       constant DKGpuColorUniformsMSL &u [[buffer(0)]],
+                                       constant DKToneMapConstantsMSL &tm [[buffer(1)]],
+                                       constant DKSceneLuminanceStatsMSL &sceneStats [[buffer(2)]]) {
+        constexpr sampler s(address::clamp_to_edge, filter::linear);
+        float4 c = tex.sample(s, in.texCoord);
+        float3 outP3 = c.rgb;
+        bool isHDRBase = (u.transfer_fn != 0 && tm.dynamicRange != 3u);
+        outP3 = apply_sdr_to_hdr_gamut_expand(outP3, tm, isHDRBase, u.primaries);
+        outP3 = apply_color_pipeline_post(outP3, isHDRBase, in.position.xy, tm, sceneStats);
+        return float4(outP3, 1.0f);
     }
 
     // Premultiplied RGBA8 subtitle overlay blended in linear Display P3 light with steady SDR/HDR paper-white calibration

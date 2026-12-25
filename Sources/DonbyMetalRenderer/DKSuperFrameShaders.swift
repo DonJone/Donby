@@ -1,304 +1,359 @@
 import Foundation
 
-internal struct DKSuperFrameUniforms {
-    var alpha: Float
-    var mode: UInt32
-    var flowWidth: UInt32
-    var flowHeight: UInt32
-    var fullWidth: UInt32
-    var fullHeight: UInt32
-    var cutThreshold: Float
-    var lumaJumpThreshold: Float
-}
-
-internal struct DKSuperFrameSceneCutStats {
-    var mad: Float
-    var lumaDelta: Float
-    var motionMag: Float
-    var isCut: UInt32
-}
-
+/// Intermediate-time (`t = alpha`) L0->L0 Softmax Splatting, occluding-layer-repelled hole
+/// filling, exact layer-blocked occlusion weighting, image-guided flow diffusion, and
+/// full-resolution linear Display P3 MCFI synthesis shaders (Intel `.mac2` safe).
 internal enum DKSuperFrameShaders {
-    static let shaderSource: String = """
-    #include <metal_stdlib>
-    using namespace metal;
+    static let synthesisSource: String = """
 
-    struct DKSuperFrameUniformsMSL {
-        float alpha;
-        uint  mode;
-        uint  flowWidth;
-        uint  flowHeight;
-        uint  fullWidth;
-        uint  fullHeight;
-        float cutThreshold;
-        float lumaJumpThreshold;
-    };
-
-    struct DKSuperFrameSceneCutStatsMSL {
-        float mad;
-        float lumaDelta;
-        float motionMag;
-        uint  isCut;
-    };
-
-    kernel void sf_extract_luma(texture2d<half, access::sample> srcRGBA [[texture(0)]],
-                                 texture2d<half, access::write> dstLuma [[texture(1)]],
-                                 uint2 gid [[thread_position_in_grid]])
+    // Clears 3-channel fixed-point atomic splat buffer (sumVx, sumVy, sumW per L0 cell).
+    kernel void sf_clear_splat(device atomic_int *splatBuf [[buffer(0)]],
+                               constant DKSuperFrameUniformsMSL &u [[buffer(1)]],
+                               uint gid [[thread_position_in_grid]])
     {
-        if (gid.x >= dstLuma.get_width() || gid.y >= dstLuma.get_height()) return;
-        constexpr sampler s(address::clamp_to_edge, filter::nearest);
-        half4 c = srcRGBA.sample(s, (float2(gid) + 0.5f) / float2(srcRGBA.get_width(), srcRGBA.get_height()));
-        half l = dot(c.rgb, half3(0.2126h, 0.7152h, 0.0722h));
-        dstLuma.write(half4(l, l, l, 1.0h), gid);
+        uint total = u.splatWidth * u.splatHeight * 3u;
+        if (gid >= total) return;
+        atomic_store_explicit(&splatBuf[gid], 0, memory_order_relaxed);
     }
 
-    kernel void sf_downsample_64x36(texture2d<half, access::sample> srcLuma [[texture(0)]],
-                                     texture2d<half, access::write> dst64x36 [[texture(1)]],
-                                     uint2 gid [[thread_position_in_grid]])
+    // Overflow-proof fixed-point bilinear splat: iw = round(w * 64), iv = round(v * w * 4096),
+    // decoded identically via `sumV / (sumW * 64.0)`. Tolerates >15,000 full-weight collisions.
+    inline void dkBilinearSplat(device atomic_int *splatBuf,
+                                uint splatW, uint splatH,
+                                float2 dstPx, float2 velUV, float zWeight)
     {
-        if (gid.x >= 64 || gid.y >= 36) return;
-        constexpr sampler s(address::clamp_to_edge, filter::linear);
-        float2 uv = (float2(gid) + 0.5f) / float2(64.0f, 36.0f);
-        half l = srcLuma.sample(s, uv).r;
-        dst64x36.write(half4(l, l, l, 1.0h), gid);
+        int2 base = int2(floor(dstPx));
+        float2 frac = dstPx - float2(base);
+        for (int dy = 0; dy <= 1; dy++) {
+            int py = base.y + dy;
+            if (py < 0 || py >= int(splatH)) continue;
+            float wy = (dy == 0) ? (1.0f - frac.y) : frac.y;
+            for (int dx = 0; dx <= 1; dx++) {
+                int px = base.x + dx;
+                if (px < 0 || px >= int(splatW)) continue;
+                float wx = (dx == 0) ? (1.0f - frac.x) : frac.x;
+                float w = zWeight * wx * wy;
+                if (w < 0.03f) continue;
+                int iw  = int(round(w * 64.0f));
+                if (iw <= 0) continue;
+                int ivx = int(round(clamp(velUV.x, -0.5f, 0.5f) * w * 4096.0f));
+                int ivy = int(round(clamp(velUV.y, -0.5f, 0.5f) * w * 4096.0f));
+                uint idx = (uint(py) * splatW + uint(px)) * 3u;
+                atomic_fetch_add_explicit(&splatBuf[idx + 0u], ivx, memory_order_relaxed);
+                atomic_fetch_add_explicit(&splatBuf[idx + 1u], ivy, memory_order_relaxed);
+                atomic_fetch_add_explicit(&splatBuf[idx + 2u], iw,  memory_order_relaxed);
+            }
+        }
     }
 
-    // 64 threads, 1 threadgroup, tree reduction, zero simdgroup ops.
-    kernel void sf_scenecut_detect(texture2d<half, access::read> prev64x36 [[texture(0)]],
-                                    texture2d<half, access::read> curr64x36 [[texture(1)]],
-                                    device DKSuperFrameSceneCutStatsMSL *outStats [[buffer(0)]],
+    // Direct L0 -> L0 reliability-weighted Softmax Splatting of ALL reliable forward & backward
+    // flow vectors to `t = alpha`. Foreground motion receives steep-but-bounded softmax priority
+    // (`exp(min(magPx, 10) * 0.42) <= 66.7x`) so moving objects cleanly dominate static
+    // backgrounds where they overlap at `t = alpha` without 12x12 L1 block aliasing.
+    kernel void sf_splat_flow_alpha(texture2d<half, access::read> fwdFlow [[texture(0)]],
+                                    texture2d<half, access::read> bwdFlow [[texture(1)]],
+                                    texture2d<half, access::read> occTex [[texture(2)]],
+                                    device atomic_int *splatBuf [[buffer(0)]],
                                     constant DKSuperFrameUniformsMSL &u [[buffer(1)]],
-                                    uint tid [[thread_index_in_threadgroup]])
+                                    uint2 gid [[thread_position_in_grid]])
     {
-        threadgroup float madShared[64];
-        threadgroup float deltaShared[64];
+        if (gid.x >= u.splatWidth || gid.y >= u.splatHeight) return;
+        float2 l0Size = float2(float(u.splatWidth), float(u.splatHeight));
+        float2 uv = (float2(gid) + 0.5f) / l0Size;
+        float4 occ = float4(occTex.read(gid));
 
-        float madSum = 0.0f;
-        float deltaSum = 0.0f;
-
-        for (uint y = 0; y < 36; y++) {
-            uint2 p = uint2(tid, y);
-            half pv = prev64x36.read(p).r;
-            half cv = curr64x36.read(p).r;
-            float d = float(cv) - float(pv);
-            madSum += fabs(d);
-            deltaSum += d;
+        float2 vf = float2(fwdFlow.read(gid).xy);
+        float relF = smoothstep(0.08f, 0.55f, occ.x) * exp(-occ.z * 14.0f);
+        if (relF > 0.015f) {
+            float magF = length(vf * l0Size);
+            float z = relF * (0.25f + 0.75f * occ.x) * exp(min(magF, 10.0f) * 0.42f);
+            float2 dstPx = (uv + vf * u.alpha) * l0Size - 0.5f;
+            dkBilinearSplat(splatBuf, u.splatWidth, u.splatHeight, dstPx, vf, z);
         }
 
-        madShared[tid] = madSum;
-        deltaShared[tid] = deltaSum;
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-
-        for (uint stride = 32; stride > 0; stride >>= 1) {
-            if (tid < stride) {
-                madShared[tid] += madShared[tid + stride];
-                deltaShared[tid] += deltaShared[tid + stride];
-            }
-            threadgroup_barrier(mem_flags::mem_threadgroup);
-        }
-
-        if (tid == 0) {
-            float n = 64.0f * 36.0f;
-            float mad = madShared[0] / n;
-            float lumaDelta = fabs(deltaShared[0] / n);
-            float motionMag = mad;
-            uint isCut = (mad > u.cutThreshold || lumaDelta > u.lumaJumpThreshold) ? 1u : 0u;
-            outStats[0].mad = mad;
-            outStats[0].lumaDelta = lumaDelta;
-            outStats[0].motionMag = motionMag;
-            outStats[0].isCut = isCut;
+        float2 vb = float2(bwdFlow.read(gid).xy);
+        float relB = smoothstep(0.08f, 0.55f, occ.y) * exp(-occ.w * 14.0f);
+        if (relB > 0.015f) {
+            float magB = length(vb * l0Size);
+            float z = relB * (0.25f + 0.75f * occ.y) * exp(min(magB, 10.0f) * 0.42f);
+            float2 dstPx = (uv + vb * (1.0f - u.alpha)) * l0Size - 0.5f;
+            dkBilinearSplat(splatBuf, u.splatWidth, u.splatHeight, dstPx, -vb, z);
         }
     }
 
-    inline float dkPatchSAD(texture2d<half, access::sample> a, texture2d<half, access::sample> b,
-                             float2 centerA, float2 centerB, float2 texSize)
+    // Helper: reads normalized splat velocity & weight at an L0 integer coordinate.
+    inline bool dkReadSplatCell(device const int *splatBuf,
+                                int2 p, uint w, uint h,
+                                thread float2 &outVel, thread float &outWeight)
     {
-        constexpr sampler s(address::clamp_to_edge, filter::nearest);
-        float sad = 0.0f;
-        for (int dy = -1; dy <= 1; dy++) {
-            for (int dx = -1; dx <= 1; dx++) {
-                float2 offs = float2(float(dx), float(dy));
-                half la = a.sample(s, (centerA + offs) / texSize).r;
-                half lb = b.sample(s, (centerB + offs) / texSize).r;
-                sad += fabs(float(la) - float(lb));
-            }
+        int2 c = clamp(p, int2(0), int2(int(w) - 1, int(h) - 1));
+        uint idx = (uint(c.y) * w + uint(c.x)) * 3u;
+        float sumW = float(splatBuf[idx + 2u]);
+        if (sumW <= 1.0f) {
+            outVel = float2(0.0f);
+            outWeight = 0.0f;
+            return false;
         }
-        return sad;
+        outVel = float2(float(splatBuf[idx + 0u]), float(splatBuf[idx + 1u])) / (sumW * 64.0f);
+        outWeight = sumW * (1.0f / 64.0f);
+        return true;
     }
 
-    // 3x3 patch-SAD diamond search (steps 4,2,1) + 1px refine. mode==1 -> mirrored bwd; mode>=2 -> independent bwd.
-    kernel void sf_estimate_flow(texture2d<half, access::sample> prevLuma [[texture(0)]],
-                                  texture2d<half, access::sample> currLuma [[texture(1)]],
-                                  texture2d<half, access::write> fwdFlow [[texture(2)]],
-                                  texture2d<half, access::write> bwdFlow [[texture(3)]],
-                                  constant DKSuperFrameUniformsMSL &u [[buffer(0)]],
-                                  uint2 gid [[thread_position_in_grid]])
+    // Continuous intermediate flow resolution at L0 (zero discrete 5-way 3x3 SAD lottery):
+    // 1. Covered pixels use their continuous Softmax-splatted velocity directly.
+    // 2. Disoccluded wake holes (`splatW < 0.15`) gather surrounding reliable neighbors while
+    //    mathematically repelling the occluding foreground velocity (`vOcc`), so both static
+    //    and handheld-panning shots fill wakes cleanly with true background flow.
+    // 3. Computes exact layer-blocked occlusion weights (`prevBlocked`, `currBlocked`) by
+    //    checking whether `fwdFlow(prevUV)` / `-bwdFlow(currUV)` belong to a different layer.
+    kernel void sf_resolve_alpha_flow(texture2d<half, access::sample> prevFeat [[texture(0)]],
+                                      texture2d<half, access::sample> currFeat [[texture(1)]],
+                                      texture2d<half, access::sample> fwdFlow [[texture(2)]],
+                                      texture2d<half, access::sample> bwdFlow [[texture(3)]],
+                                      texture2d<half, access::sample> occTex [[texture(4)]],
+                                      texture2d<half, access::write> alphaFlowOut [[texture(5)]],
+                                      texture2d<half, access::write> alphaWeightOut [[texture(6)]],
+                                      device const int *splatBuf [[buffer(0)]],
+                                      constant DKSuperFrameUniformsMSL &u [[buffer(1)]],
+                                      uint2 gid [[thread_position_in_grid]])
     {
         if (gid.x >= u.flowWidth || gid.y >= u.flowHeight) return;
-        float2 texSize = float2(float(u.flowWidth), float(u.flowHeight));
+        constexpr sampler s(address::clamp_to_edge, filter::linear);
+        float2 l0Size = float2(float(u.flowWidth), float(u.flowHeight));
+        float2 invL0 = 1.0f / l0Size;
         float2 center = float2(gid) + 0.5f;
-        const int steps[3] = {4, 2, 1};
+        float2 uv = center * invL0;
+        float a = u.alpha;
+        float omA = 1.0f - a;
 
-        float2 best = float2(0.0f, 0.0f);
-        float bestCost = dkPatchSAD(currLuma, prevLuma, center, center + best, texSize);
-        for (int si = 0; si < 3; si++) {
-            int step = steps[si];
-            bool improved = true;
-            int guard = 0;
-            while (improved && guard < 8) {
-                improved = false;
-                guard++;
-                const int2 dirs[4] = { int2(step, 0), int2(-step, 0), int2(0, step), int2(0, -step) };
-                for (int i = 0; i < 4; i++) {
-                    float2 cand = best + float2(dirs[i]);
-                    float cost = dkPatchSAD(currLuma, prevLuma, center, center + cand, texSize);
-                    if (cost < bestCost) { bestCost = cost; best = cand; improved = true; }
-                }
-            }
-        }
-        for (int dy = -1; dy <= 1; dy++) {
-            for (int dx = -1; dx <= 1; dx++) {
-                if (dx == 0 && dy == 0) continue;
-                float2 cand = best + float2(float(dx), float(dy));
-                float cost = dkPatchSAD(currLuma, prevLuma, center, center + cand, texSize);
-                if (cost < bestCost) { bestCost = cost; best = cand; }
-            }
-        }
+        float2 velSplat = float2(0.0f);
+        float splatW = 0.0f;
+        bool hasDirectSplat = dkReadSplatCell(splatBuf, int2(gid), u.splatWidth, u.splatHeight, velSplat, splatW);
+        float2 vel = velSplat;
 
-        half2 fwd = half2(best.x / texSize.x, best.y / texSize.y);
-        fwdFlow.write(half4(fwd.x, fwd.y, 0.0h, 1.0h), gid);
+        // Smooth continuous transition from direct splat to neighbor hole-fill (zero binary
+        // `splatW = 0.15` cliff). Only engage occluder-repulsion on genuine single-sided wakes.
+        float holeMix = hasDirectSplat ? (1.0f - smoothstep(0.08f, 0.70f, splatW)) : 1.0f;
+        if (holeMix > 0.005f) {
+            float4 occHere = float4(occTex.read(gid));
+            float2 vFwdHere = float2(fwdFlow.read(gid).xy);
+            float2 vBwdHere = -float2(bwdFlow.read(gid).xy);
+            float2 vOcc = (occHere.x >= occHere.y) ? vFwdHere : vBwdHere;
+            bool repelActive = (splatW < 0.22f)
+                            && (fabs(occHere.x - occHere.y) > 0.38f)
+                            && (max(occHere.x, occHere.y) > 0.55f)
+                            && (length(vOcc * l0Size) > 1.5f);
 
-        if (u.mode == 1u) {
-            bwdFlow.write(half4(-fwd.x, -fwd.y, 0.0h, 1.0h), gid);
-        } else if (u.mode >= 2u) {
-            float2 bbest = float2(0.0f, 0.0f);
-            float bbestCost = dkPatchSAD(prevLuma, currLuma, center, center + bbest, texSize);
-            for (int si = 0; si < 3; si++) {
-                int step = steps[si];
-                bool improved = true;
-                int guard = 0;
-                while (improved && guard < 8) {
-                    improved = false;
-                    guard++;
-                    const int2 dirs[4] = { int2(step, 0), int2(-step, 0), int2(0, step), int2(0, -step) };
-                    for (int i = 0; i < 4; i++) {
-                        float2 cand = bbest + float2(dirs[i]);
-                        float cost = dkPatchSAD(prevLuma, currLuma, center, center + cand, texSize);
-                        if (cost < bbestCost) { bbestCost = cost; bbest = cand; improved = true; }
+            float2 accV = float2(0.0f);
+            float accW = 0.0f;
+            for (int dy = -2; dy <= 2; dy++) {
+                for (int dx = -2; dx <= 2; dx++) {
+                    if (dx == 0 && dy == 0) continue;
+                    float2 nv; float nw;
+                    if (dkReadSplatCell(splatBuf, int2(gid) + int2(dx * 2, dy * 2), u.splatWidth, u.splatHeight, nv, nw) && nw > 0.20f) {
+                        float repel = repelActive ? saturate(length((nv - vOcc) * l0Size) / 2.5f) : 1.0f;
+                        float wt = min(nw, 4.0f) * (0.05f + 0.95f * repel);
+                        accV += nv * wt;
+                        accW += wt;
                     }
                 }
             }
-            half2 bwd = half2(bbest.x / texSize.x, bbest.y / texSize.y);
-            bwdFlow.write(half4(bwd.x, bwd.y, 0.0h, 1.0h), gid);
-        } else {
-            bwdFlow.write(half4(0.0h, 0.0h, 0.0h, 1.0h), gid);
+            if (accW < 0.10f) {
+                const int2 wideOffs[8] = {
+                    int2(-6,0), int2(6,0), int2(0,-6), int2(0,6),
+                    int2(-5,-5), int2(5,-5), int2(-5,5), int2(5,5)
+                };
+                for (int i = 0; i < 8; i++) {
+                    float2 nv; float nw;
+                    if (dkReadSplatCell(splatBuf, int2(gid) + wideOffs[i], u.splatWidth, u.splatHeight, nv, nw) && nw > 0.20f) {
+                        float repel = repelActive ? saturate(length((nv - vOcc) * l0Size) / 2.5f) : 1.0f;
+                        float wt = min(nw, 4.0f) * (0.05f + 0.95f * repel);
+                        accV += nv * wt;
+                        accW += wt;
+                    }
+                }
+            }
+            float2 velHole = (accW > 1e-4f) ? (accV / accW) : (0.5f * (vFwdHere + vBwdHere));
+            vel = hasDirectSplat ? mix(velSplat, velHole, holeMix) : velHole;
         }
+
+        // Ultra mode: gentle 4-direction 0.5px continuous polish (never jumps across objects).
+        if (u.mode >= 3u) {
+            float2 vPx = vel * l0Size;
+            float bestSAD = dkPatchSAD3x3(prevFeat, currFeat, center - vPx * a, center + vPx * omA, invL0);
+            const float2 polish[4] = {
+                float2(0.5f, 0.0f), float2(-0.5f, 0.0f),
+                float2(0.0f, 0.5f), float2(0.0f, -0.5f)
+            };
+            for (int i = 0; i < 4; i++) {
+                float2 cand = vel + polish[i] * invL0;
+                float2 cPx = cand * l0Size;
+                float sVal = dkPatchSAD3x3(prevFeat, currFeat, center - cPx * a, center + cPx * omA, invL0);
+                if (sVal + 0.002f < bestSAD) {
+                    bestSAD = sVal;
+                    vel = cand;
+                }
+            }
+        }
+
+        // Exact layer-blocked occlusion weights: verify whether `prev(prevUV)` or `curr(currUV)`
+        // is occupied by a DIFFERENT moving layer (`fwdAtPrev != vel` or `-bwdAtCurr != vel`).
+        float2 prevUV = clamp(uv - vel * a, float2(0.0f), float2(1.0f));
+        float2 currUV = clamp(uv + vel * omA, float2(0.0f), float2(1.0f));
+        float4 occPrev = float4(occTex.sample(s, prevUV));
+        float4 occCurr = float4(occTex.sample(s, currUV));
+        float2 fwdAtPrev = float2(fwdFlow.sample(s, prevUV).xy);
+        float2 bwdAtCurr = -float2(bwdFlow.sample(s, currUV).xy);
+
+        float prevMis = length((fwdAtPrev - vel) * l0Size);
+        float currMis = length((bwdAtCurr - vel) * l0Size);
+        float prevBlocked = saturate((prevMis - 1.5f) / 3.0f) * saturate((occPrev.x - 0.30f) / 0.35f);
+        float currBlocked = saturate((currMis - 1.5f) / 3.0f) * saturate((occCurr.y - 0.30f) / 0.35f);
+
+        float validPrev = (1.0f - prevBlocked) * (0.28f + 0.72f * max(occPrev.x, currBlocked));
+        float validCurr = (1.0f - currBlocked) * (0.28f + 0.72f * max(occCurr.y, prevBlocked));
+        float rw0 = omA * (0.02f + 0.98f * validPrev);
+        float rw1 = a   * (0.02f + 0.98f * validCurr);
+        float rsum = max(rw0 + rw1, 1e-4f);
+        float wPrev = rw0 / rsum;
+        float wCurr = rw1 / rsum;
+
+        // Warped perceptual YCbCr confidence & intermediate luma guide for `sf_smooth_alpha_flow`.
+        // Never inflate confidence on hole-filled wakes or single-sided occluded seams so
+        // `sf_smooth_alpha_flow` and `sf_synthesize_mcfi` can feather residual shear cleanly.
+        half3 fPrev = prevFeat.sample(s, prevUV).rgb;
+        half3 fCurr = currFeat.sample(s, currUV).rgb;
+        float singleSidedOcc = max(prevBlocked, currBlocked);
+        float warpDiff = dkFeatDiff(fPrev, fCurr);
+        float endpointPhoto = wPrev * occPrev.z + wCurr * occCurr.w;
+        float effErr = mix(warpDiff, endpointPhoto, singleSidedOcc * 0.70f);
+        float splatConf = smoothstep(0.05f, 0.65f, splatW);
+        float endpointRel = wPrev * occPrev.x + wCurr * occCurr.y;
+        float rawConf = exp(-effErr * 10.0f) * (0.25f + 0.75f * endpointRel) * (0.35f + 0.65f * splatConf);
+        float conf = rawConf * (1.0f - 0.45f * singleSidedOcc);
+        float guideY = wPrev * float(fPrev.x) + wCurr * float(fCurr.x);
+
+        alphaFlowOut.write(half4(half(vel.x), half(vel.y), 0.0h, 1.0h), gid);
+        alphaWeightOut.write(half4(half(wPrev), half(wCurr), half(conf), half(guideY)), gid);
     }
 
-    // 3x3 bilateral smoothing on fwd/bwd + forward-backward consistency occlusion weight.
-    kernel void sf_smooth_flow(texture2d<half, access::sample> fwdIn [[texture(0)]],
-                                texture2d<half, access::sample> bwdIn [[texture(1)]],
-                                texture2d<half, access::write> fwdOut [[texture(2)]],
-                                texture2d<half, access::write> bwdOut [[texture(3)]],
-                                texture2d<half, access::write> occOut [[texture(4)]],
-                                uint2 gid [[thread_position_in_grid]])
+    // Image-guided diffusion on intermediate `alphaFlow` & `alphaWeights` (NO `exp(-dv)` cliff
+    // lock!). Smooths away residual velocity transitions across faces/hoods/cloaks while
+    // confidence-modulated `exp(-dGuideY * edgeK)` preserves sharp moving silhouettes.
+    kernel void sf_smooth_alpha_flow(texture2d<half, access::read> flowIn [[texture(0)]],
+                                     texture2d<half, access::read> weightIn [[texture(1)]],
+                                     texture2d<half, access::write> flowOut [[texture(2)]],
+                                     texture2d<half, access::write> weightOut [[texture(3)]],
+                                     constant DKSuperFrameUniformsMSL &u [[buffer(0)]],
+                                     uint2 gid [[thread_position_in_grid]])
     {
-        if (gid.x >= fwdIn.get_width() || gid.y >= fwdIn.get_height()) return;
-        constexpr sampler s(address::clamp_to_edge, filter::nearest);
-        float2 texSize = float2(fwdIn.get_width(), fwdIn.get_height());
-        int2 maxIdx = int2(int(texSize.x) - 1, int(texSize.y) - 1);
+        uint w = flowIn.get_width();
+        uint h = flowIn.get_height();
+        if (gid.x >= w || gid.y >= h) return;
+        int2 maxIdx = int2(int(w) - 1, int(h) - 1);
 
-        half2 centerFwd = fwdIn.read(gid).xy;
-        float2 sum = float2(0.0f, 0.0f);
-        float wsum = 0.0f;
-        for (int dy = -1; dy <= 1; dy++) {
-            for (int dx = -1; dx <= 1; dx++) {
-                int2 p = clamp(int2(gid) + int2(dx, dy), int2(0,0), maxIdx);
-                half2 v = fwdIn.read(uint2(p)).xy;
-                float w = exp(-length(float2(v) - float2(centerFwd)) * 8.0f);
-                sum += float2(v) * w;
-                wsum += w;
+        float4 cW = float4(weightIn.read(gid));
+        float2 cV = float2(flowIn.read(gid).xy);
+        float cY = cW.w;
+
+        float2 fSum = float2(0.0f);
+        float3 wSum = float3(0.0f);
+        float ySum = 0.0f;
+        float wtTotal = 0.0f;
+
+        // 5x5 image-guided spatial diffusion (radius 2 when `hasCoarse == 0`, 3x3 on pass 2).
+        // Confidence-modulated edge stiffness: crisp high-confidence moving boundaries stay sharp
+        // (`edgeK ~ 12.5`), while low-confidence occlusion seams & shadowed folds feather smoothly.
+        int rad = (u.hasCoarse == 0u) ? 2 : 1;
+        for (int dy = -rad; dy <= rad; dy++) {
+            for (int dx = -rad; dx <= rad; dx++) {
+                int2 p = clamp(int2(gid) + int2(dx, dy), int2(0), maxIdx);
+                float2 v = float2(flowIn.read(uint2(p)).xy);
+                float4 wi = float4(weightIn.read(uint2(p)));
+                float r2 = float(dx * dx + dy * dy);
+                float dY = fabs(wi.w - cY);
+                float pairConf = min(cW.z, wi.z);
+                float edgeK = mix(2.0f, 12.5f, smoothstep(0.25f, 0.80f, pairConf));
+                float wt = exp(-r2 * 0.30f - dY * edgeK) * (0.25f + 0.75f * wi.z);
+                fSum += v * wt;
+                wSum += wi.xyz * wt;
+                ySum += wi.w * wt;
+                wtTotal += wt;
             }
         }
-        half2 fwdSmoothed = half2(sum / max(wsum, 1e-5f));
-        fwdOut.write(half4(fwdSmoothed.x, fwdSmoothed.y, 0.0h, 1.0h), gid);
 
-        half2 centerBwd = bwdIn.read(gid).xy;
-        float2 bsum = float2(0.0f, 0.0f);
-        float bwsum = 0.0f;
-        for (int dy = -1; dy <= 1; dy++) {
-            for (int dx = -1; dx <= 1; dx++) {
-                int2 p = clamp(int2(gid) + int2(dx, dy), int2(0,0), maxIdx);
-                half2 v = bwdIn.read(uint2(p)).xy;
-                float w = exp(-length(float2(v) - float2(centerBwd)) * 8.0f);
-                bsum += float2(v) * w;
-                bwsum += w;
-            }
-        }
-        half2 bwdSmoothed = half2(bsum / max(bwsum, 1e-5f));
-        bwdOut.write(half4(bwdSmoothed.x, bwdSmoothed.y, 0.0h, 1.0h), gid);
+        float2 smoothV = (wtTotal > 1e-4f) ? (fSum / wtTotal) : cV;
+        float3 smoothW = (wtTotal > 1e-4f) ? (wSum / wtTotal) : cW.xyz;
+        float smoothY  = (wtTotal > 1e-4f) ? (ySum / wtTotal) : cY;
+        float normW = max(smoothW.x + smoothW.y, 1e-4f);
+        float wPrev = smoothW.x / normW;
+        float wCurr = smoothW.y / normW;
+        float conf  = clamp(smoothW.z, 0.0f, 1.0f);
 
-        float2 center = float2(gid) + 0.5f;
-        float2 fwdPx = float2(fwdSmoothed) * texSize;
-        half2 bwdAtTarget = bwdIn.sample(s, (center + fwdPx) / texSize).xy;
-        float2 roundTrip = fwdPx + float2(bwdAtTarget) * texSize;
-        float occ = saturate(1.0f - length(roundTrip) / 4.0f);
-        occOut.write(half4(half(occ), 0.0h, 0.0h, 1.0h), gid);
+        flowOut.write(half4(half(smoothV.x), half(smoothV.y), 0.0h, 1.0h), gid);
+        weightOut.write(half4(half(wPrev), half(wCurr), half(conf), half(smoothY)), gid);
     }
 
-    // isCut -> snap to prev/curr by alpha; else bidirectional occlusion-aware warp + 3x3 min/max halo clamp.
+    // Full-resolution linear Display P3 MCFI synthesis.
+    // Scene cut -> crisp whole-frame snap; otherwise pure diffeomorphic occlusion-aware warp
+    // with spatially uniform whole-frame `globalConfidence` fallback only (zero per-pixel
+    // unwarped fallback decals that create cookie-cutter cracked-glass seams on moving edges).
     kernel void sf_synthesize_mcfi(texture2d<half, access::sample> prevRGBA [[texture(0)]],
-                                    texture2d<half, access::sample> currRGBA [[texture(1)]],
-                                    texture2d<half, access::sample> fwdFlow [[texture(2)]],
-                                    texture2d<half, access::sample> bwdFlow [[texture(3)]],
-                                    texture2d<half, access::sample> occTex [[texture(4)]],
-                                    texture2d<half, access::write> outRGBA [[texture(5)]],
-                                    constant DKSuperFrameUniformsMSL &u [[buffer(0)]],
-                                    constant DKSuperFrameSceneCutStatsMSL &cut [[buffer(1)]],
-                                    uint2 gid [[thread_position_in_grid]])
+                                   texture2d<half, access::sample> currRGBA [[texture(1)]],
+                                   texture2d<half, access::sample> alphaFlow [[texture(2)]],
+                                   texture2d<half, access::sample> alphaWeights [[texture(3)]],
+                                   texture2d<half, access::write> outRGBA [[texture(4)]],
+                                   constant DKSuperFrameUniformsMSL &u [[buffer(0)]],
+                                   constant DKSuperFrameSceneCutStatsMSL &cut [[buffer(1)]],
+                                   uint2 gid [[thread_position_in_grid]])
     {
         if (gid.x >= u.fullWidth || gid.y >= u.fullHeight) return;
         constexpr sampler s(address::clamp_to_edge, filter::linear);
 
-        if (cut.isCut != 0u) {
+        if (cut.isCut != 0u || cut.globalConfidence < 0.10f) {
             half4 snapped = (u.alpha < 0.5f) ? prevRGBA.read(gid) : currRGBA.read(gid);
             outRGBA.write(snapped, gid);
             return;
         }
+        if (u.alpha <= 0.01f) {
+            outRGBA.write(prevRGBA.read(gid), gid);
+            return;
+        }
+        if (u.alpha >= 0.99f) {
+            outRGBA.write(currRGBA.read(gid), gid);
+            return;
+        }
 
         float2 fullSize = float2(float(u.fullWidth), float(u.fullHeight));
+        float2 halfTexel = 0.5f / fullSize;
         float2 fullUV = (float2(gid) + 0.5f) / fullSize;
 
-        half2 fwd = fwdFlow.sample(s, fullUV).xy;
-        half2 bwd = bwdFlow.sample(s, fullUV).xy;
-        half occ = occTex.sample(s, fullUV).x;
+        float2 vel = float2(alphaFlow.sample(s, fullUV).xy);
+        float4 wInfo = float4(alphaWeights.sample(s, fullUV));
+        float wNorm = max(wInfo.x + wInfo.y, 1e-4f);
+        float wPrev = wInfo.x / wNorm;
+        float wCurr = wInfo.y / wNorm;
 
-        float2 prevUV = fullUV + float2(fwd) * u.alpha;
-        float2 currUV = fullUV - float2(bwd) * (1.0f - u.alpha);
+        float2 prevUV = clamp(fullUV - vel * u.alpha, halfTexel, 1.0f - halfTexel);
+        float2 currUV = clamp(fullUV + vel * (1.0f - u.alpha), halfTexel, 1.0f - halfTexel);
 
         half4 warpedPrev = prevRGBA.sample(s, prevUV);
         half4 warpedCurr = currRGBA.sample(s, currUV);
-        half blendT = half(u.alpha);
-        half4 blended = mix(warpedPrev, warpedCurr, blendT);
+        half4 mcfi = warpedPrev * half(wPrev) + warpedCurr * half(wCurr);
 
-        half4 directBlend = mix(prevRGBA.sample(s, fullUV), currRGBA.sample(s, fullUV), blendT);
-        half4 result = mix(directBlend, blended, occ);
-
-        half4 lo = half4(1e4h, 1e4h, 1e4h, 1e4h);
-        half4 hi = half4(-1e4h, -1e4h, -1e4h, -1e4h);
-        int2 maxIdx = int2(int(fullSize.x) - 1, int(fullSize.y) - 1);
-        for (int dy = -1; dy <= 1; dy++) {
-            for (int dx = -1; dx <= 1; dx++) {
-                int2 p = clamp(int2(gid) + int2(dx, dy), int2(0,0), maxIdx);
-                half4 pp = prevRGBA.read(uint2(p));
-                half4 cc = currRGBA.read(uint2(p));
-                lo = min(lo, min(pp, cc));
-                hi = max(hi, max(pp, cc));
-            }
+        // Spatially uniform whole-frame safety blend for near-cut strobe/chaos (`gConf < 0.22`).
+        float globalFallback = saturate((0.22f - cut.globalConfidence) / 0.12f) * 0.55f;
+        if (globalFallback > 0.001f) {
+            half4 linearDissolve = mix(prevRGBA.read(gid), currRGBA.read(gid), half(u.alpha));
+            mcfi = mix(mcfi, linearDissolve, half(globalFallback));
         }
-        result = clamp(result, lo, hi);
 
-        outRGBA.write(result, gid);
+        outRGBA.write(mcfi, gid);
     }
     """
+
+    /// Combined Metal Shading Language source compiled once per `MTLDevice`.
+    static var shaderSource: String {
+        DKSuperFrameFlowShaders.source + "\n" + synthesisSource
+    }
 }

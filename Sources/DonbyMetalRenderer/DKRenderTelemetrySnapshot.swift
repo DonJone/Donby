@@ -33,11 +33,17 @@ public enum DKSuperFrameBypassReason: String, Sendable, Equatable, CaseIterable 
     /// Engine exists but has not yet ingested 2 consecutive real frames
     /// (`hasValidPair == false`) -- still building history after a reset/seek/source switch.
     case buildingHistory
-    /// The active render path never dispatches `superFrameEngine` at all regardless of mode
-    /// (confirmed bug: `renderBGRA` takes a `superFrameMode:` parameter but never calls the
-    /// engine -- SuperFrame is silently inert for BGRA-format source buffers even when the
-    /// pixel-format/device/history gates above would otherwise allow it).
+    /// The active render path never dispatches `superFrameEngine` at all regardless of mode.
     case renderPathUnsupported
+    /// Playback is currently paused or seeking.
+    case paused
+    /// Playback rate is outside the supported `[0.5x, 2.0x]` interpolation window.
+    case rateOutOfRange
+    /// Effective source frame rate already approaches or exceeds display refresh rate
+    /// (e.g. 60fps source on a 60Hz display) -- auto-bypassed to save GPU power.
+    case highSourceFPS
+    /// Still observing initial source frame intervals before locking cadence.
+    case lockingCadence
 }
 
 /// Honest state of the scene-adaptive luminance key feeding ITM v2, as actually bound by
@@ -166,20 +172,22 @@ enum DKITMDecision {
     }
 }
 
-/// Pure mirror of the real `activeSuperFrameMode` gate in `renderLocked`.
+/// Pure mirror of the real Super Frame activation gate combining cadence and GPU gates.
 enum DKSuperFrameBypassDecision {
     static func evaluate(
         mode: DKSuperFrameMode,
         pixelFormat: MTLPixelFormat,
         isNewFrame: Bool,
         device: MTLDevice?,
-        engine: DKSuperFrameEngine?
+        engine: DKSuperFrameEngine?,
+        cadenceBypassReason: DKSuperFrameBypassReason? = nil
     ) -> DKSuperFrameBypassReason? {
         guard mode != .off else { return .off }
         guard pixelFormat == .rgba16Float else { return .pixelFormatNotEDR }
-        guard isNewFrame else { return .notThisTick }
         guard let device, DKSuperFrameCapability.isSupported(device: device) else { return .deviceUnsupported }
+        if let cadenceBypassReason { return cadenceBypassReason }
         guard let engine, engine.hasValidPair else { return .buildingHistory }
+        if !isNewFrame && engine.synthFrameCount == 0 { return .notThisTick }
         return nil
     }
 }
