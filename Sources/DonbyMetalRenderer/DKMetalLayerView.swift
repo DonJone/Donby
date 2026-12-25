@@ -15,6 +15,7 @@ public final class DKMetalLayerView: NSView {
     // Unified HDR/DoVi/SDR YCbCr pipeline, BGRA fallback pipeline, and linear-blended subtitle overlay pipeline
     var pipelineVideoMaster: MTLRenderPipelineState?
     var pipelineBGRA: MTLRenderPipelineState?
+    var pipelineLinearP3: MTLRenderPipelineState?
     var pipelineSubtitle: MTLRenderPipelineState?
 
     let renderLock = NSLock()
@@ -784,6 +785,7 @@ public final class DKMetalLayerView: NSView {
         if let pipelines = config.pipelines {
             self.pipelineVideoMaster = pipelines.videoPipeline
             self.pipelineBGRA = pipelines.bgraPipeline
+            self.pipelineLinearP3 = pipelines.linearP3Pipeline
             self.pipelineSubtitle = pipelines.subPipeline
         } else {
             print("[DonbyMetal] Pipeline create failed for format \(config.pixelFormat.rawValue)")

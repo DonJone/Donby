@@ -3,161 +3,6 @@ import AppKit
 import CoreVideo
 import DonbyKernelC
 
-// MARK: - Display Link Driver (CVDisplayLink with High-Frequency Common-Mode Timer Fallback)
-
-private final class DisplayLinkDriver {
-    private final class CallbackToken {
-        private let lock = NSLock()
-        private var handler: (() -> Void)?
-
-        init(handler: @escaping () -> Void) {
-            self.handler = handler
-        }
-
-        func invoke() {
-            lock.lock()
-            let fn = handler
-            lock.unlock()
-            fn?()
-        }
-
-        func invalidate() {
-            lock.lock()
-            handler = nil
-            lock.unlock()
-        }
-    }
-
-    private static let lifecycleQueue = DispatchQueue(label: "com.donby.displaylink.lifecycle", qos: .userInitiated)
-
-    private var displayLink: CVDisplayLink?
-    private var activeToken: CallbackToken?
-    private var fallbackTimer: Timer?
-    private var handler: (() -> Void)?
-    private let lock = NSLock()
-    private var isRunning = false
-
-    func start(handler: @escaping () -> Void) {
-        let oldLink: CVDisplayLink?
-        let oldToken: CallbackToken?
-        let oldTimer: Timer?
-        lock.lock()
-        oldLink = displayLink
-        displayLink = nil
-        oldToken = activeToken
-        activeToken = nil
-        oldTimer = fallbackTimer
-        fallbackTimer = nil
-        self.handler = handler
-        self.isRunning = true
-        lock.unlock()
-
-        oldToken?.invalidate()
-        stopDisplayLinkAsync(oldLink, token: oldToken)
-        invalidateTimer(oldTimer)
-
-        var link: CVDisplayLink?
-        let status = CVDisplayLinkCreateWithActiveCGDisplays(&link)
-        if status == kCVReturnSuccess, let link = link {
-            let token = CallbackToken(handler: handler)
-            let callback: CVDisplayLinkOutputCallback = { _, _, _, _, _, userInfo in
-                guard let userInfo = userInfo else { return kCVReturnSuccess }
-                let tok = Unmanaged<CallbackToken>.fromOpaque(userInfo).takeUnretainedValue()
-                tok.invoke()
-                return kCVReturnSuccess
-            }
-            CVDisplayLinkSetOutputCallback(link, callback, Unmanaged.passUnretained(token).toOpaque())
-            lock.lock()
-            let stillRunning = isRunning
-            if stillRunning {
-                self.displayLink = link
-                self.activeToken = token
-            }
-            lock.unlock()
-            if stillRunning {
-                CVDisplayLinkStart(link)
-            } else {
-                token.invalidate()
-                stopDisplayLinkAsync(link, token: token)
-            }
-        } else {
-            // Fallback for headless environments or when CVDisplayLink fails:
-            // High-frequency 60Hz timer registered in .common mode so it never freezes
-            // during window dragging or menu interactions.
-            DispatchQueue.main.async { [weak self] in
-                guard let self = self else { return }
-                self.lock.lock()
-                let stillRunning = self.isRunning
-                self.lock.unlock()
-                guard stillRunning else { return }
-                let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
-                    self?.tick()
-                }
-                RunLoop.main.add(timer, forMode: .common)
-                self.lock.lock()
-                if self.isRunning {
-                    self.fallbackTimer = timer
-                } else {
-                    timer.invalidate()
-                }
-                self.lock.unlock()
-            }
-        }
-    }
-
-    private func tick() {
-        lock.lock()
-        let activeHandler = isRunning ? handler : nil
-        lock.unlock()
-        activeHandler?()
-    }
-
-    func stop() {
-        let oldLink: CVDisplayLink?
-        let oldToken: CallbackToken?
-        let oldTimer: Timer?
-        lock.lock()
-        isRunning = false
-        handler = nil
-        oldLink = displayLink
-        displayLink = nil
-        oldToken = activeToken
-        activeToken = nil
-        oldTimer = fallbackTimer
-        fallbackTimer = nil
-        lock.unlock()
-
-        oldToken?.invalidate()
-        stopDisplayLinkAsync(oldLink, token: oldToken)
-        invalidateTimer(oldTimer)
-    }
-
-    private func stopDisplayLinkAsync(_ link: CVDisplayLink?, token: CallbackToken?) {
-        guard let link else { return }
-        // Never call CVDisplayLinkStop synchronously on the main thread: while tick() is inside
-        // Metal nextDrawable() or C++ subtitle locks, blocking main causes a CA/WindowServer deadlock.
-        Self.lifecycleQueue.async {
-            CVDisplayLinkStop(link)
-            withExtendedLifetime((link, token)) {}
-        }
-    }
-
-    private func invalidateTimer(_ timer: Timer?) {
-        guard let timer else { return }
-        if Thread.isMainThread {
-            timer.invalidate()
-        } else {
-            DispatchQueue.main.async {
-                timer.invalidate()
-            }
-        }
-    }
-
-    deinit {
-        stop()
-    }
-}
-
 // MARK: - Paused Subtitle Redraw Trigger
 
 public final class MetalSubtitleRedrawTrigger: @unchecked Sendable {
@@ -238,8 +83,7 @@ public struct DKMetalVideoView: NSViewRepresentable {
         view.setSuperFrameMode(superFrameMode)
         let coordinator = context.coordinator
         coordinator.superFrameMode = superFrameMode
-        let fps = view.window?.screen?.maximumFramesPerSecond ?? NSScreen.main?.maximumFramesPerSecond ?? 60
-        coordinator.displayRefreshPeriod = 1.0 / Double(max(30, fps))
+        coordinator.updateDisplay(screen: view.window?.screen ?? NSScreen.main)
         coordinator.lastSubtitleStyleRevision = subtitleStyleRevision
         coordinator.lastSubtitleRedrawTriggerGen = subtitleRedrawTrigger?.generation ?? 0
         coordinator.onFirstFrameRendered = onFirstFrameRendered
@@ -264,8 +108,7 @@ public struct DKMetalVideoView: NSViewRepresentable {
             nsView.setSuperFrameMode(superFrameMode)
         }
         context.coordinator.superFrameMode = superFrameMode
-        let fps = nsView.window?.screen?.maximumFramesPerSecond ?? NSScreen.main?.maximumFramesPerSecond ?? 60
-        context.coordinator.displayRefreshPeriod = 1.0 / Double(max(30, fps))
+        context.coordinator.updateDisplay(screen: nsView.window?.screen ?? NSScreen.main)
         context.coordinator.onFirstFrameRendered = onFirstFrameRendered
         context.coordinator.onRenderDiagnostic = onRenderDiagnostic
         subtitleRedrawTrigger?.attach(to: nsView)
@@ -311,7 +154,7 @@ public struct DKMetalVideoView: NSViewRepresentable {
             }
         }
         private weak var view: DKMetalLayerView?
-        private let driver = DisplayLinkDriver()
+        private let driver = DKDisplayLinkDriver()
         fileprivate var lastSubtitleStyleRevision: Int = 0
         fileprivate var lastSubtitleRedrawTriggerGen: UInt64 = 0
         private var redrawObserver: NSObjectProtocol?
@@ -319,20 +162,39 @@ public struct DKMetalVideoView: NSViewRepresentable {
         private var lastSeededPts: Double = -1.0
         private var _superFrameMode: DKSuperFrameMode = .off
         private var _displayRefreshPeriod: Double = 1.0 / 60.0
+        private var _displayID: CGDirectDisplayID = 0
         private var superFrameCadence = DKSuperFrameCadence()
+        private var wasSuperFrameInterpolating: Bool = false
         var superFrameMode: DKSuperFrameMode {
             get { playerLock.lock(); defer { playerLock.unlock() }; return _superFrameMode }
             set {
                 playerLock.lock()
                 let changed = (_superFrameMode != newValue)
                 _superFrameMode = newValue
-                if changed { superFrameCadence.reset() }
+                if changed {
+                    superFrameCadence.reset()
+                    interpolatedFPSCounter.reset()
+                    lastAlpha = nil
+                    wasSuperFrameInterpolating = false
+                }
                 playerLock.unlock()
             }
         }
         var displayRefreshPeriod: Double {
             get { playerLock.lock(); defer { playerLock.unlock() }; return _displayRefreshPeriod }
             set { playerLock.lock(); _displayRefreshPeriod = max(1.0 / 240.0, min(1.0 / 24.0, newValue)); playerLock.unlock() }
+        }
+        func updateDisplay(screen: NSScreen?) {
+            let target = screen ?? NSScreen.main
+            let fps = target?.maximumFramesPerSecond ?? 60
+            let did = (target?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
+            playerLock.lock()
+            _displayRefreshPeriod = max(1.0 / 240.0, min(1.0 / 24.0, 1.0 / Double(max(30, fps))))
+            _displayID = did
+            playerLock.unlock()
+            if did != 0 {
+                driver.setDisplayID(did)
+            }
         }
         var lastBufferPtr: UnsafeMutableRawPointer?
         var lastSubSerial: UInt64 = UInt64.max
@@ -346,9 +208,9 @@ public struct DKMetalVideoView: NSViewRepresentable {
         private var renderFalseCount: Int = 0
         private var acqNilCount: Int = 0
         private var maxTickGapMs: Double = 0
-        private var presentedFrameEMAInterval: Double = 0
-        private var interpolatedFrameEMAInterval: Double = 0
-        private var lastInterpolatedUptime: TimeInterval = 0
+        private var sourceFPSCounter = DKSlidingFPSCounter(capacity: 256)
+        private var presentedFPSCounter = DKSlidingFPSCounter(capacity: 300)
+        private var interpolatedFPSCounter = DKSlidingFPSCounter(capacity: 300)
         private var lastAlpha: Float?
         private var _telemetryReadbackEnabled: Bool = false
         private var _onFirstFrameRendered: (() -> Void)?
@@ -391,10 +253,12 @@ public struct DKMetalVideoView: NSViewRepresentable {
         /// Coordinator and its view already captured at their real per-frame decision
         /// points -- no GPU work, safe to call from a 2-4Hz SwiftUI poll.
         public func telemetrySnapshot() -> DKRenderTelemetrySnapshot {
+            let now = ProcessInfo.processInfo.systemUptime
             playerLock.lock()
             let estSrcDur = superFrameCadence.estimatedSourceDuration
-            let presented = presentedFrameEMAInterval
-            let interpolated = interpolatedFrameEMAInterval
+            let measuredSourceFPS = sourceFPSCounter.rate(now: now)
+            let presentedFPS = presentedFPSCounter.rate(now: now)
+            let interpolatedFPS = interpolatedFPSCounter.rate(now: now)
             let alpha = lastAlpha
             let sfMode = _superFrameMode
             let ticks = ticksSinceRender
@@ -406,9 +270,7 @@ public struct DKMetalVideoView: NSViewRepresentable {
             let refreshHz = 1.0 / _displayRefreshPeriod
             playerLock.unlock()
             guard let v else { return .empty }
-            let decodedFPS = estSrcDur > 0 ? 1.0 / estSrcDur : 0
-            let presentedFPS = presented > 0 ? 1.0 / presented : 0
-            let interpolatedFPS = interpolated > 0 ? 1.0 / interpolated : 0
+            let decodedFPS = measuredSourceFPS > 0 ? measuredSourceFPS : (estSrcDur > 0 ? 1.0 / estSrcDur : 0)
             return .build(decodedSourceFPS: decodedFPS, presentedTotalFPS: presentedFPS, interpolatedFPS: interpolatedFPS, lastAlpha: alpha, superFrameRequestedMode: sfMode, ticksSinceRender: ticks, maxTickGapMs: maxGap, dedupSkipCount: dedup, renderFalseCount: renFalse, acqNilCount: acqNil, display: v.currentDisplayTelemetry(displayRefreshHz: refreshHz), components: v.currentRenderTelemetry())
         }
 
@@ -465,6 +327,12 @@ public struct DKMetalVideoView: NSViewRepresentable {
             self.renderFalseCount = 0
             self.acqNilCount = 0
             self.maxTickGapMs = 0
+            self.sourceFPSCounter.reset()
+            self.presentedFPSCounter.reset()
+            self.interpolatedFPSCounter.reset()
+            self.lastAlpha = nil
+            self.wasSuperFrameInterpolating = false
+            let displayID = self._displayID
             playerLock.unlock()
 
             guard player != nil else {
@@ -474,7 +342,7 @@ public struct DKMetalVideoView: NSViewRepresentable {
             }
 
             view.hasExternalDisplayLink = true
-            driver.start { [weak self] in
+            driver.start(displayID: displayID) { [weak self] in
                 self?.tick()
             }
         }
@@ -502,6 +370,12 @@ public struct DKMetalVideoView: NSViewRepresentable {
             renderFalseCount = 0
             acqNilCount = 0
             maxTickGapMs = 0
+            sourceFPSCounter.reset()
+            presentedFPSCounter.reset()
+            interpolatedFPSCounter.reset()
+            lastAlpha = nil
+            wasSuperFrameInterpolating = false
+            let displayID = _displayID
             playerLock.unlock()
 
             if newPlayer == nil {
@@ -527,7 +401,7 @@ public struct DKMetalVideoView: NSViewRepresentable {
                 }
                 view.hasExternalDisplayLink = true
                 if oldPlayer == nil {
-                    driver.start { [weak self] in
+                    driver.start(displayID: displayID) { [weak self] in
                         self?.tick()
                     }
                 }
@@ -652,6 +526,7 @@ public struct DKMetalVideoView: NSViewRepresentable {
                 _ = v.stepSubtitleLiftAnimation(dt: Float(1.0 / 60.0))
             }
 
+            let isNewSourceFrame = (bufPtr != prevBufferPtr) || (pts != prevPts)
             let isSeeking = dk_player_is_seeking(p)
             let isPaused = (state != DK_STATE_PLAYING)
             let playbackRate = Double(dk_player_get_rate(p))
@@ -662,8 +537,10 @@ public struct DKMetalVideoView: NSViewRepresentable {
             if isSeeking {
                 superFrameCadence.reset()
             }
-            let observedNew = superFrameCadence.observeFrame(
+            let sfDecision = superFrameCadence.step(
                 pts: pts,
+                isNewFrame: isNewSourceFrame,
+                masterPos: masterPos,
                 uptime: t0,
                 isSeeking: isSeeking,
                 isPaused: isPaused,
@@ -671,40 +548,37 @@ public struct DKMetalVideoView: NSViewRepresentable {
                 displayRefreshPeriod: refreshPeriod,
                 mode: sfMode
             )
-            let interpAlpha: Float? = (!observedNew && sfMode != .off)
-                ? superFrameCadence.interpolationAlpha(
-                    uptime: t0,
-                    isSeeking: isSeeking,
-                    isPaused: isPaused,
-                    playbackRate: playbackRate,
-                    displayRefreshPeriod: refreshPeriod,
-                    mode: sfMode
-                )
-                : nil
+            let needsPauseCatchup = isPaused && wasSuperFrameInterpolating
+            if isPaused { wasSuperFrameInterpolating = false }
             playerLock.unlock()
-            if isSeeking {
+            if isSeeking || sfDecision.needsHistoryReset {
                 v.resetSuperFrameHistory()
             }
 
-            if bufPtr == prevBufferPtr && pts == prevPts && !subtitleChanged && !needsRedraw {
-                if let alpha = interpAlpha {
-                    if v.renderInterpolatedFrame(alpha: alpha) {
+            if !isNewSourceFrame && !needsPauseCatchup {
+                if let alpha = sfDecision.synthesisAlpha {
+                    let interpRes = v.renderInterpolatedFrame(alpha: alpha)
+                    if interpRes.presented {
                         let now = ProcessInfo.processInfo.systemUptime
                         playerLock.lock()
                         if _player == p {
                             lastAlpha = alpha
-                            let dt = lastInterpolatedUptime > 0 ? now - lastInterpolatedUptime : 0
-                            if dt > 0 { interpolatedFrameEMAInterval = interpolatedFrameEMAInterval <= 0 ? dt : interpolatedFrameEMAInterval * 0.8 + dt * 0.2 }
-                            lastInterpolatedUptime = now
+                            wasSuperFrameInterpolating = true
+                            presentedFPSCounter.record(now)
+                            if interpRes.synthesized {
+                                interpolatedFPSCounter.record(now)
+                            }
                         }
                         playerLock.unlock()
+                        return
                     }
+                }
+                if !subtitleChanged && !needsRedraw {
+                    playerLock.lock()
+                    if _player == p { dedupSkipCount += 1 }
+                    playerLock.unlock()
                     return
                 }
-                playerLock.lock()
-                if _player == p { dedupSkipCount += 1 }
-                playerLock.unlock()
-                return
             }
 
             var shouldAdvanceSeed = false
@@ -718,7 +592,15 @@ public struct DKMetalVideoView: NSViewRepresentable {
                 v.advanceFrameSeed()
             }
 
-            if v.renderPixelBuffer(pixbuf, colorUniforms: colorUniforms, isNewFrame: observedNew) {
+            let renderRes = v.renderFrame(
+                pixbuf,
+                colorUniforms: colorUniforms,
+                isNewFrame: sfDecision.isNewSourceFrame,
+                shouldIngestSuperFrame: sfDecision.shouldIngestSourceFrame,
+                synthesisAlpha: sfDecision.synthesisAlpha,
+                cadenceBypassReason: sfDecision.bypassReason
+            )
+            if renderRes.rendered {
                 let tRen = ProcessInfo.processInfo.systemUptime
                 var notifyCallback: (() -> Void)? = nil
                 var diagCallback: ((String) -> Void)? = nil
@@ -743,11 +625,21 @@ public struct DKMetalVideoView: NSViewRepresentable {
                             gapMs, maxTickGapMs, ticksSinceRender, dedupSkipCount, renderFalseCount, skipReason, acqNilCount, acqMs, subMs, renMs, pts, prevPts, masterPos
                         )
                     }
+                    presentedFPSCounter.record(tRen)
+                    if isNewSourceFrame {
+                        sourceFPSCounter.record(tRen)
+                    }
+                    if renderRes.synthesized {
+                        interpolatedFPSCounter.record(tRen)
+                        lastAlpha = sfDecision.synthesisAlpha
+                        wasSuperFrameInterpolating = true
+                    } else if let alpha = sfDecision.synthesisAlpha {
+                        lastAlpha = alpha
+                        wasSuperFrameInterpolating = true
+                    } else {
+                        wasSuperFrameInterpolating = false
+                    }
                     if pts != lastPts || lastPresentedFrameUptime == 0 {
-                        if gapMs > 0 {
-                            let dt = gapMs / 1000.0
-                            presentedFrameEMAInterval = presentedFrameEMAInterval <= 0 ? dt : presentedFrameEMAInterval * 0.8 + dt * 0.2
-                        }
                         lastPresentedFrameUptime = tRen
                         ticksSinceRender = 0
                         dedupSkipCount = 0

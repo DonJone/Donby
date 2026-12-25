@@ -124,6 +124,10 @@ internal final class DKSceneLuminanceAnalyzer {
     /// e.g. the snapshot/export path, which does not run this analyzer at all.
     var neutralStatsBuffer: MTLBuffer { neutralBuffer }
 
+    /// Most recently encoded live EMA stats buffer (or neutral before first dispatch),
+    /// bound on interpolated frames so ITM v2 brightness matches source frames identically.
+    var latestStatsBuffer: MTLBuffer { dispatchCount > 0 && !statsBuffers.isEmpty ? statsBuffers[writeIndex] : neutralBuffer }
+
     // MARK: - HUD readback (stats-HUD-only, zero cost unless enabled)
     //
     // `statsBuffers` are `.storageModePrivate` by design (GPU-only, zero CPU-stall hot
