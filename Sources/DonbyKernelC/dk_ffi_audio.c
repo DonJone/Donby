@@ -332,10 +332,6 @@ bool dk_shim_aq_create(
 
     dk_shim_aq_read_device_uid(aq, tr->last_device_uid, sizeof(tr->last_device_uid));
     tr->has_device_uid = (tr->last_device_uid[0] != '\0');
-    if (on_route_change) {
-        AudioQueueAddPropertyListener(aq, kAudioQueueProperty_CurrentDevice, dk_shim_audio_queue_prop_cb, tr);
-        AudioQueueAddPropertyListener(aq, kAudioQueueProperty_IsRunning, dk_shim_audio_queue_prop_cb, tr);
-    }
 
     // Time-pitch can only be configured before Prime/Start, so enable it unconditionally here;
     // later rate changes only touch kAudioQueueParam_PlayRate (see dk_shim_aq_set_rate).
@@ -364,6 +360,11 @@ bool dk_shim_aq_create(
             return false;
         }
         out_bufs[i] = b;
+    }
+
+    if (on_route_change) {
+        AudioQueueAddPropertyListener(aq, kAudioQueueProperty_CurrentDevice, dk_shim_audio_queue_prop_cb, tr);
+        AudioQueueAddPropertyListener(aq, kAudioQueueProperty_IsRunning, dk_shim_audio_queue_prop_cb, tr);
     }
     *out_aq = aq;
     *out_trampoline = tr;

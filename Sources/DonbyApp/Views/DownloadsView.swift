@@ -12,6 +12,9 @@ public struct DownloadsView: View {
     @State private var collapsedSeriesQueueKeys: Set<String> = []
 
     @State private var entriesSnapshot: [DownloadEntry] = DonbyDownloadManager.shared.entries
+    @State private var entriesByItemId: [String: DownloadEntry] = Self.buildEntriesByItemId(DonbyDownloadManager.shared.entries)
+    @State private var watchProgressById: [String: Double] = [:]
+    @State private var watchedItemIds: Set<String> = []
     @State private var structuralKeys: [DownloadEntryStructuralKey] = DonbyDownloadManager.shared.entries.map(DownloadEntryStructuralKey.init)
     @State private var missingAssetKeys: Set<String> = DonbyDownloadManager.shared.missingLocalFileAssetKeys
     @State private var libraryScanToken: DownloadLibraryScanToken = DownloadLibraryScanToken(
@@ -100,20 +103,25 @@ public struct DownloadsView: View {
         return offlineLibraryGroups.first(where: { $0.id == sid })
     }
 
-    private var watchSnapshots: (progressById: [String: Double], watchedIds: Set<String>) {
+    private static func buildEntriesByItemId(_ entries: [DownloadEntry]) -> [String: DownloadEntry] {
+        Dictionary(entries.map { ($0.itemId, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private func syncWatchSnapshots(from history: [WatchRecordItem]) {
         var progressById: [String: Double] = [:]
         var watchedIds: Set<String> = []
-        for rec in appState.watchHistoryStore.watchHistory {
+        for rec in history {
             if let eid = rec.embyItemId, !eid.isEmpty {
                 if progressById[eid] == nil { progressById[eid] = rec.progressRatio }
                 if rec.progressRatio >= 0.90 { watchedIds.insert(eid) }
             }
         }
-        return (progressById, watchedIds)
+        if watchProgressById != progressById { watchProgressById = progressById }
+        if watchedItemIds != watchedIds { watchedItemIds = watchedIds }
     }
 
     public var body: some View {
-        let snapshots = watchSnapshots
+        let snapshots = (progressById: watchProgressById, watchedIds: watchedItemIds)
         VStack(alignment: .leading, spacing: 0) {
             if let seriesGroup = selectedSeriesGroup {
                 DownloadsSeriesBreadcrumbHeader(
@@ -129,14 +137,14 @@ public struct DownloadsView: View {
                 DownloadsSeriesDetailView(
                     group: seriesGroup,
                     server: serverForGroup(seriesGroup),
-                    entriesByItemId: Dictionary(entriesSnapshot.map { ($0.itemId, $0) }, uniquingKeysWith: { first, _ in first }),
+                    entriesByItemId: entriesByItemId,
                     watchProgressByItemId: snapshots.progressById,
                     watchedItemIds: snapshots.watchedIds,
                     searchQuery: $seriesSearchQuery,
                     onPlayEpisode: { ep, fromBeginning in appState.playOfflineMediaItem(ep, in: seriesGroup, fromBeginning: fromBeginning) },
                     onOpenOnlineDetail: { ep in appState.openDetail(for: ep, serverId: seriesGroup.serverId, preferOfflineFocus: true) },
                     onRevealEpisodeInFinder: { ep in
-                        if let path = entriesSnapshot.first(where: { $0.itemId == ep.id })?.localVideoFilePath ?? ep.mediaSources?.first?.path {
+                        if let path = entriesByItemId[ep.id]?.localVideoFilePath ?? ep.mediaSources?.first?.path {
                             revealFilePathInFinder(path)
                         } else {
                             revealURLInFinder(seriesGroup.folderURL)
@@ -159,11 +167,13 @@ public struct DownloadsView: View {
         .background(DonbyGlassPalette.canvas(for: appState.surfaceStyle))
         .onAppear {
             syncStructuralState(from: DonbyDownloadManager.shared.entries, statusIndex: appState.downloadStatusStore.statusIndex)
+            syncWatchSnapshots(from: appState.watchHistoryStore.watchHistory)
             missingAssetKeys = DonbyDownloadManager.shared.missingLocalFileAssetKeys
             scheduleRefreshDiskUsage(runMigration: true, debounceNanoseconds: 0)
         }
         .onDisappear { scanTask?.cancel(); scanTask = nil }
         .onReceive(DonbyDownloadManager.shared.$entries) { syncStructuralState(from: $0, statusIndex: nil) }
+        .onReceive(appState.watchHistoryStore.$watchHistory) { syncWatchSnapshots(from: $0) }
         .onReceive(DonbyDownloadManager.shared.$missingLocalFileAssetKeys) { latestMissing in
             if missingAssetKeys != latestMissing { missingAssetKeys = latestMissing }
         }
@@ -637,7 +647,11 @@ public struct DownloadsView: View {
 
     private func syncStructuralState(from latestEntries: [DownloadEntry], statusIndex: DonbyDownloadStatusIndex?) {
         let nextKeys = latestEntries.map(DownloadEntryStructuralKey.init)
-        if nextKeys != structuralKeys { structuralKeys = nextKeys; entriesSnapshot = latestEntries }
+        if nextKeys != structuralKeys {
+            structuralKeys = nextKeys
+            entriesSnapshot = latestEntries
+            entriesByItemId = Self.buildEntriesByItemId(latestEntries)
+        }
         if libraryScanToken.entryCount != latestEntries.count { libraryScanToken.entryCount = latestEntries.count }
         if let statusIndex, libraryScanToken.statusRevision != statusIndex.revision { libraryScanToken.statusRevision = statusIndex.revision }
     }

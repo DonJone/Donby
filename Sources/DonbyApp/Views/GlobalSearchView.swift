@@ -55,6 +55,7 @@ public struct GlobalSearchView: View {
     @State private var filterTask: Task<Void, Never>? = nil
     @State private var showAllMediaFiles: Bool = false
     @State private var showAllIPTVChannels: Bool = false
+    @State private var recommendedItems: [EmbyItem] = []
 
     private let filterChips = ["全部", "电影", "电视剧", "本地/网络"]
     private let initialListDisplayCap = 30
@@ -105,24 +106,30 @@ public struct GlobalSearchView: View {
         return "\(currentScopeKey)|\(serverIds)|\(normalizedLocalQuery)"
     }
 
+    private func loadedItems(for server: EmbyServerConfig) -> [EmbyItem] {
+        if server.id == appState.activeServer?.id { return appState.allLoadedMediaItems }
+        guard let snap = ServerHomeCacheStore.shared.cachedSnapshotInMemory(for: server.id) else { return [] }
+        var seen = Set<String>()
+        var list: [EmbyItem] = []
+        for group in [snap.resumeItems, snap.nextUpItems, snap.favoriteItems] + Array(snap.latestByLibrary.values) {
+            for item in group where seen.insert(item.id).inserted { list.append(item) }
+        }
+        return list
+    }
+
     private func collectLoadedItemsByServerId(for servers: [EmbyServerConfig]) -> [UUID: [EmbyItem]] {
         var result: [UUID: [EmbyItem]] = [:]
         for server in servers {
-            if server.id == appState.activeServer?.id {
-                result[server.id] = appState.allLoadedMediaItems
-            } else if let snap = ServerHomeCacheStore.shared.cachedSnapshotInMemory(for: server.id) {
-                var seen = Set<String>()
-                var list: [EmbyItem] = []
-                let sources = [snap.resumeItems, snap.nextUpItems, snap.favoriteItems] + Array(snap.latestByLibrary.values)
-                for group in sources {
-                    for item in group where seen.insert(item.id).inserted {
-                        list.append(item)
-                    }
-                }
-                result[server.id] = list
-            }
+            let items = loadedItems(for: server)
+            if !items.isEmpty { result[server.id] = items }
         }
         return result
+    }
+
+    private func refreshRecommendedItems() {
+        guard let srv = effectiveSelectedServer ?? appState.activeServer else { recommendedItems = []; return }
+        let next = Array(loadedItems(for: srv).prefix(24))
+        if recommendedItems != next { recommendedItems = next }
     }
 
     private func scheduleFilterSnapshot(debounceNanoseconds: UInt64) {
@@ -498,6 +505,7 @@ public struct GlobalSearchView: View {
             if !normalized.isEmpty {
                 scheduleFilterSnapshot(debounceNanoseconds: 0)
             }
+            refreshRecommendedItems()
         }
         .onDisappear {
             filterTask?.cancel()
@@ -566,7 +574,10 @@ public struct GlobalSearchView: View {
             if !normalized.isEmpty {
                 scheduleFilterSnapshot(debounceNanoseconds: 0)
             }
+            refreshRecommendedItems()
         }
+        .donbyOnChange(of: appState.activeServerId) { _ in refreshRecommendedItems() }
+        .donbyOnChange(of: appState.homeRevision) { _ in refreshRecommendedItems() }
         .task(id: remoteTaskKey) {
             let trimmed = trimmedLocalQuery
             let normalized = trimmed.lowercased()
@@ -713,13 +724,7 @@ public struct GlobalSearchView: View {
 
     private var recommendedDiscoverSection: some View {
         let displayServer = effectiveSelectedServer ?? appState.activeServer
-        let items: [EmbyItem] = {
-            guard let srv = displayServer else { return [] }
-            if let loaded = collectLoadedItemsByServerId(for: [srv])[srv.id] {
-                return Array(loaded.prefix(24))
-            }
-            return []
-        }()
+        let items = recommendedItems
 
         return Group {
             if items.isEmpty {
