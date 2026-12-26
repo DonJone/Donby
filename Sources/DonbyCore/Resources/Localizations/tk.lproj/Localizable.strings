@@ -1798,3 +1798,21 @@
 "player.statsHud.status.active" = "IŞJEŇ";
 "player.statsHud.status.bypassed" = "SAPLANDY";
 "player.statsHud.status.off" = "ÖÇÜK";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Optiki Akym Super Kadr";
+"player.superFrame.engine.aiRIFE" = "AI Super Kadr (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "AI Super Kadr (Model ýüklemek zerur...)";
+"player.superFrame.engine.aiUnsupported" = "AI Super Kadr (Goldanylmaýar)";
+"player.superFrame.targetFPS" = "Maksat kadr ýygylygy";
+"player.superFrame.status.downloading" = "AI modeli ýüklenýär (%d%% · Optiki Akym işjeň)";
+"player.superFrame.status.verifying" = "AI modeli barlanýar (Optiki Akym işjeň)";
+"player.superFrame.status.downloadFailed" = "AI modelini ýüklemek başartmady (Optiki Akym işjeň)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "Bu enjam AI goldamaýar, awtomatik Optiki Akym ulanylýar";
+"player.superFrame.action.cancelDownload" = "Model ýüklemäni ýatyrmak";
+"player.superFrame.summary.ai" = "AI Super Kadr · %@";
+"player.superFrame.summary.optical" = "Optiki Akym · %@";
+"player.superFrame.summary.opticalFallback" = "Optiki Akym · %@";
+"player.statsHud.superFrameEngine" = "Interpolýasiýa hereketlendirijisi";
+"player.statsHud.rifeInferenceMs" = "RIFE hasaplama wagty";
+"player.statsHud.rifeFallback" = "AI ätiýaç sebäbi";

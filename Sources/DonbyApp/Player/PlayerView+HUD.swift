@@ -169,6 +169,7 @@ extension PlayerView {
             volume: $volume,
             isMuted: $isMuted,
             colorPipelineState: $colorPipelineState,
+            superFrameContext: superFrameControlContext,
             showDetailedStatsHUD: $appState.showDetailedStatsHUD,
             accentColor: drawerSelectedAccentTint(),
             onAdjacentEpisode: { playAdjacentEpisode(offset: $0) },
@@ -630,6 +631,7 @@ private struct PlayerBottomControlBarView<
     @Binding var volume: Float
     @Binding var isMuted: Bool
     @Binding var colorPipelineState: PlayerColorPipelineState
+    let superFrameContext: PlayerSuperFrameControlContext
     @Binding var showDetailedStatsHUD: Bool
     let accentColor: Color
     let onAdjacentEpisode: (Int) -> Void
@@ -756,7 +758,7 @@ private struct PlayerBottomControlBarView<
                         activeLineName: activeLineName,
                         accentColor: accentColor,
                         colorPipelineState: $colorPipelineState,
-                        superFrameCapable: PerfBudgetGate.allowsSuperFrame() && DKSuperFrameCapability.isDefaultDeviceSupported(),
+                        superFrameContext: superFrameContext,
                         onToggleHardwareDecode: onToggleHardwareDecode,
                         onSwitchLine: onSwitchLine,
                         onOpenMediaInfo: onOpenMediaInfo,

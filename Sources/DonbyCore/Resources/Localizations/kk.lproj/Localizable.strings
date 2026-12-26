@@ -1798,3 +1798,21 @@
 "player.statsHud.status.active" = "БЕЛСЕНДІ";
 "player.statsHud.status.bypassed" = "АЙНАЛЫП ӨТІЛДІ";
 "player.statsHud.status.off" = "ӨШІРУЛІ";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Оптикалық ағын суперкадры";
+"player.superFrame.engine.aiRIFE" = "ЖИ Суперкадр (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "ЖИ Суперкадр (модельді жүктеу қажет...)";
+"player.superFrame.engine.aiUnsupported" = "ЖИ Суперкадр (қолдау көрсетілмейді)";
+"player.superFrame.targetFPS" = "Мақсатты кадр жиілігі";
+"player.superFrame.status.downloading" = "ЖИ моделі жүктелуде (%d%% · оптикалық ағын қосулы)";
+"player.superFrame.status.verifying" = "ЖИ моделі тексерілуде (оптикалық ағын қосулы)";
+"player.superFrame.status.downloadFailed" = "ЖИ моделін жүктеу сәтсіз аяқталды (оптикалық ағын қосулы)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "Құрылғы ЖИ қолдамайды, оптикалық ағын автоматты қолданылады";
+"player.superFrame.action.cancelDownload" = "Модель жүктеуден бас тарту";
+"player.superFrame.summary.ai" = "ЖИ Суперкадр · %@";
+"player.superFrame.summary.optical" = "Оптикалық ағын · %@";
+"player.superFrame.summary.opticalFallback" = "Оптикалық ағын · %@";
+"player.statsHud.superFrameEngine" = "Интерполяция қозғалтқышы";
+"player.statsHud.rifeInferenceMs" = "RIFE есептеу уақыты";
+"player.statsHud.rifeFallback" = "ЖИ шегіну себебі";

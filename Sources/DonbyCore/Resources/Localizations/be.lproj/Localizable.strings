@@ -1798,3 +1798,21 @@
 "player.statsHud.status.active" = "АКТЫЎНА";
 "player.statsHud.status.bypassed" = "АБЫЙДЗЕНА";
 "player.statsHud.status.off" = "ВЫКЛ";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Суперкадр (аптычны паток)";
+"player.superFrame.engine.aiRIFE" = "ШІ Суперкадр (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "ШІ Суперкадр (патрэбна спампаваць мадэль...)";
+"player.superFrame.engine.aiUnsupported" = "ШІ Суперкадр (не падтрымліваецца)";
+"player.superFrame.targetFPS" = "Мэтавая частата кадраў";
+"player.superFrame.status.downloading" = "Спампоўка мадэлі ШІ (%d%% · часова аптычны паток)";
+"player.superFrame.status.verifying" = "Праверка мадэлі ШІ (часова аптычны паток)";
+"player.superFrame.status.downloadFailed" = "Памылка спампоўкі мадэлі ШІ (часова аптычны паток)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "Прылада не падтрымлівае ШІ, выкарыстоўваецца аптычны паток";
+"player.superFrame.action.cancelDownload" = "Скасаваць спампоўку мадэлі";
+"player.superFrame.summary.ai" = "ШІ Суперкадр · %@";
+"player.superFrame.summary.optical" = "Аптычны паток · %@";
+"player.superFrame.summary.opticalFallback" = "Аптычны паток · %@";
+"player.statsHud.superFrameEngine" = "Рухавік інтэрпаляцыі";
+"player.statsHud.rifeInferenceMs" = "Час інферэнсу RIFE";
+"player.statsHud.rifeFallback" = "Прычына адкату ШІ";

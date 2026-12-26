@@ -1798,3 +1798,21 @@
 "player.statsHud.status.active" = "運行中";
 "player.statsHud.status.bypassed" = "已旁路";
 "player.statsHud.status.off" = "已關閉";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "光流超幀";
+"player.superFrame.engine.aiRIFE" = "AI 超幀 (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "AI 超幀 (需下載模型...)";
+"player.superFrame.engine.aiUnsupported" = "AI 超幀 (不支援)";
+"player.superFrame.targetFPS" = "目標幀率";
+"player.superFrame.status.downloading" = "AI 模型下載中 (%d%% · 目前暫用光流)";
+"player.superFrame.status.verifying" = "AI 模型驗證中 (目前暫用光流)";
+"player.superFrame.status.downloadFailed" = "AI 模型下載失敗 (目前暫用光流)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "目前裝置不支援 AI，自動使用光流";
+"player.superFrame.action.cancelDownload" = "取消模型下載";
+"player.superFrame.summary.ai" = "AI 超幀 · %@";
+"player.superFrame.summary.optical" = "光流超幀 · %@";
+"player.superFrame.summary.opticalFallback" = "光流 · %@";
+"player.statsHud.superFrameEngine" = "補幀引擎";
+"player.statsHud.rifeInferenceMs" = "RIFE 推論耗時";
+"player.statsHud.rifeFallback" = "AI 回退原因";

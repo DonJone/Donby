@@ -1798,3 +1798,21 @@
 "player.statsHud.status.active" = "ACTIEF";
 "player.statsHud.status.bypassed" = "OMZEILD";
 "player.statsHud.status.off" = "UIT";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Optische stroming Super Frame";
+"player.superFrame.engine.aiRIFE" = "AI Super Frame (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "AI Super Frame (Modeldownload vereist...)";
+"player.superFrame.engine.aiUnsupported" = "AI Super Frame (Niet ondersteund)";
+"player.superFrame.targetFPS" = "Doelframesnelheid";
+"player.superFrame.status.downloading" = "AI-model downloaden (%d%% · optische stroming actief)";
+"player.superFrame.status.verifying" = "AI-model verifiëren (optische stroming actief)";
+"player.superFrame.status.downloadFailed" = "Download van AI-model mislukt (optische stroming actief)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "AI niet ondersteund op dit apparaat; optische stroming gebruikt";
+"player.superFrame.action.cancelDownload" = "Modeldownload annuleren";
+"player.superFrame.summary.ai" = "AI Super Frame · %@";
+"player.superFrame.summary.optical" = "Optische stroming · %@";
+"player.superFrame.summary.opticalFallback" = "Optische stroming · %@";
+"player.statsHud.superFrameEngine" = "Interpolatie-engine";
+"player.statsHud.rifeInferenceMs" = "RIFE-inferentietijd";
+"player.statsHud.rifeFallback" = "Reden AI-fallback";

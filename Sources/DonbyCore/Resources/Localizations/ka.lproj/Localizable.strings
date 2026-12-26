@@ -1798,3 +1798,21 @@
 "player.statsHud.status.active" = "აქტიური";
 "player.statsHud.status.bypassed" = "გვერდის ავლით";
 "player.statsHud.status.off" = "გამორთული";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "ოპტიკური ნაკადის სუპერ კადრი";
+"player.superFrame.engine.aiRIFE" = "AI სუპერ კადრი (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "AI სუპერ კადრი (საჭიროა მოდელის ჩამოტვირთვა...)";
+"player.superFrame.engine.aiUnsupported" = "AI სუპერ კადრი (მხარდაუჭერელია)";
+"player.superFrame.targetFPS" = "სამიზნე კადრების სიხშირე";
+"player.superFrame.status.downloading" = "AI მოდელის ჩამოტვირთვა (%d%% · გამოიყენება ოპტიკური ნაკადი)";
+"player.superFrame.status.verifying" = "AI მოდელის შემოწმება (გამოიყენება ოპტიკური ნაკადი)";
+"player.superFrame.status.downloadFailed" = "AI მოდელის ჩამოტვირთვა ვერ მოხერხდა (გამოიყენება ოპტიკური ნაკადი)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "მოწყობილობა არ უჭერს მხარს AI-ს; გამოიყენება ოპტიკური ნაკადი";
+"player.superFrame.action.cancelDownload" = "მოდელის ჩამოტვირთვის გაუქმება";
+"player.superFrame.summary.ai" = "AI სუპერ კადრი · %@";
+"player.superFrame.summary.optical" = "ოპტიკური ნაკადი · %@";
+"player.superFrame.summary.opticalFallback" = "ოპტიკური ნაკადი · %@";
+"player.statsHud.superFrameEngine" = "ინტერპოლაციის ძრავა";
+"player.statsHud.rifeInferenceMs" = "RIFE დამუშავების დრო";
+"player.statsHud.rifeFallback" = "AI გადართვის მიზეზი";

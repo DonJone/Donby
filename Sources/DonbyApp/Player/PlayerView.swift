@@ -66,11 +66,13 @@ public struct PlayerView: View {
     @State var secondarySubtitleTimeScale: Double = 1.0
     @State var isSecondaryAlignedToPrimary: Bool = false
     @State var colorPipelineState = PlayerColorPipelineState()
+    @State var previousSuperFrameEngineBeforeDownload: PlayerSuperFrameEngine = .off
     @State var telemetryBox = PlayerTelemetryBox()
     @StateObject var companionBox = DonbyPlayerCompanionBox()
     @StateObject var danmakuController = DanmakuPlayerController()
     @ObservedObject var danmakuStore = DanmakuSettingsStore.shared
     @ObservedObject var castController = DonbyCastController.shared
+    @ObservedObject var rifeModelManager = RIFEModelManager.shared
 
     var resolvedServer: EmbyServerConfig {
         appState.servers.first(where: { $0.id == session.server.id }) ?? session.server
@@ -153,15 +155,28 @@ public struct PlayerView: View {
         PerfBudgetGate.allowsSuperFrame() && DKSuperFrameCapability.isDefaultDeviceSupported()
     }
 
+    var aiSuperFrameCapable: Bool {
+        superFrameCapable && DKSuperFrameCapability.isDefaultDeviceAISupported()
+    }
+
     /// Maps the session-scoped `PlayerSuperFrameMode` tier to the MetalRenderer-side
     /// `DKSuperFrameMode` enum. Threaded into `DKMetalVideoView` below via its
     /// `superFrameMode:` parameter.
     var metalSuperFrameMode: DKSuperFrameMode {
+        guard superFrameCapable else { return .off }
         switch colorPipelineState.superFrameMode {
         case .off: return .off
         case .fps60: return .fps60
         case .fps120: return .fps120
         }
+    }
+
+    var metalSuperFrameEngine: DKSuperFrameEngineKind {
+        colorPipelineState.superFrameEngine == .aiRIFE ? .aiRIFE : .opticalFlow
+    }
+
+    var activeRIFEModelURL: URL? {
+        aiSuperFrameCapable ? rifeModelManager.state.readyModelURL : nil
     }
 
     var shouldPreventDisplaySleep: Bool {
@@ -232,6 +247,8 @@ public struct PlayerView: View {
                 antiOcclusionEnabled: appState.subtitleStyle.antiOcclusionEnabled,
                 colorOverride: metalColorOverride,
                 superFrameMode: metalSuperFrameMode,
+                superFrameEngine: metalSuperFrameEngine,
+                rifeModelURL: activeRIFEModelURL,
                 onFirstFrameRendered: {
                     if !hasRenderedFirstFrame {
                         withAnimation(.easeOut(duration: 0.16)) {
@@ -438,6 +455,7 @@ public struct PlayerView: View {
                 .tint(appState.accentColor)
         }
         .onAppear {
+            rifeModelManager.refreshStateFromDisk()
             let defaultSpeed = Float(appState.defaultPlaySpeed)
             playbackSpeed = defaultSpeed.isFinite ? min(max(defaultSpeed, 0.5), 2.0) : 1.0
             telemetryBox.playbackRate = Double(playbackSpeed)

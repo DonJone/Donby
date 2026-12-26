@@ -99,20 +99,18 @@ extension PlayerView {
             if hudVisible {
                 telemetryBox.updateBufferedAhead(displayBuffered, syncLegacy: needsLegacyMediaInfo)
             }
-            let needsColorSanitize = hasRenderedFirstFrame && !PlayerColorPipelineState.isDynamicRangeTargetAvailable(
-                colorPipelineState.dynamicRange,
-                isDolbyVision: telemetryBox.kernelStats.is_dolby_vision,
-                isHDR: telemetryBox.kernelStats.is_hdr
-            )
+            let needsSuperFrameSanitize = (!superFrameCapable && colorPipelineState.superFrameEngine != .off) || (!aiSuperFrameCapable && colorPipelineState.superFrameEngine == .aiRIFE)
+            let needsColorSanitize = hasRenderedFirstFrame && (needsSuperFrameSanitize || !PlayerColorPipelineState.isDynamicRangeTargetAvailable(
+                colorPipelineState.dynamicRange, isDolbyVision: telemetryBox.kernelStats.is_dolby_vision, isHDR: telemetryBox.kernelStats.is_hdr
+            ))
             if showControls || needsLegacyMediaInfo || isWaitingForSeekOrBuffer || telemetryBox.kernelStats.width == 0 || needsColorSanitize {
                 var freshStats = DKRuntimeStats()
                 dk_player_get_stats(handle, &freshStats)
                 telemetryBox.updateKernelStats(freshStats, forceUpdate: needsLegacyMediaInfo, syncLegacy: needsLegacyMediaInfo)
                 if hasRenderedFirstFrame && freshStats.width > 0 {
                     let sanitized = colorPipelineState.sanitized(
-                        isDolbyVision: freshStats.is_dolby_vision,
-                        isHDR: freshStats.is_hdr,
-                        hasVideoTrack: true
+                        isDolbyVision: freshStats.is_dolby_vision, isHDR: freshStats.is_hdr,
+                        hasVideoTrack: true, superFrameCapable: superFrameCapable, aiSuperFrameCapable: aiSuperFrameCapable
                     )
                     if sanitized != colorPipelineState {
                         colorPipelineState = sanitized

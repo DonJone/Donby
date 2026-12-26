@@ -89,8 +89,50 @@ public enum PlayerTextureStrength: String, CaseIterable, Identifiable, Sendable,
     }
 }
 
+/// Session-scoped Super Frame interpolation engine selection.
+/// Display order intentionally places `.aiRIFE` above `.opticalFlow`.
+public enum PlayerSuperFrameEngine: UInt32, Sendable, Equatable, CaseIterable, Codable {
+    case off = 0
+    case aiRIFE = 1
+    case opticalFlow = 2
+
+    /// Localization catalog key consumed by `L10n.t(_:_:)`.
+    public var localizationKey: String {
+        switch self {
+        case .off: return "player.superFrame.off"
+        case .aiRIFE: return "player.superFrame.engine.aiRIFE"
+        case .opticalFlow: return "player.superFrame.engine.opticalFlow"
+        }
+    }
+
+    /// Fallback title used when `localizationKey` has no catalog entry yet.
+    public var defaultChineseTitle: String {
+        switch self {
+        case .off: return "关闭"
+        case .aiRIFE: return "AI 超帧 (RIFE)"
+        case .opticalFlow: return "光流超帧"
+        }
+    }
+
+    public var displayTitle: String {
+        L10n.t(localizationKey, defaultChineseTitle)
+    }
+}
+
+/// Session-scoped Super Frame target output frame rate tier.
+public enum PlayerSuperFrameTargetFPS: UInt32, Sendable, Equatable, CaseIterable, Codable {
+    case fps60 = 1
+    case fps120 = 2
+
+    public var fpsValue: Int { self == .fps60 ? 60 : 120 }
+    public var superFrameMode: PlayerSuperFrameMode { self == .fps60 ? .fps60 : .fps120 }
+    public var localizationKey: String { self == .fps60 ? "player.superFrame.fps60" : "player.superFrame.fps120" }
+    public var defaultChineseTitle: String { self == .fps60 ? "60 fps" : "120 fps" }
+    public var displayTitle: String { L10n.t(localizationKey, defaultChineseTitle) }
+}
+
 /// Session-scoped Super Frame (motion-compensated frame interpolation) target frame rate.
-/// Every active tier runs the full high-precision optical-flow pipeline; tiers differ only in
+/// Every active tier runs the full high-precision interpolation pipeline; tiers differ only in
 /// target output pacing (`60 fps` vs native up to `120 fps`).
 public enum PlayerSuperFrameMode: UInt32, Sendable, Equatable, CaseIterable, Codable {
     case off = 0
@@ -138,8 +180,27 @@ public struct PlayerColorPipelineState: Sendable, Equatable {
     public var textureMode: PlayerTextureMode
     /// Remembered internally even when `textureMode == .off`.
     public var textureStrength: PlayerTextureStrength
-    /// Session-only Super Frame tier; sanitized to `.off` when unsupported or no video track.
-    public var superFrameMode: PlayerSuperFrameMode
+    /// Session-only Super Frame engine; sanitized to `.off` when unsupported or no video track.
+    public var superFrameEngine: PlayerSuperFrameEngine
+    /// Remembered internally even when `superFrameEngine == .off`.
+    public var superFrameTargetFPS: PlayerSuperFrameTargetFPS
+
+    /// Backwards-compatible bridge combining `superFrameEngine` and `superFrameTargetFPS`.
+    public var superFrameMode: PlayerSuperFrameMode {
+        get { superFrameEngine == .off ? .off : superFrameTargetFPS.superFrameMode }
+        set {
+            switch newValue {
+            case .off:
+                superFrameEngine = .off
+            case .fps60:
+                superFrameTargetFPS = .fps60
+                if superFrameEngine == .off { superFrameEngine = .opticalFlow }
+            case .fps120:
+                superFrameTargetFPS = .fps120
+                if superFrameEngine == .off { superFrameEngine = .opticalFlow }
+            }
+        }
+    }
 
     public init(
         dynamicRange: PlayerDynamicRangeTarget = .auto,
@@ -147,34 +208,39 @@ public struct PlayerColorPipelineState: Sendable, Equatable {
         colorMode: PlayerColorMode = .original,
         textureMode: PlayerTextureMode = .off,
         textureStrength: PlayerTextureStrength = .medium,
-        superFrameMode: PlayerSuperFrameMode = .off
+        superFrameMode: PlayerSuperFrameMode = .off,
+        superFrameEngine: PlayerSuperFrameEngine? = nil,
+        superFrameTargetFPS: PlayerSuperFrameTargetFPS? = nil
     ) {
         self.dynamicRange = dynamicRange
         self.dynamicRangeBoost = dynamicRangeBoost
         self.colorMode = colorMode
         self.textureMode = textureMode
         self.textureStrength = textureStrength
-        self.superFrameMode = superFrameMode
+        self.superFrameEngine = superFrameEngine ?? (superFrameMode == .off ? .off : .opticalFlow)
+        self.superFrameTargetFPS = superFrameTargetFPS ?? (superFrameMode == .fps120 ? .fps120 : .fps60)
     }
 
     /// True when all active pipeline stages match the unmodified master mapping.
-    /// Changing `textureStrength` while `textureMode == .off` still counts as default.
+    /// Changing `textureStrength` while `textureMode == .off`, or `superFrameTargetFPS`
+    /// while `superFrameEngine == .off`, still counts as default.
     public var isDefault: Bool {
         dynamicRange == .auto
             && dynamicRangeBoost == .off
             && colorMode == .original
             && textureMode == .off
-            && superFrameMode == .off
+            && superFrameEngine == .off
     }
 
-    /// Resets all five state fields back to their initial defaults.
+    /// Resets all pipeline fields back to their initial defaults.
     public mutating func resetToDefault() {
         dynamicRange = .auto
         dynamicRangeBoost = .off
         colorMode = .original
         textureMode = .off
         textureStrength = .medium
-        superFrameMode = .off
+        superFrameEngine = .off
+        superFrameTargetFPS = .fps60
     }
 
     /// Returns whether a dynamic range target is valid for the current video stream.
@@ -196,17 +262,21 @@ public struct PlayerColorPipelineState: Sendable, Equatable {
     /// Keeps state untouched until a decoded video track is ready (`hasVideoTrack == true`);
     /// once ready, falls back an unsupported `dynamicRange` target to `.auto` while
     /// preserving boost, color mode, texture mode, and remembered texture strength.
-    /// Independent of `hasVideoTrack`, `superFrameMode` is forced to `.off` whenever
-    /// `superFrameCapable` is false or there is no video track yet.
+    /// Independent of `hasVideoTrack`, `superFrameEngine` is forced to `.off` whenever
+    /// `superFrameCapable` is false or there is no video track yet, and downgraded from
+    /// `.aiRIFE` to `.opticalFlow` when `aiSuperFrameCapable` is false.
     public func sanitized(
         isDolbyVision: Bool,
         isHDR: Bool,
         hasVideoTrack: Bool,
-        superFrameCapable: Bool = true
+        superFrameCapable: Bool = true,
+        aiSuperFrameCapable: Bool = true
     ) -> PlayerColorPipelineState {
         var copy = self
         if !superFrameCapable || !hasVideoTrack {
-            copy.superFrameMode = .off
+            copy.superFrameEngine = .off
+        } else if copy.superFrameEngine == .aiRIFE && !aiSuperFrameCapable {
+            copy.superFrameEngine = .opticalFlow
         }
         guard hasVideoTrack else { return copy }
         guard !Self.isDynamicRangeTargetAvailable(
@@ -218,6 +288,24 @@ public struct PlayerColorPipelineState: Sendable, Equatable {
         }
         copy.dynamicRange = .auto
         return copy
+    }
+
+    /// Value summary shown next to the Super Frame submenu entry in the decoder menu.
+    public func superFrameMenuSummary(aiModelReady: Bool, aiCapable: Bool) -> String {
+        switch superFrameEngine {
+        case .off:
+            return L10n.t("player.superFrame.off", "关闭")
+        case .opticalFlow:
+            return L10n.f("player.superFrame.summary.optical", "光流超帧 · %@", superFrameTargetFPS.displayTitle)
+        case .aiRIFE:
+            if !aiCapable {
+                return L10n.f("player.superFrame.summary.optical", "光流超帧 · %@", superFrameTargetFPS.displayTitle)
+            }
+            if aiModelReady {
+                return L10n.f("player.superFrame.summary.ai", "AI 超帧 · %@", superFrameTargetFPS.displayTitle)
+            }
+            return L10n.f("player.superFrame.summary.opticalFallback", "光流 · %@", superFrameTargetFPS.displayTitle)
+        }
     }
 
     /// Value summary shown next to the Texture submenu entry in the decoder menu.
@@ -236,8 +324,9 @@ public struct PlayerColorPipelineState: Sendable, Equatable {
         if dynamicRangeBoost != .off {
             parts.append(L10n.f("color.summary.boost", "提升(%@)", String(describing: dynamicRangeBoost.displayTitle)))
         }
-        if superFrameMode != .off {
-            parts.append("\(L10n.t("player.superFrame.title", "超帧"))(\(superFrameMode.displayTitle))")
+        if superFrameEngine != .off {
+            let superFrameSummary = superFrameMenuSummary(aiModelReady: true, aiCapable: true)
+            parts.append("\(L10n.t("player.superFrame.title", "超帧"))(\(superFrameSummary))")
         }
         if colorMode != .original {
             parts.append(colorMode.displayTitle)

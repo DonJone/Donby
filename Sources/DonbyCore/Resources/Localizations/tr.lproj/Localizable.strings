@@ -1798,3 +1798,21 @@
 "player.statsHud.status.active" = "AKTİF";
 "player.statsHud.status.bypassed" = "ATLANDI";
 "player.statsHud.status.off" = "KAPALI";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Optik Akış Süper Kare";
+"player.superFrame.engine.aiRIFE" = "AI Süper Kare (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "AI Süper Kare (Model indirme gerekli...)";
+"player.superFrame.engine.aiUnsupported" = "AI Süper Kare (Desteklenmiyor)";
+"player.superFrame.targetFPS" = "Hedef Kare Hızı";
+"player.superFrame.status.downloading" = "AI modeli indiriliyor (%d%% · Optik Akış kullanılıyor)";
+"player.superFrame.status.verifying" = "AI modeli doğrulanıyor (Optik Akış kullanılıyor)";
+"player.superFrame.status.downloadFailed" = "AI modeli indirilemedi (Optik Akış kullanılıyor)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "Bu cihaz AI desteklemiyor, otomatik olarak Optik Akış kullanılıyor";
+"player.superFrame.action.cancelDownload" = "Model İndirmeyi İptal Et";
+"player.superFrame.summary.ai" = "AI Süper Kare · %@";
+"player.superFrame.summary.optical" = "Optik Akış · %@";
+"player.superFrame.summary.opticalFallback" = "Optik Akış · %@";
+"player.statsHud.superFrameEngine" = "Ara Kare Motoru";
+"player.statsHud.rifeInferenceMs" = "RIFE Çıkarım Süresi";
+"player.statsHud.rifeFallback" = "AI Geri Dönüş Nedeni";

@@ -38,16 +38,21 @@ public struct PlayerEnhancementPreferences: Sendable, Equatable {
     public static let hdrDefaultsKey = "donby.hdrDefaults.v1"
     /// Stores `PlayerSuperFrameMode`'s default.
     public static let superFrameDefaultKey = "donby.superFrameDefault.v1"
+    /// Stores `PlayerSuperFrameEngine`'s default.
+    public static let superFrameEngineDefaultKey = "donby.superFrameEngineDefault.v1"
 
     public var defaultBoost: PlayerDynamicRangeBoost
     public var defaultSuperFrame: PlayerSuperFrameMode
+    public var defaultSuperFrameEngine: PlayerSuperFrameEngine
 
     public init(
         defaultBoost: PlayerDynamicRangeBoost = .off,
-        defaultSuperFrame: PlayerSuperFrameMode = .off
+        defaultSuperFrame: PlayerSuperFrameMode = .off,
+        defaultSuperFrameEngine: PlayerSuperFrameEngine = .off
     ) {
         self.defaultBoost = defaultBoost
         self.defaultSuperFrame = defaultSuperFrame
+        self.defaultSuperFrameEngine = defaultSuperFrameEngine
     }
 
     /// Ordinal mapping for `PlayerDynamicRangeBoost`, independent of its own (String) rawValue,
@@ -84,5 +89,17 @@ public struct PlayerEnhancementPreferences: Sendable, Equatable {
 
     public static func saveDefaultSuperFrame(_ mode: PlayerSuperFrameMode, to defaults: UserDefaults = .standard) {
         defaults.set(Int(mode.rawValue), forKey: superFrameDefaultKey)
+    }
+
+    // MARK: - Super Frame engine default
+
+    public static func loadDefaultSuperFrameEngine(from defaults: UserDefaults = .standard) -> PlayerSuperFrameEngine {
+        guard defaults.object(forKey: superFrameEngineDefaultKey) != nil else { return .off }
+        let stored = UInt32(exactly: defaults.integer(forKey: superFrameEngineDefaultKey)) ?? .max
+        return PlayerSuperFrameEngine(rawValue: stored) ?? .off
+    }
+
+    public static func saveDefaultSuperFrameEngine(_ engine: PlayerSuperFrameEngine, to defaults: UserDefaults = .standard) {
+        defaults.set(Int(engine.rawValue), forKey: superFrameEngineDefaultKey)
     }
 }

@@ -1798,3 +1798,21 @@
 "player.statsHud.status.active" = "有効";
 "player.statsHud.status.bypassed" = "バイパス中";
 "player.statsHud.status.off" = "オフ";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "オプティカルフロー補間";
+"player.superFrame.engine.aiRIFE" = "AI フレーム補間 (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "AI フレーム補間 (モデル取得が必要...)";
+"player.superFrame.engine.aiUnsupported" = "AI フレーム補間 (非対応)";
+"player.superFrame.targetFPS" = "目標フレームレート";
+"player.superFrame.status.downloading" = "AI モデルをダウンロード中 (%d%% · オプティカルフロー使用中)";
+"player.superFrame.status.verifying" = "AI モデルを検証中 (オプティカルフロー使用中)";
+"player.superFrame.status.downloadFailed" = "AI モデルのダウンロードに失敗 (オプティカルフロー使用中)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "このデバイスは AI 非対応のため、オプティカルフローを使用します";
+"player.superFrame.action.cancelDownload" = "モデルのダウンロードを中止";
+"player.superFrame.summary.ai" = "AI 補間 · %@";
+"player.superFrame.summary.optical" = "オプティカルフロー · %@";
+"player.superFrame.summary.opticalFallback" = "光流フォールバック · %@";
+"player.statsHud.superFrameEngine" = "補間エンジン";
+"player.statsHud.rifeInferenceMs" = "RIFE 推論時間";
+"player.statsHud.rifeFallback" = "AI フォールバック理由";

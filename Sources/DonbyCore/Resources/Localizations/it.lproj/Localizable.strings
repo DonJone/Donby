@@ -1798,3 +1798,21 @@
 "player.statsHud.status.active" = "ATTIVO";
 "player.statsHud.status.bypassed" = "BYPASSATO";
 "player.statsHud.status.off" = "SPENTO";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Super Frame flusso ottico";
+"player.superFrame.engine.aiRIFE" = "Super Frame IA (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "Super Frame IA (Download modello richiesto...)";
+"player.superFrame.engine.aiUnsupported" = "Super Frame IA (Non supportato)";
+"player.superFrame.targetFPS" = "Frequenza fotogrammi target";
+"player.superFrame.status.downloading" = "Download modello IA (%d%% · flusso ottico attivo)";
+"player.superFrame.status.verifying" = "Verifica modello IA (flusso ottico attivo)";
+"player.superFrame.status.downloadFailed" = "Download modello IA non riuscito (flusso ottico attivo)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "IA non supportata su questo dispositivo; uso flusso ottico";
+"player.superFrame.action.cancelDownload" = "Annulla download modello";
+"player.superFrame.summary.ai" = "Super Frame IA · %@";
+"player.superFrame.summary.optical" = "Flusso ottico · %@";
+"player.superFrame.summary.opticalFallback" = "Flusso ottico · %@";
+"player.statsHud.superFrameEngine" = "Motore di interpolazione";
+"player.statsHud.rifeInferenceMs" = "Tempo inferenza RIFE";
+"player.statsHud.rifeFallback" = "Motivo fallback IA";

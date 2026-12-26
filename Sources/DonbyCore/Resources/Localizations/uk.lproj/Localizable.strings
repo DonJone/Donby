@@ -1798,3 +1798,21 @@
 "player.statsHud.status.active" = "АКТИВНО";
 "player.statsHud.status.bypassed" = "ОБХІД";
 "player.statsHud.status.off" = "ВИМК";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Суперкадр (оптичний потік)";
+"player.superFrame.engine.aiRIFE" = "ШІ Суперкадр (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "ШІ Суперкадр (потрібне завантаження моделі...)";
+"player.superFrame.engine.aiUnsupported" = "ШІ Суперкадр (не підтримується)";
+"player.superFrame.targetFPS" = "Цільова частота кадрів";
+"player.superFrame.status.downloading" = "Завантаження моделі ШІ (%d%% · використовується оптичний потік)";
+"player.superFrame.status.verifying" = "Перевірка моделі ШІ (використовується оптичний потік)";
+"player.superFrame.status.downloadFailed" = "Помилка завантаження моделі ШІ (використовується оптичний потік)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "Пристрій не підтримує ШІ, використовується оптичний потік";
+"player.superFrame.action.cancelDownload" = "Скасувати завантаження моделі";
+"player.superFrame.summary.ai" = "ШІ Суперкадр · %@";
+"player.superFrame.summary.optical" = "Оптичний потік · %@";
+"player.superFrame.summary.opticalFallback" = "Оптичний потік · %@";
+"player.statsHud.superFrameEngine" = "Рушій інтерполяції";
+"player.statsHud.rifeInferenceMs" = "Час інференсу RIFE";
+"player.statsHud.rifeFallback" = "Причина відкату ШІ";

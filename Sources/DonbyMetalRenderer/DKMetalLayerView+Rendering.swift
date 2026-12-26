@@ -129,6 +129,7 @@ extension DKMetalLayerView {
             self.subtitleTexHeight = 0
             self.superFrameEngine?.teardown()
             self.superFrameEngine = nil
+            self.rifeState.reset()
             self.sceneLuminanceAnalyzer?.reset(using: self.commandQueue)
             if let cache = self.textureCache {
                 CVMetalTextureCacheFlush(cache, 0)
@@ -176,6 +177,7 @@ extension DKMetalLayerView {
             self.subtitleTexHeight = 0
             self.superFrameEngine?.teardown()
             self.superFrameEngine = nil
+            self.rifeState.teardown()
             self.sceneLuminanceAnalyzer?.teardown()
             self.sceneLuminanceAnalyzer = nil
             if let cache = self.textureCache {
@@ -296,8 +298,10 @@ extension DKMetalLayerView {
         if sfCtrl.teardown {
             superFrameEngine?.teardown()
             superFrameEngine = nil
+            rifeState.teardown()
         } else if sfCtrl.reset {
             superFrameEngine?.reset()
+            rifeState.reset()
             sceneLuminanceAnalyzer?.reset(using: commandQueue)
         }
         let activeSuperFrameMode: DKSuperFrameMode = (superFrame.shouldIngest && sfCtrl.mode != .off && metalLayer.pixelFormat == .rgba16Float) ? sfCtrl.mode : .off
@@ -630,6 +634,7 @@ extension DKMetalLayerView {
             recordSuperFrameCounters(flowDispatchCount: engine.flowDispatchCount, synthFrameCount: engine.synthFrameCount, sourceFrameCount: engine.sourceFrameCount, sceneCutCount: engine.sceneCutCount, hasValidPair: engine.hasValidPair)
         }
         recordSuperFrameBypassReason(DKSuperFrameBypassDecision.evaluate(mode: requestedMode, pixelFormat: metalLayer.pixelFormat, isNewFrame: isNewFrame, device: device, engine: superFrameEngine, cadenceBypassReason: superFrame.cadenceBypassReason))
+        rifeState.recordDirectFrameTelemetry(requestedMode: requestedMode, device: device)
         recordHistoryTextureBytes(superFrameEngine?.allocatedHistoryBytes ?? 0)
         recordRenderPath("biplanar")
 
@@ -759,6 +764,7 @@ extension DKMetalLayerView {
             recordSuperFrameCounters(flowDispatchCount: engine.flowDispatchCount, synthFrameCount: engine.synthFrameCount, sourceFrameCount: engine.sourceFrameCount, sceneCutCount: engine.sceneCutCount, hasValidPair: engine.hasValidPair)
         }
         recordSuperFrameBypassReason(DKSuperFrameBypassDecision.evaluate(mode: requestedMode, pixelFormat: metalLayer.pixelFormat, isNewFrame: isNewFrame, device: device, engine: superFrameEngine, cadenceBypassReason: superFrame.cadenceBypassReason))
+        rifeState.recordDirectFrameTelemetry(requestedMode: requestedMode, device: device)
         recordHistoryTextureBytes(superFrameEngine?.allocatedHistoryBytes ?? 0)
         recordRenderPath("bgra")
         var neutralStats = DKSceneLuminanceStats()

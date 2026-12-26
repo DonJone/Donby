@@ -338,6 +338,48 @@ final class PlayerDetailedStatsHUDStore: ObservableObject {
         return superFrameDisplayActive ? L10n.t("player.statsHud.status.active", "ACTIVE") : L10n.t("player.statsHud.status.off", "OFF")
     }
 
+    var superFrameEngineText: String {
+        if let active = renderSnapshot.superFrameActiveEngine {
+            if renderSnapshot.superFrameRequestedEngine == .aiRIFE && active == .opticalFlow {
+                return "\(active.displayLabel) (fallback)"
+            }
+            return active.displayLabel
+        }
+        if renderSnapshot.superFrameRequestedMode == .off {
+            return L10n.t("player.statsHud.status.off", "OFF")
+        }
+        if renderSnapshot.superFrameRequestedEngine == .aiRIFE && renderSnapshot.rifeFallbackReason != nil {
+            return "\(DKSuperFrameEngineKind.opticalFlow.displayLabel) (fallback)"
+        }
+        return renderSnapshot.superFrameRequestedEngine.displayLabel
+    }
+
+    var superFrameEngineColor: Color {
+        if superFrameDisplayActive && renderSnapshot.superFrameActiveEngine == .aiRIFE {
+            return .green
+        }
+        if renderSnapshot.rifeFallbackReason != nil
+            || (renderSnapshot.superFrameRequestedEngine == .aiRIFE && renderSnapshot.superFrameActiveEngine == .opticalFlow) {
+            return .orange
+        }
+        return .white.opacity(0.92)
+    }
+
+    var showRIFEInferenceRow: Bool {
+        renderSnapshot.rifeModelCompiled || renderSnapshot.rifeLastInferenceMs > 0
+    }
+
+    var rifeInferenceMsLabel: String {
+        renderSnapshot.rifeLastInferenceMs > 0
+            ? String(format: "%.2f ms", renderSnapshot.rifeLastInferenceMs)
+            : "–"
+    }
+
+    var rifeFallbackReasonText: String? {
+        guard let reason = renderSnapshot.rifeFallbackReason, !reason.isEmpty else { return nil }
+        return reason
+    }
+
     /// Never prints a fallback/neutral reading as if it were live -- switches directly
     /// on the snapshot producer's enum, no re-derivation from render-path heuristics.
     var sceneLuminanceLabel: String {

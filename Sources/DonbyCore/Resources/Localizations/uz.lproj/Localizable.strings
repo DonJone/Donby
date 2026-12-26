@@ -1798,3 +1798,21 @@
 "player.statsHud.status.active" = "FAOL";
 "player.statsHud.status.bypassed" = "CHETLAB O'TILDI";
 "player.statsHud.status.off" = "O'CHIQ";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Optik oqim Super Kadr";
+"player.superFrame.engine.aiRIFE" = "AI Super Kadr (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "AI Super Kadr (Model yuklab olish kerak...)";
+"player.superFrame.engine.aiUnsupported" = "AI Super Kadr (Qo'llab-quvvatlanmaydi)";
+"player.superFrame.targetFPS" = "Maqsadli kadr tezligi";
+"player.superFrame.status.downloading" = "AI modeli yuklanmoqda (%d%% · optik oqim faol)";
+"player.superFrame.status.verifying" = "AI modeli tekshirilmoqda (optik oqim faol)";
+"player.superFrame.status.downloadFailed" = "AI modelini yuklab bo'lmadi (optik oqim faol)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "Ushbu qurilma AI ni qo'llab-quvvatlamaydi; optik oqim ishlatiladi";
+"player.superFrame.action.cancelDownload" = "Model yuklashni bekor qilish";
+"player.superFrame.summary.ai" = "AI Super Kadr · %@";
+"player.superFrame.summary.optical" = "Optik oqim · %@";
+"player.superFrame.summary.opticalFallback" = "Optik oqim · %@";
+"player.statsHud.superFrameEngine" = "Interpolyatsiya dvigateli";
+"player.statsHud.rifeInferenceMs" = "RIFE hisoblash vaqti";
+"player.statsHud.rifeFallback" = "AI zaxira sababi";

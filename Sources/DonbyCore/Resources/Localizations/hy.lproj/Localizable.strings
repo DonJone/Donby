@@ -1798,3 +1798,21 @@
 "player.statsHud.status.active" = "ԱԿՏԻՎ";
 "player.statsHud.status.bypassed" = "ՇՐՋԱՆՑՎԱԾ";
 "player.statsHud.status.off" = "ԱՆՋԱՏՎԱԾ";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Օպտիկական հոսքի Սուպեր կադր";
+"player.superFrame.engine.aiRIFE" = "AI Սուպեր կադր (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "AI Սուպեր կադր (Անհրաժեշտ է ներբեռնել մոդելը...)";
+"player.superFrame.engine.aiUnsupported" = "AI Սուպեր կադր (Չի աջակցվում)";
+"player.superFrame.targetFPS" = "Թիրախային կադրերի հաճախականություն";
+"player.superFrame.status.downloading" = "AI մոդելի ներբեռնում (%d%% · օգտագործվում է օպտիկական հոսք)";
+"player.superFrame.status.verifying" = "AI մոդելի ստուգում (օգտագործվում է օպտիկական հոսք)";
+"player.superFrame.status.downloadFailed" = "AI մոդելի ներբեռնումը ձախողվեց (օգտագործվում է օպտիկական հոսք)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "Սարքը չի աջակցում AI, ավտոմատ օգտագործվում է օպտիկական հոսք";
+"player.superFrame.action.cancelDownload" = "Չեղարկել մոդելի ներբեռնումը";
+"player.superFrame.summary.ai" = "AI Սուպեր կադր · %@";
+"player.superFrame.summary.optical" = "Օպտիկական հոսք · %@";
+"player.superFrame.summary.opticalFallback" = "Օպտիկական հոսք · %@";
+"player.statsHud.superFrameEngine" = "Ինտերպոլյացիայի շարժիչ";
+"player.statsHud.rifeInferenceMs" = "RIFE հաշվարկի ժամանակ";
+"player.statsHud.rifeFallback" = "AI հետընթացի պատճառ";

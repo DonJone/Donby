@@ -1798,3 +1798,21 @@
 "player.statsHud.status.active" = "ACTIV";
 "player.statsHud.status.bypassed" = "OCOLIT";
 "player.statsHud.status.off" = "OPRIT";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Super Frame flux optic";
+"player.superFrame.engine.aiRIFE" = "Super Frame AI (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "Super Frame AI (Necesită descărcarea modelului...)";
+"player.superFrame.engine.aiUnsupported" = "Super Frame AI (Neacceptat)";
+"player.superFrame.targetFPS" = "Rată de cadre țintă";
+"player.superFrame.status.downloading" = "Se descarcă modelul AI (%d%% · flux optic activ)";
+"player.superFrame.status.verifying" = "Se verifică modelul AI (flux optic activ)";
+"player.superFrame.status.downloadFailed" = "Descărcarea modelului AI a eșuat (flux optic activ)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "AI nu este acceptat pe acest dispozitiv; se folosește fluxul optic";
+"player.superFrame.action.cancelDownload" = "Anulează descărcarea modelului";
+"player.superFrame.summary.ai" = "Super Frame AI · %@";
+"player.superFrame.summary.optical" = "Flux optic · %@";
+"player.superFrame.summary.opticalFallback" = "Flux optic · %@";
+"player.statsHud.superFrameEngine" = "Motor de interpolare";
+"player.statsHud.rifeInferenceMs" = "Timp inferență RIFE";
+"player.statsHud.rifeFallback" = "Motiv rezervă AI";

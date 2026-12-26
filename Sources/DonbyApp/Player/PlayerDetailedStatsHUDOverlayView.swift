@@ -108,7 +108,14 @@ struct PlayerDetailedStatsHUDOverlayView: View {
             }
             section(L10n.t("player.statsHud.section.superFrame", "超帧 (MCFI)")) {
                 row(L10n.t("player.statsHud.requested", "请求强度"), store.renderSnapshot.superFrameRequestedMode.displayLabel)
+                row(L10n.t("player.statsHud.superFrameEngine", "插帧引擎"), store.superFrameEngineText, color: store.superFrameEngineColor)
                 row(L10n.t("player.statsHud.status", "状态"), store.superFrameStatusText, color: store.superFrameDisplayActive ? .green : .white.opacity(0.75))
+                if store.showRIFEInferenceRow {
+                    row(L10n.t("player.statsHud.rifeInferenceMs", "RIFE 推理耗时"), store.rifeInferenceMsLabel)
+                }
+                if let fallbackReason = store.rifeFallbackReasonText {
+                    row(L10n.t("player.statsHud.rifeFallback", "AI 回退原因"), fallbackReason, color: .orange)
+                }
                 row(L10n.t("player.statsHud.flow_dispatches", "光流调度次数"), "\(store.renderSnapshot.flowDispatchCount)")
                 row(L10n.t("player.statsHud.synth_vs_source", "合成/源帧"), "\(store.renderSnapshot.synthFrameCount) / \(store.renderSnapshot.sourceFrameCount)")
                 row(L10n.t("player.statsHud.scene_cuts", "场景切换"), "\(store.renderSnapshot.sceneCutCount)")

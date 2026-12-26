@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 DEFAULT_VERSION="$(sed -n 's/^APP_VERSION="\${DONBY_VERSION:-\(.*\)}"$/\1/p' build_app.sh | head -n 1)"
-VERSION="${DONBY_VERSION:-${DEFAULT_VERSION:-2.3.3}}"
+VERSION="${DONBY_VERSION:-${DEFAULT_VERSION:-2.3.4}}"
 HOST_ARCH="$(uname -m)"
 ARCH="${DONBY_ARCH:-$HOST_ARCH}"
 APP_NAME="Donby"

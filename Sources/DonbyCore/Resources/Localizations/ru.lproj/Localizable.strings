@@ -1798,3 +1798,21 @@
 "player.statsHud.status.active" = "АКТИВНО";
 "player.statsHud.status.bypassed" = "ОБХОД";
 "player.statsHud.status.off" = "ВЫКЛ";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Суперкадр (оптический поток)";
+"player.superFrame.engine.aiRIFE" = "ИИ Суперкадр (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "ИИ Суперкадр (требуется загрузка модели...)";
+"player.superFrame.engine.aiUnsupported" = "ИИ Суперкадр (не поддерживается)";
+"player.superFrame.targetFPS" = "Целевая частота кадров";
+"player.superFrame.status.downloading" = "Загрузка ИИ-модели (%d%% · используется оптический поток)";
+"player.superFrame.status.verifying" = "Проверка ИИ-модели (используется оптический поток)";
+"player.superFrame.status.downloadFailed" = "Ошибка загрузки ИИ-модели (используется оптический поток)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "Устройство не поддерживает ИИ, используется оптический поток";
+"player.superFrame.action.cancelDownload" = "Отменить загрузку модели";
+"player.superFrame.summary.ai" = "ИИ Суперкадр · %@";
+"player.superFrame.summary.optical" = "Оптический поток · %@";
+"player.superFrame.summary.opticalFallback" = "Оптический поток · %@";
+"player.statsHud.superFrameEngine" = "Движок интерполяции";
+"player.statsHud.rifeInferenceMs" = "Время инференса RIFE";
+"player.statsHud.rifeFallback" = "Причина отката ИИ";

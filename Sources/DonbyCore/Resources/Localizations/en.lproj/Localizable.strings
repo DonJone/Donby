@@ -1798,3 +1798,21 @@
 "player.statsHud.status.active" = "ACTIVE";
 "player.statsHud.status.bypassed" = "BYPASSED";
 "player.statsHud.status.off" = "OFF";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Optical Flow Super Frame";
+"player.superFrame.engine.aiRIFE" = "AI Super Frame (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "AI Super Frame (Model download required...)";
+"player.superFrame.engine.aiUnsupported" = "AI Super Frame (Unsupported)";
+"player.superFrame.targetFPS" = "Target Frame Rate";
+"player.superFrame.status.downloading" = "Downloading AI model (%d%% · using Optical Flow)";
+"player.superFrame.status.verifying" = "Verifying AI model (using Optical Flow)";
+"player.superFrame.status.downloadFailed" = "AI model download failed (using Optical Flow)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "AI unsupported on this device, using Optical Flow";
+"player.superFrame.action.cancelDownload" = "Cancel Model Download";
+"player.superFrame.summary.ai" = "AI Super Frame · %@";
+"player.superFrame.summary.optical" = "Optical Flow · %@";
+"player.superFrame.summary.opticalFallback" = "Optical Flow · %@";
+"player.statsHud.superFrameEngine" = "Interpolation Engine";
+"player.statsHud.rifeInferenceMs" = "RIFE Inference Time";
+"player.statsHud.rifeFallback" = "AI Fallback Reason";
