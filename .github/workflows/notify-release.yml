@@ -9,9 +9,6 @@ name: Notify Telegram Release
 on:
   release:
     types: [published, prereleased]
-  workflow_run:
-    workflows: ["Build macOS DMG"]
-    types: [completed]
   workflow_dispatch:
     inputs:
       tag:
@@ -29,7 +26,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: notify-release-${{ github.event.release.tag_name || (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch) || inputs.tag || 'latest' }}
+  group: notify-release-${{ github.event.release.tag_name || inputs.tag || 'latest' }}
   cancel-in-progress: false
 
 jobs:
@@ -38,19 +35,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # Publishing a pre-release fires BOTH `published` and `prereleased`, so skip `prereleased`.
-    # When CI builds DMGs (Build macOS DMG on a v* tag), `workflow_run` fires once both
-    # arm64 and x86_64 DMGs are uploaded to the release.
+    # When local dual-arch release uploads both DMGs upfront, `release: published` sends
+    # immediately; when cloud CI finishes the second architecture leg, `build-dmg.yml`'s
+    # `publish-release` explicitly dispatches this workflow with `inputs.tag`.
     if: >-
       (github.event_name == 'release' && github.event.action == 'published') ||
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && (startsWith(github.event.workflow_run.head_branch, 'v') || github.event.workflow_run.event == 'workflow_dispatch'))
+      github.event_name == 'workflow_dispatch'
     steps:
       - name: Format and send release message
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          RELEASE_TAG: ${{ github.event.release.tag_name || (github.event_name == 'workflow_run' && startsWith(github.event.workflow_run.head_branch, 'v') && github.event.workflow_run.head_branch) || inputs.tag }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
           REQUIRE_BOTH_ARCHES: ${{ github.event_name == 'workflow_dispatch' && inputs.require_both_arches || 'true' }}
           DMG_POLL_ATTEMPTS: "3"
           DMG_POLL_INTERVAL: "10"
