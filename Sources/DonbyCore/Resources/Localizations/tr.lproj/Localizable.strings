@@ -1782,9 +1782,8 @@
 "player.sdrToHdr.vivid" = "Canlı";
 "player.superFrame.title" = "Süper Kare";
 "player.superFrame.off" = "Kapalı";
-"player.superFrame.low" = "Akıcı";
-"player.superFrame.medium" = "Standart";
-"player.superFrame.high" = "Ultra";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "Mevcut GPU veya sıcaklık durumunda kullanılamaz";
 "player.enhancement.section" = "Görüntü İyileştirme";
 

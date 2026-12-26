@@ -177,8 +177,8 @@ internal enum DKSuperFrameShaders {
             vel = hasDirectSplat ? mix(velSplat, velHole, holeMix) : velHole;
         }
 
-        // Ultra mode: gentle 4-direction 0.5px continuous polish (never jumps across objects).
-        if (u.mode >= 3u) {
+        // High-precision continuous 4-direction 0.5px polish on all active tiers (never jumps across objects).
+        if (u.mode >= 1u) {
             float2 vPx = vel * l0Size;
             float bestSAD = dkPatchSAD3x3(prevFeat, currFeat, center - vPx * a, center + vPx * omA, invL0);
             const float2 polish[4] = {

@@ -1782,9 +1782,8 @@
 "player.sdrToHdr.vivid" = "Վառ";
 "player.superFrame.title" = "Սուպեր կադր";
 "player.superFrame.off" = "Անջատված";
-"player.superFrame.low" = "Սահուն";
-"player.superFrame.medium" = "Ստանդարտ";
-"player.superFrame.high" = "Ուլտրա";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "Անհասանելի է ընթացիկ GPU-ի կամ ջերմաստիճանի դեպքում";
 "player.enhancement.section" = "Պատկերի բարելավում";
 

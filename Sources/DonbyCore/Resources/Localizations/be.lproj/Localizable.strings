@@ -1782,9 +1782,8 @@
 "player.sdrToHdr.vivid" = "Яркі";
 "player.superFrame.title" = "Суперкадр";
 "player.superFrame.off" = "Выкл.";
-"player.superFrame.low" = "Плыўны";
-"player.superFrame.medium" = "Стандарт";
-"player.superFrame.high" = "Ультра";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "Недаступна для бягучай GPU або тэмпературы";
 "player.enhancement.section" = "Паляпшэнне выявы";
 

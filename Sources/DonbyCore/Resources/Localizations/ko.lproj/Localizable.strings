@@ -1782,9 +1782,8 @@
 "player.sdrToHdr.vivid" = "선명하게";
 "player.superFrame.title" = "슈퍼 프레임";
 "player.superFrame.off" = "끄기";
-"player.superFrame.low" = "부드럽게";
-"player.superFrame.medium" = "표준";
-"player.superFrame.high" = "울트라";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "현재 GPU 또는 발열 상태에서는 사용할 수 없습니다";
 "player.enhancement.section" = "화질 향상";
 

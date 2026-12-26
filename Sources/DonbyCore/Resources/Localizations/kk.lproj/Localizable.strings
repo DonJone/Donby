@@ -1782,9 +1782,8 @@
 "player.sdrToHdr.vivid" = "Айқын";
 "player.superFrame.title" = "Суперкадр";
 "player.superFrame.off" = "Өшірулі";
-"player.superFrame.low" = "Бірқалыпты";
-"player.superFrame.medium" = "Стандартты";
-"player.superFrame.high" = "Ультра";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "Ағымдағы GPU немесе қызу күйінде қолжетімсіз";
 "player.enhancement.section" = "Кескінді жақсарту";
 
