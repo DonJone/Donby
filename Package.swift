@@ -68,7 +68,9 @@ var packageTargets: [Target] = [
         dependencies: ["DonbyCore", "DonbyKernelC"],
         path: "Sources/DonbyNetwork",
         linkerSettings: [
-            .linkedLibrary("z")
+            .linkedLibrary("z"),
+            .linkedFramework("Network"),
+            .linkedFramework("AVFoundation")
         ]
     ),
     .target(
@@ -122,6 +124,7 @@ var packageTargets: [Target] = [
         exclude: appExcludes,
         swiftSettings: appSwiftSettings,
         linkerSettings: [
+            .linkedFramework("AVKit"),
             .unsafeFlags(["-Xlinker", "-headerpad_max_install_names"])
         ]
     ),

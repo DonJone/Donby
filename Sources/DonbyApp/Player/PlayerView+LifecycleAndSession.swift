@@ -368,7 +368,11 @@ extension PlayerView {
                 positionSeconds: nextEp.resumePositionSeconds,
                 playbackSpeed: playbackSpeed
             )
-            startNativeKernelPlayback(startSeconds: nextEp.resumePositionSeconds)
+            if isCastingActive {
+                castCurrentEpisodeIfActive(startSeconds: nextEp.resumePositionSeconds)
+            } else {
+                startNativeKernelPlayback(startSeconds: nextEp.resumePositionSeconds)
+            }
             if prevWasFinished {
                 appState.cleanupAutoArchivedEntryIfFinished(itemId: prevItem.id, mediaSourceId: prevSourceId)
             }
@@ -534,6 +538,8 @@ extension PlayerView {
             companionBox.companion?.onLocalPlayPauseChanged(isPlaying: false, livePos: autoHideBox.liveCurrentTime, playbackSpeed: playbackSpeed)
         }
         companionBox.companion?.onPlayerClose()
+        if isCastingActive { stopCastingWithoutResume() }
+        castController.stopDiscovery()
         deactivateAudioRouteSession()
         stopNativeKernel()
         if exitingWasFinished {

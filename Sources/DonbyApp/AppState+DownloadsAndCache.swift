@@ -43,6 +43,29 @@ extension AppState {
         }
     }
 
+    private func downloadToastDisplayName(for item: EmbyItem, baseTitle: String) -> String {
+        if item.isEpisode,
+           let code = item.episodeCodeString?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !code.isEmpty,
+           !baseTitle.localizedCaseInsensitiveContains(code) {
+            return "\(baseTitle) · \(code)"
+        }
+        return baseTitle
+    }
+
+    private func existingDownloadEntry(
+        forItemId itemId: String,
+        serverId: UUID,
+        preferredSourceId: String?
+    ) -> DownloadEntry? {
+        let hasPreferred = preferredSourceId.map { !$0.isEmpty } ?? false
+        return DonbyDownloadManager.shared.entries.first { entry in
+            entry.itemId == itemId &&
+            entry.serverId == serverId &&
+            (!hasPreferred || entry.mediaSourceId == preferredSourceId)
+        }
+    }
+
     public func enqueueDownload(
         server: EmbyServerConfig,
         item: EmbyItem,
@@ -55,16 +78,16 @@ extension AppState {
         defer { DownloadEnqueueInFlightRegistry.activeKeys.remove(dedupKey) }
 
         if !item.isSeries,
-           let existing = DonbyDownloadManager.shared.entry(forItemId: item.id, serverId: server.id),
-           (preferredSourceId == nil || preferredSourceId?.isEmpty == true || existing.mediaSourceId == preferredSourceId) {
+           let existing = existingDownloadEntry(forItemId: item.id, serverId: server.id, preferredSourceId: preferredSourceId) {
+            let label = downloadToastDisplayName(for: existing.itemSnapshot, baseTitle: existing.title)
             if existing.status == .downloading || existing.status == .queued {
-                showToast(L10n.f("downloads.app.toast.001", "已在下载队列中：%@", "\(existing.title)"), icon: "arrow.down.circle.fill")
+                showToast(L10n.f("downloads.app.toast.001", "已在下载队列中：%@", label), icon: "arrow.down.circle.fill")
                 return
             }
             if existing.status == .completed &&
                 !existing.isHiddenFromQueue &&
                 !DonbyDownloadManager.shared.isBackingFileMissing(for: existing) {
-                showToast(L10n.f("downloads.app.toast.002", "该内容已在离线库中：%@", "\(existing.title)"), icon: "checkmark.circle.fill")
+                showToast(L10n.f("downloads.app.toast.002", "该内容已在离线库中：%@", label), icon: "checkmark.circle.fill")
                 return
             }
         }
@@ -78,27 +101,66 @@ extension AppState {
             var targetItem = item
             var resolvedSeries: EmbyItem? = seriesItemHint ?? (item.isSeries ? item : nil)
             if item.isSeries {
-                let eps: [EmbyItem]
+                let isDownloadedOrActive: (EmbyItem) -> Bool = { ep in
+                    DonbyDownloadManager.shared.isItemDownloadedOrActive(itemId: ep.id, serverId: server.id)
+                }
+                var candidateEpisode: EmbyItem? = nil
+                var fallbackEpisodes: [EmbyItem] = []
                 if let ext = DonbyMediaServiceRegistry.shared.provider(for: server.type) {
                     let seasons = try await ext.fetchSeasons(server: server, tvId: item.id)
-                    let preferredSeason = seasons.first(where: { ($0.indexNumber ?? 1) > 0 }) ?? seasons.first
-                    if let s = preferredSeason {
+                    let orderedSeasons = seasons.sorted { lhs, rhs in
+                        let a = lhs.indexNumber ?? 1
+                        let b = rhs.indexNumber ?? 1
+                        return (a == 0 ? Int.max : a) < (b == 0 ? Int.max : b)
+                    }
+                    for s in orderedSeasons {
                         let rawEps = try await ext.fetchSeasonEpisodes(
                             server: server, tvId: item.id, seasonId: s.id, seasonNumber: s.indexNumber, seriesName: item.name
                         )
-                        eps = rawEps.map {
+                        let mapped = rawEps.map {
                             $0.withInheritedArtworkFallback(
                                 posterURL: s.uhdPosterURL ?? item.uhdPosterURL,
                                 backdropURL: item.uhdBackdropURL,
                                 logoURL: item.uhdLogoURL
                             )
                         }
-                    } else { eps = [] }
+                        if fallbackEpisodes.isEmpty { fallbackEpisodes = mapped }
+                        if let next = DonbyOfflineLibraryStorage.selectNextSeriesEpisode(
+                            from: mapped,
+                            isDownloadedOrActive: isDownloadedOrActive
+                        ) {
+                            candidateEpisode = next
+                            break
+                        }
+                    }
                 } else {
-                    eps = try await EmbyClient.shared.fetchEpisodes(server: server, seriesId: item.id)
+                    let allEps = try await EmbyClient.shared.fetchEpisodes(server: server, seriesId: item.id)
+                    fallbackEpisodes = allEps
+                    candidateEpisode = DonbyOfflineLibraryStorage.selectNextSeriesEpisode(
+                        from: allEps,
+                        isDownloadedOrActive: isDownloadedOrActive
+                    )
                 }
-                if let first = eps.first(where: { $0.userData?.played != true }) ?? eps.first {
-                    targetItem = first
+                if let picked = candidateEpisode
+                    ?? fallbackEpisodes.first(where: { $0.userData?.played != true })
+                    ?? fallbackEpisodes.first {
+                    targetItem = picked
+                }
+            }
+
+            let effectivePreferredSourceId = (targetItem.id == item.id) ? preferredSourceId : nil
+            if item.isSeries, targetItem.id != item.id,
+               let existing = existingDownloadEntry(forItemId: targetItem.id, serverId: server.id, preferredSourceId: effectivePreferredSourceId) {
+                let label = downloadToastDisplayName(for: existing.itemSnapshot, baseTitle: existing.title)
+                if existing.status == .downloading || existing.status == .queued {
+                    showToast(L10n.f("downloads.app.toast.001", "已在下载队列中：%@", label), icon: "arrow.down.circle.fill")
+                    return
+                }
+                if existing.status == .completed &&
+                    !existing.isHiddenFromQueue &&
+                    !DonbyDownloadManager.shared.isBackingFileMissing(for: existing) {
+                    showToast(L10n.f("downloads.app.toast.002", "该内容已在离线库中：%@", label), icon: "checkmark.circle.fill")
+                    return
                 }
             }
 
@@ -120,7 +182,7 @@ extension AppState {
                 try await ext.resolvePlaybackResource(
                     server: server,
                     item: targetItem,
-                    preferredSourceId: preferredSourceId,
+                    preferredSourceId: effectivePreferredSourceId,
                     preferredPreset: preferredVersionPreset,
                     enable302Cache: enable302Cache && server.cache302Request
                 )
@@ -128,7 +190,7 @@ extension AppState {
                 try await EmbyClient.shared.resolvePlaybackResource(
                     server: server,
                     item: targetItem,
-                    preferredSourceId: preferredSourceId,
+                    preferredSourceId: effectivePreferredSourceId,
                     preferredPreset: preferredVersionPreset,
                     enable302Cache: enable302Cache
                 )
@@ -149,6 +211,7 @@ extension AppState {
 
             let poster = (seriesPoster ?? itemPoster)?.absoluteString
             let meta = formattedWatchRecordMetadata(for: targetItem, resolvedSeriesName: resolvedSeries?.name ?? targetItem.seriesName)
+            let toastTitle = downloadToastDisplayName(for: targetItem, baseTitle: meta.title)
             let budget = effectiveDownloadConnectionBudget(for: server)
             let outcome = DonbyDownloadManager.shared.enqueueDownload(
                 server: server,
@@ -164,13 +227,13 @@ extension AppState {
             )
             switch outcome {
             case .queued:
-                showToast(L10n.f("downloads.app.toast.004", "已加入下载队列：%@", "\(meta.title)"), icon: "arrow.down.circle.fill")
+                showToast(L10n.f("downloads.app.toast.004", "已加入下载队列：%@", toastTitle), icon: "arrow.down.circle.fill")
             case .resumed:
-                showToast(L10n.f("downloads.app.toast.005", "已恢复下载：%@", "\(meta.title)"), icon: "arrow.down.circle.fill")
+                showToast(L10n.f("downloads.app.toast.005", "已恢复下载：%@", toastTitle), icon: "arrow.down.circle.fill")
             case .alreadyInProgress:
-                showToast(L10n.f("downloads.app.toast.001", "已在下载队列中：%@", "\(meta.title)"), icon: "arrow.down.circle.fill")
+                showToast(L10n.f("downloads.app.toast.001", "已在下载队列中：%@", toastTitle), icon: "arrow.down.circle.fill")
             case .alreadyCompleted:
-                showToast(L10n.f("downloads.app.toast.002", "该内容已在离线库中：%@", "\(meta.title)"), icon: "checkmark.circle.fill")
+                showToast(L10n.f("downloads.app.toast.002", "该内容已在离线库中：%@", toastTitle), icon: "checkmark.circle.fill")
             }
         } catch {
             showToast(L10n.f("downloads.app.toast.006", "添加下载失败: %@", "\(error.localizedDescription)"), icon: "exclamationmark.triangle.fill", isError: true)

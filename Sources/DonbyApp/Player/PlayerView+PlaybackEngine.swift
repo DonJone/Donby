@@ -42,6 +42,7 @@ private func dkTurboCloseCB(_ opaque: UnsafeMutableRawPointer?) {
 
 extension PlayerView {
     func handleProgressTimerTick() {
+        if isCastingActive { handleCastProgressTimerTick(); return }
         let hudVisible = showControls || activeDrawer != nil
         let needsLegacyMediaInfo = (activeDrawer == .mediaInfo)
         let needsLegacySpeed = isWaitingForSeekOrBuffer || needsLegacyMediaInfo
@@ -729,6 +730,7 @@ extension PlayerView {
 
     func togglePlayPause() {
         guard guardLocalPlaybackControlAllowed() else { return }
+        if isCastingActive { handleCastTogglePlayPause(); return }
         guard playerHandle != nil else { return }
         let wasEnded = dk_player_get_state(playerHandle!) == DK_STATE_ENDED
         applyRemotePlayPause(paused: isPlaying)
@@ -767,6 +769,7 @@ extension PlayerView {
 
     func seekTo(_ seconds: Double, accurate: Bool = false) {
         guard guardLocalPlaybackControlAllowed() else { return }
+        if isCastingActive { handleCastSeek(to: seconds); return }
         applyRemoteSeek(to: seconds, accurate: accurate)
         companionBox.companion?.onLocalSeek(seconds: seconds, isPlaying: isPlaying, playbackSpeed: playbackSpeed)
     }

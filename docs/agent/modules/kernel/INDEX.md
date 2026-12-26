@@ -1,6 +1,6 @@
 # Module Map: Playback Kernel (`KernelRust` + `DonbyKernelC` ABI)
 
-> Last synced: `v2.2.32` (C++20 baseline archived on `legacy/cpp-kernel`). Read [../../decisions/003-rust-kernel-migration.md](../../decisions/003-rust-kernel-migration.md), [../../decisions/004-zero-serial-rtt-instant-play-v3.md](../../decisions/004-zero-serial-rtt-instant-play-v3.md), [../../decisions/005-zero-crate-rust-media-data-plane-2a.md](../../decisions/005-zero-crate-rust-media-data-plane-2a.md), [../../decisions/006-intel-x64-and-hackintosh-support.md](../../decisions/006-intel-x64-and-hackintosh-support.md), and [../../decisions/007-libbluray-udfread-and-strm-playback.md](../../decisions/007-libbluray-udfread-and-strm-playback.md) for architecture rationale.
+> Last synced: `v2.2.41` (C++20 baseline archived on `legacy/cpp-kernel`). Read [../../decisions/003-rust-kernel-migration.md](../../decisions/003-rust-kernel-migration.md), [../../decisions/004-zero-serial-rtt-instant-play-v3.md](../../decisions/004-zero-serial-rtt-instant-play-v3.md), [../../decisions/005-zero-crate-rust-media-data-plane-2a.md](../../decisions/005-zero-crate-rust-media-data-plane-2a.md), [../../decisions/006-intel-x64-and-hackintosh-support.md](../../decisions/006-intel-x64-and-hackintosh-support.md), and [../../decisions/007-libbluray-udfread-and-strm-playback.md](../../decisions/007-libbluray-udfread-and-strm-playback.md) for architecture rationale.
 
 ## 1. Sub-Document Routing
 
@@ -13,6 +13,11 @@
 ## 2. File Inventory
 
 - `Sources/DonbyKernelC/include/donby_kernel.h` (**FROZEN C ABI**) — `dk_player_*` / `dk_*` public entrypoints (including `dk_player_get_rate`, `dk_player_is_seeking`, `dk_player_notify_audio_route_change`, `dk_player_copy_last_open_error`, and persistent timeline `dk_thumbnailer_*`) plus `dk_net_*` 2A data plane & `dk_net_init_tls_ca`.
+- `Sources/DonbyKernelC/include/donby_cast_remux.h` (pure C11 public header) — `DKCastRemuxer`, `DKCastMediaProbe`, `DKCastStreamWriteCallback`, and `dk_cast_remux_*` entrypoints for lossless video-copy casting remux.
+- `Sources/DonbyKernelC/dk_cast_remux_internal.h` (pure C11 internal header) — shared `struct DKCastRemuxer`, `DKCastTrackClock`, and cross-unit seek/audio/timestamp helpers for `dk_cast_remux.c` and `dk_cast_remux_fmp4.c`.
+- `Sources/DonbyKernelC/dk_cast_remux.c` (pure C11) — FFmpeg 9 lossless video-copy (`h264_mp4toannexb` / `hevc_mp4toannexb`) + optional 48kHz stereo AAC-LC (`AVAudioFifo` + `SwrContext`, fresh encoder reopen on seek) HLS MPEG-TS segment remuxer over local files or custom `TurboStreamByteHandle` AVIO.
+- `Sources/DonbyKernelC/dk_cast_remux_fmp4.c` (pure C11) — streaming lossless video-copy Fragmented MP4 (`hvc1`/`avc1` + `frag_keyframe+empty_moov+default_base_moof`, keyframe seek + PTS rebase to 0) over custom write `AVIOContext` for 8-bit/10-bit HEVC HDR and H.264 DLNA playback.
+- `Sources/DonbyKernelC/dk_cast_remux_burnin.c` (pure C11) — real-time VideoToolbox (`h264_videotoolbox`, zero B-frames, in-band Annex-B SPS/PPS) + `libass` NV12 alpha-blended subtitle burn-in MPEG-TS streamer (`dk_cast_remux_stream_burnin_ts`) with AAC audio sync for DLNA renderers that ignore sidecar subtitles.
 - `Sources/DonbyKernelC/dk_ffi_shim_internal.h` (pure C11 internal header) — shared `DKShimStreamMeta`, callback typedefs, and cross-unit `dk_shim_*` / `dk_disc_*` prototypes.
 - `Sources/DonbyKernelC/dk_ffi_disc_internal.h` (pure C11 internal header) — private `DKDiscContext`, `DKDiscBlockSrc`, `DKDiscVobSeg`, and block-source/DVD helper prototypes.
 - `Sources/DonbyKernelC/dk_ffi_disc.c` (pure C11) — Blu-ray `.iso` & `BDMV` adapter via `libbluray` (`bd_open_disc` / `bd_open_stream`), AACS/BD+ encryption fast-fail, longest-title & chapter/language extraction, sector-16 ISO/UDF probe for custom AVIO, disc `AVIOContext` + PTS-offset normalization, and `.iso`/`BDMV`/`VIDEO_TS` thumbnail opener.
