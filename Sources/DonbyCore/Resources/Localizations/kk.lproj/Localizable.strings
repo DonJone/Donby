@@ -78,9 +78,13 @@
 "color.level.low" = "Төмен";
 "color.level.medium" = "Орташа";
 "color.level.off" = "Өшірулі";
+"color.look.anime" = "Аниме қанық";
+"color.look.bright" = "Жарық әрі анық";
 "color.look.bwFilm" = "Ақ-қара таспа";
+"color.look.cinemaWarm" = "Кино қанық";
 "color.look.highContrastBW" = "Жоғары контрастты ақ-қара";
 "color.look.original" = "Түпнұсқа бейнелеу";
+"color.look.vivid" = "Қанық";
 "color.mode.auto" = "Авто";
 "color.summary.boost" = "Күшейту (%@)";
 "color.texture.filmGrain" = "Таспа түйіршігі";
@@ -1816,3 +1820,27 @@
 "player.statsHud.superFrameEngine" = "Интерполяция қозғалтқышы";
 "player.statsHud.rifeInferenceMs" = "RIFE есептеу уақыты";
 "player.statsHud.rifeFallback" = "ЖИ шегіну себебі";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "Суперажыратымдылық";
+"player.superResolution.off" = "Өшірулі";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (қолдау көрсетілмейді)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (қолдау көрсетілмейді)";
+"player.superResolution.anime4K.presetSection" = "Anime4K режимі";
+"player.superResolution.anime4K.modeA" = "A режимі (айқын қалпына келтіру)";
+"player.superResolution.anime4K.modeB" = "B режимі (жұмсақ теңгерім)";
+"player.superResolution.anime4K.modeC" = "C режимі (шуды азайту және үлкейту)";
+"player.superResolution.anime4K.modeA.short" = "A режимі";
+"player.superResolution.anime4K.modeB.short" = "B режимі";
+"player.superResolution.anime4K.modeC.short" = "C режимі";
+"player.superResolution.status.metalFXUnsupported" = "Бұл құрылғыда MetalFX қолдау көрсетілмейді; Anime4K қолжетімді";
+"player.superResolution.unavailable" = "Ағымдағы GPU немесе қуат күйінде суперажыратымдылық қолжетімсіз";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "Суперажыратымдылық (SR)";
+"player.statsHud.srEngine" = "Апскейлер";
+"player.statsHud.srOutput" = "Шығыс ажыратымдылығы";
+"player.statsHud.srGpuMs" = "SR GPU уақыты";
+"player.statsHud.srMemory" = "SR текстура жады";

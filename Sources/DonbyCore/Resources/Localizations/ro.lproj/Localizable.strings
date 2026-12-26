@@ -78,9 +78,13 @@
 "color.level.low" = "Scăzut";
 "color.level.medium" = "Mediu";
 "color.level.off" = "Dezactivat";
+"color.look.anime" = "Anime vibrant";
+"color.look.bright" = "Luminos și clar";
 "color.look.bwFilm" = "Film alb-negru";
+"color.look.cinemaWarm" = "Cinema vibrant";
 "color.look.highContrastBW" = "Alb-negru contrast ridicat";
 "color.look.original" = "Mapare originală";
+"color.look.vivid" = "Vibrant";
 "color.mode.auto" = "Automat";
 "color.summary.boost" = "Amplificare (%@)";
 "color.texture.filmGrain" = "Granulație film";
@@ -1816,3 +1820,27 @@
 "player.statsHud.superFrameEngine" = "Motor de interpolare";
 "player.statsHud.rifeInferenceMs" = "Timp inferență RIFE";
 "player.statsHud.rifeFallback" = "Motiv rezervă AI";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "Super Rezoluție";
+"player.superResolution.off" = "Oprit";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (Neacceptat)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (Neacceptat)";
+"player.superResolution.anime4K.presetSection" = "Mod Anime4K";
+"player.superResolution.anime4K.modeA" = "Mod A (Restaurare clară)";
+"player.superResolution.anime4K.modeB" = "Mod B (Echilibrat fin)";
+"player.superResolution.anime4K.modeC" = "Mod C (Reducere zgomot și upscaling)";
+"player.superResolution.anime4K.modeA.short" = "Mod A";
+"player.superResolution.anime4K.modeB.short" = "Mod B";
+"player.superResolution.anime4K.modeC.short" = "Mod C";
+"player.superResolution.status.metalFXUnsupported" = "MetalFX nu este acceptat pe acest dispozitiv; Anime4K disponibil";
+"player.superResolution.unavailable" = "Super Rezoluție indisponibilă pe GPU-ul sau starea de alimentare actuală";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "Super Rezoluție (SR)";
+"player.statsHud.srEngine" = "Upscaler";
+"player.statsHud.srOutput" = "Rez. de ieșire";
+"player.statsHud.srGpuMs" = "Timp GPU SR";
+"player.statsHud.srMemory" = "Mem. textură SR";

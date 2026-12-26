@@ -116,6 +116,10 @@ public struct PlayerView: View {
         let colorMode: DKVideoColorOverride.ColorMode = {
             switch colorPipelineState.colorMode {
             case .original: return .original
+            case .bright: return .bright
+            case .vivid: return .vivid
+            case .cinemaWarm: return .cinemaWarm
+            case .anime: return .anime
             case .bwFilm: return .bwFilm
             case .highContrastBW: return .highContrastBW
             }
@@ -249,6 +253,8 @@ public struct PlayerView: View {
                 superFrameMode: metalSuperFrameMode,
                 superFrameEngine: metalSuperFrameEngine,
                 rifeModelURL: activeRIFEModelURL,
+                superResolutionMode: metalSuperResolutionMode,
+                anime4KPreset: metalAnime4KPreset,
                 onFirstFrameRendered: {
                     if !hasRenderedFirstFrame {
                         withAnimation(.easeOut(duration: 0.16)) {

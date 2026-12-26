@@ -170,6 +170,7 @@ extension PlayerView {
             isMuted: $isMuted,
             colorPipelineState: $colorPipelineState,
             superFrameContext: superFrameControlContext,
+            superResolutionContext: superResolutionControlContext,
             showDetailedStatsHUD: $appState.showDetailedStatsHUD,
             accentColor: drawerSelectedAccentTint(),
             onAdjacentEpisode: { playAdjacentEpisode(offset: $0) },
@@ -610,12 +611,7 @@ private struct PlayerTimelineClockSectionView: View {
     }
 }
 
-private struct PlayerBottomControlBarView<
-    AudioMenu: View,
-    SubtitleMenu: View,
-    SpeedMenu: View,
-    MoreMenu: View
->: View {
+private struct PlayerBottomControlBarView<AudioMenu: View, SubtitleMenu: View, SpeedMenu: View, MoreMenu: View>: View {
     let clockStore: PlayerTimelineClockStore
     let statsStore: PlayerMediaStatsStore
     let previewEngine: PlayerTimelinePreviewEngine
@@ -632,6 +628,7 @@ private struct PlayerBottomControlBarView<
     @Binding var isMuted: Bool
     @Binding var colorPipelineState: PlayerColorPipelineState
     let superFrameContext: PlayerSuperFrameControlContext
+    let superResolutionContext: PlayerSuperResolutionControlContext
     @Binding var showDetailedStatsHUD: Bool
     let accentColor: Color
     let onAdjacentEpisode: (Int) -> Void
@@ -759,6 +756,7 @@ private struct PlayerBottomControlBarView<
                         accentColor: accentColor,
                         colorPipelineState: $colorPipelineState,
                         superFrameContext: superFrameContext,
+                        superResolutionContext: superResolutionContext,
                         onToggleHardwareDecode: onToggleHardwareDecode,
                         onSwitchLine: onSwitchLine,
                         onOpenMediaInfo: onOpenMediaInfo,

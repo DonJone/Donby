@@ -100,7 +100,8 @@ extension PlayerView {
                 telemetryBox.updateBufferedAhead(displayBuffered, syncLegacy: needsLegacyMediaInfo)
             }
             let needsSuperFrameSanitize = (!superFrameCapable && colorPipelineState.superFrameEngine != .off) || (!aiSuperFrameCapable && colorPipelineState.superFrameEngine == .aiRIFE)
-            let needsColorSanitize = hasRenderedFirstFrame && (needsSuperFrameSanitize || !PlayerColorPipelineState.isDynamicRangeTargetAvailable(
+            let needsSRSanitize = (!metalFXCapable && colorPipelineState.superResolutionEngine == .metalFX) || (!anime4KCapable && colorPipelineState.superResolutionEngine == .anime4K)
+            let needsColorSanitize = hasRenderedFirstFrame && (needsSuperFrameSanitize || needsSRSanitize || !PlayerColorPipelineState.isDynamicRangeTargetAvailable(
                 colorPipelineState.dynamicRange, isDolbyVision: telemetryBox.kernelStats.is_dolby_vision, isHDR: telemetryBox.kernelStats.is_hdr
             ))
             if showControls || needsLegacyMediaInfo || isWaitingForSeekOrBuffer || telemetryBox.kernelStats.width == 0 || needsColorSanitize {
@@ -109,12 +110,11 @@ extension PlayerView {
                 telemetryBox.updateKernelStats(freshStats, forceUpdate: needsLegacyMediaInfo, syncLegacy: needsLegacyMediaInfo)
                 if hasRenderedFirstFrame && freshStats.width > 0 {
                     let sanitized = colorPipelineState.sanitized(
-                        isDolbyVision: freshStats.is_dolby_vision, isHDR: freshStats.is_hdr,
-                        hasVideoTrack: true, superFrameCapable: superFrameCapable, aiSuperFrameCapable: aiSuperFrameCapable
+                        isDolbyVision: freshStats.is_dolby_vision, isHDR: freshStats.is_hdr, hasVideoTrack: true,
+                        superFrameCapable: superFrameCapable, aiSuperFrameCapable: aiSuperFrameCapable,
+                        metalFXCapable: metalFXCapable, anime4KCapable: anime4KCapable
                     )
-                    if sanitized != colorPipelineState {
-                        colorPipelineState = sanitized
-                    }
+                    if sanitized != colorPipelineState { colorPipelineState = sanitized }
                 }
                 let syncSpeedToLegacy = isWaitingForSeekOrBuffer || needsLegacyMediaInfo
                 if currentResource.isLocalOrOfflineMedia {

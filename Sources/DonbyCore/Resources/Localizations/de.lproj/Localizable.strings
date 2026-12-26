@@ -78,9 +78,13 @@
 "color.level.low" = "Niedrig";
 "color.level.medium" = "Mittel";
 "color.level.off" = "Aus";
+"color.look.anime" = "Anime-Leuchtend";
+"color.look.bright" = "Hell & Klar";
 "color.look.bwFilm" = "S/W-Film";
+"color.look.cinemaWarm" = "Kino-Lebendig";
 "color.look.highContrastBW" = "S/W kontrastreich";
 "color.look.original" = "Original";
+"color.look.vivid" = "Lebendig";
 "color.mode.auto" = "Automatisch";
 "color.summary.boost" = "Verstärkt (%@)";
 "color.texture.filmGrain" = "Filmkorn";
@@ -1816,3 +1820,27 @@
 "player.statsHud.superFrameEngine" = "Interpolations-Engine";
 "player.statsHud.rifeInferenceMs" = "RIFE-Inferenzzeit";
 "player.statsHud.rifeFallback" = "KI-Fallback-Grund";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "Super Resolution";
+"player.superResolution.off" = "Aus";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (Nicht unterstützt)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (Nicht unterstützt)";
+"player.superResolution.anime4K.presetSection" = "Anime4K-Modus";
+"player.superResolution.anime4K.modeA" = "Modus A (Scharfe Restaurierung)";
+"player.superResolution.anime4K.modeB" = "Modus B (Ausgewogen weich)";
+"player.superResolution.anime4K.modeC" = "Modus C (Entrauschen & Hochskalieren)";
+"player.superResolution.anime4K.modeA.short" = "Modus A";
+"player.superResolution.anime4K.modeB.short" = "Modus B";
+"player.superResolution.anime4K.modeC.short" = "Modus C";
+"player.superResolution.status.metalFXUnsupported" = "MetalFX wird auf diesem Gerät nicht unterstützt; Anime4K verfügbar";
+"player.superResolution.unavailable" = "Super Resolution bei aktueller GPU oder aktuellem Energiestatus nicht verfügbar";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "Super Resolution (SR)";
+"player.statsHud.srEngine" = "Upscaler";
+"player.statsHud.srOutput" = "Ausgabeauflösung";
+"player.statsHud.srGpuMs" = "SR GPU-Zeit";
+"player.statsHud.srMemory" = "SR Texturspeicher";

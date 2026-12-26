@@ -123,6 +123,13 @@ struct PlayerDetailedStatsHUDOverlayView: View {
                 row("hasValidPair", store.renderSnapshot.hasValidPair ? "true" : "false")
                 row(L10n.t("player.statsHud.history_mem", "历史纹理显存"), String(format: "%.1f MB", Double(store.renderSnapshot.historyTextureBytes) / 1_048_576.0))
             }
+            section(L10n.t("player.statsHud.section.superResolution", "超分 (SR)")) {
+                row(L10n.t("player.statsHud.srEngine", "超分引擎"), store.superResolutionRequestedText)
+                row(L10n.t("player.statsHud.status", "状态"), store.superResolutionStatusText, color: store.superResolutionDisplayActive ? .green : .white.opacity(0.75))
+                row(L10n.t("player.statsHud.srOutput", "输出分辨率"), store.superResolutionOutputText)
+                row(L10n.t("player.statsHud.srGpuMs", "超分耗时"), store.superResolutionGpuMsLabel)
+                row(L10n.t("player.statsHud.srMemory", "超分显存"), store.superResolutionMemoryLabel)
+            }
             section(L10n.t("player.statsHud.section.playback", "解码与管线")) {
                 row(L10n.t("player.statsHud.render_path", "渲染路径"), store.renderSnapshot.renderPath)
                 row(L10n.t("player.decoder_menu.decode", "解码"), store.hwDecode ? L10n.t("player.decoder.hardware", "硬件解码") : L10n.t("player.decoder.software", "软件解码"))

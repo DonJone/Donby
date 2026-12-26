@@ -23,6 +23,10 @@ public enum PerfBudgetGate {
         }
         return true
     }
+
+    public static func allowsSuperResolution(processInfo: ProcessInfo = .processInfo) -> Bool {
+        allowsSuperFrame(processInfo: processInfo)
+    }
 }
 
 /// Persisted (cross-session) defaults for player color/enhancement pipeline toggles.
@@ -40,19 +44,29 @@ public struct PlayerEnhancementPreferences: Sendable, Equatable {
     public static let superFrameDefaultKey = "donby.superFrameDefault.v1"
     /// Stores `PlayerSuperFrameEngine`'s default.
     public static let superFrameEngineDefaultKey = "donby.superFrameEngineDefault.v1"
+    /// Stores `PlayerSuperResolutionEngine`'s default.
+    public static let superResolutionDefaultKey = "donby.superResolutionDefault.v1"
+    /// Stores `PlayerAnime4KPreset`'s default.
+    public static let anime4KPresetDefaultKey = "donby.anime4KPresetDefault.v1"
 
     public var defaultBoost: PlayerDynamicRangeBoost
     public var defaultSuperFrame: PlayerSuperFrameMode
     public var defaultSuperFrameEngine: PlayerSuperFrameEngine
+    public var defaultSuperResolution: PlayerSuperResolutionEngine
+    public var defaultAnime4KPreset: PlayerAnime4KPreset
 
     public init(
         defaultBoost: PlayerDynamicRangeBoost = .off,
         defaultSuperFrame: PlayerSuperFrameMode = .off,
-        defaultSuperFrameEngine: PlayerSuperFrameEngine = .off
+        defaultSuperFrameEngine: PlayerSuperFrameEngine = .off,
+        defaultSuperResolution: PlayerSuperResolutionEngine = .off,
+        defaultAnime4KPreset: PlayerAnime4KPreset = .modeA
     ) {
         self.defaultBoost = defaultBoost
         self.defaultSuperFrame = defaultSuperFrame
         self.defaultSuperFrameEngine = defaultSuperFrameEngine
+        self.defaultSuperResolution = defaultSuperResolution
+        self.defaultAnime4KPreset = defaultAnime4KPreset
     }
 
     /// Ordinal mapping for `PlayerDynamicRangeBoost`, independent of its own (String) rawValue,
@@ -101,5 +115,29 @@ public struct PlayerEnhancementPreferences: Sendable, Equatable {
 
     public static func saveDefaultSuperFrameEngine(_ engine: PlayerSuperFrameEngine, to defaults: UserDefaults = .standard) {
         defaults.set(Int(engine.rawValue), forKey: superFrameEngineDefaultKey)
+    }
+
+    // MARK: - Super Resolution default
+
+    public static func loadDefaultSuperResolution(from defaults: UserDefaults = .standard) -> PlayerSuperResolutionEngine {
+        guard defaults.object(forKey: superResolutionDefaultKey) != nil else { return .off }
+        let stored = UInt32(exactly: defaults.integer(forKey: superResolutionDefaultKey)) ?? .max
+        return PlayerSuperResolutionEngine(rawValue: stored) ?? .off
+    }
+
+    public static func saveDefaultSuperResolution(_ engine: PlayerSuperResolutionEngine, to defaults: UserDefaults = .standard) {
+        defaults.set(Int(engine.rawValue), forKey: superResolutionDefaultKey)
+    }
+
+    // MARK: - Anime4K preset default
+
+    public static func loadDefaultAnime4KPreset(from defaults: UserDefaults = .standard) -> PlayerAnime4KPreset {
+        guard defaults.object(forKey: anime4KPresetDefaultKey) != nil else { return .modeA }
+        let stored = UInt32(exactly: defaults.integer(forKey: anime4KPresetDefaultKey)) ?? .max
+        return PlayerAnime4KPreset(rawValue: stored) ?? .modeA
+    }
+
+    public static func saveDefaultAnime4KPreset(_ preset: PlayerAnime4KPreset, to defaults: UserDefaults = .standard) {
+        defaults.set(Int(preset.rawValue), forKey: anime4KPresetDefaultKey)
     }
 }

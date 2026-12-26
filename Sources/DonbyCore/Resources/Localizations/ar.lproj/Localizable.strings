@@ -78,9 +78,13 @@
 "color.level.low" = "منخفض";
 "color.level.medium" = "متوسط";
 "color.level.off" = "إيقاف";
+"color.look.anime" = "أنمي زاهي";
+"color.look.bright" = "ساطع وواضح";
 "color.look.bwFilm" = "فيلم أبيض وأسود";
+"color.look.cinemaWarm" = "سينما زاهية";
 "color.look.highContrastBW" = "أبيض وأسود عالي التباين";
 "color.look.original" = "الألوان الأصلية";
+"color.look.vivid" = "زاهي ونابض";
 "color.mode.auto" = "تلقائي";
 "color.summary.boost" = "تعزيز (%@)";
 "color.texture.filmGrain" = "حبيبات الفيلم";
@@ -1816,3 +1820,27 @@
 "player.statsHud.superFrameEngine" = "محرك توليد الإطارات";
 "player.statsHud.rifeInferenceMs" = "زمن استدلال RIFE";
 "player.statsHud.rifeFallback" = "سبب التراجع عن الذكاء الاصطناعي";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "الدقة الفائقة";
+"player.superResolution.off" = "إيقاف";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (غير مدعوم)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (غير مدعوم)";
+"player.superResolution.anime4K.presetSection" = "وضع Anime4K";
+"player.superResolution.anime4K.modeA" = "الوضع A (استعادة حادة)";
+"player.superResolution.anime4K.modeB" = "الوضع B (متوازن ناعم)";
+"player.superResolution.anime4K.modeC" = "الوضع C (تقليل التشويش والترقية)";
+"player.superResolution.anime4K.modeA.short" = "الوضع A";
+"player.superResolution.anime4K.modeB.short" = "الوضع B";
+"player.superResolution.anime4K.modeC.short" = "الوضع C";
+"player.superResolution.status.metalFXUnsupported" = "MetalFX غير مدعوم على هذا الجهاز؛ Anime4K متاح";
+"player.superResolution.unavailable" = "الدقة الفائقة غير متاحة لبطاقة الرسوميات أو حالة الطاقة الحالية";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "الدقة الفائقة (SR)";
+"player.statsHud.srEngine" = "محرك الترقية";
+"player.statsHud.srOutput" = "دقة الإخراج";
+"player.statsHud.srGpuMs" = "زمن GPU للدقة الفائقة";
+"player.statsHud.srMemory" = "ذاكرة نسيج SR";

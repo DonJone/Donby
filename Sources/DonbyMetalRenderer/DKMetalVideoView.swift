@@ -46,6 +46,8 @@ public struct DKMetalVideoView: NSViewRepresentable {
     public let superFrameMode: DKSuperFrameMode
     public var superFrameEngine: DKSuperFrameEngineKind = .opticalFlow
     public var rifeModelURL: URL? = nil
+    public var superResolutionMode: DKSuperResolutionMode = .off
+    public var anime4KPreset: DKAnime4KPreset = .modeA
     public let onFirstFrameRendered: (() -> Void)?
     public let onRenderDiagnostic: ((String) -> Void)?
     public let telemetryBridge: DKMetalTelemetryBridge?
@@ -61,6 +63,8 @@ public struct DKMetalVideoView: NSViewRepresentable {
         superFrameMode: DKSuperFrameMode = .off,
         superFrameEngine: DKSuperFrameEngineKind = .opticalFlow,
         rifeModelURL: URL? = nil,
+        superResolutionMode: DKSuperResolutionMode = .off,
+        anime4KPreset: DKAnime4KPreset = .modeA,
         onFirstFrameRendered: (() -> Void)? = nil,
         onRenderDiagnostic: ((String) -> Void)? = nil,
         telemetryBridge: DKMetalTelemetryBridge? = nil
@@ -75,6 +79,8 @@ public struct DKMetalVideoView: NSViewRepresentable {
         self.superFrameMode = superFrameMode
         self.superFrameEngine = superFrameEngine
         self.rifeModelURL = rifeModelURL
+        self.superResolutionMode = superResolutionMode
+        self.anime4KPreset = anime4KPreset
         self.onFirstFrameRendered = onFirstFrameRendered
         self.onRenderDiagnostic = onRenderDiagnostic
         self.telemetryBridge = telemetryBridge
@@ -89,6 +95,8 @@ public struct DKMetalVideoView: NSViewRepresentable {
         view.setSuperFrameMode(superFrameMode)
         view.setSuperFrameEngine(superFrameEngine)
         view.setRIFEModelURL(rifeModelURL)
+        view.setSuperResolutionMode(superResolutionMode)
+        view.setAnime4KPreset(anime4KPreset)
         let coordinator = context.coordinator
         coordinator.superFrameMode = superFrameMode
         coordinator.updateDisplay(screen: view.window?.screen ?? NSScreen.main)
@@ -121,6 +129,8 @@ public struct DKMetalVideoView: NSViewRepresentable {
         if nsView.rifeModelURL != rifeModelURL {
             nsView.setRIFEModelURL(rifeModelURL)
         }
+        if nsView.superResolutionMode != superResolutionMode { nsView.setSuperResolutionMode(superResolutionMode) }
+        if nsView.anime4KPreset != anime4KPreset { nsView.setAnime4KPreset(anime4KPreset) }
         context.coordinator.superFrameMode = superFrameMode
         context.coordinator.updateDisplay(screen: nsView.window?.screen ?? NSScreen.main)
         context.coordinator.onFirstFrameRendered = onFirstFrameRendered
@@ -293,7 +303,7 @@ public struct DKMetalVideoView: NSViewRepresentable {
             playerLock.unlock()
             guard let v else { return .empty }
             let decodedFPS = measuredSourceFPS > 0 ? measuredSourceFPS : (estSrcDur > 0 ? 1.0 / estSrcDur : 0)
-            return .build(decodedSourceFPS: decodedFPS, presentedTotalFPS: presentedFPS, interpolatedFPS: interpolatedFPS, lastAlpha: alpha, superFrameRequestedMode: sfMode, duplicateSkippedCount: dupSkipped, ticksSinceRender: ticks, maxTickGapMs: maxGap, dedupSkipCount: dedup, renderFalseCount: renFalse, acqNilCount: acqNil, display: v.currentDisplayTelemetry(displayRefreshHz: refreshHz), components: v.currentRenderTelemetry(), rife: v.rifeState.telemetrySnapshot())
+            return .build(decodedSourceFPS: decodedFPS, presentedTotalFPS: presentedFPS, interpolatedFPS: interpolatedFPS, lastAlpha: alpha, superFrameRequestedMode: sfMode, duplicateSkippedCount: dupSkipped, ticksSinceRender: ticks, maxTickGapMs: maxGap, dedupSkipCount: dedup, renderFalseCount: renFalse, acqNilCount: acqNil, display: v.currentDisplayTelemetry(displayRefreshHz: refreshHz), components: v.currentRenderTelemetry(), rife: v.rifeState.telemetrySnapshot(), superResolution: v.superResolutionState.telemetrySnapshot())
         }
 
         public var onRenderDiagnostic: ((String) -> Void)? {

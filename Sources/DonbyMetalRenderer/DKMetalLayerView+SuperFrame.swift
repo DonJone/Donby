@@ -450,7 +450,7 @@ extension DKMetalLayerView {
         }
     }
 
-    private func encodeBiPlanarToTexture(
+    internal func encodeBiPlanarToTexture(
         commandBuffer: MTLCommandBuffer,
         pipeline: MTLRenderPipelineState,
         targetTex: MTLTexture,
@@ -486,7 +486,7 @@ extension DKMetalLayerView {
         return true
     }
 
-    private func encodeBGRAToTexture(
+    internal func encodeBGRAToTexture(
         commandBuffer: MTLCommandBuffer,
         bgraPipeline: MTLRenderPipelineState,
         targetTex: MTLTexture,
@@ -528,8 +528,19 @@ extension DKMetalLayerView {
         uniforms: inout DKGpuColorUniforms,
         colorOverride: DKVideoColorOverride,
         frameSeed: UInt32,
-        sceneStatsBuffer: MTLBuffer?
+        sceneStatsBuffer: MTLBuffer?,
+        allowSuperResolution: Bool = true
     ) -> Bool {
+        let presentTex = allowSuperResolution
+            ? applySuperResolutionOnLinearTexture(
+                commandBuffer: commandBuffer,
+                sourceTex: sourceTex,
+                scale: scale,
+                drawableWidth: drawable.texture.width,
+                drawableHeight: drawable.texture.height
+            )
+            : sourceTex
+
         let passDesc = MTLRenderPassDescriptor()
         passDesc.colorAttachments[0].texture = drawable.texture
         passDesc.colorAttachments[0].loadAction = .clear
@@ -550,7 +561,7 @@ extension DKMetalLayerView {
 
         encoder.setRenderPipelineState(linearPipe)
         encoder.setVertexBytes(&vu, length: MemoryLayout<DKVertexUniforms>.stride, index: 0)
-        encoder.setFragmentTexture(sourceTex, index: 0)
+        encoder.setFragmentTexture(presentTex, index: 0)
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<DKGpuColorUniforms>.stride, index: 0)
         encoder.setFragmentBytes(&tm, length: MemoryLayout<DKToneMapConstants>.stride, index: 1)
         if let statsBuf = sceneStatsBuffer {

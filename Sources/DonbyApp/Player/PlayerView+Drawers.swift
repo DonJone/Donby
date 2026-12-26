@@ -296,6 +296,7 @@ extension PlayerView {
                         telemetry: telemetry,
                         colorPipelineState: colorPipelineState,
                         superFrameSummary: superFrameSummaryText,
+                        superResolutionSummary: superResolutionSummaryText,
                         isLocalOrOfflineMedia: currentResource.isLocalOrOfflineMedia,
                         isTurboActive: activeTurboHandle != nil,
                         connectionBudget: appState.effectiveConnectionBudget(for: session.server),
@@ -341,6 +342,7 @@ private struct PlayerMediaInfoDrawerContentView: View {
     @ObservedObject var telemetry: PlayerHUDTelemetry
     let colorPipelineState: PlayerColorPipelineState
     let superFrameSummary: String
+    let superResolutionSummary: String
     let isLocalOrOfflineMedia: Bool
     let isTurboActive: Bool
     let connectionBudget: Int
@@ -356,6 +358,7 @@ private struct PlayerMediaInfoDrawerContentView: View {
                 mediaInfoRow(L10n.t("player.media_info.dynamic_range", "动态范围"), stats.is_dolby_vision ? "Dolby Vision" : (stats.is_hdr ? "HDR10" : "SDR"))
                 mediaInfoRow(L10n.t("player.media_info.color_management", "色彩管理"), colorPipelineState.drawerSummary, allowWrap: true)
                 mediaInfoRow(L10n.t("player.superFrame.title", "超帧"), superFrameSummary)
+                mediaInfoRow(L10n.t("player.superResolution.title", "超分"), superResolutionSummary)
                 if !isLocalOrOfflineMedia {
                     mediaInfoRow(L10n.t("player.media_info.current_rate", "当前速率"), String(format: "%.1f MB/s", max(0.0, telemetry.displayDownloadSpeedMBs)))
                 }

@@ -78,9 +78,13 @@
 "color.level.low" = "低";
 "color.level.medium" = "中";
 "color.level.off" = "オフ";
+"color.look.anime" = "アニメビビッド";
+"color.look.bright" = "明るくクリア";
 "color.look.bwFilm" = "モノクロフィルム";
+"color.look.cinemaWarm" = "シネマ鮮やか";
 "color.look.highContrastBW" = "ハイコントラストモノクロ";
 "color.look.original" = "オリジナルマッピング";
+"color.look.vivid" = "鮮明・ビビッド";
 "color.mode.auto" = "自動";
 "color.summary.boost" = "強調（%@）";
 "color.texture.filmGrain" = "フィルムグレイン";
@@ -1816,3 +1820,27 @@
 "player.statsHud.superFrameEngine" = "補間エンジン";
 "player.statsHud.rifeInferenceMs" = "RIFE 推論時間";
 "player.statsHud.rifeFallback" = "AI フォールバック理由";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "超解像";
+"player.superResolution.off" = "オフ";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (非対応)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (非対応)";
+"player.superResolution.anime4K.presetSection" = "Anime4K モード";
+"player.superResolution.anime4K.modeA" = "モード A (シャープ復元)";
+"player.superResolution.anime4K.modeB" = "モード B (ソフトバランス)";
+"player.superResolution.anime4K.modeC" = "モード C (ノイズ低減・超解像)";
+"player.superResolution.anime4K.modeA.short" = "モード A";
+"player.superResolution.anime4K.modeB.short" = "モード B";
+"player.superResolution.anime4K.modeC.short" = "モード C";
+"player.superResolution.status.metalFXUnsupported" = "このデバイスは MetalFX に非対応です。Anime4K を使用できます";
+"player.superResolution.unavailable" = "現在のGPUまたは電力状態では超解像を利用できません";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "超解像 (SR)";
+"player.statsHud.srEngine" = "超解像エンジン";
+"player.statsHud.srOutput" = "出力解像度";
+"player.statsHud.srGpuMs" = "SR GPU 時間";
+"player.statsHud.srMemory" = "SR テクスチャメモリ";

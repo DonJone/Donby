@@ -78,9 +78,13 @@
 "color.level.low" = "Паст";
 "color.level.medium" = "Миёна";
 "color.level.off" = "Хомӯш";
+"color.look.anime" = "Аниме равшан";
+"color.look.bright" = "Равшан ва соф";
 "color.look.bwFilm" = "Наворӣ сиёҳу сафед";
+"color.look.cinemaWarm" = "Кино равшан";
 "color.look.highContrastBW" = "Сиёҳу сафеди контрастнок";
 "color.look.original" = "Харитаи аслӣ";
+"color.look.vivid" = "Рангоранг";
 "color.mode.auto" = "Худкор";
 "color.summary.boost" = "Тақвият (%@)";
 "color.texture.filmGrain" = "Донадории навор";
@@ -1816,3 +1820,27 @@
 "player.statsHud.superFrameEngine" = "Муҳаррики интерполятсия";
 "player.statsHud.rifeInferenceMs" = "Вақти ҳисоби RIFE";
 "player.statsHud.rifeFallback" = "Сабаби бозгашти ЗС";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "Суперсифат";
+"player.superResolution.off" = "Хомӯш";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (дастгирӣ намешавад)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (дастгирӣ намешавад)";
+"player.superResolution.anime4K.presetSection" = "Режими Anime4K";
+"player.superResolution.anime4K.modeA" = "Режими A (барқарорсозии возеҳ)";
+"player.superResolution.anime4K.modeB" = "Режими B (мувозинати нарм)";
+"player.superResolution.anime4K.modeC" = "Режими C (камкунии ғубор ва калонкунӣ)";
+"player.superResolution.anime4K.modeA.short" = "Режими A";
+"player.superResolution.anime4K.modeB.short" = "Режими B";
+"player.superResolution.anime4K.modeC.short" = "Режими C";
+"player.superResolution.status.metalFXUnsupported" = "MetalFX дар ин дастгоҳ дастгирӣ намешавад; Anime4K дастрас аст";
+"player.superResolution.unavailable" = "Суперсифат дар GPU ё ҳолати барқии кунунӣ дастнорас аст";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "Суперсифат (SR)";
+"player.statsHud.srEngine" = "Муҳаррики SR";
+"player.statsHud.srOutput" = "Возеҳии баромад";
+"player.statsHud.srGpuMs" = "Вақти GPU SR";
+"player.statsHud.srMemory" = "Хотираи текстураи SR";

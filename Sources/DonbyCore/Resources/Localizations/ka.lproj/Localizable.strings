@@ -78,9 +78,13 @@
 "color.level.low" = "დაბალი";
 "color.level.medium" = "საშუალო";
 "color.level.off" = "გამორთ.";
+"color.look.anime" = "ანიმე მკვეთრი";
+"color.look.bright" = "ნათელი და სუფთა";
 "color.look.bwFilm" = "შავ-თეთრი ფირი";
+"color.look.cinemaWarm" = "კინო მკვეთრი";
 "color.look.highContrastBW" = "კონტრასტული შავ-თეთრი";
 "color.look.original" = "ორიგინალი";
+"color.look.vivid" = "მკვეთრი";
 "color.mode.auto" = "ავტომატური";
 "color.summary.boost" = "გაძლიერება (%@)";
 "color.texture.filmGrain" = "ფირის მარცვლოვნება";
@@ -1816,3 +1820,27 @@
 "player.statsHud.superFrameEngine" = "ინტერპოლაციის ძრავა";
 "player.statsHud.rifeInferenceMs" = "RIFE დამუშავების დრო";
 "player.statsHud.rifeFallback" = "AI გადართვის მიზეზი";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "სუპერ გარჩევადობა";
+"player.superResolution.off" = "გამორთული";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (მხარდაუჭერელია)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (მხარდაუჭერელია)";
+"player.superResolution.anime4K.presetSection" = "Anime4K რეჟიმი";
+"player.superResolution.anime4K.modeA" = "რეჟიმი A (მკვეთრი აღდგენა)";
+"player.superResolution.anime4K.modeB" = "რეჟიმი B (რბილი ბალანსი)";
+"player.superResolution.anime4K.modeC" = "რეჟიმი C (ხმაურის შემცირება და გაზრდა)";
+"player.superResolution.anime4K.modeA.short" = "რეჟიმი A";
+"player.superResolution.anime4K.modeB.short" = "რეჟიმი B";
+"player.superResolution.anime4K.modeC.short" = "რეჟიმი C";
+"player.superResolution.status.metalFXUnsupported" = "MetalFX მხარდაუჭერელია ამ მოწყობილობაზე; Anime4K ხელმისაწვდომია";
+"player.superResolution.unavailable" = "სუპერ გარჩევადობა მიუწვდომელია მიმდინარე GPU-ზე ან კვების რეჟიმში";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "სუპერ გარჩევადობა (SR)";
+"player.statsHud.srEngine" = "აპსკეილერი";
+"player.statsHud.srOutput" = "გამომავალი გარჩევადობა";
+"player.statsHud.srGpuMs" = "SR GPU დრო";
+"player.statsHud.srMemory" = "SR ტექსტურის მეხს.";

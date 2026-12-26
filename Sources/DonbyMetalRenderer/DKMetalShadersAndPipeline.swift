@@ -520,36 +520,7 @@ extension DKMetalLayerView {
         }
     }
 
-    // Stage 3: Full-resolution Display P3 photometric luminance extraction & tonal shaping
-    inline float3 apply_color_mode(float3 p3, bool isHDRBase, constant DKToneMapConstantsMSL &tm) {
-        if (tm.colorMode == 0u) {
-            return p3;
-        }
-        const float3 kP3Lum = float3(0.22897456f, 0.69173852f, 0.07928691f);
-        float L = max(dot(max(p3, 0.0f), kP3Lum), 0.0f);
-        bool allowEDR = isHDRBase || (tm.dynamicRangeBoost != 0u && tm.physicalHeadroom > 1.05f && tm.dynamicRange != 3u);
-        float ceiling = allowEDR ? max(tm.physicalHeadroom, 1.0f) : 1.0f;
-
-        float baseL = min(L, 1.0f);
-        float p = pow(baseL, 1.0f / 2.2f);
-        float s1 = p * p * (3.0f - 2.0f * p);
-        float L_out;
-        if (tm.colorMode == 1u) {
-            float pOut = mix(p, s1, 0.28f);
-            L_out = pow(pOut, 2.2f);
-            if (L > 1.0f) {
-                L_out = 1.0f + (L - 1.0f) * 0.90f;
-            }
-        } else {
-            float s2 = s1 * s1 * (3.0f - 2.0f * s1);
-            float pOut = mix(p, s2, 0.65f);
-            L_out = pow(pOut, 2.2f);
-            if (L > 1.0f) {
-                L_out = 1.0f + (L - 1.0f) * 0.95f;
-            }
-        }
-        return float3(soft_knee_cap(L_out, ceiling));
-    }
+    """ + DKMetalColorFilterShaders.source + """
 
     // Stage 4: Luminance-coupled procedural screen weave / organic film grain
     inline float3 apply_procedural_texture(float3 p3, float2 fragPosXY, constant DKToneMapConstantsMSL &tm) {

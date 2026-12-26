@@ -78,9 +78,13 @@
 "color.level.low" = "低";
 "color.level.medium" = "中";
 "color.level.off" = "关闭";
+"color.look.anime" = "动漫绚彩";
+"color.look.bright" = "明亮通透";
 "color.look.bwFilm" = "黑白胶片";
+"color.look.cinemaWarm" = "影院艳丽";
 "color.look.highContrastBW" = "高对比黑白";
 "color.look.original" = "原盘映射";
+"color.look.vivid" = "鲜明生动";
 "color.mode.auto" = "自动";
 "color.summary.boost" = "提升(%@)";
 "color.texture.filmGrain" = "胶片颗粒";
@@ -1816,3 +1820,27 @@
 "player.statsHud.superFrameEngine" = "插帧引擎";
 "player.statsHud.rifeInferenceMs" = "RIFE 推理耗时";
 "player.statsHud.rifeFallback" = "AI 回退原因";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "超分";
+"player.superResolution.off" = "关闭";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (不支持)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (不支持)";
+"player.superResolution.anime4K.presetSection" = "Anime4K 模式";
+"player.superResolution.anime4K.modeA" = "模式 A (锐利还原)";
+"player.superResolution.anime4K.modeB" = "模式 B (柔和均衡)";
+"player.superResolution.anime4K.modeC" = "模式 C (降噪超分)";
+"player.superResolution.anime4K.modeA.short" = "模式 A";
+"player.superResolution.anime4K.modeB.short" = "模式 B";
+"player.superResolution.anime4K.modeC.short" = "模式 C";
+"player.superResolution.status.metalFXUnsupported" = "当前设备不支持 MetalFX，可使用 Anime4K";
+"player.superResolution.unavailable" = "当前设备或功耗状态不支持超分";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "超分 (SR)";
+"player.statsHud.srEngine" = "超分引擎";
+"player.statsHud.srOutput" = "输出分辨率";
+"player.statsHud.srGpuMs" = "超分耗时";
+"player.statsHud.srMemory" = "超分显存";

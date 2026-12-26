@@ -78,9 +78,13 @@
 "color.level.low" = "Pes";
 "color.level.medium" = "Orta";
 "color.level.off" = "Öçük";
+"color.look.anime" = "Anime janly";
+"color.look.bright" = "Ýagty we dury";
 "color.look.bwFilm" = "Ak-gara plýonka";
+"color.look.cinemaWarm" = "Kino janly";
 "color.look.highContrastBW" = "Ýokary kontrastly ak-gara";
 "color.look.original" = "Asyl görnüş";
+"color.look.vivid" = "Janly";
 "color.mode.auto" = "Awtomatik";
 "color.summary.boost" = "Güýçlendirme (%@)";
 "color.texture.filmGrain" = "Plýonka dänejikleri";
@@ -1816,3 +1820,27 @@
 "player.statsHud.superFrameEngine" = "Interpolýasiýa hereketlendirijisi";
 "player.statsHud.rifeInferenceMs" = "RIFE hasaplama wagty";
 "player.statsHud.rifeFallback" = "AI ätiýaç sebäbi";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "Super Çözümlilik";
+"player.superResolution.off" = "Öçük";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (Goldanylmaýar)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (Goldanylmaýar)";
+"player.superResolution.anime4K.presetSection" = "Anime4K Režimi";
+"player.superResolution.anime4K.modeA" = "Režim A (Aýdyň dikeldiş)";
+"player.superResolution.anime4K.modeB" = "Režim B (Ýumşak deňagramly)";
+"player.superResolution.anime4K.modeC" = "Režim C (Ses azaltma we ulaltma)";
+"player.superResolution.anime4K.modeA.short" = "Režim A";
+"player.superResolution.anime4K.modeB.short" = "Režim B";
+"player.superResolution.anime4K.modeC.short" = "Režim C";
+"player.superResolution.status.metalFXUnsupported" = "Bu enjamda MetalFX goldanylmaýar; Anime4K elýeterli";
+"player.superResolution.unavailable" = "Häzirki GPU ýa-da energiýa ýagdaýynda Super Çözümlilik elýeterli däl";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "Super Çözümlilik (SR)";
+"player.statsHud.srEngine" = "Ulaldyjy";
+"player.statsHud.srOutput" = "Çykyş çözümliligi";
+"player.statsHud.srGpuMs" = "SR GPU wagty";
+"player.statsHud.srMemory" = "SR tekstura ýady";
