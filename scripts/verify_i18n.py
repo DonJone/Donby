@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from collections import Counter
@@ -22,10 +23,129 @@ EMOJI_RE = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]")
 HAN_RE = re.compile(r"[\u4e00-\u9fff]")
 
 
+_SIMPLE_ESCAPES = {
+    "a": "\a",
+    "b": "\b",
+    "f": "\f",
+    "n": "\n",
+    "r": "\r",
+    "t": "\t",
+    "v": "\v",
+    "\\": "\\",
+    '"': '"',
+    "'": "'",
+}
+_UNQUOTED_TOKEN_RE = re.compile(r"[A-Za-z0-9_.$:/-]+")
+
+
+def parse_strings_file(path: str) -> dict[str, str]:
+    """Pure-Python Apple .strings parser used on non-macOS CI where plutil is unavailable."""
+    with open(path, "rb") as f:
+        raw = f.read()
+
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        text = raw.decode("utf-16")
+    elif raw.startswith(b"\xef\xbb\xbf"):
+        text = raw.decode("utf-8-sig")
+    else:
+        text = raw.decode("utf-8")
+
+    n = len(text)
+    i = 0
+
+    def skip_ws_and_comments(idx: int) -> int:
+        while idx < n:
+            ch = text[idx]
+            if ch in " \t\r\n":
+                idx += 1
+            elif text.startswith("//", idx):
+                nl = text.find("\n", idx + 2)
+                idx = n if nl == -1 else nl + 1
+            elif text.startswith("/*", idx):
+                end = text.find("*/", idx + 2)
+                if end == -1:
+                    raise ValueError(f"Unterminated block comment at offset {idx}")
+                idx = end + 2
+            else:
+                break
+        return idx
+
+    def parse_atom(idx: int) -> tuple[str, int]:
+        if idx >= n:
+            raise ValueError(f"Unexpected EOF at offset {idx}")
+        if text[idx] != '"':
+            m = _UNQUOTED_TOKEN_RE.match(text, idx)
+            if not m:
+                raise ValueError(f"Expected string at offset {idx}, got {text[idx]!r}")
+            return m.group(0), m.end()
+
+        idx += 1
+        out: list[str] = []
+        while idx < n:
+            ch = text[idx]
+            if ch == '"':
+                return "".join(out), idx + 1
+            if ch == "\\":
+                idx += 1
+                if idx >= n:
+                    raise ValueError("Unterminated escape sequence at EOF")
+                esc = text[idx]
+                if esc in _SIMPLE_ESCAPES:
+                    out.append(_SIMPLE_ESCAPES[esc])
+                    idx += 1
+                elif esc in ("U", "u"):
+                    hex_digits = text[idx + 1 : idx + 5]
+                    if len(hex_digits) < 4 or not all(c in "0123456789abcdefABCDEF" for c in hex_digits):
+                        raise ValueError(f"Invalid unicode escape at offset {idx}")
+                    out.append(chr(int(hex_digits, 16)))
+                    idx += 5
+                elif "0" <= esc <= "7":
+                    oct_end = idx + 1
+                    while oct_end < min(n, idx + 3) and "0" <= text[oct_end] <= "7":
+                        oct_end += 1
+                    out.append(chr(int(text[idx:oct_end], 8)))
+                    idx = oct_end
+                else:
+                    out.append(esc)
+                    idx += 1
+            else:
+                out.append(ch)
+                idx += 1
+        raise ValueError("Unterminated quoted string at EOF")
+
+    result: dict[str, str] = {}
+    while True:
+        i = skip_ws_and_comments(i)
+        if i >= n:
+            break
+        key, i = parse_atom(i)
+        i = skip_ws_and_comments(i)
+        if i >= n:
+            raise ValueError(f"Unexpected EOF after key {key!r}")
+        if text[i] == ";":
+            result[key] = key
+            i += 1
+            continue
+        if text[i] != "=":
+            raise ValueError(f"Expected '=' after key {key!r} at offset {i}, got {text[i]!r}")
+        i = skip_ws_and_comments(i + 1)
+        val, i = parse_atom(i)
+        i = skip_ws_and_comments(i)
+        if i >= n or text[i] != ";":
+            got = text[i] if i < n else "EOF"
+            raise ValueError(f"Expected ';' after value for {key!r} at offset {i}, got {got!r}")
+        result[key] = val
+        i += 1
+    return result
+
+
 def load_strings(path: str) -> dict[str, str]:
-    subprocess.run(["plutil", "-lint", path], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    raw = subprocess.check_output(["plutil", "-convert", "json", "-o", "-", path])
-    return json.loads(raw.decode("utf-8"))
+    plutil = None if os.environ.get("DONBY_VERIFY_I18N_NO_PLUTIL") == "1" else shutil.which("plutil")
+    if plutil:
+        subprocess.run([plutil, "-lint", path], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        raw = subprocess.check_output([plutil, "-convert", "json", "-o", "-", path])
+        return json.loads(raw.decode("utf-8"))
+    return parse_strings_file(path)
 
 
 def extract_specifiers(s: str) -> Counter:
@@ -50,6 +170,8 @@ def check_locale(code: str, master: dict[str, str]) -> list[str]:
         data = load_strings(path)
     except subprocess.CalledProcessError as e:
         return [f"[{code}] plutil -lint failed: {e.stderr.decode('utf-8', 'ignore').strip()}"]
+    except (ValueError, UnicodeDecodeError) as e:
+        return [f"[{code}] .strings parse failed: {e}"]
 
     master_keys = set(master.keys())
     loc_keys = set(data.keys())
