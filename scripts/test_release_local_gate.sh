@@ -10,7 +10,11 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 FILE="${ROOT}/scripts/release_local.sh"
 fail() { echo "FAIL: $1" >&2; exit 1; }
 
-zsh -n "$FILE" || fail "release_local.sh has a syntax error"
+if command -v zsh >/dev/null 2>&1; then
+    zsh -n "$FILE" || fail "release_local.sh has a syntax error"
+else
+    echo "NOTE: zsh not installed; skipping zsh -n syntax check"
+fi
 
 grep -q 'DONBY_STRICT_DYLIB_COMPAT=1 \./scripts/package_dmg\.sh' "$FILE" \
     || fail "release_local.sh no longer forces DONBY_STRICT_DYLIB_COMPAT=1 for local packaging"
