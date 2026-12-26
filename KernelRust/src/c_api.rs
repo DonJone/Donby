@@ -396,6 +396,21 @@ pub unsafe extern "C" fn dk_player_acquire_frame(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn dk_player_peek_future_frame(
+    player: *mut DKPlayer,
+    index: i32,
+    out_pts: *mut f64,
+    out_color: *mut DKGpuColorUniforms,
+) -> CVPixelBufferRef {
+    if index < 0 {
+        return ptr::null_mut();
+    }
+    let guard = ReaderGuard::acquire(player);
+    let Some(p) = guard.player else { return ptr::null_mut() };
+    p.peek_future_frame(index as usize, out_pts, out_color)
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn dk_player_notify_metal_first_frame(player: *mut DKPlayer) {
     let guard = ReaderGuard::acquire(player);
     let Some(p) = guard.player else { return };

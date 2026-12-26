@@ -490,7 +490,9 @@ impl DKPlayer {
     pub(crate) fn max_video_frames(&self) -> usize {
         let w = self.video_width.load(Ordering::Relaxed);
         let h = self.video_height.load(Ordering::Relaxed);
-        if w >= 2560 || h >= 1440 { 3 } else { 5 }
+        // Keep >= 3 future frames at >=1440p and >= 5 at <=1080p right after pop so
+        // Super Frame content-level duplicate lookahead covers on-2s/on-3s/on-4s cleanly.
+        if w >= 2560 || h >= 1440 { 4 } else { 6 }
     }
 
     pub(crate) fn clear_audio_pkt_history(&self) {

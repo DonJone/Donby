@@ -164,6 +164,10 @@ public struct DKMetalVideoView: NSViewRepresentable {
         private var _displayRefreshPeriod: Double = 1.0 / 60.0
         private var _displayID: CGDirectDisplayID = 0
         private var superFrameCadence = DKSuperFrameCadence()
+        private var duplicateDetector = DKSuperFrameDuplicateDetector()
+        private var duplicateDetectorNeedsReset: Bool = false
+        private var lastObservedPixbuf: CVPixelBuffer?
+        private var duplicateSkippedCount: UInt64 = 0
         private var wasSuperFrameInterpolating: Bool = false
         var superFrameMode: DKSuperFrameMode {
             get { playerLock.lock(); defer { playerLock.unlock() }; return _superFrameMode }
@@ -173,6 +177,9 @@ public struct DKMetalVideoView: NSViewRepresentable {
                 _superFrameMode = newValue
                 if changed {
                     superFrameCadence.reset()
+                    duplicateDetectorNeedsReset = true
+                    lastObservedPixbuf = nil
+                    duplicateSkippedCount = 0
                     interpolatedFPSCounter.reset()
                     lastAlpha = nil
                     wasSuperFrameInterpolating = false
@@ -261,6 +268,7 @@ public struct DKMetalVideoView: NSViewRepresentable {
             let interpolatedFPS = interpolatedFPSCounter.rate(now: now)
             let alpha = lastAlpha
             let sfMode = _superFrameMode
+            let dupSkipped = duplicateSkippedCount
             let ticks = ticksSinceRender
             let maxGap = maxTickGapMs
             let dedup = dedupSkipCount
@@ -271,7 +279,7 @@ public struct DKMetalVideoView: NSViewRepresentable {
             playerLock.unlock()
             guard let v else { return .empty }
             let decodedFPS = measuredSourceFPS > 0 ? measuredSourceFPS : (estSrcDur > 0 ? 1.0 / estSrcDur : 0)
-            return .build(decodedSourceFPS: decodedFPS, presentedTotalFPS: presentedFPS, interpolatedFPS: interpolatedFPS, lastAlpha: alpha, superFrameRequestedMode: sfMode, ticksSinceRender: ticks, maxTickGapMs: maxGap, dedupSkipCount: dedup, renderFalseCount: renFalse, acqNilCount: acqNil, display: v.currentDisplayTelemetry(displayRefreshHz: refreshHz), components: v.currentRenderTelemetry())
+            return .build(decodedSourceFPS: decodedFPS, presentedTotalFPS: presentedFPS, interpolatedFPS: interpolatedFPS, lastAlpha: alpha, superFrameRequestedMode: sfMode, duplicateSkippedCount: dupSkipped, ticksSinceRender: ticks, maxTickGapMs: maxGap, dedupSkipCount: dedup, renderFalseCount: renFalse, acqNilCount: acqNil, display: v.currentDisplayTelemetry(displayRefreshHz: refreshHz), components: v.currentRenderTelemetry())
         }
 
         public var onRenderDiagnostic: ((String) -> Void)? {
@@ -311,6 +319,9 @@ public struct DKMetalVideoView: NSViewRepresentable {
             self.lastPts = -1.0
             self.lastSeededPts = -1.0
             self.lastBufferPtr = nil
+            self.lastObservedPixbuf = nil
+            self.duplicateDetectorNeedsReset = true
+            self.duplicateSkippedCount = 0
             self.lastSubSerial = UInt64.max
             self.lastViewportVideoW = 0
             self.lastViewportVideoH = 0
@@ -354,7 +365,10 @@ public struct DKMetalVideoView: NSViewRepresentable {
             lastPts = -1.0
             lastSeededPts = -1.0
             superFrameCadence.reset()
+            duplicateDetectorNeedsReset = true
             lastBufferPtr = nil
+            lastObservedPixbuf = nil
+            duplicateSkippedCount = 0
             lastSubSerial = UInt64.max
             lastViewportVideoW = 0
             lastViewportVideoH = 0
@@ -416,7 +430,10 @@ public struct DKMetalVideoView: NSViewRepresentable {
             lastPts = -1.0
             lastSeededPts = -1.0
             superFrameCadence.reset()
+            duplicateDetectorNeedsReset = true
             lastBufferPtr = nil
+            lastObservedPixbuf = nil
+            duplicateSkippedCount = 0
             lastSubSerial = UInt64.max
             lastViewportVideoW = 0
             lastViewportVideoH = 0
@@ -534,9 +551,37 @@ public struct DKMetalVideoView: NSViewRepresentable {
             playerLock.lock()
             let sfMode = _superFrameMode
             let refreshPeriod = _displayRefreshPeriod
+            let resetDupDetector = duplicateDetectorNeedsReset || isSeeking
+            duplicateDetectorNeedsReset = false
+            let shouldProbeLookahead = sfMode != .off && !isSeeking && !isPaused && isNewSourceFrame
+                && superFrameCadence.isReadyForLookahead
+                && !superFrameCadence.isInteriorSkippedDuplicate(pts: pts)
+            let checkPrevDup = shouldProbeLookahead && superFrameCadence.isInStaticHold
+            let prevPixbufForDup = checkPrevDup ? lastObservedPixbuf : nil
             if isSeeking {
                 superFrameCadence.reset()
             }
+            playerLock.unlock()
+
+            if resetDupDetector {
+                duplicateDetector.reset()
+            }
+
+            var lookaheadRes: DKSuperFrameDuplicateDetector.LookaheadResolution? = nil
+            var isDupOfPrev = false
+            if shouldProbeLookahead {
+                if let prevPB = prevPixbufForDup, prevPts >= 0 {
+                    isDupOfPrev = duplicateDetector.compare(prevPB, ptsA: prevPts, pixbuf, ptsB: pts)?.isDuplicate ?? false
+                }
+                lookaheadRes = duplicateDetector.resolveLookahead(currentPixelBuffer: pixbuf, currentPts: pts) { idx in
+                    var fPts: Double = 0
+                    var fColor = DKGpuColorUniforms()
+                    guard let raw = dk_player_peek_future_frame(p, Int32(idx), &fPts, &fColor) else { return nil }
+                    return (raw.takeRetainedValue(), fPts, fColor)
+                }
+            }
+
+            playerLock.lock()
             let sfDecision = superFrameCadence.step(
                 pts: pts,
                 isNewFrame: isNewSourceFrame,
@@ -546,18 +591,21 @@ public struct DKMetalVideoView: NSViewRepresentable {
                 isPaused: isPaused,
                 playbackRate: playbackRate,
                 displayRefreshPeriod: refreshPeriod,
-                mode: sfMode
+                mode: sfMode,
+                lookahead: lookaheadRes?.plan,
+                isDuplicateOfPrevious: isDupOfPrev
             )
             let needsPauseCatchup = isPaused && wasSuperFrameInterpolating
             if isPaused { wasSuperFrameInterpolating = false }
             playerLock.unlock()
             if isSeeking || sfDecision.needsHistoryReset {
                 v.resetSuperFrameHistory()
+                duplicateDetector.reset()
             }
 
-            if !isNewSourceFrame && !needsPauseCatchup {
+            if (sfDecision.isSkippedDuplicateFrame || !isNewSourceFrame) && !needsPauseCatchup {
                 if let alpha = sfDecision.synthesisAlpha {
-                    let interpRes = v.renderInterpolatedFrame(alpha: alpha)
+                    let interpRes = v.renderInterpolatedFrame(alpha: alpha, cutSnapAlpha: sfDecision.cutSnapAlpha)
                     if interpRes.presented {
                         let now = ProcessInfo.processInfo.systemUptime
                         playerLock.lock()
@@ -568,12 +616,19 @@ public struct DKMetalVideoView: NSViewRepresentable {
                             if interpRes.synthesized {
                                 interpolatedFPSCounter.record(now)
                             }
+                            if sfDecision.isSkippedDuplicateFrame {
+                                duplicateSkippedCount &+= 1
+                                sourceFPSCounter.record(now)
+                                lastPts = pts
+                                lastBufferPtr = bufPtr
+                                lastObservedPixbuf = pixbuf
+                            }
                         }
                         playerLock.unlock()
                         return
                     }
                 }
-                if !subtitleChanged && !needsRedraw {
+                if !isNewSourceFrame && !subtitleChanged && !needsRedraw {
                     playerLock.lock()
                     if _player == p { dedupSkipCount += 1 }
                     playerLock.unlock()
@@ -592,13 +647,27 @@ public struct DKMetalVideoView: NSViewRepresentable {
                 v.advanceFrameSeed()
             }
 
+            let lookaheadTarget: DKSuperFrameLookaheadTarget? = {
+                guard sfDecision.shouldIngestLookaheadTarget,
+                      let res = lookaheadRes,
+                      let targetPB = res.targetPixelBuffer,
+                      let targetPts = res.targetPts,
+                      let targetColor = res.targetColorUniforms else { return nil }
+                return DKSuperFrameLookaheadTarget(pixelBuffer: targetPB, pts: targetPts, colorUniforms: targetColor)
+            }()
+
             let renderRes = v.renderFrame(
                 pixbuf,
                 colorUniforms: colorUniforms,
                 isNewFrame: sfDecision.isNewSourceFrame,
-                shouldIngestSuperFrame: sfDecision.shouldIngestSourceFrame,
-                synthesisAlpha: sfDecision.synthesisAlpha,
-                cadenceBypassReason: sfDecision.bypassReason
+                superFrame: DKSuperFrameRenderRequest(
+                    shouldIngest: sfDecision.shouldIngestSourceFrame,
+                    synthesisAlpha: sfDecision.synthesisAlpha,
+                    cadenceBypassReason: sfDecision.bypassReason,
+                    sourcePts: pts,
+                    lookaheadTarget: lookaheadTarget,
+                    cutSnapAlpha: sfDecision.cutSnapAlpha
+                )
             )
             if renderRes.rendered {
                 let tRen = ProcessInfo.processInfo.systemUptime
@@ -649,6 +718,7 @@ public struct DKMetalVideoView: NSViewRepresentable {
                     }
                     lastPts = pts
                     lastBufferPtr = bufPtr
+                    lastObservedPixbuf = (sfMode != .off) ? pixbuf : nil
                     if !didNotifyFirstFrame {
                         didNotifyFirstFrame = true
                         notifyKernelFirstFrame = true
