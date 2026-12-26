@@ -78,9 +78,13 @@
 "color.level.low" = "Düşük";
 "color.level.medium" = "Orta";
 "color.level.off" = "Kapalı";
+"color.look.anime" = "Anime Canlı";
+"color.look.bright" = "Parlak ve Net";
 "color.look.bwFilm" = "Siyah Beyaz Film";
+"color.look.cinemaWarm" = "Sinema Canlı";
 "color.look.highContrastBW" = "Yüksek Kontrastlı Siyah Beyaz";
 "color.look.original" = "Orijinal Eşleme";
+"color.look.vivid" = "Canlı";
 "color.mode.auto" = "Otomatik";
 "color.summary.boost" = "Güçlendir (%@)";
 "color.texture.filmGrain" = "Film Greni";
@@ -1816,3 +1820,27 @@
 "player.statsHud.superFrameEngine" = "Ara Kare Motoru";
 "player.statsHud.rifeInferenceMs" = "RIFE Çıkarım Süresi";
 "player.statsHud.rifeFallback" = "AI Geri Dönüş Nedeni";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "Süper Çözünürlük";
+"player.superResolution.off" = "Kapalı";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (Desteklenmiyor)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (Desteklenmiyor)";
+"player.superResolution.anime4K.presetSection" = "Anime4K Modu";
+"player.superResolution.anime4K.modeA" = "Mod A (Keskin Onarım)";
+"player.superResolution.anime4K.modeB" = "Mod B (Yumuşak Dengeli)";
+"player.superResolution.anime4K.modeC" = "Mod C (Gürültü Azaltma ve Yükseltme)";
+"player.superResolution.anime4K.modeA.short" = "Mod A";
+"player.superResolution.anime4K.modeB.short" = "Mod B";
+"player.superResolution.anime4K.modeC.short" = "Mod C";
+"player.superResolution.status.metalFXUnsupported" = "MetalFX bu cihazda desteklenmiyor; Anime4K kullanılabilir";
+"player.superResolution.unavailable" = "Süper Çözünürlük mevcut GPU veya güç durumunda kullanılamaz";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "Süper Çözünürlük (SR)";
+"player.statsHud.srEngine" = "Ölçekleyici";
+"player.statsHud.srOutput" = "Çıkış Çözünürlüğü";
+"player.statsHud.srGpuMs" = "SR GPU Süresi";
+"player.statsHud.srMemory" = "SR Doku Belleği";

@@ -78,9 +78,13 @@
 "color.level.low" = "Low";
 "color.level.medium" = "Medium";
 "color.level.off" = "Off";
+"color.look.anime" = "Anime Pop";
+"color.look.bright" = "Bright & Clear";
 "color.look.bwFilm" = "B&W Film";
+"color.look.cinemaWarm" = "Cinema Vivid";
 "color.look.highContrastBW" = "High-Contrast B&W";
 "color.look.original" = "Original";
+"color.look.vivid" = "Vivid";
 "color.mode.auto" = "Auto";
 "color.summary.boost" = "Boost (%@)";
 "color.texture.filmGrain" = "Film Grain";
@@ -1816,3 +1820,27 @@
 "player.statsHud.superFrameEngine" = "Interpolation Engine";
 "player.statsHud.rifeInferenceMs" = "RIFE Inference Time";
 "player.statsHud.rifeFallback" = "AI Fallback Reason";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "Super Resolution";
+"player.superResolution.off" = "Off";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (Unsupported)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (Unsupported)";
+"player.superResolution.anime4K.presetSection" = "Anime4K Mode";
+"player.superResolution.anime4K.modeA" = "Mode A (Sharp Restore)";
+"player.superResolution.anime4K.modeB" = "Mode B (Soft Balanced)";
+"player.superResolution.anime4K.modeC" = "Mode C (Denoise Upscale)";
+"player.superResolution.anime4K.modeA.short" = "Mode A";
+"player.superResolution.anime4K.modeB.short" = "Mode B";
+"player.superResolution.anime4K.modeC.short" = "Mode C";
+"player.superResolution.status.metalFXUnsupported" = "MetalFX unsupported on this device; Anime4K available";
+"player.superResolution.unavailable" = "Super Resolution unavailable on current GPU or power state";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "Super Resolution (SR)";
+"player.statsHud.srEngine" = "Upscaler";
+"player.statsHud.srOutput" = "Output Res";
+"player.statsHud.srGpuMs" = "SR GPU Time";
+"player.statsHud.srMemory" = "SR Texture Mem";

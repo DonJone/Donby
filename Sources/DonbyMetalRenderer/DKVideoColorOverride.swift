@@ -18,10 +18,14 @@ public struct DKVideoColorOverride: Sendable, Equatable {
         case high = 3
     }
 
-    public enum ColorMode: UInt32, Sendable, Equatable {
+    public enum ColorMode: UInt32, Sendable, Equatable, CaseIterable {
         case original = 0
         case bwFilm = 1
         case highContrastBW = 2
+        case bright = 3
+        case vivid = 4
+        case cinemaWarm = 5
+        case anime = 6
     }
 
     public enum TextureMode: UInt32, Sendable, Equatable {
@@ -100,6 +104,36 @@ public enum DKSuperFrameEngineKind: UInt32, Sendable, Equatable, CaseIterable {
         switch self {
         case .opticalFlow: return "Optical Flow"
         case .aiRIFE: return "AI (RIFE)"
+        }
+    }
+}
+
+/// Pure MetalRenderer-side Super Resolution engine selection.
+public enum DKSuperResolutionMode: UInt32, Sendable, Equatable, CaseIterable {
+    case off = 0
+    case metalFX = 1
+    case anime4K = 2
+
+    public var displayLabel: String {
+        switch self {
+        case .off: return "off"
+        case .metalFX: return "Apple MetalFX"
+        case .anime4K: return "Anime4K"
+        }
+    }
+}
+
+/// Pure MetalRenderer-side Anime4K v4.0.1 restoration and upscaling preset.
+public enum DKAnime4KPreset: UInt32, Sendable, Equatable, CaseIterable {
+    case modeA = 0
+    case modeB = 1
+    case modeC = 2
+
+    public var displayLabel: String {
+        switch self {
+        case .modeA: return "Mode A"
+        case .modeB: return "Mode B"
+        case .modeC: return "Mode C"
         }
     }
 }

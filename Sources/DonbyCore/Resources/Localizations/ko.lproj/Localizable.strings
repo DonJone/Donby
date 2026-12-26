@@ -78,9 +78,13 @@
 "color.level.low" = "낮음";
 "color.level.medium" = "중간";
 "color.level.off" = "끔";
+"color.look.anime" = "애니 선명";
+"color.look.bright" = "밝고 선명하게";
 "color.look.bwFilm" = "흑백 필름";
+"color.look.cinemaWarm" = "시네마 비비드";
 "color.look.highContrastBW" = "고대비 흑백";
 "color.look.original" = "원본 매핑";
+"color.look.vivid" = "선명하고 생생하게";
 "color.mode.auto" = "자동";
 "color.summary.boost" = "향상(%@)";
 "color.texture.filmGrain" = "필름 그레인";
@@ -1816,3 +1820,27 @@
 "player.statsHud.superFrameEngine" = "보간 엔진";
 "player.statsHud.rifeInferenceMs" = "RIFE 추론 시간";
 "player.statsHud.rifeFallback" = "AI 폴백 사유";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "초해상도";
+"player.superResolution.off" = "끄기";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (지원되지 않음)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (지원되지 않음)";
+"player.superResolution.anime4K.presetSection" = "Anime4K 모드";
+"player.superResolution.anime4K.modeA" = "모드 A (선명 복원)";
+"player.superResolution.anime4K.modeB" = "모드 B (부드러운 균형)";
+"player.superResolution.anime4K.modeC" = "모드 C (노이즈 제거 업스케일)";
+"player.superResolution.anime4K.modeA.short" = "모드 A";
+"player.superResolution.anime4K.modeB.short" = "모드 B";
+"player.superResolution.anime4K.modeC.short" = "모드 C";
+"player.superResolution.status.metalFXUnsupported" = "이 기기에서는 MetalFX가 지원되지 않으며 Anime4K를 사용할 수 있습니다";
+"player.superResolution.unavailable" = "현재 GPU 또는 전원 상태에서는 초해상도를 사용할 수 없습니다";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "초해상도 (SR)";
+"player.statsHud.srEngine" = "업스케일러";
+"player.statsHud.srOutput" = "출력 해상도";
+"player.statsHud.srGpuMs" = "SR GPU 시간";
+"player.statsHud.srMemory" = "SR 텍스처 메모리";

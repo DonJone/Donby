@@ -78,9 +78,13 @@
 "color.level.low" = "Нізкі";
 "color.level.medium" = "Сярэдні";
 "color.level.off" = "Выкл.";
+"color.look.anime" = "Анімэ насычаны";
+"color.look.bright" = "Яркі і чысты";
 "color.look.bwFilm" = "Ч/б плёнка";
+"color.look.cinemaWarm" = "Кіно насычаны";
 "color.look.highContrastBW" = "Кантрасны ч/б";
 "color.look.original" = "Арыгінал";
+"color.look.vivid" = "Насычаны";
 "color.mode.auto" = "Аўта";
 "color.summary.boost" = "Узмацненне (%@)";
 "color.texture.filmGrain" = "Плёначнае зерне";
@@ -1816,3 +1820,27 @@
 "player.statsHud.superFrameEngine" = "Рухавік інтэрпаляцыі";
 "player.statsHud.rifeInferenceMs" = "Час інферэнсу RIFE";
 "player.statsHud.rifeFallback" = "Прычына адкату ШІ";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "Суперраздзяленне";
+"player.superResolution.off" = "Выкл.";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (не падтрымліваецца)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (не падтрымліваецца)";
+"player.superResolution.anime4K.presetSection" = "Рэжым Anime4K";
+"player.superResolution.anime4K.modeA" = "Рэжым A (выразнае аднаўленне)";
+"player.superResolution.anime4K.modeB" = "Рэжым B (мяккі баланс)";
+"player.superResolution.anime4K.modeC" = "Рэжым C (шумападаўленне і апскейл)";
+"player.superResolution.anime4K.modeA.short" = "Рэжым A";
+"player.superResolution.anime4K.modeB.short" = "Рэжым B";
+"player.superResolution.anime4K.modeC.short" = "Рэжым C";
+"player.superResolution.status.metalFXUnsupported" = "MetalFX не падтрымліваецца на гэтай прыладзе; даступны Anime4K";
+"player.superResolution.unavailable" = "Суперраздзяленне недаступна для бягучай GPU або рэжыму сілкавання";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "Суперраздзяленне (SR)";
+"player.statsHud.srEngine" = "Апскейлер";
+"player.statsHud.srOutput" = "Выхадное раздз.";
+"player.statsHud.srGpuMs" = "Час GPU SR";
+"player.statsHud.srMemory" = "Памяць тэкстур SR";

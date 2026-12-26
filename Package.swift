@@ -128,6 +128,7 @@ var packageTargets: [Target] = [
         dependencies: ["DonbyKernelC"],
         path: "Sources/DonbyMetalRenderer",
         linkerSettings: [
+            .linkedFramework("MetalFX"),
             .linkedFramework("MetalPerformanceShaders"),
             .linkedFramework("MetalPerformanceShadersGraph")
         ]

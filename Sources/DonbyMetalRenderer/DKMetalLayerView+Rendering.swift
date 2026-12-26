@@ -130,6 +130,7 @@ extension DKMetalLayerView {
             self.superFrameEngine?.teardown()
             self.superFrameEngine = nil
             self.rifeState.reset()
+            self.superResolutionState.teardown()
             self.sceneLuminanceAnalyzer?.reset(using: self.commandQueue)
             if let cache = self.textureCache {
                 CVMetalTextureCacheFlush(cache, 0)
@@ -178,6 +179,7 @@ extension DKMetalLayerView {
             self.superFrameEngine?.teardown()
             self.superFrameEngine = nil
             self.rifeState.teardown()
+            self.superResolutionState.teardown()
             self.sceneLuminanceAnalyzer?.teardown()
             self.sceneLuminanceAnalyzer = nil
             if let cache = self.textureCache {
@@ -609,6 +611,9 @@ extension DKMetalLayerView {
         ) {
             return sfResult
         }
+        if let srResult = tryPresentWithSuperResolutionBiPlanar(commandBuffer: buffer, drawable: drawable, cache: cache, pipeline: pipeline, yTex: yTex, uvTex: uvTex, cleanW: cleanW, cleanH: cleanH, uMax: uMax, vMax: vMax, scale: scale, uniforms: &uniforms, colorOverride: colorOverride, frameSeed: frameSeed, itmDecision: itmDecision, usedLuminanceAnalyzer: usedLuminanceAnalyzer, sceneStatsBuffer: sceneStatsBuffer, pendingSceneLuminance: pendingSceneLuminance, usedSuperFrameEngine: usedSuperFrameEngine, requestedMode: requestedMode, isNewFrame: isNewFrame, cadenceBypassReason: superFrame.cadenceBypassReason) {
+            return srResult
+        }
 
         let passDesc = MTLRenderPassDescriptor()
         passDesc.colorAttachments[0].texture = drawable.texture
@@ -737,6 +742,9 @@ extension DKMetalLayerView {
             pathPrefix: "bgra"
         ) {
             return sfResult
+        }
+        if let srResult = tryPresentWithSuperResolutionBGRA(commandBuffer: buffer, drawable: drawable, cache: cache, bgraPipeline: pipeline, bgraTex: bgraTex, width: width, height: height, scale: scale, uniforms: &mutableUniforms, colorOverride: colorOverride, frameSeed: frameSeed, itmDecision: itmDecision, usedSuperFrameEngine: usedSuperFrameEngine, requestedMode: requestedMode, isNewFrame: isNewFrame, cadenceBypassReason: superFrame.cadenceBypassReason) {
+            return srResult
         }
 
         let passDesc = MTLRenderPassDescriptor()

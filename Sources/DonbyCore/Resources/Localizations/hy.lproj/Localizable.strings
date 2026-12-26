@@ -78,9 +78,13 @@
 "color.level.low" = "Ցածր";
 "color.level.medium" = "Միջին";
 "color.level.off" = "Անջատված";
+"color.look.anime" = "Անիմե վառ";
+"color.look.bright" = "Պայծառ և հստակ";
 "color.look.bwFilm" = "Սև-սպիտակ ժապավեն";
+"color.look.cinemaWarm" = "Կինո վառ";
 "color.look.highContrastBW" = "Կոնտրաստ սև-սպիտակ";
 "color.look.original" = "Բնօրինակ";
+"color.look.vivid" = "Վառ";
 "color.mode.auto" = "Ավտոմատ";
 "color.summary.boost" = "Ուժեղացում (%@)";
 "color.texture.filmGrain" = "Ժապավենի հատիկավորություն";
@@ -1816,3 +1820,27 @@
 "player.statsHud.superFrameEngine" = "Ինտերպոլյացիայի շարժիչ";
 "player.statsHud.rifeInferenceMs" = "RIFE հաշվարկի ժամանակ";
 "player.statsHud.rifeFallback" = "AI հետընթացի պատճառ";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "Գերլուծաչափ";
+"player.superResolution.off" = "Անջատված";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (Չի աջակցվում)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (Չի աջակցվում)";
+"player.superResolution.anime4K.presetSection" = "Anime4K ռեժիմ";
+"player.superResolution.anime4K.modeA" = "Ռեժիմ A (Հստակ վերականգնում)";
+"player.superResolution.anime4K.modeB" = "Ռեժիմ B (Փափուկ հավասարակշռված)";
+"player.superResolution.anime4K.modeC" = "Ռեժիմ C (Աղմկահանում և մեծացում)";
+"player.superResolution.anime4K.modeA.short" = "Ռեժիմ A";
+"player.superResolution.anime4K.modeB.short" = "Ռեժիմ B";
+"player.superResolution.anime4K.modeC.short" = "Ռեժիմ C";
+"player.superResolution.status.metalFXUnsupported" = "MetalFX-ը չի աջակցվում այս սարքում; հասանելի է Anime4K-ը";
+"player.superResolution.unavailable" = "Գերլուծաչափն անհասանելի է ընթացիկ GPU-ի կամ էներգախնայման վիճակում";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "Գերլուծաչափ (SR)";
+"player.statsHud.srEngine" = "Մեծացման շարժիչ";
+"player.statsHud.srOutput" = "Ելքային լուծաչափ";
+"player.statsHud.srGpuMs" = "SR GPU ժամանակ";
+"player.statsHud.srMemory" = "SR տեքստուրայի հիշող.";

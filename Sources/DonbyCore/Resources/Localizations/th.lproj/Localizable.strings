@@ -78,9 +78,13 @@
 "color.level.low" = "ต่ำ";
 "color.level.medium" = "กลาง";
 "color.level.off" = "ปิด";
+"color.look.anime" = "อนิเมะสีสด";
+"color.look.bright" = "สว่างคมชัด";
 "color.look.bwFilm" = "ฟิล์มขาวดำ";
+"color.look.cinemaWarm" = "โรงภาพยนตร์สีสด";
 "color.look.highContrastBW" = "ขาวดำคอนทราสต์สูง";
 "color.look.original" = "ต้นฉบับ";
+"color.look.vivid" = "สดใสมีชีวิตชีวา";
 "color.mode.auto" = "อัตโนมัติ";
 "color.summary.boost" = "เพิ่ม (%@)";
 "color.texture.filmGrain" = "เกรนฟิล์ม";
@@ -1816,3 +1820,27 @@
 "player.statsHud.superFrameEngine" = "เอนจินแทรกเฟรม";
 "player.statsHud.rifeInferenceMs" = "เวลาประมวลผล RIFE";
 "player.statsHud.rifeFallback" = "สาเหตุที่สลับออกจาก AI";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "ซูเปอร์เรโซลูชัน";
+"player.superResolution.off" = "ปิด";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (ไม่รองรับ)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (ไม่รองรับ)";
+"player.superResolution.anime4K.presetSection" = "โหมด Anime4K";
+"player.superResolution.anime4K.modeA" = "โหมด A (คืนความคมชัด)";
+"player.superResolution.anime4K.modeB" = "โหมด B (นุ่มนวลสมดุล)";
+"player.superResolution.anime4K.modeC" = "โหมด C (ลดนอยส์และเพิ่มความละเอียด)";
+"player.superResolution.anime4K.modeA.short" = "โหมด A";
+"player.superResolution.anime4K.modeB.short" = "โหมด B";
+"player.superResolution.anime4K.modeC.short" = "โหมด C";
+"player.superResolution.status.metalFXUnsupported" = "อุปกรณ์นี้ไม่รองรับ MetalFX สามารถใช้ Anime4K ได้";
+"player.superResolution.unavailable" = "ซูเปอร์เรโซลูชันไม่พร้อมใช้งานบน GPU หรือสถานะพลังงานปัจจุบัน";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "ซูเปอร์เรโซลูชัน (SR)";
+"player.statsHud.srEngine" = "เอนจินอัปสเกล";
+"player.statsHud.srOutput" = "ความละเอียดเอาต์พุต";
+"player.statsHud.srGpuMs" = "เวลา GPU SR";
+"player.statsHud.srMemory" = "หน่วยความจำเท็กซ์เจอร์ SR";

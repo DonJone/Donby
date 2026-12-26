@@ -21,8 +21,13 @@ struct PlayerColorPipelineTests {
         #expect(PlayerDynamicRangeBoost.allCases == [.off, .low, .medium, .high])
         #expect(PlayerDynamicRangeBoost.allCases.map(\.displayTitle) == ["关闭", "低", "中", "高"])
 
-        #expect(PlayerColorMode.allCases == [.original, .bwFilm, .highContrastBW])
-        #expect(PlayerColorMode.allCases.map(\.displayTitle) == ["原盘映射", "黑白胶片", "高对比黑白"])
+        #expect(PlayerColorMode.allCases == [.original, .bright, .vivid, .cinemaWarm, .anime, .bwFilm, .highContrastBW])
+        #expect(
+            PlayerColorMode.allCases.map(\.displayTitle)
+                == ["原盘映射", "明亮通透", "鲜明生动", "影院艳丽", "动漫绚彩", "黑白胶片", "高对比黑白"]
+        )
+        #expect(PlayerColorMode.vividColorModes == [.bright, .vivid, .cinemaWarm, .anime])
+        #expect(PlayerColorMode.monochromeModes == [.bwFilm, .highContrastBW])
 
         #expect(PlayerTextureMode.allCases == [.off, .screen, .filmGrain])
         #expect(PlayerTextureMode.allCases.map(\.displayTitle) == ["关闭", "幕布纹理", "胶片颗粒"])
@@ -149,6 +154,10 @@ struct PlayerColorPipelineTests {
             PlayerColorPipelineState(superFrameEngine: .aiRIFE, superFrameTargetFPS: .fps60).drawerSummary
                 == "超帧(AI 超帧 · 60 fps)"
         )
+        #expect(PlayerColorPipelineState(colorMode: .bright).drawerSummary == "明亮通透")
+        #expect(PlayerColorPipelineState(colorMode: .vivid).drawerSummary == "鲜明生动")
+        #expect(PlayerColorPipelineState(colorMode: .cinemaWarm).drawerSummary == "影院艳丽")
+        #expect(PlayerColorPipelineState(colorMode: .anime).drawerSummary == "动漫绚彩")
         #expect(PlayerColorPipelineState(colorMode: .bwFilm).drawerSummary == "黑白胶片")
         #expect(PlayerColorPipelineState(textureMode: .screen, textureStrength: .medium).drawerSummary == "幕布纹理(中)")
 
@@ -362,5 +371,249 @@ struct PlayerColorPipelineTests {
 
         defaults.set("invalid", forKey: PlayerEnhancementPreferences.superFrameEngineDefaultKey)
         #expect(PlayerEnhancementPreferences.loadDefaultSuperFrameEngine(from: defaults) == .off)
+    }
+
+    @Test func superResolutionEngineAndAnime4KPresetMetadataAndCodable() throws {
+        // .metalFX must appear above .anime4K in CaseIterable order.
+        #expect(PlayerSuperResolutionEngine.allCases == [.off, .metalFX, .anime4K])
+        #expect(PlayerSuperResolutionEngine.off.rawValue == 0)
+        #expect(PlayerSuperResolutionEngine.metalFX.rawValue == 1)
+        #expect(PlayerSuperResolutionEngine.anime4K.rawValue == 2)
+        #expect(PlayerSuperResolutionEngine.allCases.map(\.id) == [0, 1, 2])
+        #expect(PlayerSuperResolutionEngine.off.localizationKey == "player.superResolution.off")
+        #expect(PlayerSuperResolutionEngine.metalFX.localizationKey == "player.superResolution.engine.metalFX")
+        #expect(PlayerSuperResolutionEngine.anime4K.localizationKey == "player.superResolution.engine.anime4K")
+        #expect(PlayerSuperResolutionEngine.off.defaultChineseTitle == "关闭")
+        #expect(PlayerSuperResolutionEngine.metalFX.defaultChineseTitle == "Apple MetalFX")
+        #expect(PlayerSuperResolutionEngine.anime4K.defaultChineseTitle == "Anime4K")
+        #expect(PlayerSuperResolutionEngine.allCases.map(\.displayTitle) == ["关闭", "Apple MetalFX", "Anime4K"])
+
+        #expect(PlayerAnime4KPreset.allCases == [.modeA, .modeB, .modeC])
+        #expect(PlayerAnime4KPreset.modeA.rawValue == 0)
+        #expect(PlayerAnime4KPreset.modeB.rawValue == 1)
+        #expect(PlayerAnime4KPreset.modeC.rawValue == 2)
+        #expect(PlayerAnime4KPreset.allCases.map(\.id) == [0, 1, 2])
+        #expect(PlayerAnime4KPreset.modeA.localizationKey == "player.superResolution.anime4K.modeA")
+        #expect(PlayerAnime4KPreset.modeB.localizationKey == "player.superResolution.anime4K.modeB")
+        #expect(PlayerAnime4KPreset.modeC.localizationKey == "player.superResolution.anime4K.modeC")
+        #expect(PlayerAnime4KPreset.modeA.shortLocalizationKey == "player.superResolution.anime4K.modeA.short")
+        #expect(PlayerAnime4KPreset.modeB.shortLocalizationKey == "player.superResolution.anime4K.modeB.short")
+        #expect(PlayerAnime4KPreset.modeC.shortLocalizationKey == "player.superResolution.anime4K.modeC.short")
+        #expect(PlayerAnime4KPreset.allCases.map(\.defaultChineseTitle) == ["模式 A (锐利还原)", "模式 B (柔和均衡)", "模式 C (降噪超分)"])
+        #expect(PlayerAnime4KPreset.allCases.map(\.defaultChineseShortTitle) == ["模式 A", "模式 B", "模式 C"])
+        #expect(PlayerAnime4KPreset.allCases.map(\.displayTitle) == ["模式 A (锐利还原)", "模式 B (柔和均衡)", "模式 C (降噪超分)"])
+        #expect(PlayerAnime4KPreset.allCases.map(\.shortDisplayTitle) == ["模式 A", "模式 B", "模式 C"])
+
+        for engine in PlayerSuperResolutionEngine.allCases {
+            let encoded = try JSONEncoder().encode(engine)
+            let decoded = try JSONDecoder().decode(PlayerSuperResolutionEngine.self, from: encoded)
+            #expect(decoded == engine)
+        }
+        for preset in PlayerAnime4KPreset.allCases {
+            let encoded = try JSONEncoder().encode(preset)
+            let decoded = try JSONDecoder().decode(PlayerAnime4KPreset.self, from: encoded)
+            #expect(decoded == preset)
+        }
+    }
+
+    @Test func superResolutionDefaultFlagPresetMemoryAndReset() {
+        var state = PlayerColorPipelineState()
+        #expect(state.superResolutionEngine == .off)
+        #expect(state.anime4KPreset == .modeA)
+        #expect(state.isDefault)
+
+        // Changing remembered Anime4K preset while engine is .off still counts as default.
+        state.anime4KPreset = .modeC
+        #expect(state.isDefault)
+        #expect(state.drawerSummary == "原盘映射")
+
+        // Enabling MetalFX or Anime4K makes isDefault false.
+        state.superResolutionEngine = .metalFX
+        #expect(!state.isDefault)
+        #expect(state.anime4KPreset == .modeC)
+
+        state.superResolutionEngine = .anime4K
+        #expect(!state.isDefault)
+        #expect(state.anime4KPreset == .modeC)
+
+        // Turning off preserves remembered preset and restores isDefault.
+        state.superResolutionEngine = .off
+        #expect(state.anime4KPreset == .modeC)
+        #expect(state.isDefault)
+
+        // resetToDefault resets both superResolutionEngine and anime4KPreset.
+        var dirty = PlayerColorPipelineState(superResolutionEngine: .anime4K, anime4KPreset: .modeC)
+        dirty.resetToDefault()
+        #expect(dirty.superResolutionEngine == .off)
+        #expect(dirty.anime4KPreset == .modeA)
+        #expect(dirty.isDefault)
+    }
+
+    @Test func sanitizedHandlesSuperResolutionCapabilitiesWithoutCrossEngineFallback() {
+        let metalFXState = PlayerColorPipelineState(
+            superResolutionEngine: .metalFX,
+            anime4KPreset: .modeC
+        )
+        let anime4KState = PlayerColorPipelineState(
+            superResolutionEngine: .anime4K,
+            anime4KPreset: .modeB
+        )
+
+        // No video track -> forces .off and preserves remembered anime4KPreset.
+        let metalFXNoTrack = metalFXState.sanitized(
+            isDolbyVision: false,
+            isHDR: false,
+            hasVideoTrack: false,
+            metalFXCapable: true,
+            anime4KCapable: true
+        )
+        #expect(metalFXNoTrack.superResolutionEngine == .off)
+        #expect(metalFXNoTrack.anime4KPreset == .modeC)
+
+        let anime4KNoTrack = anime4KState.sanitized(
+            isDolbyVision: false,
+            isHDR: false,
+            hasVideoTrack: false,
+            metalFXCapable: true,
+            anime4KCapable: true
+        )
+        #expect(anime4KNoTrack.superResolutionEngine == .off)
+        #expect(anime4KNoTrack.anime4KPreset == .modeB)
+
+        // MetalFX incapable -> forces .off (NEVER silently converts .metalFX to .anime4K).
+        let metalFXIncapable = metalFXState.sanitized(
+            isDolbyVision: false,
+            isHDR: false,
+            hasVideoTrack: true,
+            metalFXCapable: false,
+            anime4KCapable: true
+        )
+        #expect(metalFXIncapable.superResolutionEngine == .off)
+        #expect(metalFXIncapable.anime4KPreset == .modeC)
+
+        // MetalFX capable (even if Anime4K incapable) -> preserved.
+        let metalFXCapable = metalFXState.sanitized(
+            isDolbyVision: false,
+            isHDR: false,
+            hasVideoTrack: true,
+            metalFXCapable: true,
+            anime4KCapable: false
+        )
+        #expect(metalFXCapable.superResolutionEngine == .metalFX)
+        #expect(metalFXCapable.anime4KPreset == .modeC)
+
+        // Anime4K incapable -> forces .off, preserves preset.
+        let anime4KIncapable = anime4KState.sanitized(
+            isDolbyVision: false,
+            isHDR: false,
+            hasVideoTrack: true,
+            metalFXCapable: true,
+            anime4KCapable: false
+        )
+        #expect(anime4KIncapable.superResolutionEngine == .off)
+        #expect(anime4KIncapable.anime4KPreset == .modeB)
+
+        // Anime4K capable (even if MetalFX incapable) -> preserved.
+        let anime4KCapable = anime4KState.sanitized(
+            isDolbyVision: false,
+            isHDR: false,
+            hasVideoTrack: true,
+            metalFXCapable: false,
+            anime4KCapable: true
+        )
+        #expect(anime4KCapable.superResolutionEngine == .anime4K)
+        #expect(anime4KCapable.anime4KPreset == .modeB)
+    }
+
+    @Test func superResolutionMenuSummaryAndDrawerSummaryFormatting() {
+        let offState = PlayerColorPipelineState(superResolutionEngine: .off, anime4KPreset: .modeC)
+        #expect(offState.superResolutionMenuSummary(metalFXCapable: true, anime4KCapable: true) == "关闭")
+        #expect(offState.superResolutionMenuSummary(metalFXCapable: false, anime4KCapable: false) == "关闭")
+
+        let metalFXState = PlayerColorPipelineState(superResolutionEngine: .metalFX, anime4KPreset: .modeB)
+        #expect(metalFXState.superResolutionMenuSummary(metalFXCapable: true, anime4KCapable: false) == "MetalFX")
+        #expect(metalFXState.superResolutionMenuSummary(metalFXCapable: false, anime4KCapable: true) == "关闭")
+        #expect(metalFXState.drawerSummary == "超分(MetalFX)")
+
+        let animeA = PlayerColorPipelineState(superResolutionEngine: .anime4K, anime4KPreset: .modeA)
+        let animeB = PlayerColorPipelineState(superResolutionEngine: .anime4K, anime4KPreset: .modeB)
+        let animeC = PlayerColorPipelineState(superResolutionEngine: .anime4K, anime4KPreset: .modeC)
+        #expect(animeA.superResolutionMenuSummary(metalFXCapable: false, anime4KCapable: true) == "Anime4K · 模式 A")
+        #expect(animeB.superResolutionMenuSummary(metalFXCapable: false, anime4KCapable: true) == "Anime4K · 模式 B")
+        #expect(animeC.superResolutionMenuSummary(metalFXCapable: false, anime4KCapable: true) == "Anime4K · 模式 C")
+        #expect(animeB.superResolutionMenuSummary(metalFXCapable: true, anime4KCapable: false) == "关闭")
+        #expect(animeB.drawerSummary == "超分(Anime4K · 模式 B)")
+
+        let fullPipeline = PlayerColorPipelineState(
+            dynamicRange: .dolbyVision,
+            dynamicRangeBoost: .high,
+            colorMode: .highContrastBW,
+            textureMode: .filmGrain,
+            textureStrength: .low,
+            superFrameEngine: .aiRIFE,
+            superFrameTargetFPS: .fps120,
+            superResolutionEngine: .anime4K,
+            anime4KPreset: .modeC
+        )
+        #expect(
+            fullPipeline.drawerSummary
+                == "Dolby Vision · 提升(高) · 超帧(AI 超帧 · 120 fps) · 超分(Anime4K · 模式 C) · 高对比黑白 · 胶片颗粒(低)"
+        )
+    }
+
+    @Test func enhancementPreferencesSuperResolutionRoundTripAndDefensiveLoad() {
+        let suiteName = "com.don.Donby.test.srPrefs.\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suiteName) else {
+            Issue.record("Failed to create isolated UserDefaults suite")
+            return
+        }
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let defaultPrefs = PlayerEnhancementPreferences()
+        #expect(defaultPrefs.defaultSuperResolution == .off)
+        #expect(defaultPrefs.defaultAnime4KPreset == .modeA)
+        #expect(PerfBudgetGate.allowsSuperResolution() == PerfBudgetGate.allowsSuperFrame())
+
+        #expect(PlayerEnhancementPreferences.superResolutionDefaultKey == "donby.superResolutionDefault.v1")
+        #expect(PlayerEnhancementPreferences.anime4KPresetDefaultKey == "donby.anime4KPresetDefault.v1")
+        #expect(PlayerEnhancementPreferences.loadDefaultSuperResolution(from: defaults) == .off)
+        #expect(PlayerEnhancementPreferences.loadDefaultAnime4KPreset(from: defaults) == .modeA)
+
+        PlayerEnhancementPreferences.saveDefaultSuperResolution(.metalFX, to: defaults)
+        #expect(PlayerEnhancementPreferences.loadDefaultSuperResolution(from: defaults) == .metalFX)
+
+        PlayerEnhancementPreferences.saveDefaultSuperResolution(.anime4K, to: defaults)
+        #expect(PlayerEnhancementPreferences.loadDefaultSuperResolution(from: defaults) == .anime4K)
+
+        PlayerEnhancementPreferences.saveDefaultSuperResolution(.off, to: defaults)
+        #expect(PlayerEnhancementPreferences.loadDefaultSuperResolution(from: defaults) == .off)
+
+        PlayerEnhancementPreferences.saveDefaultAnime4KPreset(.modeB, to: defaults)
+        #expect(PlayerEnhancementPreferences.loadDefaultAnime4KPreset(from: defaults) == .modeB)
+
+        PlayerEnhancementPreferences.saveDefaultAnime4KPreset(.modeC, to: defaults)
+        #expect(PlayerEnhancementPreferences.loadDefaultAnime4KPreset(from: defaults) == .modeC)
+
+        PlayerEnhancementPreferences.saveDefaultAnime4KPreset(.modeA, to: defaults)
+        #expect(PlayerEnhancementPreferences.loadDefaultAnime4KPreset(from: defaults) == .modeA)
+
+        // Corrupt / out-of-range stored values fall back safely to .off / .modeA.
+        defaults.set(99, forKey: PlayerEnhancementPreferences.superResolutionDefaultKey)
+        #expect(PlayerEnhancementPreferences.loadDefaultSuperResolution(from: defaults) == .off)
+
+        defaults.set(-1, forKey: PlayerEnhancementPreferences.superResolutionDefaultKey)
+        #expect(PlayerEnhancementPreferences.loadDefaultSuperResolution(from: defaults) == .off)
+
+        defaults.set("invalid", forKey: PlayerEnhancementPreferences.superResolutionDefaultKey)
+        #expect(PlayerEnhancementPreferences.loadDefaultSuperResolution(from: defaults) == .off)
+
+        defaults.set(99, forKey: PlayerEnhancementPreferences.anime4KPresetDefaultKey)
+        #expect(PlayerEnhancementPreferences.loadDefaultAnime4KPreset(from: defaults) == .modeA)
+
+        defaults.set(-1, forKey: PlayerEnhancementPreferences.anime4KPresetDefaultKey)
+        #expect(PlayerEnhancementPreferences.loadDefaultAnime4KPreset(from: defaults) == .modeA)
+
+        defaults.set("invalid", forKey: PlayerEnhancementPreferences.anime4KPresetDefaultKey)
+        #expect(PlayerEnhancementPreferences.loadDefaultAnime4KPreset(from: defaults) == .modeA)
     }
 }

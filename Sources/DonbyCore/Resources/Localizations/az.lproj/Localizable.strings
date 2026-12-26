@@ -78,9 +78,13 @@
 "color.level.low" = "Aşağı";
 "color.level.medium" = "Orta";
 "color.level.off" = "Söndür";
+"color.look.anime" = "Anime canlı";
+"color.look.bright" = "Parlaq və aydın";
 "color.look.bwFilm" = "Ağ-qara lent";
+"color.look.cinemaWarm" = "Kino canlı";
 "color.look.highContrastBW" = "Yüksək kontrastlı ağ-qara";
 "color.look.original" = "Orijinal xəritələmə";
+"color.look.vivid" = "Canlı";
 "color.mode.auto" = "Avtomatik";
 "color.summary.boost" = "Gücləndirmə (%@)";
 "color.texture.filmGrain" = "Lent dənəvərliyi";
@@ -1816,3 +1820,27 @@
 "player.statsHud.superFrameEngine" = "İnterpolyasiya mühərriki";
 "player.statsHud.rifeInferenceMs" = "RIFE hesablama vaxtı";
 "player.statsHud.rifeFallback" = "AI geri çəkilmə səbəbi";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "Super Həllolma";
+"player.superResolution.off" = "Bağlı";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (Dəstəklənmir)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (Dəstəklənmir)";
+"player.superResolution.anime4K.presetSection" = "Anime4K Rejimi";
+"player.superResolution.anime4K.modeA" = "Rejim A (Kəskin Bərpa)";
+"player.superResolution.anime4K.modeB" = "Rejim B (Yumşaq Balanslı)";
+"player.superResolution.anime4K.modeC" = "Rejim C (Küy Azaltma və Böyütmə)";
+"player.superResolution.anime4K.modeA.short" = "Rejim A";
+"player.superResolution.anime4K.modeB.short" = "Rejim B";
+"player.superResolution.anime4K.modeC.short" = "Rejim C";
+"player.superResolution.status.metalFXUnsupported" = "Bu cihazda MetalFX dəstəklənmir; Anime4K əlçatandır";
+"player.superResolution.unavailable" = "Cari GPU və ya enerji vəziyyətində Super Həllolma əlçatan deyil";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "Super Həllolma (SR)";
+"player.statsHud.srEngine" = "Miqyaslayıcı";
+"player.statsHud.srOutput" = "Çıxış həllolması";
+"player.statsHud.srGpuMs" = "SR GPU vaxtı";
+"player.statsHud.srMemory" = "SR tekstura yaddaşı";

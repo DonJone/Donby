@@ -46,6 +46,15 @@ public enum DKSuperFrameBypassReason: String, Sendable, Equatable, CaseIterable 
     case lockingCadence
 }
 
+/// Why Super Resolution (MetalFX / Anime4K) did not actually execute this frame.
+public enum DKSuperResolutionBypassReason: String, Sendable, Equatable, CaseIterable {
+    case off
+    case pixelFormatNotEDR
+    case deviceUnsupported
+    case sourceAlreadyAtTarget
+    case allocationFailed
+}
+
 /// Honest state of the scene-adaptive luminance key feeding ITM v2, as actually bound by
 /// the renderer for THIS frame's fragment pass -- never a config echo.
 public enum DKSceneLuminanceTelemetry: Sendable, Equatable {
@@ -101,6 +110,14 @@ public struct DKRenderTelemetrySnapshot: Sendable, Equatable {
     public var rifeModelCompiled: Bool
     public var rifeLastInferenceMs: Double
     public var rifeFallbackReason: String?
+    public var superResolutionRequestedMode: DKSuperResolutionMode
+    public var superResolutionAnime4KPreset: DKAnime4KPreset
+    public var superResolutionActuallyActive: Bool
+    public var superResolutionBypassReason: DKSuperResolutionBypassReason?
+    public var superResolutionOutputWidth: Int
+    public var superResolutionOutputHeight: Int
+    public var superResolutionLastGpuMs: Double
+    public var superResolutionTextureBytes: Int
     public var flowDispatchCount: UInt64
     public var synthFrameCount: UInt64
     public var sourceFrameCount: UInt64
@@ -146,6 +163,14 @@ public struct DKRenderTelemetrySnapshot: Sendable, Equatable {
         rifeModelCompiled: false,
         rifeLastInferenceMs: 0,
         rifeFallbackReason: nil,
+        superResolutionRequestedMode: .off,
+        superResolutionAnime4KPreset: .modeA,
+        superResolutionActuallyActive: false,
+        superResolutionBypassReason: .off,
+        superResolutionOutputWidth: 0,
+        superResolutionOutputHeight: 0,
+        superResolutionLastGpuMs: 0,
+        superResolutionTextureBytes: 0,
         flowDispatchCount: 0,
         synthFrameCount: 0,
         sourceFrameCount: 0,
@@ -223,13 +248,16 @@ extension DKRenderTelemetrySnapshot {
         acqNilCount: Int,
         display: DKMetalLayerView.DisplayTelemetry,
         components: DKMetalLayerView.RenderTelemetryComponents,
-        rife: DKRIFETelemetryComponents = DKRIFETelemetryComponents(requestedEngine: .opticalFlow, activeEngine: nil, modelCompiled: false, lastInferenceMs: 0, fallbackReason: nil)
+        rife: DKRIFETelemetryComponents = DKRIFETelemetryComponents(requestedEngine: .opticalFlow, activeEngine: nil, modelCompiled: false, lastInferenceMs: 0, fallbackReason: nil),
+        superResolution: DKSuperResolutionTelemetryComponents = .default
     ) -> DKRenderTelemetrySnapshot {
         var superFrameBypassReason = components.superFrameBypassReason
         if superFrameRequestedMode == .off { superFrameBypassReason = .off }
         let isActuallyActive = components.superFrameActuallyActive && superFrameRequestedMode != .off
         let activeEngine: DKSuperFrameEngineKind? = isActuallyActive ? (rife.activeEngine ?? .opticalFlow) : nil
         let fallbackReason: String? = (superFrameRequestedMode == .off || rife.requestedEngine == .opticalFlow) ? nil : rife.fallbackReason
+        let srActive = superResolution.actuallyActive && superResolution.requestedMode != .off
+        let srBypass: DKSuperResolutionBypassReason? = (superResolution.requestedMode == .off) ? .off : superResolution.bypassReason
         return DKRenderTelemetrySnapshot(
             gpuName: display.gpuName,
             sourceWidth: display.sourceWidth,
@@ -251,6 +279,14 @@ extension DKRenderTelemetrySnapshot {
             rifeModelCompiled: rife.modelCompiled,
             rifeLastInferenceMs: rife.lastInferenceMs,
             rifeFallbackReason: fallbackReason,
+            superResolutionRequestedMode: superResolution.requestedMode,
+            superResolutionAnime4KPreset: superResolution.anime4KPreset,
+            superResolutionActuallyActive: srActive,
+            superResolutionBypassReason: srBypass,
+            superResolutionOutputWidth: srActive ? superResolution.outputWidth : 0,
+            superResolutionOutputHeight: srActive ? superResolution.outputHeight : 0,
+            superResolutionLastGpuMs: srActive ? superResolution.lastGpuMs : 0,
+            superResolutionTextureBytes: superResolution.textureBytes,
             flowDispatchCount: components.flowDispatchCount,
             synthFrameCount: components.synthFrameCount,
             sourceFrameCount: components.sourceFrameCount,

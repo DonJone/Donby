@@ -78,9 +78,13 @@
 "color.level.low" = "Thấp";
 "color.level.medium" = "Trung bình";
 "color.level.off" = "Tắt";
+"color.look.anime" = "Anime rực rỡ";
+"color.look.bright" = "Sáng trong";
 "color.look.bwFilm" = "Phim đen trắng";
+"color.look.cinemaWarm" = "Điện ảnh rực rỡ";
 "color.look.highContrastBW" = "Đen trắng tương phản cao";
 "color.look.original" = "Gốc";
+"color.look.vivid" = "Sống động";
 "color.mode.auto" = "Tự động";
 "color.summary.boost" = "Tăng cường (%@)";
 "color.texture.filmGrain" = "Hạt phim";
@@ -1816,3 +1820,27 @@
 "player.statsHud.superFrameEngine" = "Bộ nội suy khung hình";
 "player.statsHud.rifeInferenceMs" = "Thời gian suy luận RIFE";
 "player.statsHud.rifeFallback" = "Lý do dự phòng AI";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "Siêu phân giải";
+"player.superResolution.off" = "Tắt";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (Không hỗ trợ)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (Không hỗ trợ)";
+"player.superResolution.anime4K.presetSection" = "Chế độ Anime4K";
+"player.superResolution.anime4K.modeA" = "Chế độ A (Phục hồi sắc nét)";
+"player.superResolution.anime4K.modeB" = "Chế độ B (Cân bằng mềm mại)";
+"player.superResolution.anime4K.modeC" = "Chế độ C (Khử nhiễu & nâng độ phân giải)";
+"player.superResolution.anime4K.modeA.short" = "Chế độ A";
+"player.superResolution.anime4K.modeB.short" = "Chế độ B";
+"player.superResolution.anime4K.modeC.short" = "Chế độ C";
+"player.superResolution.status.metalFXUnsupported" = "Thiết bị này không hỗ trợ MetalFX; có thể dùng Anime4K";
+"player.superResolution.unavailable" = "Siêu phân giải không khả dụng với GPU hoặc trạng thái nguồn hiện tại";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "Siêu phân giải (SR)";
+"player.statsHud.srEngine" = "Bộ nâng phân giải";
+"player.statsHud.srOutput" = "Độ phân giải đầu ra";
+"player.statsHud.srGpuMs" = "Thời gian GPU SR";
+"player.statsHud.srMemory" = "Bộ nhớ kết cấu SR";

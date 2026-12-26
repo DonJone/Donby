@@ -399,8 +399,47 @@ final class PlayerDetailedStatsHUDStore: ObservableObject {
         renderSnapshot.wantsEDR ? String(format: "%.2fx", renderSnapshot.edrHeadroom) : "1.00x (SDR)"
     }
 
+    var superResolutionDisplayActive: Bool {
+        renderSnapshot.superResolutionActuallyActive && renderSnapshot.superResolutionBypassReason == nil
+    }
+
+    var superResolutionRequestedText: String {
+        switch renderSnapshot.superResolutionRequestedMode {
+        case .off:
+            return "off"
+        case .metalFX:
+            return "Apple MetalFX"
+        case .anime4K:
+            return "Anime4K (\(renderSnapshot.superResolutionAnime4KPreset.displayLabel))"
+        }
+    }
+
+    var superResolutionStatusText: String {
+        if let reason = renderSnapshot.superResolutionBypassReason {
+            return "\(L10n.t("player.statsHud.status.bypassed", "BYPASSED")) (\(reason.rawValue))"
+        }
+        return superResolutionDisplayActive ? L10n.t("player.statsHud.status.active", "ACTIVE") : L10n.t("player.statsHud.status.off", "OFF")
+    }
+
+    var superResolutionOutputText: String {
+        guard renderSnapshot.superResolutionOutputWidth > 0, renderSnapshot.superResolutionOutputHeight > 0 else {
+            return "\u{2014}"
+        }
+        return "\(renderSnapshot.sourceWidth)x\(renderSnapshot.sourceHeight) -> \(renderSnapshot.superResolutionOutputWidth)x\(renderSnapshot.superResolutionOutputHeight)"
+    }
+
+    var superResolutionGpuMsLabel: String {
+        renderSnapshot.superResolutionLastGpuMs > 0
+            ? String(format: "%.2f ms", renderSnapshot.superResolutionLastGpuMs)
+            : "\u{2014}"
+    }
+
+    var superResolutionMemoryLabel: String {
+        String(format: "%.1f MB", Double(renderSnapshot.superResolutionTextureBytes) / 1_048_576.0)
+    }
+
     var overallHealthColor: Color {
-        if itmDisplayActive || superFrameDisplayActive { return .green }
+        if itmDisplayActive || superFrameDisplayActive || superResolutionDisplayActive { return .green }
         return .white.opacity(0.4)
     }
 }

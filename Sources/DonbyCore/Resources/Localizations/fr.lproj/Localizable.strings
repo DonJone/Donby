@@ -78,9 +78,13 @@
 "color.level.low" = "Faible";
 "color.level.medium" = "Moyen";
 "color.level.off" = "Désactivé";
+"color.look.anime" = "Anime éclatant";
+"color.look.bright" = "Clair et lumineux";
 "color.look.bwFilm" = "Pellicule noir et blanc";
+"color.look.cinemaWarm" = "Cinéma éclatant";
 "color.look.highContrastBW" = "Noir et blanc contrasté";
 "color.look.original" = "Original";
+"color.look.vivid" = "Vif";
 "color.mode.auto" = "Auto";
 "color.summary.boost" = "Renforcé (%@)";
 "color.texture.filmGrain" = "Grain argentique";
@@ -1816,3 +1820,27 @@
 "player.statsHud.superFrameEngine" = "Moteur d'interpolation";
 "player.statsHud.rifeInferenceMs" = "Temps d'inférence RIFE";
 "player.statsHud.rifeFallback" = "Motif de repli IA";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "Super Résolution";
+"player.superResolution.off" = "Désactivé";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (Non pris en charge)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (Non pris en charge)";
+"player.superResolution.anime4K.presetSection" = "Mode Anime4K";
+"player.superResolution.anime4K.modeA" = "Mode A (Restauration nette)";
+"player.superResolution.anime4K.modeB" = "Mode B (Doux équilibré)";
+"player.superResolution.anime4K.modeC" = "Mode C (Débruitage et mise à l'échelle)";
+"player.superResolution.anime4K.modeA.short" = "Mode A";
+"player.superResolution.anime4K.modeB.short" = "Mode B";
+"player.superResolution.anime4K.modeC.short" = "Mode C";
+"player.superResolution.status.metalFXUnsupported" = "MetalFX non pris en charge sur cet appareil ; Anime4K disponible";
+"player.superResolution.unavailable" = "Super Résolution indisponible avec ce GPU ou cet état d'alimentation";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "Super Résolution (SR)";
+"player.statsHud.srEngine" = "Moteur SR";
+"player.statsHud.srOutput" = "Résolution de sortie";
+"player.statsHud.srGpuMs" = "Temps GPU SR";
+"player.statsHud.srMemory" = "Mémoire texture SR";

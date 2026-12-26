@@ -78,9 +78,13 @@
 "color.level.low" = "Past";
 "color.level.medium" = "Oʻrta";
 "color.level.off" = "Oʻchiq";
+"color.look.anime" = "Anime yorqin";
+"color.look.bright" = "Yorug' va tiniq";
 "color.look.bwFilm" = "Oq-qora plyonka";
+"color.look.cinemaWarm" = "Kino yorqin";
 "color.look.highContrastBW" = "Kontrastli oq-qora";
 "color.look.original" = "Asl tasvir";
+"color.look.vivid" = "Yorqin";
 "color.mode.auto" = "Avto";
 "color.summary.boost" = "Kuchaytirish (%@)";
 "color.texture.filmGrain" = "Plyonka donadorligi";
@@ -1816,3 +1820,27 @@
 "player.statsHud.superFrameEngine" = "Interpolyatsiya dvigateli";
 "player.statsHud.rifeInferenceMs" = "RIFE hisoblash vaqti";
 "player.statsHud.rifeFallback" = "AI zaxira sababi";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "Super aniqlik";
+"player.superResolution.off" = "O'chiq";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (Qo'llab-quvvatlanmaydi)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (Qo'llab-quvvatlanmaydi)";
+"player.superResolution.anime4K.presetSection" = "Anime4K rejimi";
+"player.superResolution.anime4K.modeA" = "A rejimi (Aniq tiklash)";
+"player.superResolution.anime4K.modeB" = "B rejimi (Yumshoq muvozanat)";
+"player.superResolution.anime4K.modeC" = "C rejimi (Shovqinni kamaytirish va kattalashtirish)";
+"player.superResolution.anime4K.modeA.short" = "A rejimi";
+"player.superResolution.anime4K.modeB.short" = "B rejimi";
+"player.superResolution.anime4K.modeC.short" = "C rejimi";
+"player.superResolution.status.metalFXUnsupported" = "Ushbu qurilmada MetalFX qo'llab-quvvatlanmaydi; Anime4K mavjud";
+"player.superResolution.unavailable" = "Joriy GPU yoki quvvat holatida super aniqlik mavjud emas";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "Super aniqlik (SR)";
+"player.statsHud.srEngine" = "Masshtablagich";
+"player.statsHud.srOutput" = "Chiqish o'lchami";
+"player.statsHud.srGpuMs" = "SR GPU vaqti";
+"player.statsHud.srMemory" = "SR tekstura xotirasi";

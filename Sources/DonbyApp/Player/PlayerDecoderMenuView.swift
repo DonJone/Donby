@@ -55,6 +55,7 @@ struct PlayerDecoderCircleMenu: View {
     let accentColor: Color
     @Binding var colorPipelineState: PlayerColorPipelineState
     let superFrameContext: PlayerSuperFrameControlContext
+    let superResolutionContext: PlayerSuperResolutionControlContext
     let onToggleHardwareDecode: () -> Void
     let onSwitchLine: () -> Void
     let onOpenMediaInfo: () -> Void
@@ -104,6 +105,7 @@ struct PlayerDecoderCircleMenu: View {
                     dynamicRangeSubmenu(stats: stats)
                     dynamicRangeBoostSubmenu
                     superFrameSubmenu
+                    superResolutionSubmenu
                     colorModeSubmenu
                     textureSubmenu
                     if isColorModified {
@@ -175,9 +177,33 @@ struct PlayerDecoderCircleMenu: View {
     }
 
     @ViewBuilder
+    private var superResolutionSubmenu: some View {
+        PlayerSuperResolutionSubmenuView(
+            colorPipelineState: colorPipelineState,
+            context: superResolutionContext
+        )
+    }
+
+    @ViewBuilder
     private var colorModeSubmenu: some View {
         Menu(L10n.f("player.decoder_menu.color_mode_menu", "色彩模式 (%@)", String(describing: colorPipelineState.colorMode.displayTitle))) {
-            ForEach(PlayerColorMode.allCases) { mode in
+            menuSelectionItem(
+                PlayerColorMode.original.displayTitle,
+                isSelected: colorPipelineState.colorMode == .original
+            ) {
+                colorPipelineState.colorMode = .original
+            }
+            Divider()
+            ForEach(PlayerColorMode.vividColorModes) { mode in
+                menuSelectionItem(
+                    mode.displayTitle,
+                    isSelected: colorPipelineState.colorMode == mode
+                ) {
+                    colorPipelineState.colorMode = mode
+                }
+            }
+            Divider()
+            ForEach(PlayerColorMode.monochromeModes) { mode in
                 menuSelectionItem(
                     mode.displayTitle,
                     isSelected: colorPipelineState.colorMode == mode

@@ -78,9 +78,13 @@
 "color.level.low" = "Төмөн";
 "color.level.medium" = "Орто";
 "color.level.off" = "Өчүк";
+"color.look.anime" = "Аниме канык";
+"color.look.bright" = "Жарык жана тунук";
 "color.look.bwFilm" = "Ак-кара пленка";
+"color.look.cinemaWarm" = "Кино канык";
 "color.look.highContrastBW" = "Жогорку контрасттуу ак-кара";
 "color.look.original" = "Түпнуска";
+"color.look.vivid" = "Канык";
 "color.mode.auto" = "Авто";
 "color.summary.boost" = "Күчөтүү (%@)";
 "color.texture.filmGrain" = "Пленка дандуулугу";
@@ -1816,3 +1820,27 @@
 "player.statsHud.superFrameEngine" = "Интерполяция кыймылдаткычы";
 "player.statsHud.rifeInferenceMs" = "RIFE эсептөө убактысы";
 "player.statsHud.rifeFallback" = "ЖИ артка кайтуу себеби";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "Супер чечилиш";
+"player.superResolution.off" = "Өчүк";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (колдоого алынбайт)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (колдоого алынбайт)";
+"player.superResolution.anime4K.presetSection" = "Anime4K режими";
+"player.superResolution.anime4K.modeA" = "A режими (так калыбына келтирүү)";
+"player.superResolution.anime4K.modeB" = "B режими (жумшак баланс)";
+"player.superResolution.anime4K.modeC" = "C режими (чууну азайтуу жана чоңойтуу)";
+"player.superResolution.anime4K.modeA.short" = "A режими";
+"player.superResolution.anime4K.modeB.short" = "B режими";
+"player.superResolution.anime4K.modeC.short" = "C режими";
+"player.superResolution.status.metalFXUnsupported" = "Бул түзмөктө MetalFX колдоого алынбайт; Anime4K жеткиликтүү";
+"player.superResolution.unavailable" = "Учурдагы GPU же кубат абалында супер чечилиш жеткиликсиз";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "Супер чечилиш (SR)";
+"player.statsHud.srEngine" = "Апскейлер";
+"player.statsHud.srOutput" = "Чыгуу чечилиши";
+"player.statsHud.srGpuMs" = "SR GPU убактысы";
+"player.statsHud.srMemory" = "SR текстура эстутуму";
