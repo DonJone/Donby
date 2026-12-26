@@ -1,6 +1,7 @@
 import AppKit
 import CoreVideo
 import Metal
+import MetalPerformanceShaders
 import simd
 import DonbyKernelC
 
@@ -52,12 +53,14 @@ extension DKMetalLayerView {
         if sfCtrl.teardown {
             superFrameEngine?.teardown()
             superFrameEngine = nil
+            rifeState.teardown()
             recordSuperFrameBypassReason(.off)
             recordHistoryTextureBytes(0)
             return InterpolatedRenderResult(presented: false, synthesized: false)
         }
         if sfCtrl.reset {
             superFrameEngine?.reset()
+            rifeState.reset()
             sceneLuminanceAnalyzer?.reset(using: commandQueue)
             recordSuperFrameBypassReason(.buildingHistory)
             return InterpolatedRenderResult(presented: false, synthesized: false)
@@ -68,7 +71,10 @@ extension DKMetalLayerView {
               let queue = commandQueue,
               let linearPipe = pipelineLinearP3,
               let engine = superFrameEngine,
-              engine.hasValidPair else {
+              engine.hasValidPair,
+              let prevRGBA = engine.previousFrameTexture,
+              let currRGBA = engine.currentFrameTexture,
+              let outRGBA = engine.synthesizedTexture else {
             return InterpolatedRenderResult(presented: false, synthesized: false)
         }
 
@@ -76,20 +82,18 @@ extension DKMetalLayerView {
         let requestGenAtStart = _redrawRequestGeneration
         sizeLock.unlock()
 
-        guard let drawable = metalLayer.nextDrawable(),
-              let buffer = queue.makeCommandBuffer(),
-              let synthResult = engine.encodeSynthesize(commandBuffer: buffer, alpha: alpha, mode: sfCtrl.mode, cutSnapAlpha: cutSnapAlpha) else {
+        guard let drawable = metalLayer.nextDrawable() else {
             return InterpolatedRenderResult(presented: false, synthesized: false)
         }
 
-        let synthTex = synthResult.texture
+        let rifeEval = rifeState.evaluateAndPrepare(device: dev, width: currRGBA.width, height: currRGBA.height, mode: sfCtrl.mode)
         let colorState = snapshotColorPipelineState()
         var uniforms = self.lastColorUniforms
         uniforms.edr_headroom = currentEDRHeadroom
         let sar = Double(uniforms.ycc_offset.3 > 0.05 ? uniforms.ycc_offset.3 : 1.0)
         let scale = calculateScale(
-            videoWidth: Double(synthTex.width) * sar,
-            videoHeight: Double(synthTex.height),
+            videoWidth: Double(currRGBA.width) * sar,
+            videoHeight: Double(currRGBA.height),
             drawableWidth: drawable.texture.width,
             drawableHeight: drawable.texture.height
         )
@@ -109,50 +113,87 @@ extension DKMetalLayerView {
             return analyzer.latestStatsBuffer
         }()
 
+        // AI Super Frame (RIFE MPSGraph) execution path when compiled & ready.
+        if #available(macOS 13.1, *), let rifeEngine = rifeEval.readyEngine {
+            if alpha <= 0.01 || alpha >= 0.99 {
+                guard let buffer = queue.makeCommandBuffer(),
+                      encodeLinearP3PresentPass(
+                        commandBuffer: buffer, drawable: drawable, linearPipe: linearPipe,
+                        sourceTex: (alpha <= 0.01) ? prevRGBA : currRGBA, scale: scale, uniforms: &uniforms,
+                        colorOverride: colorState.override, frameSeed: colorState.frameSeed, sceneStatsBuffer: liveStatsBuf
+                      ) else {
+                    return InterpolatedRenderResult(presented: false, synthesized: false)
+                }
+                finalizeSuperFrameTelemetry(
+                    engine: engine, rifeEngine: rifeEngine, activeEngine: .aiRIFE,
+                    modelCompiled: true, lastInferenceMs: rifeEngine.lastInferenceMs,
+                    fallbackReason: nil, renderPath: "superframe-base+rife",
+                    itmDecision: itmDecision, usedLuminanceAnalyzer: nil,
+                    liveStatsBuf: liveStatsBuf, pendingSceneLuminance: .neutralFallback,
+                    requestGenAtStart: requestGenAtStart
+                )
+                buffer.present(drawable); buffer.commit()
+                return InterpolatedRenderResult(presented: true, synthesized: false)
+            }
+
+            let mpsCmdBuf = MPSCommandBuffer(from: queue)
+            let ok = rifeEngine.encodeSynthesize(
+                mpsCommandBuffer: mpsCmdBuf, prevRGBA: prevRGBA, currRGBA: currRGBA,
+                outRGBA: outRGBA, prevPts: engine.prevFramePts, currPts: engine.currFramePts,
+                alpha: alpha, mode: sfCtrl.mode, cutSnapAlpha: cutSnapAlpha
+            )
+            let finalCB = mpsCmdBuf.rootCommandBuffer
+            let presentTex = ok ? outRGBA : ((alpha < cutSnapAlpha) ? prevRGBA : currRGBA)
+            guard encodeLinearP3PresentPass(
+                commandBuffer: finalCB, drawable: drawable, linearPipe: linearPipe,
+                sourceTex: presentTex, scale: scale, uniforms: &uniforms,
+                colorOverride: colorState.override, frameSeed: colorState.frameSeed, sceneStatsBuffer: liveStatsBuf
+            ) else {
+                mpsCmdBuf.commit()
+                return InterpolatedRenderResult(presented: false, synthesized: false)
+            }
+            if ok { engine.recordExternalSynthesis(sceneCut: rifeEngine.lastWasSceneCut) }
+            finalizeSuperFrameTelemetry(
+                engine: engine, rifeEngine: rifeEngine,
+                activeEngine: ok ? .aiRIFE : .opticalFlow,
+                modelCompiled: true, lastInferenceMs: rifeEngine.lastInferenceMs,
+                fallbackReason: ok ? nil : "encodeFailed",
+                renderPath: ok ? "interpolated+rife" : "superframe-base",
+                itmDecision: itmDecision, usedLuminanceAnalyzer: nil,
+                liveStatsBuf: liveStatsBuf, pendingSceneLuminance: .neutralFallback,
+                requestGenAtStart: requestGenAtStart
+            )
+            finalCB.present(drawable); mpsCmdBuf.commit()
+            return InterpolatedRenderResult(presented: true, synthesized: ok)
+        }
+
+        // Optical Flow path (default or seamless fallback while RIFE compiles / unavailable).
+        guard let buffer = queue.makeCommandBuffer(),
+              let synthResult = engine.encodeSynthesize(commandBuffer: buffer, alpha: alpha, mode: sfCtrl.mode, cutSnapAlpha: cutSnapAlpha) else {
+            return InterpolatedRenderResult(presented: false, synthesized: false)
+        }
+
         guard encodeLinearP3PresentPass(
-            commandBuffer: buffer,
-            drawable: drawable,
-            linearPipe: linearPipe,
-            sourceTex: synthTex,
-            scale: scale,
-            uniforms: &uniforms,
-            colorOverride: colorState.override,
-            frameSeed: colorState.frameSeed,
-            sceneStatsBuffer: liveStatsBuf
+            commandBuffer: buffer, drawable: drawable, linearPipe: linearPipe,
+            sourceTex: synthResult.texture, scale: scale, uniforms: &uniforms,
+            colorOverride: colorState.override, frameSeed: colorState.frameSeed, sceneStatsBuffer: liveStatsBuf
         ) else {
             engine.discardPendingTelemetry()
             return InterpolatedRenderResult(presented: false, synthesized: false)
         }
 
         engine.commitPendingTelemetry()
-        recordITMTelemetry(active: itmDecision.active, bypassReason: itmDecision.bypassReason)
-        if let analyzer = sceneLuminanceAnalyzer, liveStatsBuf != nil {
-            let readback = analyzer.hudReadback()
-            let lumTelemetry: DKSceneLuminanceTelemetry = readback.map {
-                .live(logAvg: $0.emaKey, peak: $0.emaPeak, dispatchCount: analyzer.dispatchCount)
-            } ?? .livePendingReadback(dispatchCount: analyzer.dispatchCount)
-            recordSceneLuminanceTelemetry(lumTelemetry)
-        } else {
-            recordSceneLuminanceTelemetry(.neutralFallback)
-        }
-        recordSuperFrameBypassReason(nil)
-        recordHistoryTextureBytes(engine.allocatedHistoryBytes)
-        recordRenderPath(synthResult.synthesized ? "interpolated" : "superframe-base")
-        recordSuperFrameCounters(
-            flowDispatchCount: engine.flowDispatchCount,
-            synthFrameCount: engine.synthFrameCount,
-            sourceFrameCount: engine.sourceFrameCount,
-            sceneCutCount: engine.sceneCutCount,
-            hasValidPair: engine.hasValidPair
+        finalizeSuperFrameTelemetry(
+            engine: engine, rifeEngine: nil, activeEngine: .opticalFlow,
+            modelCompiled: rifeEval.modelCompiled, lastInferenceMs: 0,
+            fallbackReason: rifeEval.fallbackReason,
+            renderPath: synthResult.synthesized ? "interpolated" : "superframe-base",
+            itmDecision: itmDecision, usedLuminanceAnalyzer: nil,
+            liveStatsBuf: liveStatsBuf, pendingSceneLuminance: .neutralFallback,
+            requestGenAtStart: requestGenAtStart
         )
 
-        buffer.present(drawable)
-        buffer.commit()
-
-        sizeLock.lock()
-        _renderedRedrawGeneration = requestGenAtStart
-        sizeLock.unlock()
-
+        buffer.present(drawable); buffer.commit()
         return InterpolatedRenderResult(presented: true, synthesized: synthResult.synthesized)
     }
 
@@ -215,7 +256,10 @@ extension DKMetalLayerView {
         }
 
         engine.markCurrentFrameValid(pts: sourcePts)
-        engine.encodeFlowAnalysis(commandBuffer: commandBuffer, mode: mode)
+        let rifeEval = rifeState.evaluateAndPrepare(device: dev, width: cleanW, height: cleanH, mode: mode)
+        if rifeEval.readyEngine == nil {
+            engine.encodeFlowAnalysis(commandBuffer: commandBuffer, mode: mode)
+        }
         return engine
     }
 
@@ -259,7 +303,10 @@ extension DKMetalLayerView {
         }
 
         engine.markCurrentFrameValid(pts: sourcePts)
-        engine.encodeFlowAnalysis(commandBuffer: commandBuffer, mode: mode)
+        let rifeEval = rifeState.evaluateAndPrepare(device: dev, width: width, height: height, mode: mode)
+        if rifeEval.readyEngine == nil {
+            engine.encodeFlowAnalysis(commandBuffer: commandBuffer, mode: mode)
+        }
         return engine
     }
 
@@ -331,7 +378,10 @@ extension DKMetalLayerView {
         }
 
         engine.markCurrentFrameValid(pts: target.pts)
-        engine.encodeFlowAnalysis(commandBuffer: commandBuffer, mode: mode)
+        let rifeEval = rifeState.evaluateAndPrepare(device: dev, width: width, height: height, mode: mode)
+        if rifeEval.readyEngine == nil {
+            engine.encodeFlowAnalysis(commandBuffer: commandBuffer, mode: mode)
+        }
         return engine
     }
 
@@ -544,48 +594,132 @@ extension DKMetalLayerView {
               let engine,
               engine.hasValidPair,
               let linearPipe = pipelineLinearP3,
-              let synthRes = engine.encodeSynthesize(commandBuffer: commandBuffer, alpha: alpha, mode: superFrameMode, cutSnapAlpha: cutSnapAlpha) else {
+              let prevRGBA = engine.previousFrameTexture,
+              let currRGBA = engine.currentFrameTexture,
+              let outRGBA = engine.synthesizedTexture else {
+            return nil
+        }
+
+        let rifeEval = rifeState.evaluateAndPrepare(device: device, width: currRGBA.width, height: currRGBA.height, mode: superFrameMode)
+
+        if #available(macOS 13.1, *), let rifeEngine = rifeEval.readyEngine {
+            if alpha <= 0.01 || alpha >= 0.99 {
+                guard encodeLinearP3PresentPass(
+                    commandBuffer: commandBuffer, drawable: drawable, linearPipe: linearPipe,
+                    sourceTex: (alpha <= 0.01) ? prevRGBA : currRGBA, scale: scale, uniforms: &uniforms,
+                    colorOverride: colorOverride, frameSeed: frameSeed, sceneStatsBuffer: sceneStatsBuffer
+                ) else {
+                    setRenderSkipReason("cmdBufFail"); usedLuminanceAnalyzer?.discardPendingDispatch(); engine.discardPendingTelemetry()
+                    return (false, false)
+                }
+                engine.commitPendingTelemetry()
+                finalizeSuperFrameTelemetry(
+                    engine: engine, rifeEngine: rifeEngine, activeEngine: .aiRIFE,
+                    modelCompiled: true, lastInferenceMs: rifeEngine.lastInferenceMs,
+                    fallbackReason: nil, renderPath: "\(pathPrefix)+sfbase+rife",
+                    itmDecision: itmDecision, usedLuminanceAnalyzer: usedLuminanceAnalyzer,
+                    liveStatsBuf: nil, pendingSceneLuminance: pendingSceneLuminance, requestGenAtStart: nil
+                )
+                commandBuffer.present(drawable); commandBuffer.commit(); CVMetalTextureCacheFlush(cache, 0)
+                return (true, false)
+            }
+
+            let mpsCmdBuf = MPSCommandBuffer(commandBuffer: commandBuffer)
+            let ok = rifeEngine.encodeSynthesize(
+                mpsCommandBuffer: mpsCmdBuf, prevRGBA: prevRGBA, currRGBA: currRGBA,
+                outRGBA: outRGBA, prevPts: engine.prevFramePts, currPts: engine.currFramePts,
+                alpha: alpha, mode: superFrameMode, cutSnapAlpha: cutSnapAlpha
+            )
+            let finalCB = mpsCmdBuf.rootCommandBuffer
+            guard encodeLinearP3PresentPass(
+                commandBuffer: finalCB, drawable: drawable, linearPipe: linearPipe,
+                sourceTex: ok ? outRGBA : ((alpha < cutSnapAlpha) ? prevRGBA : currRGBA),
+                scale: scale, uniforms: &uniforms, colorOverride: colorOverride,
+                frameSeed: frameSeed, sceneStatsBuffer: sceneStatsBuffer
+            ) else {
+                setRenderSkipReason("cmdBufFail"); usedLuminanceAnalyzer?.discardPendingDispatch(); engine.discardPendingTelemetry(); mpsCmdBuf.commit()
+                return (false, false)
+            }
+            engine.commitPendingTelemetry()
+            if ok { engine.recordExternalSynthesis(sceneCut: rifeEngine.lastWasSceneCut) }
+            finalizeSuperFrameTelemetry(
+                engine: engine, rifeEngine: rifeEngine,
+                activeEngine: ok ? .aiRIFE : .opticalFlow,
+                modelCompiled: true, lastInferenceMs: rifeEngine.lastInferenceMs,
+                fallbackReason: ok ? nil : "encodeFailed",
+                renderPath: ok ? "\(pathPrefix)+rife" : "\(pathPrefix)+sfbase",
+                itmDecision: itmDecision, usedLuminanceAnalyzer: usedLuminanceAnalyzer,
+                liveStatsBuf: nil, pendingSceneLuminance: pendingSceneLuminance, requestGenAtStart: nil
+            )
+            finalCB.present(drawable); mpsCmdBuf.commit(); CVMetalTextureCacheFlush(cache, 0)
+            return (true, ok)
+        }
+
+        guard let synthRes = engine.encodeSynthesize(commandBuffer: commandBuffer, alpha: alpha, mode: superFrameMode, cutSnapAlpha: cutSnapAlpha) else {
             return nil
         }
 
         guard encodeLinearP3PresentPass(
-            commandBuffer: commandBuffer,
-            drawable: drawable,
-            linearPipe: linearPipe,
-            sourceTex: synthRes.texture,
-            scale: scale,
-            uniforms: &uniforms,
-            colorOverride: colorOverride,
-            frameSeed: frameSeed,
-            sceneStatsBuffer: sceneStatsBuffer
+            commandBuffer: commandBuffer, drawable: drawable, linearPipe: linearPipe,
+            sourceTex: synthRes.texture, scale: scale, uniforms: &uniforms,
+            colorOverride: colorOverride, frameSeed: frameSeed, sceneStatsBuffer: sceneStatsBuffer
         ) else {
-            setRenderSkipReason("cmdBufFail")
-            usedLuminanceAnalyzer?.discardPendingDispatch()
-            engine.discardPendingTelemetry()
+            setRenderSkipReason("cmdBufFail"); usedLuminanceAnalyzer?.discardPendingDispatch(); engine.discardPendingTelemetry()
             return (false, false)
         }
 
+        engine.commitPendingTelemetry()
+        finalizeSuperFrameTelemetry(
+            engine: engine, rifeEngine: nil, activeEngine: .opticalFlow,
+            modelCompiled: rifeEval.modelCompiled, lastInferenceMs: 0,
+            fallbackReason: rifeEval.fallbackReason,
+            renderPath: synthRes.synthesized ? "\(pathPrefix)+mcfi" : "\(pathPrefix)+sfbase",
+            itmDecision: itmDecision, usedLuminanceAnalyzer: usedLuminanceAnalyzer,
+            liveStatsBuf: nil, pendingSceneLuminance: pendingSceneLuminance, requestGenAtStart: nil
+        )
+        commandBuffer.present(drawable); commandBuffer.commit(); CVMetalTextureCacheFlush(cache, 0)
+        return (true, synthRes.synthesized)
+    }
+
+    private func finalizeSuperFrameTelemetry(
+        engine: DKSuperFrameEngine,
+        rifeEngine: DKRIFEEngine?,
+        activeEngine: DKSuperFrameEngineKind,
+        modelCompiled: Bool,
+        lastInferenceMs: Double,
+        fallbackReason: String?,
+        renderPath: String,
+        itmDecision: (active: Bool, bypassReason: DKITMBypassReason?),
+        usedLuminanceAnalyzer: DKSceneLuminanceAnalyzer?,
+        liveStatsBuf: MTLBuffer?,
+        pendingSceneLuminance: DKSceneLuminanceTelemetry,
+        requestGenAtStart: UInt64?
+    ) {
         recordITMTelemetry(active: itmDecision.active, bypassReason: itmDecision.bypassReason)
         if let analyzer = usedLuminanceAnalyzer {
             analyzer.commitPendingDispatch()
             recordSceneLuminanceTelemetry(pendingSceneLuminance)
+        } else if let analyzer = sceneLuminanceAnalyzer, liveStatsBuf != nil {
+            let readback = analyzer.hudReadback()
+            let lum: DKSceneLuminanceTelemetry = readback.map {
+                .live(logAvg: $0.emaKey, peak: $0.emaPeak, dispatchCount: analyzer.dispatchCount)
+            } ?? .livePendingReadback(dispatchCount: analyzer.dispatchCount)
+            recordSceneLuminanceTelemetry(lum)
         } else {
             recordSceneLuminanceTelemetry(.neutralFallback)
         }
-        engine.commitPendingTelemetry()
         recordSuperFrameBypassReason(nil)
-        recordHistoryTextureBytes(engine.allocatedHistoryBytes)
+        recordHistoryTextureBytes(engine.allocatedHistoryBytes + (rifeEngine?.allocatedBufferBytes ?? 0))
         recordSuperFrameCounters(
-            flowDispatchCount: engine.flowDispatchCount,
-            synthFrameCount: engine.synthFrameCount,
-            sourceFrameCount: engine.sourceFrameCount,
-            sceneCutCount: engine.sceneCutCount,
-            hasValidPair: engine.hasValidPair
+            flowDispatchCount: engine.flowDispatchCount, synthFrameCount: engine.synthFrameCount,
+            sourceFrameCount: engine.sourceFrameCount, sceneCutCount: engine.sceneCutCount, hasValidPair: engine.hasValidPair
         )
-        recordRenderPath(synthRes.synthesized ? "\(pathPrefix)+mcfi" : "\(pathPrefix)+sfbase")
-        commandBuffer.present(drawable)
-        commandBuffer.commit()
-        CVMetalTextureCacheFlush(cache, 0)
-        return (true, synthRes.synthesized)
+        rifeState.recordTelemetry(activeEngine: activeEngine, modelCompiled: modelCompiled, lastInferenceMs: lastInferenceMs, fallbackReason: fallbackReason)
+        recordRenderPath(renderPath)
+        if let gen = requestGenAtStart {
+            sizeLock.lock()
+            _renderedRedrawGeneration = gen
+            sizeLock.unlock()
+        }
     }
 }

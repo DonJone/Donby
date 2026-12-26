@@ -92,6 +92,7 @@ public final class DKMetalLayerView: NSView {
     private var _frameSeed: UInt32 = 0
     internal var sceneLuminanceAnalyzer: DKSceneLuminanceAnalyzer?
     internal var superFrameEngine: DKSuperFrameEngine?
+    internal let rifeState = DKRIFELayerState()
     private var cachedViewPointSize: CGSize = .zero
     private var subtitleLiftDirty: Bool = false
 
@@ -780,6 +781,7 @@ public final class DKMetalLayerView: NSView {
             self.sceneLuminanceAnalyzer = nil
             self.superFrameEngine?.teardown()
             self.superFrameEngine = nil
+            self.rifeState.teardown()
         }
 
         if let pipelines = config.pipelines {

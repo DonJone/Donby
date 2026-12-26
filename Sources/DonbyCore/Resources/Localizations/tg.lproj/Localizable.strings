@@ -1798,3 +1798,21 @@
 "player.statsHud.status.active" = "ФАЪОЛ";
 "player.statsHud.status.bypassed" = "ГУЗАШТА ШУД";
 "player.statsHud.status.off" = "ХОМӮШ";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Суперкадри ҷараёни оптикӣ";
+"player.superFrame.engine.aiRIFE" = "ЗС Суперкадр (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "ЗС Суперкадр (боргирии модел зарур аст...)";
+"player.superFrame.engine.aiUnsupported" = "ЗС Суперкадр (дастгирӣ намешавад)";
+"player.superFrame.targetFPS" = "Басомади ҳадафии кадрҳо";
+"player.superFrame.status.downloading" = "Боргирии модели ЗС (%d%% · ҷараёни оптикӣ фаъол аст)";
+"player.superFrame.status.verifying" = "Санҷиши модели ЗС (ҷараёни оптикӣ фаъол аст)";
+"player.superFrame.status.downloadFailed" = "Боргирии модели ЗС ноком шуд (ҷараёни оптикӣ фаъол аст)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "Дастгоҳ ЗС-ро дастгирӣ намекунад; ҷараёни оптикӣ истифода мешавад";
+"player.superFrame.action.cancelDownload" = "Бекор кардани боргирии модел";
+"player.superFrame.summary.ai" = "ЗС Суперкадр · %@";
+"player.superFrame.summary.optical" = "Ҷараёни оптикӣ · %@";
+"player.superFrame.summary.opticalFallback" = "Ҷараёни оптикӣ · %@";
+"player.statsHud.superFrameEngine" = "Муҳаррики интерполятсия";
+"player.statsHud.rifeInferenceMs" = "Вақти ҳисоби RIFE";
+"player.statsHud.rifeFallback" = "Сабаби бозгашти ЗС";

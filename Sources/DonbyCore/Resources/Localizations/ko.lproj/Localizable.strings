@@ -1798,3 +1798,21 @@
 "player.statsHud.status.active" = "활성";
 "player.statsHud.status.bypassed" = "우회됨";
 "player.statsHud.status.off" = "꺼짐";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "옵티컬 플로우 슈퍼 프레임";
+"player.superFrame.engine.aiRIFE" = "AI 슈퍼 프레임 (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "AI 슈퍼 프레임 (모델 다운로드 필요...)";
+"player.superFrame.engine.aiUnsupported" = "AI 슈퍼 프레임 (지원되지 않음)";
+"player.superFrame.targetFPS" = "목표 프레임 속도";
+"player.superFrame.status.downloading" = "AI 모델 다운로드 중 (%d%% · 옵티컬 플로우 사용 중)";
+"player.superFrame.status.verifying" = "AI 모델 검증 중 (옵티컬 플로우 사용 중)";
+"player.superFrame.status.downloadFailed" = "AI 모델 다운로드 실패 (옵티컬 플로우 사용 중)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "이 기기는 AI를 지원하지 않아 옵티컬 플로우를 자동 사용합니다";
+"player.superFrame.action.cancelDownload" = "모델 다운로드 취소";
+"player.superFrame.summary.ai" = "AI 슈퍼 프레임 · %@";
+"player.superFrame.summary.optical" = "옵티컬 플로우 · %@";
+"player.superFrame.summary.opticalFallback" = "옵티컬 플로우 · %@";
+"player.statsHud.superFrameEngine" = "보간 엔진";
+"player.statsHud.rifeInferenceMs" = "RIFE 추론 시간";
+"player.statsHud.rifeFallback" = "AI 폴백 사유";

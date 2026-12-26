@@ -96,6 +96,11 @@ public struct DKRenderTelemetrySnapshot: Sendable, Equatable {
     public var superFrameRequestedMode: DKSuperFrameMode
     public var superFrameActuallyActive: Bool
     public var superFrameBypassReason: DKSuperFrameBypassReason?
+    public var superFrameRequestedEngine: DKSuperFrameEngineKind
+    public var superFrameActiveEngine: DKSuperFrameEngineKind?
+    public var rifeModelCompiled: Bool
+    public var rifeLastInferenceMs: Double
+    public var rifeFallbackReason: String?
     public var flowDispatchCount: UInt64
     public var synthFrameCount: UInt64
     public var sourceFrameCount: UInt64
@@ -136,6 +141,11 @@ public struct DKRenderTelemetrySnapshot: Sendable, Equatable {
         superFrameRequestedMode: .off,
         superFrameActuallyActive: false,
         superFrameBypassReason: .off,
+        superFrameRequestedEngine: .opticalFlow,
+        superFrameActiveEngine: nil,
+        rifeModelCompiled: false,
+        rifeLastInferenceMs: 0,
+        rifeFallbackReason: nil,
         flowDispatchCount: 0,
         synthFrameCount: 0,
         sourceFrameCount: 0,
@@ -212,10 +222,14 @@ extension DKRenderTelemetrySnapshot {
         renderFalseCount: Int,
         acqNilCount: Int,
         display: DKMetalLayerView.DisplayTelemetry,
-        components: DKMetalLayerView.RenderTelemetryComponents
+        components: DKMetalLayerView.RenderTelemetryComponents,
+        rife: DKRIFETelemetryComponents = DKRIFETelemetryComponents(requestedEngine: .opticalFlow, activeEngine: nil, modelCompiled: false, lastInferenceMs: 0, fallbackReason: nil)
     ) -> DKRenderTelemetrySnapshot {
         var superFrameBypassReason = components.superFrameBypassReason
         if superFrameRequestedMode == .off { superFrameBypassReason = .off }
+        let isActuallyActive = components.superFrameActuallyActive && superFrameRequestedMode != .off
+        let activeEngine: DKSuperFrameEngineKind? = isActuallyActive ? (rife.activeEngine ?? .opticalFlow) : nil
+        let fallbackReason: String? = (superFrameRequestedMode == .off || rife.requestedEngine == .opticalFlow) ? nil : rife.fallbackReason
         return DKRenderTelemetrySnapshot(
             gpuName: display.gpuName,
             sourceWidth: display.sourceWidth,
@@ -230,8 +244,13 @@ extension DKRenderTelemetrySnapshot {
             itmBypassReason: components.itmBypassReason,
             itmExecutedFrames: components.itmExecutedFrames,
             superFrameRequestedMode: superFrameRequestedMode,
-            superFrameActuallyActive: components.superFrameActuallyActive,
+            superFrameActuallyActive: isActuallyActive,
             superFrameBypassReason: superFrameBypassReason,
+            superFrameRequestedEngine: rife.requestedEngine,
+            superFrameActiveEngine: activeEngine,
+            rifeModelCompiled: rife.modelCompiled,
+            rifeLastInferenceMs: rife.lastInferenceMs,
+            rifeFallbackReason: fallbackReason,
             flowDispatchCount: components.flowDispatchCount,
             synthFrameCount: components.synthFrameCount,
             sourceFrameCount: components.sourceFrameCount,

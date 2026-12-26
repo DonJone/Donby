@@ -1798,3 +1798,21 @@
 "player.statsHud.status.active" = "ทำงานอยู่";
 "player.statsHud.status.bypassed" = "ถูกข้าม";
 "player.statsHud.status.off" = "ปิด";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "แทรกเฟรมแบบออปติคัลโฟลว์";
+"player.superFrame.engine.aiRIFE" = "แทรกเฟรม AI (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "แทรกเฟรม AI (ต้องดาวน์โหลดโมเดล...)";
+"player.superFrame.engine.aiUnsupported" = "แทรกเฟรม AI (ไม่รองรับ)";
+"player.superFrame.targetFPS" = "อัตราเฟรมเป้าหมาย";
+"player.superFrame.status.downloading" = "กำลังดาวน์โหลดโมเดล AI (%d%% · ใช้ออปติคัลโฟลว์ชั่วคราว)";
+"player.superFrame.status.verifying" = "กำลังตรวจสอบโมเดล AI (ใช้ออปติคัลโฟลว์ชั่วคราว)";
+"player.superFrame.status.downloadFailed" = "ดาวน์โหลดโมเดล AI ล้มเหลว (ใช้ออปติคัลโฟลว์ชั่วคราว)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "อุปกรณ์นี้ไม่รองรับ AI จึงใช้ออปติคัลโฟลว์โดยอัตโนมัติ";
+"player.superFrame.action.cancelDownload" = "ยกเลิกการดาวน์โหลดโมเดล";
+"player.superFrame.summary.ai" = "แทรกเฟรม AI · %@";
+"player.superFrame.summary.optical" = "ออปติคัลโฟลว์ · %@";
+"player.superFrame.summary.opticalFallback" = "ออปติคัลโฟลว์ · %@";
+"player.statsHud.superFrameEngine" = "เอนจินแทรกเฟรม";
+"player.statsHud.rifeInferenceMs" = "เวลาประมวลผล RIFE";
+"player.statsHud.rifeFallback" = "สาเหตุที่สลับออกจาก AI";

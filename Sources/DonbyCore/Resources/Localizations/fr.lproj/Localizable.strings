@@ -1798,3 +1798,21 @@
 "player.statsHud.status.active" = "ACTIF";
 "player.statsHud.status.bypassed" = "CONTOURNÉ";
 "player.statsHud.status.off" = "DÉSACTIVÉ";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Super Frame flux optique";
+"player.superFrame.engine.aiRIFE" = "Super Frame IA (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "Super Frame IA (Téléchargement du modèle requis...)";
+"player.superFrame.engine.aiUnsupported" = "Super Frame IA (Non pris en charge)";
+"player.superFrame.targetFPS" = "Fréquence cible";
+"player.superFrame.status.downloading" = "Téléchargement du modèle IA (%d%% · flux optique actif)";
+"player.superFrame.status.verifying" = "Vérification du modèle IA (flux optique actif)";
+"player.superFrame.status.downloadFailed" = "Échec du téléchargement du modèle IA (flux optique actif)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "IA non prise en charge sur cet appareil, flux optique utilisé";
+"player.superFrame.action.cancelDownload" = "Annuler le téléchargement du modèle";
+"player.superFrame.summary.ai" = "Super Frame IA · %@";
+"player.superFrame.summary.optical" = "Flux optique · %@";
+"player.superFrame.summary.opticalFallback" = "Flux optique · %@";
+"player.statsHud.superFrameEngine" = "Moteur d'interpolation";
+"player.statsHud.rifeInferenceMs" = "Temps d'inférence RIFE";
+"player.statsHud.rifeFallback" = "Motif de repli IA";

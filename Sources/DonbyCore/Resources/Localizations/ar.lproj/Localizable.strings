@@ -1798,3 +1798,21 @@
 "player.statsHud.status.active" = "نشط";
 "player.statsHud.status.bypassed" = "تم التجاوز";
 "player.statsHud.status.off" = "إيقاف";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "الإطارات الفائقة بالتدفق البصري";
+"player.superFrame.engine.aiRIFE" = "الإطارات الفائقة بالذكاء الاصطناعي (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "الإطارات الفائقة بالذكاء الاصطناعي (يلزم تنزيل النموذج...)";
+"player.superFrame.engine.aiUnsupported" = "الإطارات الفائقة بالذكاء الاصطناعي (غير مدعوم)";
+"player.superFrame.targetFPS" = "معدل الإطارات المستهدف";
+"player.superFrame.status.downloading" = "جارٍ تنزيل نموذج الذكاء الاصطناعي (%d%% · التدفق البصري قيد الاستخدام)";
+"player.superFrame.status.verifying" = "جارٍ التحقق من نموذج الذكاء الاصطناعي (التدفق البصري قيد الاستخدام)";
+"player.superFrame.status.downloadFailed" = "فشل تنزيل نموذج الذكاء الاصطناعي (التدفق البصري قيد الاستخدام)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "هذا الجهاز لا يدعم الذكاء الاصطناعي؛ يتم استخدام التدفق البصري تلقائياً";
+"player.superFrame.action.cancelDownload" = "إلغاء تنزيل النموذج";
+"player.superFrame.summary.ai" = "ذكاء اصطناعي · %@";
+"player.superFrame.summary.optical" = "تدفق بصري · %@";
+"player.superFrame.summary.opticalFallback" = "تدفق بصري · %@";
+"player.statsHud.superFrameEngine" = "محرك توليد الإطارات";
+"player.statsHud.rifeInferenceMs" = "زمن استدلال RIFE";
+"player.statsHud.rifeFallback" = "سبب التراجع عن الذكاء الاصطناعي";

@@ -126,7 +126,11 @@ var packageTargets: [Target] = [
     .target(
         name: "DonbyMetalRenderer",
         dependencies: ["DonbyKernelC"],
-        path: "Sources/DonbyMetalRenderer"
+        path: "Sources/DonbyMetalRenderer",
+        linkerSettings: [
+            .linkedFramework("MetalPerformanceShaders"),
+            .linkedFramework("MetalPerformanceShadersGraph")
+        ]
     ),
     .executableTarget(
         name: "DonbyApp",

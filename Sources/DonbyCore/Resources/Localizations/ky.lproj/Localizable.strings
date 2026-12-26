@@ -1798,3 +1798,21 @@
 "player.statsHud.status.active" = "ИШТЕП ЖАТАТ";
 "player.statsHud.status.bypassed" = "АЙЛАНЫП ӨТҮЛДҮ";
 "player.statsHud.status.off" = "ӨЧҮК";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Оптикалык агым суперкадры";
+"player.superFrame.engine.aiRIFE" = "ЖИ Суперкадр (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "ЖИ Суперкадр (моделди жүктөө керек...)";
+"player.superFrame.engine.aiUnsupported" = "ЖИ Суперкадр (колдоого алынбайт)";
+"player.superFrame.targetFPS" = "Максаттуу кадр жыштыгы";
+"player.superFrame.status.downloading" = "ЖИ модели жүктөлүүдө (%d%% · оптикалык агым иштеп жатат)";
+"player.superFrame.status.verifying" = "ЖИ модели текшерилүүдө (оптикалык агым иштеп жатат)";
+"player.superFrame.status.downloadFailed" = "ЖИ моделин жүктөө ишке ашкан жок (оптикалык агым иштеп жатат)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "Түзмөк ЖИ колдобойт, автоматтык түрдө оптикалык агым колдонулат";
+"player.superFrame.action.cancelDownload" = "Моделди жүктөөнү жокко чыгаруу";
+"player.superFrame.summary.ai" = "ЖИ Суперкадр · %@";
+"player.superFrame.summary.optical" = "Оптикалык агым · %@";
+"player.superFrame.summary.opticalFallback" = "Оптикалык агым · %@";
+"player.statsHud.superFrameEngine" = "Интерполяция кыймылдаткычы";
+"player.statsHud.rifeInferenceMs" = "RIFE эсептөө убактысы";
+"player.statsHud.rifeFallback" = "ЖИ артка кайтуу себеби";

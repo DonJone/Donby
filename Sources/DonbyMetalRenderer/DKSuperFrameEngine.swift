@@ -560,6 +560,11 @@ internal final class DKSuperFrameEngine {
         discardPendingTelemetry()
     }
 
+    func recordExternalSynthesis(sceneCut: Bool) {
+        synthFrameCount &+= 1
+        if sceneCut { sceneCutCount &+= 1 }
+    }
+
     func discardPendingTelemetry() {
         pendingSourceFrameValid = false
         pendingFlowDispatch = false

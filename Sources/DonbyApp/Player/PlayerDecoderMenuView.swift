@@ -54,7 +54,7 @@ struct PlayerDecoderCircleMenu: View {
     let activeLineName: String
     let accentColor: Color
     @Binding var colorPipelineState: PlayerColorPipelineState
-    let superFrameCapable: Bool
+    let superFrameContext: PlayerSuperFrameControlContext
     let onToggleHardwareDecode: () -> Void
     let onSwitchLine: () -> Void
     let onOpenMediaInfo: () -> Void
@@ -168,20 +168,10 @@ struct PlayerDecoderCircleMenu: View {
 
     @ViewBuilder
     private var superFrameSubmenu: some View {
-        Menu("\(L10n.t("player.superFrame.title", "超帧")) (\(colorPipelineState.superFrameMode.displayTitle))") {
-            if !superFrameCapable {
-                Text(L10n.t("player.superFrame.unavailable", "当前设备不支持超帧"))
-            }
-            ForEach(PlayerSuperFrameMode.allCases, id: \.self) { mode in
-                menuSelectionItem(
-                    mode.displayTitle,
-                    isSelected: colorPipelineState.superFrameMode == mode
-                ) {
-                    colorPipelineState.superFrameMode = mode
-                }
-                .disabled(!superFrameCapable)
-            }
-        }
+        PlayerSuperFrameSubmenuView(
+            colorPipelineState: colorPipelineState,
+            context: superFrameContext
+        )
     }
 
     @ViewBuilder

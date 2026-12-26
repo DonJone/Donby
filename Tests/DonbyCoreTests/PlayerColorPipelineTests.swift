@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import DonbyCore
 
@@ -143,7 +144,11 @@ struct PlayerColorPipelineTests {
         #expect(PlayerColorPipelineState().drawerSummary == "原盘映射")
         #expect(PlayerColorPipelineState(dynamicRange: .sdr).drawerSummary == "SDR")
         #expect(PlayerColorPipelineState(dynamicRangeBoost: .low).drawerSummary == "提升(低)")
-        #expect(PlayerColorPipelineState(superFrameMode: .fps60).drawerSummary == "超帧(60 fps)")
+        #expect(PlayerColorPipelineState(superFrameMode: .fps60).drawerSummary == "超帧(光流超帧 · 60 fps)")
+        #expect(
+            PlayerColorPipelineState(superFrameEngine: .aiRIFE, superFrameTargetFPS: .fps60).drawerSummary
+                == "超帧(AI 超帧 · 60 fps)"
+        )
         #expect(PlayerColorPipelineState(colorMode: .bwFilm).drawerSummary == "黑白胶片")
         #expect(PlayerColorPipelineState(textureMode: .screen, textureStrength: .medium).drawerSummary == "幕布纹理(中)")
 
@@ -173,7 +178,189 @@ struct PlayerColorPipelineTests {
             textureStrength: .low,
             superFrameMode: .fps120
         )
-        #expect(allStages.drawerSummary == "Dolby Vision · 提升(高) · 超帧(120 fps) · 高对比黑白 · 胶片颗粒(低)")
+        #expect(allStages.drawerSummary == "Dolby Vision · 提升(高) · 超帧(光流超帧 · 120 fps) · 高对比黑白 · 胶片颗粒(低)")
         #expect(allStages.textureMenuValueTitle == "胶片颗粒(低)")
+    }
+
+    @Test func superFrameEngineAndTargetFPSMetadataAndOrder() throws {
+        // .aiRIFE must appear above .opticalFlow in CaseIterable order.
+        #expect(PlayerSuperFrameEngine.allCases == [.off, .aiRIFE, .opticalFlow])
+        #expect(PlayerSuperFrameEngine.off.rawValue == 0)
+        #expect(PlayerSuperFrameEngine.aiRIFE.rawValue == 1)
+        #expect(PlayerSuperFrameEngine.opticalFlow.rawValue == 2)
+        #expect(PlayerSuperFrameEngine.off.localizationKey == "player.superFrame.off")
+        #expect(PlayerSuperFrameEngine.aiRIFE.localizationKey == "player.superFrame.engine.aiRIFE")
+        #expect(PlayerSuperFrameEngine.opticalFlow.localizationKey == "player.superFrame.engine.opticalFlow")
+        #expect(PlayerSuperFrameEngine.off.defaultChineseTitle == "关闭")
+        #expect(PlayerSuperFrameEngine.aiRIFE.defaultChineseTitle == "AI 超帧 (RIFE)")
+        #expect(PlayerSuperFrameEngine.opticalFlow.defaultChineseTitle == "光流超帧")
+        #expect(PlayerSuperFrameEngine.allCases.map(\.displayTitle) == ["关闭", "AI 超帧 (RIFE)", "光流超帧"])
+
+        #expect(PlayerSuperFrameTargetFPS.allCases == [.fps60, .fps120])
+        #expect(PlayerSuperFrameTargetFPS.fps60.rawValue == 1)
+        #expect(PlayerSuperFrameTargetFPS.fps120.rawValue == 2)
+        #expect(PlayerSuperFrameTargetFPS.fps60.fpsValue == 60)
+        #expect(PlayerSuperFrameTargetFPS.fps120.fpsValue == 120)
+        #expect(PlayerSuperFrameTargetFPS.fps60.superFrameMode == .fps60)
+        #expect(PlayerSuperFrameTargetFPS.fps120.superFrameMode == .fps120)
+        #expect(PlayerSuperFrameTargetFPS.fps60.localizationKey == "player.superFrame.fps60")
+        #expect(PlayerSuperFrameTargetFPS.fps120.localizationKey == "player.superFrame.fps120")
+        #expect(PlayerSuperFrameTargetFPS.fps60.displayTitle == "60 fps")
+        #expect(PlayerSuperFrameTargetFPS.fps120.displayTitle == "120 fps")
+
+        let encodedEngine = try JSONEncoder().encode(PlayerSuperFrameEngine.aiRIFE)
+        let decodedEngine = try JSONDecoder().decode(PlayerSuperFrameEngine.self, from: encodedEngine)
+        #expect(decodedEngine == .aiRIFE)
+
+        let encodedFPS = try JSONEncoder().encode(PlayerSuperFrameTargetFPS.fps120)
+        let decodedFPS = try JSONDecoder().decode(PlayerSuperFrameTargetFPS.self, from: encodedFPS)
+        #expect(decodedFPS == .fps120)
+    }
+
+    @Test func superFrameModeBridgeTargetFPSMemoryAndReset() {
+        var state = PlayerColorPipelineState()
+        #expect(state.superFrameEngine == .off)
+        #expect(state.superFrameTargetFPS == .fps60)
+        #expect(state.superFrameMode == .off)
+        #expect(state.isDefault)
+
+        // Changing target FPS while engine is .off still counts as default.
+        state.superFrameTargetFPS = .fps120
+        #expect(state.superFrameEngine == .off)
+        #expect(state.superFrameMode == .off)
+        #expect(state.isDefault)
+
+        // Turning on via legacy superFrameMode promotes .off -> .opticalFlow.
+        state.superFrameMode = .fps60
+        #expect(state.superFrameEngine == .opticalFlow)
+        #expect(state.superFrameTargetFPS == .fps60)
+        #expect(state.superFrameMode == .fps60)
+        #expect(!state.isDefault)
+
+        // Switching FPS via superFrameMode while .aiRIFE preserves .aiRIFE engine.
+        state.superFrameEngine = .aiRIFE
+        state.superFrameMode = .fps120
+        #expect(state.superFrameEngine == .aiRIFE)
+        #expect(state.superFrameTargetFPS == .fps120)
+        #expect(state.superFrameMode == .fps120)
+
+        // Turning off via superFrameMode remembers .fps120 internally and restores isDefault.
+        state.superFrameMode = .off
+        #expect(state.superFrameEngine == .off)
+        #expect(state.superFrameTargetFPS == .fps120)
+        #expect(state.isDefault)
+
+        // Backwards-compatible init mapping.
+        let legacyInit = PlayerColorPipelineState(superFrameMode: .fps120)
+        #expect(legacyInit.superFrameEngine == .opticalFlow)
+        #expect(legacyInit.superFrameTargetFPS == .fps120)
+        #expect(legacyInit.superFrameMode == .fps120)
+
+        // resetToDefault clears both engine and remembered target FPS.
+        var dirty = PlayerColorPipelineState(superFrameEngine: .aiRIFE, superFrameTargetFPS: .fps120)
+        dirty.resetToDefault()
+        #expect(dirty.superFrameEngine == .off)
+        #expect(dirty.superFrameTargetFPS == .fps60)
+        #expect(dirty.isDefault)
+    }
+
+    @Test func sanitizedDowngradesAIWhenIncapableAndDisablesWhenNoSuperFrame() {
+        let ai120 = PlayerColorPipelineState(
+            dynamicRange: .auto,
+            dynamicRangeBoost: .low,
+            superFrameEngine: .aiRIFE,
+            superFrameTargetFPS: .fps120
+        )
+
+        // Both capable -> preserved.
+        let kept = ai120.sanitized(
+            isDolbyVision: false,
+            isHDR: false,
+            hasVideoTrack: true,
+            superFrameCapable: true,
+            aiSuperFrameCapable: true
+        )
+        #expect(kept.superFrameEngine == .aiRIFE)
+        #expect(kept.superFrameTargetFPS == .fps120)
+
+        // Super Frame capable, AI incapable -> downgrades .aiRIFE to .opticalFlow, keeps 120 fps.
+        let downgraded = ai120.sanitized(
+            isDolbyVision: false,
+            isHDR: false,
+            hasVideoTrack: true,
+            superFrameCapable: true,
+            aiSuperFrameCapable: false
+        )
+        #expect(downgraded.superFrameEngine == .opticalFlow)
+        #expect(downgraded.superFrameTargetFPS == .fps120)
+        #expect(downgraded.superFrameMode == .fps120)
+
+        // Super Frame incapable -> forces .off, preserves target FPS.
+        let disabled = ai120.sanitized(
+            isDolbyVision: false,
+            isHDR: false,
+            hasVideoTrack: true,
+            superFrameCapable: false,
+            aiSuperFrameCapable: true
+        )
+        #expect(disabled.superFrameEngine == .off)
+        #expect(disabled.superFrameTargetFPS == .fps120)
+
+        // No video track -> forces .off.
+        let noTrack = ai120.sanitized(
+            isDolbyVision: false,
+            isHDR: false,
+            hasVideoTrack: false,
+            superFrameCapable: true,
+            aiSuperFrameCapable: true
+        )
+        #expect(noTrack.superFrameEngine == .off)
+    }
+
+    @Test func superFrameMenuSummaryCoversAllEngineAndCapabilityStates() {
+        let offState = PlayerColorPipelineState(superFrameEngine: .off, superFrameTargetFPS: .fps120)
+        #expect(offState.superFrameMenuSummary(aiModelReady: true, aiCapable: true) == "关闭")
+        #expect(offState.superFrameMenuSummary(aiModelReady: false, aiCapable: false) == "关闭")
+
+        let opticalState = PlayerColorPipelineState(superFrameEngine: .opticalFlow, superFrameTargetFPS: .fps60)
+        #expect(opticalState.superFrameMenuSummary(aiModelReady: true, aiCapable: true) == "光流超帧 · 60 fps")
+        #expect(opticalState.superFrameMenuSummary(aiModelReady: false, aiCapable: false) == "光流超帧 · 60 fps")
+
+        let aiState = PlayerColorPipelineState(superFrameEngine: .aiRIFE, superFrameTargetFPS: .fps120)
+        #expect(aiState.superFrameMenuSummary(aiModelReady: true, aiCapable: true) == "AI 超帧 · 120 fps")
+        #expect(aiState.superFrameMenuSummary(aiModelReady: false, aiCapable: true) == "光流 · 120 fps")
+        #expect(aiState.superFrameMenuSummary(aiModelReady: true, aiCapable: false) == "光流超帧 · 120 fps")
+        #expect(aiState.superFrameMenuSummary(aiModelReady: false, aiCapable: false) == "光流超帧 · 120 fps")
+    }
+
+    @Test func enhancementPreferencesSuperFrameEngineRoundTripAndDefensiveLoad() {
+        let suiteName = "com.don.Donby.test.sfEngine.\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suiteName) else {
+            Issue.record("Failed to create isolated UserDefaults suite")
+            return
+        }
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        #expect(PlayerEnhancementPreferences.superFrameEngineDefaultKey == "donby.superFrameEngineDefault.v1")
+        #expect(PlayerEnhancementPreferences.loadDefaultSuperFrameEngine(from: defaults) == .off)
+
+        PlayerEnhancementPreferences.saveDefaultSuperFrameEngine(.aiRIFE, to: defaults)
+        #expect(PlayerEnhancementPreferences.loadDefaultSuperFrameEngine(from: defaults) == .aiRIFE)
+
+        PlayerEnhancementPreferences.saveDefaultSuperFrameEngine(.opticalFlow, to: defaults)
+        #expect(PlayerEnhancementPreferences.loadDefaultSuperFrameEngine(from: defaults) == .opticalFlow)
+
+        PlayerEnhancementPreferences.saveDefaultSuperFrameEngine(.off, to: defaults)
+        #expect(PlayerEnhancementPreferences.loadDefaultSuperFrameEngine(from: defaults) == .off)
+
+        // Corrupt / out-of-range stored values fall back safely to .off.
+        defaults.set(99, forKey: PlayerEnhancementPreferences.superFrameEngineDefaultKey)
+        #expect(PlayerEnhancementPreferences.loadDefaultSuperFrameEngine(from: defaults) == .off)
+
+        defaults.set(-1, forKey: PlayerEnhancementPreferences.superFrameEngineDefaultKey)
+        #expect(PlayerEnhancementPreferences.loadDefaultSuperFrameEngine(from: defaults) == .off)
+
+        defaults.set("invalid", forKey: PlayerEnhancementPreferences.superFrameEngineDefaultKey)
+        #expect(PlayerEnhancementPreferences.loadDefaultSuperFrameEngine(from: defaults) == .off)
     }
 }

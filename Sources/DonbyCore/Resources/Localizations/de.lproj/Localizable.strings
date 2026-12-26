@@ -1798,3 +1798,21 @@
 "player.statsHud.status.active" = "AKTIV";
 "player.statsHud.status.bypassed" = "UMGANGEN";
 "player.statsHud.status.off" = "AUS";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Optischer Fluss Super Frame";
+"player.superFrame.engine.aiRIFE" = "KI Super Frame (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "KI Super Frame (Modell-Download erforderlich...)";
+"player.superFrame.engine.aiUnsupported" = "KI Super Frame (Nicht unterstützt)";
+"player.superFrame.targetFPS" = "Zielbildrate";
+"player.superFrame.status.downloading" = "KI-Modell wird geladen (%d%% · Optischer Fluss aktiv)";
+"player.superFrame.status.verifying" = "KI-Modell wird geprüft (Optischer Fluss aktiv)";
+"player.superFrame.status.downloadFailed" = "Download des KI-Modells fehlgeschlagen (Optischer Fluss aktiv)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "KI wird auf diesem Gerät nicht unterstützt; Optischer Fluss aktiv";
+"player.superFrame.action.cancelDownload" = "Modell-Download abbrechen";
+"player.superFrame.summary.ai" = "KI Super Frame · %@";
+"player.superFrame.summary.optical" = "Optischer Fluss · %@";
+"player.superFrame.summary.opticalFallback" = "Optischer Fluss · %@";
+"player.statsHud.superFrameEngine" = "Interpolations-Engine";
+"player.statsHud.rifeInferenceMs" = "RIFE-Inferenzzeit";
+"player.statsHud.rifeFallback" = "KI-Fallback-Grund";

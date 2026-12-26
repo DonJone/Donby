@@ -1798,3 +1798,21 @@
 "player.statsHud.status.active" = "AKTİV";
 "player.statsHud.status.bypassed" = "BAYPAS EDİLDİ";
 "player.statsHud.status.off" = "SÖNÜK";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Optik Axın Super Kadr";
+"player.superFrame.engine.aiRIFE" = "AI Super Kadr (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "AI Super Kadr (Model endirmək lazımdır...)";
+"player.superFrame.engine.aiUnsupported" = "AI Super Kadr (Dəstəklənmir)";
+"player.superFrame.targetFPS" = "Hədəf kadr tezliyi";
+"player.superFrame.status.downloading" = "AI modeli endirilir (%d%% · Optik Axın istifadə olunur)";
+"player.superFrame.status.verifying" = "AI modeli yoxlanılır (Optik Axın istifadə olunur)";
+"player.superFrame.status.downloadFailed" = "AI modelinin endirilməsi uğursuz oldu (Optik Axın istifadə olunur)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "Bu cihaz AI dəstəkləmir, avtomatik olaraq Optik Axın istifadə olunur";
+"player.superFrame.action.cancelDownload" = "Model endirilməsini ləğv et";
+"player.superFrame.summary.ai" = "AI Super Kadr · %@";
+"player.superFrame.summary.optical" = "Optik Axın · %@";
+"player.superFrame.summary.opticalFallback" = "Optik Axın · %@";
+"player.statsHud.superFrameEngine" = "İnterpolyasiya mühərriki";
+"player.statsHud.rifeInferenceMs" = "RIFE hesablama vaxtı";
+"player.statsHud.rifeFallback" = "AI geri çəkilmə səbəbi";

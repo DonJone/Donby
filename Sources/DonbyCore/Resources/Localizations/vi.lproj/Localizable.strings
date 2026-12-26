@@ -1798,3 +1798,21 @@
 "player.statsHud.status.active" = "HOẠT ĐỘNG";
 "player.statsHud.status.bypassed" = "BỊ BỎ QUA";
 "player.statsHud.status.off" = "TẮT";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Siêu khung hình luồng quang học";
+"player.superFrame.engine.aiRIFE" = "Siêu khung hình AI (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "Siêu khung hình AI (Cần tải mô hình...)";
+"player.superFrame.engine.aiUnsupported" = "Siêu khung hình AI (Không hỗ trợ)";
+"player.superFrame.targetFPS" = "Tốc độ khung hình mục tiêu";
+"player.superFrame.status.downloading" = "Đang tải mô hình AI (%d%% · tạm dùng luồng quang học)";
+"player.superFrame.status.verifying" = "Đang xác minh mô hình AI (tạm dùng luồng quang học)";
+"player.superFrame.status.downloadFailed" = "Tải mô hình AI thất bại (tạm dùng luồng quang học)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "Thiết bị không hỗ trợ AI, tự động dùng luồng quang học";
+"player.superFrame.action.cancelDownload" = "Hủy tải mô hình";
+"player.superFrame.summary.ai" = "Siêu khung hình AI · %@";
+"player.superFrame.summary.optical" = "Luồng quang học · %@";
+"player.superFrame.summary.opticalFallback" = "Luồng quang học · %@";
+"player.statsHud.superFrameEngine" = "Bộ nội suy khung hình";
+"player.statsHud.rifeInferenceMs" = "Thời gian suy luận RIFE";
+"player.statsHud.rifeFallback" = "Lý do dự phòng AI";

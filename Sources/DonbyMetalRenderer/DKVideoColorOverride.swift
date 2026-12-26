@@ -91,6 +91,19 @@ public enum DKSuperFrameMode: UInt32, Sendable, Equatable, CaseIterable {
     }
 }
 
+/// Pure MetalRenderer-side Super Frame synthesis engine selection.
+public enum DKSuperFrameEngineKind: UInt32, Sendable, Equatable, CaseIterable {
+    case opticalFlow = 0
+    case aiRIFE = 1
+
+    public var displayLabel: String {
+        switch self {
+        case .opticalFlow: return "Optical Flow"
+        case .aiRIFE: return "AI (RIFE)"
+        }
+    }
+}
+
 /// 16-byte scene-luminance EMA state layout at `[[buffer(2)]]`.
 /// The offscreen Snapshot path still binds a fresh neutral instance per call (no EMA).
 /// `DKMetalLayerView+Rendering.swift`'s bi-planar path binds the real, live-updated buffer
