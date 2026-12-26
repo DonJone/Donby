@@ -24,13 +24,34 @@ const CORS_HEADERS: Record<string, string> = {
 const JOIN_ROUTE_RE = /^\/v1\/rooms\/([A-Za-z0-9]{4,16})\/join$/;
 const WS_ROUTE_RE = /^\/v1\/rooms\/([A-Za-z0-9]{4,16})\/ws$/;
 
-// Per-IP rate limiters for room creation / join, shared across requests to
-// this Worker isolate (best-effort; each isolate has its own buckets).
+const RATE_LIMIT_WS_MAX = 60;
+
+// Fallback per-IP rate limiters used ONLY when Cloudflare `ratelimits`
+// bindings are absent (e.g. local/unit tests). Production deploys use the
+// edge-shared CREATE_RATE_LIMITER / JOIN_RATE_LIMITER / WS_RATE_LIMITER bindings.
 const createRateLimiter = new SimpleRateLimiter(RATE_LIMIT_WINDOW_MS, RATE_LIMIT_CREATE_MAX);
 const joinRateLimiter = new SimpleRateLimiter(RATE_LIMIT_WINDOW_MS, RATE_LIMIT_JOIN_MAX);
+const wsRateLimiter = new SimpleRateLimiter(RATE_LIMIT_WINDOW_MS, RATE_LIMIT_WS_MAX);
 
 function clientIp(request: Request): string {
-  return request.headers.get("CF-Connecting-IP") ?? request.headers.get("X-Forwarded-For") ?? "unknown";
+  return (
+    request.headers.get("CF-Connecting-IP") ||
+    request.headers.get("X-Forwarded-For")?.split(",")[0]?.trim() ||
+    "unknown"
+  );
+}
+
+async function checkRateLimit(
+  binding: RateLimit | undefined,
+  fallback: SimpleRateLimiter,
+  request: Request,
+): Promise<boolean> {
+  const key = `ip:${clientIp(request)}`;
+  if (binding && typeof binding.limit === "function") {
+    const { success } = await binding.limit({ key });
+    return Boolean(success);
+  }
+  return fallback.tryConsume(key, Date.now());
 }
 
 function withCors(response: Response): Response {
@@ -152,8 +173,7 @@ export default {
     }
 
     if (request.method === "POST" && pathname === "/v1/rooms") {
-      const ip = clientIp(request);
-      if (!createRateLimiter.tryConsume(ip, Date.now())) {
+      if (!(await checkRateLimit(env.CREATE_RATE_LIMITER, createRateLimiter, request))) {
         return errorResponse(ERROR_CODES.rateLimited, "Too many room creations. Please slow down.", 429);
       }
 
@@ -177,8 +197,7 @@ export default {
 
     const joinMatch = pathname.match(JOIN_ROUTE_RE);
     if (request.method === "POST" && joinMatch) {
-      const ip = clientIp(request);
-      if (!joinRateLimiter.tryConsume(ip, Date.now())) {
+      if (!(await checkRateLimit(env.JOIN_RATE_LIMITER, joinRateLimiter, request))) {
         return errorResponse(ERROR_CODES.rateLimited, "Too many join attempts. Please slow down.", 429);
       }
 
@@ -197,6 +216,9 @@ export default {
 
     const wsMatch = pathname.match(WS_ROUTE_RE);
     if (request.method === "GET" && wsMatch) {
+      if (!(await checkRateLimit(env.WS_RATE_LIMITER, wsRateLimiter, request))) {
+        return errorResponse(ERROR_CODES.rateLimited, "Too many WebSocket connection attempts. Please slow down.", 429);
+      }
       const roomCode = normalizeRoomCode(wsMatch[1]!);
       const token = url.searchParams.get("token") ?? "";
       const stub = env.ROOM_DO.get(env.ROOM_DO.idFromName(roomCode));

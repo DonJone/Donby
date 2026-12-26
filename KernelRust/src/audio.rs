@@ -460,9 +460,10 @@ impl DKPlayer {
                                c_pcm: &mut Vec<f32>,
                                c_vad: &mut Vec<f32>,
                                c_pts: f64,
-                               c_has_pts: bool| {
+                               c_has_pts: bool|
+         -> bool {
             if c_pcm.is_empty() {
-                return;
+                return false;
             }
             let samples = (c_pcm.len() / 2) as i64;
             if let Ok(mut vad) = this.vad_mtx.lock() {
@@ -478,9 +479,7 @@ impl DKPlayer {
                 });
                 this.buffered_audio_samples.fetch_add(samples, Ordering::Relaxed);
             }
-            if !this.audio_queue_started.load(Ordering::Relaxed) {
-                this.try_start_audio_queue_if_ready();
-            }
+            !this.audio_queue_started.load(Ordering::Relaxed)
         };
 
         while !self.abort_requested.load(Ordering::Acquire) {
@@ -509,7 +508,9 @@ impl DKPlayer {
             }
 
             if self.get_state() == DKPlayerState::Paused {
-                flush_coalesced(self, &mut coal_pcm, &mut coal_vad, coal_pts, coal_has_pts);
+                if flush_coalesced(self, &mut coal_pcm, &mut coal_vad, coal_pts, coal_has_pts) {
+                    self.try_start_audio_queue_if_ready();
+                }
                 if let Ok(lk) = self.audio_pkt_mtx.lock() {
                     let _ = self.audio_decode_cv.wait_timeout_while(lk, Duration::from_millis(15), |_| {
                         !self.abort_requested.load(Ordering::Acquire)
@@ -546,7 +547,7 @@ impl DKPlayer {
             }
 
             if self.buffered_audio_samples.load(Ordering::Relaxed) > 160_000 {
-                flush_coalesced(self, &mut coal_pcm, &mut coal_vad, coal_pts, coal_has_pts);
+                let _ = flush_coalesced(self, &mut coal_pcm, &mut coal_vad, coal_pts, coal_has_pts);
                 if !self.audio_queue_started.load(Ordering::Acquire) {
                     self.try_start_audio_queue_if_ready();
                 }
@@ -569,7 +570,9 @@ impl DKPlayer {
                 let Ok(mut lk) = self.audio_pkt_mtx.lock() else { continue };
                 if lk.is_empty() {
                     drop(lk);
-                    flush_coalesced(self, &mut coal_pcm, &mut coal_vad, coal_pts, coal_has_pts);
+                    if flush_coalesced(self, &mut coal_pcm, &mut coal_vad, coal_pts, coal_has_pts) {
+                        self.try_start_audio_queue_if_ready();
+                    }
                     let Ok(lk2) = self.audio_pkt_mtx.lock() else { continue };
                     let mut lk = lk2;
                     if lk.is_empty() {
@@ -625,6 +628,8 @@ impl DKPlayer {
                 unsafe { dk_shim_send_packet(ac.codec_ctx as *mut c_void, ptr::null()) };
             }
 
+            let mut needs_audio_start = false;
+            let mut hit_eof = false;
             while !self.abort_requested.load(Ordering::Acquire) && !self.is_seeking() {
                 if !pkt_consumed {
                     if let Some(ref p) = cur_pkt {
@@ -647,16 +652,9 @@ impl DKPlayer {
                     break;
                 }
                 if unsafe { dk_shim_is_eof(rret) } {
-                    flush_coalesced(self, &mut coal_pcm, &mut coal_vad, coal_pts, coal_has_pts);
+                    let _ = flush_coalesced(self, &mut coal_pcm, &mut coal_vad, coal_pts, coal_has_pts);
                     self.audio_eof.store(true, Ordering::Release);
-                    drop(ac);
-                    if !self.abort_requested.load(Ordering::Acquire)
-                        && !self.is_closing.load(Ordering::Acquire)
-                        && !self.audio_queue_started.load(Ordering::Acquire)
-                        && self.buffered_audio_samples.load(Ordering::Relaxed) > 0
-                    {
-                        self.start_audio_queue_with_buffered_data();
-                    }
+                    hit_eof = true;
                     break;
                 }
                 if rret < 0 {
@@ -727,11 +725,25 @@ impl DKPlayer {
                     let should_flush = coal_pcm.len() >= 2048
                         || !self.audio_queue_started.load(Ordering::Relaxed)
                         || self.audio_pkt_count.load(Ordering::Relaxed) == 0;
-                    if should_flush {
-                        flush_coalesced(self, &mut coal_pcm, &mut coal_vad, coal_pts, coal_has_pts);
+                    if should_flush
+                        && flush_coalesced(self, &mut coal_pcm, &mut coal_vad, coal_pts, coal_has_pts)
+                    {
+                        needs_audio_start = true;
                     }
                 }
                 frame.unref();
+            }
+            drop(ac);
+            if hit_eof {
+                if !self.abort_requested.load(Ordering::Acquire)
+                    && !self.is_closing.load(Ordering::Acquire)
+                    && !self.audio_queue_started.load(Ordering::Acquire)
+                    && self.buffered_audio_samples.load(Ordering::Relaxed) > 0
+                {
+                    self.start_audio_queue_with_buffered_data();
+                }
+            } else if needs_audio_start {
+                self.try_start_audio_queue_if_ready();
             }
         }
     }

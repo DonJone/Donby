@@ -260,7 +260,11 @@ impl DKChunkStore {
 
         if self.bitmap_path.exists() {
             if let Ok(raw) = fs::read(&self.bitmap_path) {
-                if let Some((words, _count)) = Self::decode_bitmap(&raw) {
+                let expected_chunk_size = st.chunk_size as u32;
+                let expected_total_size = st.total_size.max(0) as u64;
+                if let Some((words, _count)) =
+                    Self::decode_bitmap(&raw, expected_chunk_size, expected_total_size)
+                {
                     for (wi, &w) in words.iter().enumerate() {
                         if wi >= st.completed_words.len() {
                             st.completed_words.resize(wi + 1, 0);
@@ -359,7 +363,11 @@ impl DKChunkStore {
         out
     }
 
-    pub(crate) fn decode_bitmap(raw: &[u8]) -> Option<(Vec<u64>, usize)> {
+    pub(crate) fn decode_bitmap(
+        raw: &[u8],
+        expected_chunk_size: u32,
+        expected_total_size: u64,
+    ) -> Option<(Vec<u64>, usize)> {
         if raw.len() < BITMAP_HEADER_LEN || &raw[0..4] != BITMAP_MAGIC {
             return None;
         }
@@ -367,12 +375,29 @@ impl DKChunkStore {
         if ver != BITMAP_VERSION {
             return None;
         }
-        let word_count = u32::from_le_bytes(raw[20..24].try_into().ok()?) as usize;
-        let expected_hash = u64::from_le_bytes(raw[24..32].try_into().ok()?);
-        if raw.len() < BITMAP_HEADER_LEN + word_count * 8 {
+        if expected_chunk_size == 0 {
             return None;
         }
-        let body = &raw[BITMAP_HEADER_LEN..BITMAP_HEADER_LEN + word_count * 8];
+        let header_chunk_size = u32::from_le_bytes(raw[8..12].try_into().ok()?);
+        let header_total_size = u64::from_le_bytes(raw[12..20].try_into().ok()?);
+        if header_chunk_size != expected_chunk_size || header_total_size != expected_total_size {
+            return None;
+        }
+        let word_count = u32::from_le_bytes(raw[20..24].try_into().ok()?) as usize;
+        if expected_total_size > 0 {
+            let expected_chunks = expected_total_size.div_ceil(expected_chunk_size as u64);
+            let max_words = expected_chunks.div_ceil(64);
+            if (word_count as u64) > max_words {
+                return None;
+            }
+        }
+        let expected_hash = u64::from_le_bytes(raw[24..32].try_into().ok()?);
+        let body_len = word_count.checked_mul(8)?;
+        let expected_len = BITMAP_HEADER_LEN.checked_add(body_len)?;
+        if raw.len() != expected_len {
+            return None;
+        }
+        let body = &raw[BITMAP_HEADER_LEN..expected_len];
         let mut hash: u64 = 0xcbf29ce484222325;
         for &b in body {
             hash ^= b as u64;
@@ -524,5 +549,51 @@ mod tests {
             reopened.close_handles();
         }
         assert!(!root.exists());
+    }
+
+    fn encode_test_bitmap(chunk_size: u32, total_size: u64, words: &[u64]) -> Vec<u8> {
+        let mut out = Vec::with_capacity(BITMAP_HEADER_LEN + words.len() * 8);
+        out.extend_from_slice(BITMAP_MAGIC);
+        out.extend_from_slice(&BITMAP_VERSION.to_le_bytes());
+        out.extend_from_slice(&chunk_size.to_le_bytes());
+        out.extend_from_slice(&total_size.to_le_bytes());
+        out.extend_from_slice(&(words.len() as u32).to_le_bytes());
+        let mut hash: u64 = 0xcbf29ce484222325;
+        for &w in words {
+            for b in w.to_le_bytes() {
+                hash ^= b as u64;
+                hash = hash.wrapping_mul(0x100000001b3);
+            }
+        }
+        out.extend_from_slice(&hash.to_le_bytes());
+        for &w in words {
+            out.extend_from_slice(&w.to_le_bytes());
+        }
+        out
+    }
+
+    #[test]
+    fn decode_bitmap_validates_chunk_size_total_size_and_length() {
+        let chunk_size: u32 = 65_536;
+        let total_size: u64 = (chunk_size as u64) * 300;
+        let words = vec![0b1011u64];
+        let raw = encode_test_bitmap(chunk_size, total_size, &words);
+
+        let decoded = DKChunkStore::decode_bitmap(&raw, chunk_size, total_size);
+        assert_eq!(decoded, Some((words.clone(), 3)));
+
+        assert_eq!(DKChunkStore::decode_bitmap(&raw, chunk_size * 2, total_size), None);
+        assert_eq!(DKChunkStore::decode_bitmap(&raw, chunk_size, total_size + 1), None);
+        assert_eq!(DKChunkStore::decode_bitmap(&raw, 0, total_size), None);
+
+        // Bitmap with more words than max_words for (chunk_size, total_size) must be rejected.
+        let oversized_words = vec![1u64; 6]; // 300 chunks need at most ceil(300/64) = 5 words.
+        let oversized_raw = encode_test_bitmap(chunk_size, total_size, &oversized_words);
+        assert_eq!(DKChunkStore::decode_bitmap(&oversized_raw, chunk_size, total_size), None);
+
+        // Exact length check rejects trailing bytes.
+        let mut trailing = raw.clone();
+        trailing.push(0);
+        assert_eq!(DKChunkStore::decode_bitmap(&trailing, chunk_size, total_size), None);
     }
 }

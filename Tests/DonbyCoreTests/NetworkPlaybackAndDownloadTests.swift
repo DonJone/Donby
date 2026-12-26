@@ -658,4 +658,80 @@ struct NetworkPlaybackAndDownloadTests {
         #expect(enriched.wikidataId == "Q13417189")
         #expect(enriched.sourcesVersion == MultiPlatformRatings.currentSourcesVersion)
     }
+
+    @Test("PersistenceGenerationGate skips stale out-of-order writes and preserves latest snapshot")
+    func persistenceGenerationGateSkipsStaleWrites() {
+        let gate = PersistenceGenerationGate()
+        var committed = "initial"
+
+        let g1 = gate.nextGeneration()
+        let g2 = gate.nextGeneration()
+        #expect(g2 > g1)
+        #expect(gate.currentGeneration == g2)
+
+        // Newer sync flush commits first.
+        let didCommitG2 = gate.commitIfLatest(g2) {
+            committed = "snapshot-2"
+        }
+        #expect(didCommitG2)
+        #expect(committed == "snapshot-2")
+
+        // Delayed background task with older generation g1 must be skipped.
+        let didCommitG1 = gate.commitIfLatest(g1) {
+            committed = "snapshot-1"
+        }
+        #expect(!didCommitG1)
+        #expect(committed == "snapshot-2")
+    }
+
+    @Test("PersistenceGenerationGate concurrent stress never rolls back committed generation")
+    func persistenceGenerationGateConcurrentStressNeverRollsBack() async {
+        let gate = PersistenceGenerationGate()
+        let lock = NSLock()
+        var highestCommitted: UInt64 = 0
+        var lastCommitted: UInt64 = 0
+        var rollbackCount = 0
+
+        let iterations = 400
+        await withTaskGroup(of: Void.self) { group in
+            for i in 0..<iterations {
+                let gen = gate.nextGeneration()
+                group.addTask {
+                    // Simulate variable background encoding delay so commits arrive out of order.
+                    if i.isMultiple(of: 2) {
+                        try? await Task.sleep(nanoseconds: UInt64((i % 7) * 50_000))
+                    }
+                    gate.commitIfLatest(gen) {
+                        lock.lock()
+                        if gen < lastCommitted {
+                            rollbackCount += 1
+                        }
+                        lastCommitted = gen
+                        if gen > highestCommitted {
+                            highestCommitted = gen
+                        }
+                        lock.unlock()
+                    }
+                }
+            }
+        }
+
+        let finalGen = gate.nextGeneration()
+        let didCommitFinal = gate.commitIfLatest(finalGen) {
+            lock.lock()
+            if finalGen < lastCommitted {
+                rollbackCount += 1
+            }
+            lastCommitted = finalGen
+            if finalGen > highestCommitted {
+                highestCommitted = finalGen
+            }
+            lock.unlock()
+        }
+
+        #expect(didCommitFinal)
+        #expect(rollbackCount == 0)
+        #expect(lastCommitted == finalGen)
+        #expect(highestCommitted == finalGen)
+    }
 }

@@ -739,4 +739,53 @@ struct OfflineDownloadAndLibraryTests {
         )
         #expect(uOut2Again == .alreadyCompleted)
     }
+
+    @Test func materializeAtomicallyRejectsShortFileAndPreservesExistingDestination() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("donby-mat-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let dst = dir.appendingPathComponent("movie.mkv")
+        let shortSrc = dir.appendingPathComponent("short.bin")
+        let original = Data("existing-good-video".utf8)
+        try original.write(to: dst)
+        try Data("12345".utf8).write(to: shortSrc)
+
+        #expect(throws: (any Error).self) {
+            try DonbyDownloadManager.materializeFileAtomically(from: shortSrc, to: dst, copyInsteadOfMove: false, expectedSize: 100)
+        }
+        #expect((try? Data(contentsOf: dst)) == original)
+        #expect(FileManager.default.fileExists(atPath: shortSrc.path))
+
+        let bigSrc = dir.appendingPathComponent("big.bin")
+        try Data("0123456789EXTRA".utf8).write(to: bigSrc)
+        try DonbyDownloadManager.materializeFileAtomically(from: bigSrc, to: dst, copyInsteadOfMove: true, expectedSize: 10)
+        #expect((try? Data(contentsOf: dst)) == Data("0123456789".utf8))
+        #expect(FileManager.default.fileExists(atPath: bigSrc.path))
+
+        try DonbyDownloadManager.materializeFileAtomically(from: bigSrc, to: dst, copyInsteadOfMove: false, expectedSize: 15)
+        #expect((try? Data(contentsOf: dst)) == Data("0123456789EXTRA".utf8))
+        #expect(!FileManager.default.fileExists(atPath: bigSrc.path))
+    }
+
+    @Test func hostScopedHeadersStripsAuthForThirdPartyHosts() {
+        let headers = [
+            "Authorization": "Bearer secret",
+            "X-Emby-Authorization": "MediaBrowser Token=\"tok\"",
+            "X-Emby-Token": "tok",
+            "x-mediabrowser-token": "tok2",
+            "Cookie": "sid=abc",
+            "Proxy-Authorization": "Basic xyz",
+            "User-Agent": "Donby/Test"
+        ]
+        let sameHost = CrossHostAuthRedirectPolicy.hostScopedHeaders(
+            headers, for: URL(string: "https://EMBY.EXAMPLE.COM/sub.srt")!, serverHost: "emby.example.com"
+        )
+        #expect(sameHost.count == headers.count)
+
+        let thirdParty = CrossHostAuthRedirectPolicy.hostScopedHeaders(
+            headers, for: URL(string: "https://cdn.thirdparty.test/sub.srt")!, serverHost: "emby.example.com"
+        )
+        #expect(thirdParty == ["User-Agent": "Donby/Test"])
+    }
 }

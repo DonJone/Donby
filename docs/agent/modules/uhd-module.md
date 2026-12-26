@@ -1,6 +1,6 @@
 # Module Map: Optional UHDNow Streaming Integration (`DonbyUHDModule` & `Modules/UHD`)
 
-> Last synced: `v2.2.37`. Load this doc for UHDNow REST/WebSocket protocol behavior, 3-tier dynamic domain routing (`UHD_BASE` -> `API_BASE` -> `MEDIA_BASE`), dual-mode artwork resolution, single-episode detail hydration, CDN line selection/speed test, Watch Party, and GPU Danmu.
+> Last synced: `v2.2.44`. Load this doc for UHDNow REST/WebSocket protocol behavior, 3-tier dynamic domain routing (`UHD_BASE` -> `API_BASE` -> `MEDIA_BASE`), dual-mode artwork resolution, single-episode detail hydration, CDN line selection/speed test, Watch Party, and GPU Danmu.
 
 ## 1. File Inventory (Target Split: `<= 800L` per file)
 - **`Sources/DonbyUHDModule/`** (Optional SwiftPM target; excluded cleanly when `DONBY_PURE=1`):
@@ -32,3 +32,4 @@
    - `imageURL(server:item:)` and `MediaArtworkView.candidateURLs` resolve direct URLs with fallback: `.primary` checks `[uhdPosterURL, uhdThumbURL, uhdBackdropURL]`; `.backdrop` checks `[uhdBackdropURL, uhdThumbURL, uhdPosterURL]`; `.thumb` checks `[uhdThumbURL, uhdBackdropURL, uhdPosterURL]`; `.logo` checks `[uhdLogoURL]`.
    - Season episode fetches inherit `season.poster_url ?? series.poster_url`, `series.fanart_url`, and `series.logo_url` via `EmbyItem.withInheritedArtworkFallback(...)` for episodes missing `thumb_url`.
 5. **Extension Firewall**: Keep `#if canImport(DonbyUHDModule)` strictly confined to `DonbyAppExtensionCenter` and `Modules/UHD/`. When `DonbyUHDModule` is disabled or compiled out (`DONBY_PURE=1`), `EmbyClient` falls back to normalized `e`/`s`/`m` + ULID Emby routes.
+6. **Initial Activation Migration Key (`v2.2.44`)**: Keep `UHDModuleActivationPolicy.savedServersKey == "donby.servers.v2"` (matching `AppState`) so existing UHDNow users auto-enable the module when `donby.module.uhd.enabled` is unset.

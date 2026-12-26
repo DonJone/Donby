@@ -1,6 +1,6 @@
 # Module Map: Metal EDR Video Renderer (`DonbyMetalRenderer`)
 
-> Last synced: `v2.2.40`. Load this doc for CVDisplayLink presentation, Metal shaders, HDR10/Dolby Vision EDR tone mapping, adaptive SDR-to-HDR ITM v2, Super Frame optical-flow MCFI interpolation, discrete/dual-GPU display routing, GPU snapshots, first-frame callbacks, and subtitle overlay rendering.
+> Last synced: `v2.2.44`. Load this doc for CVDisplayLink presentation, Metal shaders, HDR10/Dolby Vision EDR tone mapping, adaptive SDR-to-HDR ITM v2, Super Frame optical-flow MCFI interpolation, discrete/dual-GPU display routing, GPU snapshots, first-frame callbacks, and subtitle overlay rendering.
 
 ## 1. File Inventory & Core Symbols
 - `Sources/DonbyMetalRenderer/DKVideoColorOverride.swift`
@@ -65,3 +65,4 @@
 1. **Zero Main-Thread / Render-Thread Blocking & Coordinator Lock Hygiene**: `renderLocked(_:colorUniforms:)` runs on the DisplayLink path; never invoke synchronous `renderLastPixelBuffer()` from main-thread notifications/layout while `hasExternalDisplayLink` is `true`, and never call blocking `renderLock.lock()` on MainActor (`reconfigureMetalIfNeeded`, `clearDisplayedFrame`, and `updateSubtitleOverlay(nil)` must use `sizeLock` dirty flags consumed on the render thread/queue). All cross-thread `Coordinator` state (`_player`, `onFirstFrameRendered`, `onRenderDiagnostic`, `lastPts`, `lastBufferPtr`, `lastSubSerial`, `didNotifyFirstFrame`) MUST be synchronized with `playerLock`.
 2. **Stale Frame Cleanup**: Always invoke `clearDisplayedFrame()` when switching/closing players so the previous item's last frame never flashes during new item startup.
 3. **sRGB Snapshot Color Accuracy**: `OffscreenMetalContext` must convert HDR/EDR frames to sRGB for saved watch-record thumbnails (`v1.3.17` fix).
+4. **Luminance Analyzer Queue Reuse & Teardown Safety (`v2.2.44`)**: `DKSceneLuminanceAnalyzer` reuses the renderer's shared `MTLCommandQueue` via `reset(using:)` in a single blit command buffer (never calling `device.makeCommandQueue()` on seek) and guards `!statsBuffers.isEmpty` in `encode()` to prevent divide-by-zero after `teardown()`.

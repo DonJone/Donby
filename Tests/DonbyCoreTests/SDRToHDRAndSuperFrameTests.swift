@@ -717,19 +717,13 @@ struct SuperFrameMCFIVerificationTests {
             return
         }
 
-        let srcDesc = MTLTextureDescriptor.texture2DDescriptor(
-            pixelFormat: .rgba16Float, width: 4, height: 4, mipmapped: false)
-        srcDesc.storageMode = .shared
-        srcDesc.usage = [.shaderRead]
-        let dstDesc = MTLTextureDescriptor.texture2DDescriptor(
-            pixelFormat: .rgba16Float, width: 4, height: 4, mipmapped: false)
-        dstDesc.storageMode = .shared
-        dstDesc.usage = [.renderTarget, .shaderRead]
+        let srcDesc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba16Float, width: 4, height: 4, mipmapped: false)
+        srcDesc.storageMode = .shared; srcDesc.usage = [.shaderRead]
+        let dstDesc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba16Float, width: 4, height: 4, mipmapped: false)
+        dstDesc.storageMode = .shared; dstDesc.usage = [.renderTarget, .shaderRead]
         guard let srcTex = device.makeTexture(descriptor: srcDesc),
               let dstTex = device.makeTexture(descriptor: dstDesc),
-              let cb = queue.makeCommandBuffer() else {
-            return
-        }
+              let cb = queue.makeCommandBuffer() else { return }
 
         // Left half = linear 0.5 mid-gray; right half = linear 2.5 HDR highlight.
         var inHalf = [Float16](repeating: 0, count: 4 * 4 * 4)
@@ -741,12 +735,7 @@ struct SuperFrameMCFIVerificationTests {
             }
         }
         inHalf.withUnsafeBytes { raw in
-            srcTex.replace(
-                region: MTLRegionMake2D(0, 0, 4, 4),
-                mipmapLevel: 0,
-                withBytes: raw.baseAddress!,
-                bytesPerRow: 4 * 4 * MemoryLayout<Float16>.stride
-            )
+            srcTex.replace(region: MTLRegionMake2D(0, 0, 4, 4), mipmapLevel: 0, withBytes: raw.baseAddress!, bytesPerRow: 4 * 4 * MemoryLayout<Float16>.stride)
         }
 
         let pass = MTLRenderPassDescriptor()
@@ -759,12 +748,7 @@ struct SuperFrameMCFIVerificationTests {
         var uniforms = DKGpuColorUniforms()
         uniforms.transfer_fn = 1 // HDR10 PQ
         uniforms.edr_headroom = 3.0
-        var tm = DKToneMapConstants(
-            uniforms: uniforms,
-            colorOverride: .default,
-            viewportSize: SIMD2<Float>(4.0, 4.0),
-            frameSeed: 0
-        )
+        var tm = DKToneMapConstants(uniforms: uniforms, colorOverride: .default, viewportSize: SIMD2<Float>(4.0, 4.0), frameSeed: 0)
         var neutral = DKSceneLuminanceStats()
 
         enc.setRenderPipelineState(linearPipe)
@@ -780,17 +764,24 @@ struct SuperFrameMCFIVerificationTests {
 
         var outHalf = [Float16](repeating: 0, count: 4 * 4 * 4)
         outHalf.withUnsafeMutableBytes { raw in
-            dstTex.getBytes(
-                raw.baseAddress!,
-                bytesPerRow: 4 * 4 * MemoryLayout<Float16>.stride,
-                from: MTLRegionMake2D(0, 0, 4, 4),
-                mipmapLevel: 0
-            )
+            dstTex.getBytes(raw.baseAddress!, bytesPerRow: 4 * 4 * MemoryLayout<Float16>.stride, from: MTLRegionMake2D(0, 0, 4, 4), mipmapLevel: 0)
         }
         let leftR = Float(outHalf[(2 * 4 + 0) * 4])
         let rightR = Float(outHalf[(2 * 4 + 3) * 4])
         // Must preserve exact linear light (0.5, NOT 0.217 double-gamma; 2.5 HDR, NOT clipped/exploded).
         #expect(abs(leftR - 0.5) < 0.02)
         #expect(abs(rightR - 2.5) < 0.05)
+    }
+
+    @Test func sceneLuminanceAnalyzerResetAndTeardownSafety() {
+        guard let dev = MTLCreateSystemDefaultDevice(),
+              let queue = dev.makeCommandQueue(),
+              let analyzer = DKSceneLuminanceAnalyzer(device: dev, commandQueue: queue) else { return }
+        analyzer.reset(using: queue)
+        let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r16Float, width: 8, height: 8, mipmapped: false)
+        guard let tex = dev.makeTexture(descriptor: desc), let cb = queue.makeCommandBuffer() else { return }
+        analyzer.teardown()
+        analyzer.reset(using: queue)
+        #expect(analyzer.encode(commandBuffer: cb, lumaTexture: tex, isFullRange: true) === analyzer.neutralStatsBuffer)
     }
 }

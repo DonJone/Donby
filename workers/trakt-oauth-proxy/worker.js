@@ -12,11 +12,15 @@
  *   - CALLBACK_SCHEME (default: "donby://trakt/callback")
  *
  * Bindings:
- *   - IP_RATE_LIMITER (Cloudflare Workers Rate Limiting API, 7 req / 60s / IP)
+ *   - IP_RATE_LIMITER (Cloudflare Workers Rate Limiting API, 7 req / 60s / IP for start/exchange/revoke)
+ *   - OAUTH_CALLBACK_RATE_LIMITER (Cloudflare Workers Rate Limiting API, 30 req / 60s / IP for /oauth/callback)
+ *   - OAUTH_REFRESH_RATE_LIMITER (Cloudflare Workers Rate Limiting API, 30 req / 60s / IP for /oauth/refresh)
  */
 
 const TRAKT_AUTH_BASE = "https://auth.trakt.tv";
 const MAX_BODY_BYTES = 4096;
+const MAX_ERROR_LEN = 64;
+const MAX_ERROR_DESC_LEN = 256;
 const STATE_PATTERN = /^[A-Za-z0-9._~-]{16,128}$/;
 const PKCE_PATTERN = /^[A-Za-z0-9._~-]{43,128}$/;
 
@@ -127,15 +131,26 @@ function logRequest({ route, method, status, durationMs, rateLimited = false }) 
   );
 }
 
-async function checkRateLimit(request, env) {
-  if (!env.IP_RATE_LIMITER || typeof env.IP_RATE_LIMITER.limit !== "function") {
+function resolveRateLimiter(pathname, env) {
+  if (pathname === "/oauth/callback") {
+    return env.OAUTH_CALLBACK_RATE_LIMITER || env.IP_RATE_LIMITER;
+  }
+  if (pathname === "/oauth/refresh") {
+    return env.OAUTH_REFRESH_RATE_LIMITER || env.IP_RATE_LIMITER;
+  }
+  return env.IP_RATE_LIMITER;
+}
+
+async function checkRateLimit(request, env, pathname) {
+  const limiter = resolveRateLimiter(pathname, env);
+  if (!limiter || typeof limiter.limit !== "function") {
     return { allowed: true };
   }
   const clientIp =
     request.headers.get("CF-Connecting-IP") ||
     request.headers.get("X-Forwarded-For")?.split(",")[0]?.trim() ||
     "unknown";
-  const { success } = await env.IP_RATE_LIMITER.limit({ key: `ip:${clientIp}` });
+  const { success } = await limiter.limit({ key: `ip:${clientIp}` });
   return { allowed: Boolean(success) };
 }
 
@@ -170,9 +185,9 @@ export default {
       );
     }
 
-    // Apply per-IP rate limit (7 req / 60s) on all OAuth routes.
+    // Apply per-IP rate limit with dedicated higher-budget buckets for callback and refresh.
     if (pathname.startsWith("/oauth/")) {
-      const rate = await checkRateLimit(request, env);
+      const rate = await checkRateLimit(request, env, pathname);
       if (!rate.allowed) {
         return finish(
           jsonResponse(
@@ -257,17 +272,25 @@ export default {
       const errorDescription = (url.searchParams.get("error_description") || "").trim();
 
       const target = new URL(callbackScheme);
-      if (state) target.searchParams.set("state", state);
+      const hasValidState = STATE_PATTERN.test(state);
+      if (hasValidState) {
+        target.searchParams.set("state", state);
+      }
 
       if (error) {
-        target.searchParams.set("error", error);
+        if (state && !hasValidState) {
+          target.searchParams.set("error", "invalid_callback");
+          target.searchParams.set("error_description", "Invalid state parameter.");
+          return finish(redirectResponse(target.toString(), 302));
+        }
+        target.searchParams.set("error", error.slice(0, MAX_ERROR_LEN));
         if (errorDescription) {
-          target.searchParams.set("error_description", errorDescription);
+          target.searchParams.set("error_description", errorDescription.slice(0, MAX_ERROR_DESC_LEN));
         }
         return finish(redirectResponse(target.toString(), 302));
       }
 
-      if (!code || !STATE_PATTERN.test(state)) {
+      if (!code || !hasValidState) {
         target.searchParams.set("error", "invalid_callback");
         target.searchParams.set("error_description", "Missing authorization code or valid state.");
         return finish(redirectResponse(target.toString(), 302));

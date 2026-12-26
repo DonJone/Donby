@@ -123,7 +123,7 @@ enum CastHTTPHelper {
     }
 
     static func buildHeader(statusLine: String, contentType: String? = nil, contentLength: Int64? = nil, isMedia: Bool = false, extra: [(String, String)] = []) -> Data {
-        var lines = ["HTTP/1.1 \(statusLine)", "Server: DonbyCast/1.0", "Access-Control-Allow-Origin: *", "Connection: close"]
+        var lines = ["HTTP/1.1 \(statusLine)", "Server: DonbyCast/1.0", "Connection: close"]
         if let contentType { lines.append("Content-Type: \(contentType)") }
         if let contentLength { lines.append("Content-Length: \(contentLength)") }
         if isMedia {
@@ -209,6 +209,11 @@ final class CastRemoteProxyBridge: NSObject, URLSessionDataDelegate, @unchecked 
         connection.send(content: data, completion: .contentProcessed { err in if err != nil { failed = true }; sem.signal() })
         _ = sem.wait(timeout: .now() + 15.0)
         if failed { cancel() }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        let sanitized = CrossHostAuthRedirectPolicy.sanitizedRedirectRequest(from: task.originalRequest?.url, responseURL: response.url, newRequest: request)
+        completionHandler(sanitized)
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
@@ -391,17 +396,23 @@ final class CastActiveSession: @unchecked Sendable {
         for proxy in proxyList { proxy.cancel() }
         if let abortPtr { dk_cast_remux_request_abort(abortPtr) }
         turboHandle?.abort()
-        remuxQueue.sync {
-            let ptr = lock.withLock { let p = remuxer; remuxer = nil; return p }
+        let handle = turboHandle
+        let done = DispatchSemaphore(value: 0)
+        remuxQueue.async {
+            let ptr = self.lock.withLock { let p = self.remuxer; self.remuxer = nil; return p }
             if let ptr { dk_cast_remux_close(ptr) }
+            handle?.close()
+            done.signal()
         }
-        turboHandle?.close()
+        _ = done.wait(timeout: .now() + 2.0)
     }
 }
 
 // MARK: - CastLocalMediaServer
 
 public final class CastLocalMediaServer: @unchecked Sendable {
+    public static let maxActiveConnections = 32
+    public static let headerReadTimeoutSeconds: TimeInterval = 5.0
     let stateLock = NSLock()
     private let listenerQueue = DispatchQueue(label: "com.donby.cast.http.listener", qos: .userInitiated)
     let ioQueue = DispatchQueue(label: "com.donby.cast.http.io", qos: .userInitiated, attributes: .concurrent)
@@ -564,30 +575,38 @@ public final class CastLocalMediaServer: @unchecked Sendable {
     // MARK: - HTTP Connection & Route Dispatch
 
     private func acceptConnection(_ connection: NWConnection) {
-        stateLock.withLock { activeConnections[ObjectIdentifier(connection)] = connection }
+        let accepted = stateLock.withLock { () -> Bool in
+            guard activeConnections.count < Self.maxActiveConnections else { return false }
+            activeConnections[ObjectIdentifier(connection)] = connection
+            return true
+        }
+        guard accepted else { connection.cancel(); return }
         connection.stateUpdateHandler = { [weak self] state in
             if case .cancelled = state { self?.removeConnection(connection) }
             else if case .failed = state { self?.removeConnection(connection) }
         }
+        let timeout = DispatchWorkItem { [weak connection] in connection?.cancel() }
+        listenerQueue.asyncAfter(deadline: .now() + Self.headerReadTimeoutSeconds, execute: timeout)
         connection.start(queue: listenerQueue)
-        receiveHTTPHeader(on: connection, buffer: Data())
+        receiveHTTPHeader(on: connection, buffer: Data(), timeout: timeout)
     }
 
     private func removeConnection(_ connection: NWConnection) {
         stateLock.withLock { _ = activeConnections.removeValue(forKey: ObjectIdentifier(connection)) }
     }
 
-    private func receiveHTTPHeader(on connection: NWConnection, buffer: Data) {
+    private func receiveHTTPHeader(on connection: NWConnection, buffer: Data, timeout: DispatchWorkItem) {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 16_384) { [weak self] data, _, isComplete, error in
-            guard let self, error == nil else { connection.cancel(); return }
+            guard let self, error == nil else { timeout.cancel(); connection.cancel(); return }
             var acc = buffer; if let data, !data.isEmpty { acc.append(data) }
             if let range = acc.range(of: CastHTTPHelper.headerTerminator) {
+                timeout.cancel()
                 let slice = acc.subdata(in: 0..<range.lowerBound)
                 self.ioQueue.async { self.handleRawRequest(slice, on: connection) }; return
             }
-            if acc.count > CastHTTPHelper.maxHeaderBytes { self.sendStatus("431 Request Header Fields Too Large", on: connection); return }
-            if isComplete { connection.cancel(); return }
-            self.receiveHTTPHeader(on: connection, buffer: acc)
+            if acc.count > CastHTTPHelper.maxHeaderBytes { timeout.cancel(); self.sendStatus("431 Request Header Fields Too Large", on: connection); return }
+            if isComplete { timeout.cancel(); connection.cancel(); return }
+            self.receiveHTTPHeader(on: connection, buffer: acc, timeout: timeout)
         }
     }
 

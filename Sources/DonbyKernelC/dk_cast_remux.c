@@ -10,6 +10,9 @@
 #include <libavutil/mathematics.h>
 #include <libavutil/opt.h>
 #include <libavutil/pixfmt.h>
+#include <libavutil/time.h>
+
+static int dk_cast_deadline_cb(void* opaque) { return av_gettime_relative() > *(const int64_t*)opaque ? 1 : 0; }
 
 static int dk_cast_interrupt_cb(void* opaque) {
     DKCastRemuxer* r = (DKCastRemuxer*)opaque;
@@ -694,25 +697,29 @@ int32_t dk_cast_extract_subtitle_srt_path(
     *out_buf = NULL;
     *out_len = 0;
 
-    AVFormatContext* fmt = NULL;
+    AVFormatContext* fmt = avformat_alloc_context();
+    if (!fmt) return AVERROR(ENOMEM);
+    int64_t deadline = av_gettime_relative() + 15000000LL;
+    fmt->interrupt_callback = (AVIOInterruptCB){ dk_cast_deadline_cb, &deadline };
     AVPacket* pkt = NULL;
     DKCastStrBuf sb = {0};
-    int ret = avformat_open_input(&fmt, path, NULL, NULL);
+    AVDictionary* opts = NULL;
+    av_dict_set(&opts, "probesize", "2097152", 0);
+    av_dict_set(&opts, "analyzeduration", "1000000", 0);
+    int ret = avformat_open_input(&fmt, path, NULL, &opts);
+    av_dict_free(&opts);
     if (ret < 0) return ret;
-
-    if ((ret = avformat_find_stream_info(fmt, NULL)) < 0) goto done;
     if ((unsigned)stream_index >= fmt->nb_streams) { ret = AVERROR(EINVAL); goto done; }
-
     AVStream* st = fmt->streams[stream_index];
     if (!st || !st->codecpar || st->codecpar->codec_type != AVMEDIA_TYPE_SUBTITLE
-        || !dk_cast_is_text_subtitle_codec(st->codecpar->codec_id)) {
-        ret = AVERROR(ENOTSUP);
-        goto done;
-    }
-
+        || !dk_cast_is_text_subtitle_codec(st->codecpar->codec_id)) { ret = AVERROR(ENOTSUP); goto done; }
     for (unsigned i = 0; i < fmt->nb_streams; i++) {
+        AVCodecParameters* cp = fmt->streams[i]->codecpar;
         if ((int32_t)i != stream_index) fmt->streams[i]->discard = AVDISCARD_ALL;
+        if (cp && (cp->codec_id == AV_CODEC_ID_HDMV_PGS_SUBTITLE || cp->codec_id == AV_CODEC_ID_DVD_SUBTITLE)
+            && (!cp->width || !cp->height)) { cp->width = 1920; cp->height = 1080; }
     }
+    if ((ret = avformat_find_stream_info(fmt, NULL)) < 0) goto done;
 
     enum AVCodecID cid = st->codecpar->codec_id;
     bool is_ass = (cid == AV_CODEC_ID_ASS || cid == AV_CODEC_ID_SSA);

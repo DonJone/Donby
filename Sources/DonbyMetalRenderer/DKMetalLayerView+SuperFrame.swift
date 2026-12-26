@@ -39,7 +39,7 @@ extension DKMetalLayerView {
         }
         if sfCtrl.reset {
             superFrameEngine?.reset()
-            sceneLuminanceAnalyzer?.reset()
+            sceneLuminanceAnalyzer?.reset(using: commandQueue)
             recordSuperFrameBypassReason(.buildingHistory)
             return InterpolatedRenderResult(presented: false, synthesized: false)
         }

@@ -1,6 +1,6 @@
 # Player Sub-Map: Playback Engine, Timers & Session Lifecycle
 
-> Last synced: `v2.2.39`. Parent: [player/INDEX.md](INDEX.md). Covers `PlayerView+PlaybackEngine.swift`, `PlayerView+TurboSetup.swift`, `PlayerView+LifecycleAndSession.swift`, and `PlayerView+AudioRoute.swift`.
+> Last synced: `v2.2.44`. Parent: [player/INDEX.md](INDEX.md). Covers `PlayerView+PlaybackEngine.swift`, `PlayerView+TurboSetup.swift`, `PlayerView+LifecycleAndSession.swift`, and `PlayerView+AudioRoute.swift`.
 
 ## 1. Native Kernel & Turbo Bridge (`PlayerView+PlaybackEngine.swift`, `PlayerView+TurboSetup.swift`, & `PlayerView+AudioRoute.swift`)
 - `PlayerView+PlaybackEngine.swift` — C-ABI callbacks, kernel open/stop/seek, 0.25s progress loop, health recovery.
@@ -32,3 +32,4 @@
 ## 3. Concurrency Invariants
 - Keep `nonisolated static` on `makeRedirectStoreHandler` and `makeRedirectInvalidateHandler` (invoked from background URLSession callbacks).
 - Keep `dk_player_request_abort` safe via `OpeningPlayerBox` (`NSLock`) when cancelling mid-open.
+- **Screenshot Color & Cast Teardown (`v2.2.44`)**: `captureCurrentFrameScreenshot()` and local stop-frame capture snapshot `DKMetalLayerView.activeInstance?.colorOverride` on MainActor and pass it to `renderOffscreenCGImage(..., colorOverride:)`; `PlayerView.onDisappear` calls `stopCastingWithoutResume()` (when active) and `stopDiscovery()` before `stopNativeKernel()`.

@@ -50,20 +50,29 @@ jobs:
         id: decide
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_ARCH: ${{ inputs.arch || 'all' }}
         run: |
           # Both arm64 and x86_64 build on Apple Silicon macos-26 (the primary GA runner pool)
           # using cached conda-forge media deps (minos <= 13.0, zero Homebrew/libhvf) and
           # native swiftc/rustc cross-compilation, eliminating macos-15 queue waits.
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.event_name }}" = "pull_request" ]; then
             echo "should_build=true" >> "$GITHUB_OUTPUT"
-            TARGET_ARCH="${{ inputs.arch || 'all' }}"
-            if [ "$TARGET_ARCH" = "arm64" ]; then
-              echo 'matrix=[{"arch":"arm64","os":"macos-26"}]' >> "$GITHUB_OUTPUT"
-            elif [ "$TARGET_ARCH" = "x86_64" ]; then
-              echo 'matrix=[{"arch":"x86_64","os":"macos-26"}]' >> "$GITHUB_OUTPUT"
-            else
-              echo 'matrix=[{"arch":"arm64","os":"macos-26"},{"arch":"x86_64","os":"macos-26"}]' >> "$GITHUB_OUTPUT"
-            fi
+            TARGET_ARCH="$INPUT_ARCH"
+            case "$TARGET_ARCH" in
+              arm64)
+                echo 'matrix=[{"arch":"arm64","os":"macos-26"}]' >> "$GITHUB_OUTPUT"
+                ;;
+              x86_64)
+                echo 'matrix=[{"arch":"x86_64","os":"macos-26"}]' >> "$GITHUB_OUTPUT"
+                ;;
+              all)
+                echo 'matrix=[{"arch":"arm64","os":"macos-26"},{"arch":"x86_64","os":"macos-26"}]' >> "$GITHUB_OUTPUT"
+                ;;
+              *)
+                echo "ERROR: Invalid arch input: ${TARGET_ARCH}" >&2
+                exit 1
+                ;;
+            esac
             exit 0
           fi
 
@@ -127,6 +136,45 @@ jobs:
 
           echo "should_build=true" >> "$GITHUB_OUTPUT"
           echo 'matrix=[{"arch":"arm64","os":"macos-26"},{"arch":"x86_64","os":"macos-26"}]' >> "$GITHUB_OUTPUT"
+
+  ci-tests:
+    name: Run Unit & Script Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: workers/watch-party-relay/package-lock.json
+
+      - name: Verify agent docs & source size gate
+        run: python3 ./scripts/check_agent_docs.py
+
+      - name: Verify i18n localization completeness
+        run: python3 ./scripts/verify_i18n.py
+
+      - name: Run dylib compatibility tests
+        run: python3 ./scripts/test_bundle_dylibs_compat.py
+
+      - name: Run release local gate tests
+        run: bash ./scripts/test_release_local_gate.sh
+
+      - name: Run trakt-oauth-proxy worker tests
+        run: node --test workers/trakt-oauth-proxy/worker.test.mjs
+
+      - name: Typecheck and test watch-party-relay worker
+        working-directory: workers/watch-party-relay
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
 
   build-macos-dmg:
     name: Build & Package DMG (macOS ${{ matrix.arch }})
@@ -322,11 +370,21 @@ jobs:
       - name: Restore deterministic Git commit mtimes for incremental cache
         run: python3 ./scripts/restore_git_mtimes.py
 
+      - name: Run KernelRust unit tests (arm64)
+        if: matrix.arch == 'arm64'
+        run: cargo test --manifest-path KernelRust/Cargo.toml
+
       - name: Resolve build version
         id: meta
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          if [ -n "${{ inputs.version }}" ]; then
-            VER="${{ inputs.version }}"
+          if [ -n "$INPUT_VERSION" ]; then
+            if ! [[ "$INPUT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]; then
+              echo "ERROR: Invalid version input: ${INPUT_VERSION}" >&2
+              exit 1
+            fi
+            VER="$INPUT_VERSION"
           elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             VER="${GITHUB_REF_NAME#v}"
           else
@@ -389,10 +447,10 @@ jobs:
 
   publish-release:
     name: Merge Multi-Arch Assets & Publish GitHub Release
-    needs: [preflight, build-macos-dmg]
+    needs: [preflight, ci-tests, build-macos-dmg]
     # always(): publish whichever architectures succeeded, so a slow/failed arch leg
     # no longer blocks the other architecture's assets from reaching the release.
-    if: always() && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.version != '')) && needs.preflight.result == 'success' && needs.preflight.outputs.should_build == 'true'
+    if: always() && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.version != '')) && needs.preflight.result == 'success' && needs.preflight.outputs.should_build == 'true' && needs.ci-tests.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Download built architecture artifacts
@@ -403,10 +461,14 @@ jobs:
       - name: Merge manifests, publish GitHub Release & dispatch Telegram notifier
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          if [ -n "${{ inputs.version }}" ]; then
-            VER="${{ inputs.version }}"
-            VER="${VER#v}"
+          if [ -n "$INPUT_VERSION" ]; then
+            VER="${INPUT_VERSION#v}"
+            if ! [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]; then
+              echo "ERROR: Invalid version input: ${INPUT_VERSION}" >&2
+              exit 1
+            fi
             TAG="v${VER}"
           else
             TAG="${GITHUB_REF_NAME}"

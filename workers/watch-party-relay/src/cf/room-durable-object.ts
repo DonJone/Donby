@@ -32,7 +32,12 @@ import {
 
 export interface Env {
   ROOM_DO: DurableObjectNamespace<WatchPartyRoomDO>;
+  CREATE_RATE_LIMITER?: RateLimit;
+  JOIN_RATE_LIMITER?: RateLimit;
+  WS_RATE_LIMITER?: RateLimit;
 }
+
+export const MAX_PENDING_SOCKETS_PER_ROOM = 8;
 
 const STORAGE_ROOM_KEY = "room";
 const STORAGE_ACTIVITY_KEY = "lastActivityAtMs";
@@ -128,6 +133,17 @@ export class WatchPartyRoomDO extends DurableObject<Env> {
 
   private socketsForMember(memberId: string): WebSocket[] {
     return this.ctx.getWebSockets().filter((ws) => this.resolveMemberId(ws) === memberId);
+  }
+
+  private countPendingSockets(): number {
+    let count = 0;
+    for (const ws of this.ctx.getWebSockets()) {
+      const tag = this.ctx.getTags(ws)[0];
+      if (!tag || !tag.startsWith("pending:")) continue;
+      if (this.resolveMemberId(ws)) continue;
+      count += 1;
+    }
+    return count;
   }
 
   private async ensureHydrated(): Promise<RoomState | null> {
@@ -353,6 +369,13 @@ export class WatchPartyRoomDO extends DurableObject<Env> {
           // Protocol v2: allow the WS upgrade without a query token; the
           // client must send {type:"auth",token} as its first frame within
           // PENDING_AUTH_TIMEOUT_MS or the socket is closed unauthorized.
+          if (this.countPendingSockets() >= MAX_PENDING_SOCKETS_PER_ROOM) {
+            return errorResponse(
+              ERROR_CODES.rateLimited,
+              "Too many pending WebSocket connections for this room.",
+              429,
+            );
+          }
           const pair = new WebSocketPair();
           const client = pair[0];
           const server = pair[1];

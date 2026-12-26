@@ -401,6 +401,7 @@ export class RoomState {
     if (!candidate) {
       if (!previousHost || !previousHost.isConnected) {
         this.data.ended = true;
+        return { changed: true, previousHostId };
       }
       return { changed: false };
     }

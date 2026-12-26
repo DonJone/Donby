@@ -1,6 +1,6 @@
 # Kernel Sub-Module: Video, Audio, Clock, DoVi & VAD
 
-> Last synced: `v2.2.32`
+> Last synced: `v2.2.44`
 
 ## 1. Module Responsibilities
 - `KernelRust/src/video.rs`: VideoToolbox failure callbacks (`is_vt_failed_thunk`, `on_sw_format_selected_thunk`), `fallback_video_to_software`, `video_decode_worker` (resolution-aware `max_video_frames` 3 for >=1440p / 5 for <=1080p, `AVDISCARD_NONREF` fast-forward accurate seek until `target - 0.18s`, batched codec lock, lock-free `last_decoded_pts_bits`), `acquire_frame` (`CVDisplayLink` presentation path: presents `force_present_next_frame` immediately after seek while holding the fresh frame until `audio_queue_started`, and signals `audio_rebuffer_requested` on `>= 14_400` underrun samples without calling `AudioQueueStop`/`Reset`), `extract_video_thumbnail`.
@@ -27,3 +27,4 @@
    - Driven by `AudioQueue` hardware sample time once calibrated; falls back seamlessly to monotonic system clock when silent, HAL-disabled, or at audio EOF.
 5. **Underrun & Rebuffer**:
    - Continuous silence underrun detection (`>= 14_400` samples / 300ms) runs above `video_queue.is_empty()` in `acquire_frame` and sets `audio_rebuffer_requested` + wakes `audio_decode_cv` (`handle_pending_audio_rebuffer` runs `stop_reset_audio_queue` on `audio_decode_worker`, never on `CVDisplayLink`).
+6. **Audio Lock Ordering (`v2.2.44`)**: `flush_coalesced` in `KernelRust/src/audio.rs` returns `bool` (`needs_audio_start`) and NEVER calls `try_start_audio_queue_if_ready()` while holding `audio_codec_mtx`; always `drop(ac)` before synchronous CoreAudio HAL start calls.
