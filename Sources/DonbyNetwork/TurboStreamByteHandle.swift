@@ -172,14 +172,18 @@ public final class TurboStreamByteHandle: @unchecked Sendable {
             self.chunk0HeadersReceived = true
         }
         store.retainReader()
-        self.rawBridge = dk_net_bridge_create(
-            store.rawStore,
-            Unmanaged.passUnretained(self).toOpaque(),
-            dkTurboBridgeReadCB,
-            dkTurboBridgeSeekCB,
-            dkTurboBridgeAbortCB,
-            nil
-        )
+        if let rawStore = store.rawStore {
+            self.rawBridge = dk_net_bridge_create(
+                rawStore,
+                Unmanaged.passUnretained(self).toOpaque(),
+                dkTurboBridgeReadCB,
+                dkTurboBridgeSeekCB,
+                dkTurboBridgeAbortCB,
+                nil
+            )
+        } else {
+            self.rawBridge = nil
+        }
         dk_net_update_playback_companion_state(1, 0, true, false, false, 0, store.currentMeta().estimatedBitrateBps)
 
         // Immediately start Chunk 0 (or urgent Chunk 1 when Chunk 0 is already warm on disk/L1 so warm-header

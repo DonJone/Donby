@@ -400,6 +400,88 @@ struct PlatformAndArchitectureTests {
         #expect(bundleResult.reason?.contains("missing") == true)
     }
 
+    @Test func machOCompatibilityGuardRejectsFat64OverflowAndOutOfBoundsOffsets() throws {
+        func appendU32BE(_ buf: inout Data, _ v: UInt32) {
+            buf.append(UInt8((v >> 24) & 0xff)); buf.append(UInt8((v >> 16) & 0xff))
+            buf.append(UInt8((v >> 8) & 0xff)); buf.append(UInt8(v & 0xff))
+        }
+        var fat64 = Data()
+        appendU32BE(&fat64, 0xcafe_babf) // FAT_MAGIC_64
+        appendU32BE(&fat64, 1)           // nfat_arch
+        appendU32BE(&fat64, 0x0100_000c) // CPU_TYPE_ARM64
+        appendU32BE(&fat64, 0)           // cpusubtype
+        appendU32BE(&fat64, 0xFFFF_FFFF) // offset hi (would trap UInt64 -> Int)
+        appendU32BE(&fat64, 0xFFFF_FFFF) // offset lo
+        appendU32BE(&fat64, 0); appendU32BE(&fat64, 0) // size
+        appendU32BE(&fat64, 0); appendU32BE(&fat64, 0) // align + reserved
+
+        #expect(MachOCompatibilityGuard.minimumOSVersion(headerBytes: fat64, requiredArch: "arm64") == nil)
+
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("donby-fat64-test-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+        try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        let fat64URL = tmpDir.appendingPathComponent("overflow_fat64")
+        try fat64.write(to: fat64URL)
+
+        let result = MachOCompatibilityGuard.validateBinary(at: fat64URL, requiredArch: "arm64", host: (15, 8, 3))
+        #expect(!result.isCompatible)
+    }
+
+    @Test func machOCompatibilityGuardScansNestedHelpersXPCAppsAndPlugIns() throws {
+        func appendU32LE(_ buf: inout Data, _ v: UInt32) {
+            buf.append(UInt8(v & 0xff)); buf.append(UInt8((v >> 8) & 0xff))
+            buf.append(UInt8((v >> 16) & 0xff)); buf.append(UInt8((v >> 24) & 0xff))
+        }
+        func thinData(minOSValue: UInt32) -> Data {
+            var d = Data()
+            appendU32LE(&d, 0xfeed_facf)
+            appendU32LE(&d, 0x0100_000c)
+            appendU32LE(&d, 0); appendU32LE(&d, 2)
+            appendU32LE(&d, 1); appendU32LE(&d, 24)
+            appendU32LE(&d, 0); appendU32LE(&d, 0)
+            appendU32LE(&d, 0x32); appendU32LE(&d, 24)
+            appendU32LE(&d, 1); appendU32LE(&d, minOSValue)
+            appendU32LE(&d, minOSValue); appendU32LE(&d, 0)
+            return d
+        }
+        func makeBundle(relPath: String, binName: String, minOS: UInt32, root: URL) throws -> URL {
+            let macOS = root.appendingPathComponent("\(relPath)/Contents/MacOS", isDirectory: true)
+            try FileManager.default.createDirectory(at: macOS, withIntermediateDirectories: true)
+            let bin = macOS.appendingPathComponent(binName)
+            try thinData(minOSValue: minOS).write(to: bin)
+            return bin
+        }
+
+        let fm = FileManager.default
+        let tmpDir = fm.temporaryDirectory.appendingPathComponent("donby-nested-test-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: tmpDir) }
+        let appURL = tmpDir.appendingPathComponent("Donby.app", isDirectory: true)
+        let ok: UInt32 = 15 << 16
+        let bad: UInt32 = 27 << 16
+
+        _ = try makeBundle(relPath: "", binName: "Donby", minOS: ok, root: appURL)
+        let xpcBin = try makeBundle(relPath: "Contents/XPCServices/Sub.xpc", binName: "Sub", minOS: ok, root: appURL)
+        let subAppBin = try makeBundle(relPath: "Contents/Helpers/Sub.app", binName: "Sub", minOS: ok, root: appURL)
+        let helperBin = appURL.appendingPathComponent("Contents/Helpers/donby-helper")
+        try thinData(minOSValue: ok).write(to: helperBin)
+
+        #expect(MachOCompatibilityGuard.validateAppBundle(at: appURL, requiredArch: "arm64", host: (15, 8, 3)).isCompatible)
+
+        try thinData(minOSValue: bad).write(to: xpcBin)
+        let xpcRes = MachOCompatibilityGuard.validateAppBundle(at: appURL, requiredArch: "arm64", host: (15, 8, 3))
+        #expect(!xpcRes.isCompatible && xpcRes.reason?.contains("Sub") == true)
+        try thinData(minOSValue: ok).write(to: xpcBin)
+
+        try thinData(minOSValue: bad).write(to: subAppBin)
+        let subAppRes = MachOCompatibilityGuard.validateAppBundle(at: appURL, requiredArch: "arm64", host: (15, 8, 3))
+        #expect(!subAppRes.isCompatible && subAppRes.reason?.contains("Sub") == true)
+        try thinData(minOSValue: ok).write(to: subAppBin)
+
+        try thinData(minOSValue: bad).write(to: helperBin)
+        let helperRes = MachOCompatibilityGuard.validateAppBundle(at: appURL, requiredArch: "arm64", host: (15, 8, 3))
+        #expect(!helperRes.isCompatible && helperRes.reason?.contains("donby-helper") == true)
+    }
+
     @Test func encryptedVaultHandlesBlankMachineSaltFallbackSafely() throws {
         let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("donby-vault-test-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: tmpDir) }

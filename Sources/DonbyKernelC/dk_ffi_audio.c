@@ -351,7 +351,18 @@ bool dk_shim_aq_create(
 
     for (int i = 0; i < 4; i++) {
         AudioQueueBufferRef b = NULL;
-        AudioQueueAllocateBuffer(aq, 8192, &b);
+        OSStatus bst = AudioQueueAllocateBuffer(aq, 8192, &b);
+        if (bst != noErr || !b) {
+            for (int j = 0; j < i; j++) {
+                if (out_bufs[j]) {
+                    AudioQueueFreeBuffer(aq, out_bufs[j]);
+                    out_bufs[j] = NULL;
+                }
+            }
+            AudioQueueDispose(aq, true);
+            free(tr);
+            return false;
+        }
         out_bufs[i] = b;
     }
     *out_aq = aq;

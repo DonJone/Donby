@@ -250,22 +250,24 @@ export class WatchPartyRoomDO extends DurableObject<Env> {
 
   private broadcastSnapshot(now: number, explicitSeek = false): void {
     if (!this.room) return;
+    // Build and serialize shared snapshot fields once (O(N) total instead of O(N^2)),
+    // splicing only each recipient's `localMemberId`.
+    const { localMemberId: _ignored, ...sharedFields } = this.room.buildSnapshot("", now);
+    const prefix =
+      '{"type":"state:snapshot","snapshot":' +
+      JSON.stringify(sharedFields).slice(0, -1) +
+      ',"localMemberId":';
+    const suffix = explicitSeek
+      ? '},"relayElapsedMs":0,"explicitSeek":true}'
+      : '},"relayElapsedMs":0}';
     for (const ws of this.ctx.getWebSockets()) {
       const memberId = this.resolveMemberId(ws);
       if (!memberId || !this.room.findMember(memberId)) continue;
-      const msg: ServerMessage = explicitSeek
-        ? {
-            type: "state:snapshot",
-            snapshot: this.room.buildSnapshot(memberId, now),
-            relayElapsedMs: 0,
-            explicitSeek: true,
-          }
-        : {
-            type: "state:snapshot",
-            snapshot: this.room.buildSnapshot(memberId, now),
-            relayElapsedMs: 0,
-          };
-      this.sendToSocket(ws, msg);
+      try {
+        ws.send(prefix + JSON.stringify(memberId) + suffix);
+      } catch {
+        // Socket already closed; cleanup happens in webSocketClose / webSocketError.
+      }
     }
   }
 

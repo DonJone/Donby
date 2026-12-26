@@ -9,7 +9,9 @@ extension TieredAssetChunkStore {
     /// Evicts header (`0...3`) and EOF tail probe chunks (final 2 chunks) from L1 RAM,
     /// `DKChunkStore`, and `meta.completedChunks` so a failed open/probe retries cleanly.
     public func invalidateProbeChunks() {
-        dk_net_store_invalidate_probe_chunks(rawStore)
+        if let rawStore {
+            dk_net_store_invalidate_probe_chunks(rawStore)
+        }
         metaWriteQueue.sync {}
 
         lock.lock()
@@ -39,7 +41,9 @@ extension TieredAssetChunkStore {
     }
 
     public func prepareContiguousMediaBinForMaterialization() {
-        dk_net_store_flush(rawStore)
+        if let rawStore {
+            dk_net_store_flush(rawStore)
+        }
         metaWriteQueue.sync {}
         lock.lock()
         guard !isRemovedFromDisk else {

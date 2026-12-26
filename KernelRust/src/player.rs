@@ -341,6 +341,8 @@ pub struct DKPlayer {
     pub(crate) sub_mtx: Mutex<SubtitleEngine>,
 
     pub(crate) workers_mtx: Mutex<WorkerHandles>,
+    pub(crate) aq_control: Mutex<Option<Arc<crate::audio::audio_control::AudioControlHandle>>>,
+    pub(crate) sub_worker: Mutex<Option<Arc<crate::c_api::sub_async_worker::SubWorkerHandle>>>,
 
     pub(crate) stats_mtx: Mutex<DKRuntimeStats>,
     pub(crate) atomic_video_bitrate_bits: AtomicU64,
@@ -442,6 +444,8 @@ impl DKPlayer {
             sub_hist_trimmed: AtomicBool::new(false),
             sub_mtx: Mutex::new(SubtitleEngine::new()),
             workers_mtx: Mutex::new(WorkerHandles::default()),
+            aq_control: Mutex::new(None),
+            sub_worker: Mutex::new(None),
             stats_mtx: Mutex::new(DKRuntimeStats::default()),
             atomic_video_bitrate_bits: AtomicU64::new(0.0f64.to_bits()),
             total_bytes_read: AtomicI64::new(0),

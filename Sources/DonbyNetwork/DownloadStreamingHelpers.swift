@@ -220,7 +220,7 @@ internal final class LiveDownloadByteCounter: @unchecked Sendable {
 internal final class DownloadRangeStreamDelegate: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private final class StreamTaskState {
         let allowStatus200: Bool
-        let originHost: String?
+        let originURL: URL?
         let onRedirectResolved: (@Sendable (URL) -> Void)?
         var responseContinuation: CheckedContinuation<(HTTPURLResponse, AsyncThrowingStream<Data, Error>, @Sendable () -> Void), Error>?
         var dataContinuation: AsyncThrowingStream<Data, Error>.Continuation?
@@ -229,9 +229,9 @@ internal final class DownloadRangeStreamDelegate: NSObject, URLSessionDataDelega
         var directBytesHandler: (@Sendable (UnsafeRawBufferPointer) -> Bool)?
         var yieldedResponse = false
 
-        init(allowStatus200: Bool, originHost: String?, onRedirectResolved: (@Sendable (URL) -> Void)?) {
+        init(allowStatus200: Bool, originURL: URL?, onRedirectResolved: (@Sendable (URL) -> Void)?) {
             self.allowStatus200 = allowStatus200
-            self.originHost = originHost?.lowercased()
+            self.originURL = originURL
             self.onRedirectResolved = onRedirectResolved
         }
     }
@@ -246,12 +246,12 @@ internal final class DownloadRangeStreamDelegate: NSObject, URLSessionDataDelega
         onRedirectResolved: (@Sendable (URL) -> Void)? = nil
     ) async throws -> (HTTPURLResponse, AsyncThrowingStream<Data, Error>, @Sendable () -> Void) {
         let dataTask = session.dataTask(with: request)
-        let originHost = request.url?.host
+        let originURL = request.url
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (respCont: CheckedContinuation<(HTTPURLResponse, AsyncThrowingStream<Data, Error>, @Sendable () -> Void), Error>) in
                 let state = StreamTaskState(
                     allowStatus200: allowStatus200,
-                    originHost: originHost,
+                    originURL: originURL,
                     onRedirectResolved: onRedirectResolved
                 )
                 state.responseContinuation = respCont
@@ -273,12 +273,12 @@ internal final class DownloadRangeStreamDelegate: NSObject, URLSessionDataDelega
         onBytes: @escaping @Sendable (UnsafeRawBufferPointer) -> Bool
     ) async throws -> (HTTPURLResponse, @Sendable () -> Void, Task<Void, Error>) {
         let dataTask = session.dataTask(with: request)
-        let originHost = request.url?.host
+        let originURL = request.url
         let (http, cancelTask) = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (hdrCont: CheckedContinuation<(HTTPURLResponse, @Sendable () -> Void), Error>) in
                 let state = StreamTaskState(
                     allowStatus200: allowStatus200,
-                    originHost: originHost,
+                    originURL: originURL,
                     onRedirectResolved: onRedirectResolved
                 )
                 state.directHeaderContinuation = hdrCont
@@ -320,18 +320,16 @@ internal final class DownloadRangeStreamDelegate: NSObject, URLSessionDataDelega
     ) {
         lock.lock()
         let state = states[task.taskIdentifier]
-        let originHost = state?.originHost
+        let originURL = state?.originURL ?? task.originalRequest?.url
         let onRedirect = state?.onRedirectResolved
         lock.unlock()
 
-        var sanitized = request
+        let sanitized = CrossHostAuthRedirectPolicy.sanitizedRedirectRequest(
+            from: originURL,
+            responseURL: response.url,
+            newRequest: request
+        )
         if let targetURL = sanitized.url {
-            let targetHost = targetURL.host?.lowercased()
-            if let originHost, let targetHost, targetHost != originHost {
-                sanitized.setValue(nil, forHTTPHeaderField: "Authorization")
-                sanitized.setValue(nil, forHTTPHeaderField: "X-Emby-Authorization")
-                sanitized.setValue(nil, forHTTPHeaderField: "X-Emby-Token")
-            }
             onRedirect?(targetURL)
         }
         completionHandler(sanitized)

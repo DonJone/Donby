@@ -11,8 +11,21 @@ import DonbyUHDModule
 /// so UHDNow home hero curation can query IMDb's official vote-count dataset and Cinemeta awards/countries.
 actor UHDImdbBridge {
     static let shared = UHDImdbBridge()
+    private static let maxCacheEntries = 2_000
+
+    private struct PersistedCache: Codable {
+        let order: [String]
+        let map: [String: String]
+    }
+
+    private enum FetchOutcome: Sendable {
+        case found(itemId: String, cacheKey: String, imdbId: String)
+        case missing(itemId: String, cacheKey: String)
+        case transientFailure
+    }
 
     private var tmdbToImdb: [String: String] = [:]
+    private var insertionOrder: [String] = []
     private var didLoad = false
 
     func resolveImdbIds(
@@ -48,16 +61,25 @@ actor UHDImdbBridge {
 
         guard !toFetch.isEmpty else { return resolved }
 
-        let fetched = await withTaskGroup(of: (String, String, String?).self) { group in
+        let fetched = await withTaskGroup(of: FetchOutcome.self) { group in
             let maxConcurrent = 4
             var nextIdx = 0
-            var outcomes: [(String, String, String?)] = []
+            var outcomes: [FetchOutcome] = []
 
             func enqueue(_ entry: (item: EmbyItem, cacheKey: String)) {
                 group.addTask {
-                    let detail = try? await UHDStreamClient.shared.fetchItemDetail(server: server, item: entry.item)
-                    let imdb = detail.flatMap { MultiPlatformRatingService.resolvedProviderId(in: $0.providerIds, key: "imdb")?.lowercased() }
-                    return (entry.item.id, entry.cacheKey, (imdb?.hasPrefix("tt") == true) ? imdb : nil)
+                    do {
+                        let detail = try await UHDStreamClient.shared.fetchItemDetail(server: server, item: entry.item)
+                        let imdb = MultiPlatformRatingService.resolvedProviderId(in: detail.providerIds, key: "imdb")?.lowercased()
+                        if let imdb, imdb.hasPrefix("tt") {
+                            return .found(itemId: entry.item.id, cacheKey: entry.cacheKey, imdbId: imdb)
+                        }
+                        // API returned a valid detail payload with no IMDb ID.
+                        return .missing(itemId: entry.item.id, cacheKey: entry.cacheKey)
+                    } catch {
+                        // Do not persist negative cache entries on transient/network/429/5xx errors.
+                        return .transientFailure
+                    }
                 }
             }
 
@@ -77,14 +99,18 @@ actor UHDImdbBridge {
         }
 
         var didMutate = false
-        for (itemId, cacheKey, imdb) in fetched {
-            if let imdb {
-                tmdbToImdb[cacheKey] = imdb
-                resolved[itemId] = imdb
-            } else {
-                tmdbToImdb[cacheKey] = ""
+        for outcome in fetched {
+            switch outcome {
+            case .found(let itemId, let cacheKey, let imdbId):
+                storeEntry(key: cacheKey, value: imdbId)
+                resolved[itemId] = imdbId
+                didMutate = true
+            case .missing(_, let cacheKey):
+                storeEntry(key: cacheKey, value: "")
+                didMutate = true
+            case .transientFailure:
+                break
             }
-            didMutate = true
         }
 
         if didMutate { saveToDisk() }
@@ -98,8 +124,25 @@ actor UHDImdbBridge {
 
     func clearCache() {
         tmdbToImdb.removeAll()
+        insertionOrder.removeAll()
         didLoad = true
         try? FileManager.default.removeItem(at: cacheFileURL())
+    }
+
+    private func storeEntry(key: String, value: String) {
+        if tmdbToImdb[key] != nil {
+            insertionOrder.removeAll { $0 == key }
+        }
+        tmdbToImdb[key] = value
+        insertionOrder.append(key)
+        trimToCapacity()
+    }
+
+    private func trimToCapacity() {
+        while insertionOrder.count > Self.maxCacheEntries {
+            let evicted = insertionOrder.removeFirst()
+            tmdbToImdb.removeValue(forKey: evicted)
+        }
     }
 
     private func cacheFileURL() -> URL {
@@ -109,16 +152,27 @@ actor UHDImdbBridge {
     private func loadIfNeeded() {
         guard !didLoad else { return }
         didLoad = true
-        if let data = try? Data(contentsOf: cacheFileURL()),
-           let decoded = try? JSONDecoder().decode([String: String].self, from: data) {
-            tmdbToImdb = decoded
+        guard let data = try? Data(contentsOf: cacheFileURL()) else { return }
+        if let decoded = try? JSONDecoder().decode(PersistedCache.self, from: data) {
+            tmdbToImdb = decoded.map
+            insertionOrder = decoded.order.filter { decoded.map[$0] != nil }
+            let known = Set(insertionOrder)
+            for key in decoded.map.keys where !known.contains(key) {
+                insertionOrder.append(key)
+            }
+            trimToCapacity()
+        } else if let legacy = try? JSONDecoder().decode([String: String].self, from: data) {
+            tmdbToImdb = legacy
+            insertionOrder = Array(legacy.keys)
+            trimToCapacity()
         }
     }
 
     private func saveToDisk() {
         let url = cacheFileURL()
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if let data = try? JSONEncoder().encode(tmdbToImdb) {
+        let payload = PersistedCache(order: insertionOrder, map: tmdbToImdb)
+        if let data = try? JSONEncoder().encode(payload) {
             try? data.write(to: url, options: .atomic)
         }
     }

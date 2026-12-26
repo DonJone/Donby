@@ -12,26 +12,32 @@ private struct PlayerDecoderCircleVisual: View {
         ZStack {
             Circle()
                 .fill(
-                    isColorModified
-                        ? accentColor.opacity(isHovered ? 0.28 : 0.16)
-                        : Color.white.opacity(isHovered ? 0.18 : 0.0)
+                    PlayerHUDMenuChrome.fillColor(
+                        isHovered: isHovered,
+                        isHighlighted: isColorModified,
+                        accentColor: accentColor
+                    )
                 )
             Circle()
                 .strokeBorder(
-                    isColorModified
-                        ? accentColor.opacity(isHovered ? 1.0 : 0.92)
-                        : Color.white.opacity(isHovered ? 0.95 : 0.72),
-                    lineWidth: isColorModified ? 1.3 : 1.15
+                    PlayerHUDMenuChrome.strokeColor(
+                        isHovered: isHovered,
+                        isHighlighted: isColorModified,
+                        accentColor: accentColor
+                    ),
+                    lineWidth: PlayerHUDMenuChrome.strokeWidth(isHovered: isHovered, isHighlighted: isColorModified)
                 )
-            Text("D")
-                .font(.system(size: 11.5, weight: .bold, design: .rounded))
+            Image(systemName: "display")
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(
-                    isColorModified
-                        ? accentColor
-                        : Color.white.opacity(isHovered ? 1.0 : 0.92)
+                    PlayerHUDMenuChrome.foregroundColor(
+                        isHovered: isHovered,
+                        isHighlighted: isColorModified,
+                        accentColor: accentColor
+                    )
                 )
         }
-        .frame(width: 26, height: 26)
+        .frame(width: PlayerHUDMenuChrome.diameter, height: PlayerHUDMenuChrome.diameter)
         .animation(.easeOut(duration: 0.14), value: isHovered)
         .animation(.easeOut(duration: 0.16), value: isColorModified)
         .onAppear {
@@ -79,15 +85,10 @@ struct PlayerDecoderCircleMenu: View {
                     if let br = PlayerMediaSpecFormatter.bitrateString(stats: stats, currentItem: currentItem) {
                         Text(L10n.f("player.decoder_menu.bitrate", "码率: %@", String(describing: br)))
                     }
-                    Button {
-                        showDetailedStatsHUD.toggle()
-                    } label: {
-                        if showDetailedStatsHUD {
-                            Label(L10n.t("player.statsHud.toggle", "详细统计信息 HUD (I)"), systemImage: "checkmark")
-                        } else {
-                            Text(L10n.t("player.statsHud.toggle", "详细统计信息 HUD (I)"))
-                        }
-                    }
+                    Toggle(
+                        L10n.t("player.statsHud.toggle", "详细统计信息 HUD (I)"),
+                        isOn: $showDetailedStatsHUD
+                    )
                 }
                 Divider()
                 Section(L10n.t("player.decoder_menu.decode_and_line", "解码与线路")) {
@@ -117,17 +118,17 @@ struct PlayerDecoderCircleMenu: View {
                 }
             } label: {
                 Color.clear
-                    .frame(width: 26, height: 26)
+                    .frame(width: PlayerHUDMenuChrome.diameter, height: PlayerHUDMenuChrome.diameter)
                     .contentShape(Circle())
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
-            .frame(width: 26, height: 26)
+            .frame(width: PlayerHUDMenuChrome.diameter, height: PlayerHUDMenuChrome.diameter)
             .contentShape(Circle())
             .onHover { hoverBox.setHovered($0) }
         }
-        .frame(width: 26, height: 26)
+        .frame(width: PlayerHUDMenuChrome.diameter, height: PlayerHUDMenuChrome.diameter)
         .help(tooltip)
     }
 
@@ -140,13 +141,11 @@ struct PlayerDecoderCircleMenu: View {
                     isDolbyVision: stats.is_dolby_vision,
                     isHDR: stats.is_hdr
                 )
-                Button {
+                menuSelectionItem(
+                    target.displayTitle,
+                    isSelected: colorPipelineState.dynamicRange == target
+                ) {
                     colorPipelineState.dynamicRange = target
-                } label: {
-                    menuOptionLabel(
-                        target.displayTitle,
-                        isSelected: colorPipelineState.dynamicRange == target
-                    )
                 }
                 .disabled(!isAvailable)
             }
@@ -157,13 +156,11 @@ struct PlayerDecoderCircleMenu: View {
     private var dynamicRangeBoostSubmenu: some View {
         Menu(L10n.f("player.decoder_menu.dynamic_range_boost_menu", "动态范围提升 (%@)", String(describing: colorPipelineState.dynamicRangeBoost.displayTitle))) {
             ForEach(PlayerDynamicRangeBoost.allCases) { level in
-                Button {
+                menuSelectionItem(
+                    level.displayTitle,
+                    isSelected: colorPipelineState.dynamicRangeBoost == level
+                ) {
                     colorPipelineState.dynamicRangeBoost = level
-                } label: {
-                    menuOptionLabel(
-                        level.displayTitle,
-                        isSelected: colorPipelineState.dynamicRangeBoost == level
-                    )
                 }
             }
         }
@@ -171,39 +168,31 @@ struct PlayerDecoderCircleMenu: View {
 
     @ViewBuilder
     private var superFrameSubmenu: some View {
-        Menu(L10n.t("player.superFrame.title", "超帧")) {
+        Menu("\(L10n.t("player.superFrame.title", "超帧")) (\(colorPipelineState.superFrameMode.displayTitle))") {
             if !superFrameCapable {
                 Text(L10n.t("player.superFrame.unavailable", "当前设备不支持超帧"))
             }
             ForEach(PlayerSuperFrameMode.allCases, id: \.self) { mode in
-                Button {
+                menuSelectionItem(
+                    mode.displayTitle,
+                    isSelected: colorPipelineState.superFrameMode == mode
+                ) {
                     colorPipelineState.superFrameMode = mode
-                } label: {
-                    menuOptionLabel(
-                        superFrameModeTitle(mode),
-                        isSelected: colorPipelineState.superFrameMode == mode
-                    )
                 }
                 .disabled(!superFrameCapable)
             }
         }
     }
 
-    private func superFrameModeTitle(_ mode: PlayerSuperFrameMode) -> String {
-        L10n.t(mode.localizationKey, mode.defaultChineseTitle)
-    }
-
     @ViewBuilder
     private var colorModeSubmenu: some View {
         Menu(L10n.f("player.decoder_menu.color_mode_menu", "色彩模式 (%@)", String(describing: colorPipelineState.colorMode.displayTitle))) {
             ForEach(PlayerColorMode.allCases) { mode in
-                Button {
+                menuSelectionItem(
+                    mode.displayTitle,
+                    isSelected: colorPipelineState.colorMode == mode
+                ) {
                     colorPipelineState.colorMode = mode
-                } label: {
-                    menuOptionLabel(
-                        mode.displayTitle,
-                        isSelected: colorPipelineState.colorMode == mode
-                    )
                 }
             }
         }
@@ -213,25 +202,21 @@ struct PlayerDecoderCircleMenu: View {
     private var textureSubmenu: some View {
         Menu(L10n.f("player.decoder_menu.texture_menu", "画面纹理 (%@)", String(describing: colorPipelineState.textureMenuValueTitle))) {
             ForEach(PlayerTextureMode.allCases) { mode in
-                Button {
+                menuSelectionItem(
+                    mode.displayTitle,
+                    isSelected: colorPipelineState.textureMode == mode
+                ) {
                     colorPipelineState.textureMode = mode
-                } label: {
-                    menuOptionLabel(
-                        mode.displayTitle,
-                        isSelected: colorPipelineState.textureMode == mode
-                    )
                 }
             }
             Divider()
             Section(L10n.t("player.decoder_menu.texture_strength", "纹理强度")) {
                 ForEach(PlayerTextureStrength.allCases) { strength in
-                    Button {
+                    menuSelectionItem(
+                        strength.displayTitle,
+                        isSelected: colorPipelineState.textureStrength == strength
+                    ) {
                         colorPipelineState.textureStrength = strength
-                    } label: {
-                        menuOptionLabel(
-                            strength.displayTitle,
-                            isSelected: colorPipelineState.textureStrength == strength
-                        )
                     }
                     .disabled(colorPipelineState.textureMode == .off)
                 }
@@ -239,12 +224,13 @@ struct PlayerDecoderCircleMenu: View {
         }
     }
 
-    @ViewBuilder
-    private func menuOptionLabel(_ title: String, isSelected: Bool) -> some View {
-        if isSelected {
-            Label(title, systemImage: "checkmark")
-        } else {
-            Text(title)
-        }
+    private func menuSelectionItem(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Toggle(
+            title,
+            isOn: Binding(
+                get: { isSelected },
+                set: { _ in action() }
+            )
+        )
     }
 }

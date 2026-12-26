@@ -1,6 +1,6 @@
 # App Sub-Map: Entry, Window Shell, AppState & Extension Seam
 
-> Last synced: `v2.2.44`. Parent: [app/INDEX.md](INDEX.md). Covers `DonbyApp.swift`, `MainWindowView.swift`, `SidebarReorderSupport.swift`, `LogViewerSheet.swift`, `TraktBrowserAuthCoordinator.swift`, `TraktSyncManager.swift`, `Extensions/DonbyAppExtension.swift`, `Extensions/DonbySeasonalOverlaySlot.swift`, `Modules/Christmas/*`, and `AppState.swift` + 7 extensions.
+> Last synced: `v2.3.0`. Parent: [app/INDEX.md](INDEX.md). Covers `DonbyApp.swift`, `MainWindowView.swift`, `SidebarReorderSupport.swift`, `LogViewerSheet.swift`, `TraktBrowserAuthCoordinator.swift`, `TraktSyncManager.swift`, `Extensions/DonbyAppExtension.swift`, `Extensions/DonbySeasonalOverlaySlot.swift`, `Modules/Christmas/*`, and `AppState.swift` (`mdblistAPIKey` backed by `MDBListCredentialStore`) + 7 extensions.
 
 ## 1. File Inventory & Responsibilities
 - `Sources/DonbyApp/DonbyApp.swift` — `AppDelegate` (auto-detaches residual mounted DMGs on launch, single-instance hygiene, `donby://` URL scheme dispatch), `DonbyApp` root scene (calls `dk_net_init_tls_ca()` once on main thread in `init()` before `AppState` spawns worker threads; binds root window `preferredColorScheme` to `appState.colorScheme` and `.environment(\.donbySurfaceStyle, appState.surfaceStyle)`).

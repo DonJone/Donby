@@ -10,7 +10,7 @@ use crate::player::DKPlayer;
 use std::ffi::c_void;
 use std::ptr;
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, Condvar, Mutex, OnceLock};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
 
 #[derive(Copy, Clone, PartialEq, Eq)]
@@ -28,24 +28,18 @@ struct AudioControlInner {
     shutdown: bool,
 }
 
-struct AudioControlHandle {
+pub(crate) struct AudioControlHandle {
     mtx: Mutex<AudioControlInner>,
     cv: Condvar,
     thread: Mutex<Option<JoinHandle<()>>>,
 }
 
-static AQ_CONTROLS: OnceLock<Mutex<Vec<(usize, Arc<AudioControlHandle>)>>> = OnceLock::new();
-
-fn registry() -> &'static Mutex<Vec<(usize, Arc<AudioControlHandle>)>> {
-    AQ_CONTROLS.get_or_init(|| Mutex::new(Vec::new()))
-}
-
 fn get_or_spawn(player: &DKPlayer) -> Arc<AudioControlHandle> {
-    let key = player as *const DKPlayer as usize;
-    let mut reg = registry().lock().unwrap_or_else(|e| e.into_inner());
-    if let Some((_, h)) = reg.iter().find(|(k, _)| *k == key) {
+    let mut slot = player.aq_control.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(h) = slot.as_ref() {
         return Arc::clone(h);
     }
+    let key = player as *const DKPlayer as usize;
     let handle = Arc::new(AudioControlHandle {
         mtx: Mutex::new(AudioControlInner {
             pending_op: AqOp::None,
@@ -64,14 +58,13 @@ fn get_or_spawn(player: &DKPlayer) -> Arc<AudioControlHandle> {
     if let Ok(mut th) = handle.thread.lock() {
         *th = spawned;
     }
-    reg.push((key, Arc::clone(&handle)));
+    *slot = Some(Arc::clone(&handle));
     handle
 }
 
 fn find_handle(player: &DKPlayer) -> Option<Arc<AudioControlHandle>> {
-    let key = player as *const DKPlayer as usize;
-    let reg = registry().lock().unwrap_or_else(|e| e.into_inner());
-    reg.iter().find(|(k, _)| *k == key).map(|(_, h)| Arc::clone(h))
+    let slot = player.aq_control.lock().unwrap_or_else(|e| e.into_inner());
+    slot.as_ref().map(Arc::clone)
 }
 
 fn worker_loop(p_addr: usize, handle: Arc<AudioControlHandle>) {
@@ -203,13 +196,11 @@ pub(crate) fn barrier(player: &DKPlayer) {
 }
 
 pub(crate) fn shutdown(player: &DKPlayer) {
-    let key = player as *const DKPlayer as usize;
-    let handle = {
-        let mut reg = registry().lock().unwrap_or_else(|e| e.into_inner());
-        reg.iter()
-            .position(|(k, _)| *k == key)
-            .map(|idx| reg.swap_remove(idx).1)
-    };
+    let handle = player
+        .aq_control
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take();
     let Some(handle) = handle else { return };
     {
         let mut inner = handle.mtx.lock().unwrap_or_else(|e| e.into_inner());

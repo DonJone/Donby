@@ -117,6 +117,10 @@ public enum PlayerSuperFrameMode: UInt32, Sendable, Equatable, CaseIterable, Cod
         case .high: return "极致"
         }
     }
+
+    public var displayTitle: String {
+        L10n.t(localizationKey, defaultChineseTitle)
+    }
 }
 
 /// In-memory player color management state scoped to the active playback window.
@@ -225,6 +229,9 @@ public struct PlayerColorPipelineState: Sendable, Equatable {
         }
         if dynamicRangeBoost != .off {
             parts.append(L10n.f("color.summary.boost", "提升(%@)", String(describing: dynamicRangeBoost.displayTitle)))
+        }
+        if superFrameMode != .off {
+            parts.append("\(L10n.t("player.superFrame.title", "超帧"))(\(superFrameMode.displayTitle))")
         }
         if colorMode != .original {
             parts.append(colorMode.displayTitle)

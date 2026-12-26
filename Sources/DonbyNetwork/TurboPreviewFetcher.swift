@@ -100,15 +100,12 @@ extension TurboStreamByteHandle {
             newRequest request: URLRequest,
             completionHandler: @escaping (URLRequest?) -> Void
         ) {
-            var req = request
-            if let origHost = task.originalRequest?.url?.host?.lowercased(),
-               let newHost = request.url?.host?.lowercased(),
-               origHost != newHost {
-                req.setValue(nil, forHTTPHeaderField: "Authorization")
-                req.setValue(nil, forHTTPHeaderField: "X-Emby-Authorization")
-                req.setValue(nil, forHTTPHeaderField: "X-Emby-Token")
-            }
-            completionHandler(req)
+            let sanitized = CrossHostAuthRedirectPolicy.sanitizedRedirectRequest(
+                from: task.originalRequest?.url,
+                responseURL: response.url,
+                newRequest: request
+            )
+            completionHandler(sanitized)
         }
 
         func urlSession(

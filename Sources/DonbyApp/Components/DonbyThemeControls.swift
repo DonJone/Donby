@@ -26,6 +26,8 @@ public enum DonbyGlassPalette {
     public static let sidebarLight = Color(red: 0.920, green: 0.925, blue: 0.940)
     /// Elevated slate card surface (#202430)
     public static let cardDark = Color(red: 0.125, green: 0.141, blue: 0.188)
+    /// Canonical dark frosted backdrop veil shared by sheets and cinema panels
+    public static let frostedDarkTint = Color(red: 0.08, green: 0.09, blue: 0.13)
 
     public static func solidCanvas(for style: DonbySurfaceStyle) -> Color {
         style.isLight ? canvasLight : canvasDark
@@ -141,6 +143,8 @@ public struct DonbyWindowBackdrop: View {
         case canvas
         case sidebar
         case sheet
+        /// Always-dark frosted cinema overlay (player drawers and popovers over live video).
+        case cinemaPanel
     }
 
     public let style: DonbySurfaceStyle
@@ -152,6 +156,18 @@ public struct DonbyWindowBackdrop: View {
     }
 
     public var body: some View {
+        if role == .cinemaPanel {
+            ZStack {
+                DonbyVisualEffectView(material: .hudWindow, blendingMode: .withinWindow, isLight: false)
+                DonbyGlassPalette.frostedDarkTint.opacity(0.36)
+            }
+        } else {
+            resolvedWindowBackdrop
+        }
+    }
+
+    @ViewBuilder
+    private var resolvedWindowBackdrop: some View {
         switch style {
         case .light:
             switch role {
@@ -160,14 +176,14 @@ public struct DonbyWindowBackdrop: View {
                     DonbyVisualEffectView(material: .sidebar, blendingMode: .behindWindow, isLight: true)
                     DonbyGlassPalette.sidebarLight.opacity(0.45)
                 }
-            case .window, .canvas, .sheet:
+            case .window, .canvas, .sheet, .cinemaPanel:
                 DonbyGlassPalette.canvasLight
             }
         case .dark:
             switch role {
             case .sidebar:
                 DonbyGlassPalette.sidebarDark
-            case .window, .canvas, .sheet:
+            case .window, .canvas, .sheet, .cinemaPanel:
                 DonbyGlassPalette.canvasDark
             }
         case .lightFrosted:
@@ -190,7 +206,7 @@ public struct DonbyWindowBackdrop: View {
                 Color.white.opacity(0.10)
             case .canvas:
                 Color.clear
-            case .sheet:
+            case .sheet, .cinemaPanel:
                 ZStack {
                     DonbyVisualEffectView(material: .popover, blendingMode: .behindWindow, isLight: true)
                     Color.white.opacity(0.36)
@@ -201,16 +217,16 @@ public struct DonbyWindowBackdrop: View {
             case .window:
                 ZStack {
                     DonbyVisualEffectView(material: .hudWindow, blendingMode: .behindWindow, isLight: false)
-                    Color(red: 0.08, green: 0.09, blue: 0.13).opacity(0.18)
+                    DonbyGlassPalette.frostedDarkTint.opacity(0.18)
                 }
             case .sidebar:
                 Color.white.opacity(0.035)
             case .canvas:
                 Color.clear
-            case .sheet:
+            case .sheet, .cinemaPanel:
                 ZStack {
                     DonbyVisualEffectView(material: .hudWindow, blendingMode: .behindWindow, isLight: false)
-                    Color(red: 0.08, green: 0.09, blue: 0.13).opacity(0.32)
+                    DonbyGlassPalette.frostedDarkTint.opacity(0.32)
                 }
             }
         }
@@ -218,6 +234,112 @@ public struct DonbyWindowBackdrop: View {
 }
 
 /// Syncs hosting NSWindow opacity, background color, and explicit Aqua/DarkAqua appearance with the active surface style.
+public struct DonbyPanelShell<HeaderTrailing: View, Content: View>: View {
+    private let title: String
+    private let subtitle: String?
+    private let surfaceStyle: DonbySurfaceStyle
+    private let backdropRole: DonbyWindowBackdrop.Role
+    private let width: CGFloat?
+    private let cornerRadius: CGFloat
+    private let padding: CGFloat
+    private let spacing: CGFloat
+    private let showsBorder: Bool
+    private let fillsHeight: Bool
+    private let headerTrailing: HeaderTrailing
+    private let content: Content
+
+    public init(
+        title: String,
+        subtitle: String? = nil,
+        surfaceStyle: DonbySurfaceStyle = .darkFrosted,
+        backdropRole: DonbyWindowBackdrop.Role = .cinemaPanel,
+        width: CGFloat? = nil,
+        cornerRadius: CGFloat = 16,
+        padding: CGFloat = 18,
+        spacing: CGFloat = 14,
+        showsBorder: Bool = true,
+        fillsHeight: Bool = false,
+        @ViewBuilder headerTrailing: () -> HeaderTrailing,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.title = title
+        self.subtitle = subtitle
+        self.surfaceStyle = surfaceStyle
+        self.backdropRole = backdropRole
+        self.width = width
+        self.cornerRadius = cornerRadius
+        self.padding = padding
+        self.spacing = spacing
+        self.showsBorder = showsBorder
+        self.fillsHeight = fillsHeight
+        self.headerTrailing = headerTrailing()
+        self.content = content()
+    }
+
+    private var isLight: Bool {
+        backdropRole != .cinemaPanel && surfaceStyle.isLight
+    }
+
+    public var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        VStack(alignment: .leading, spacing: spacing) {
+            HStack(alignment: subtitle == nil ? .center : .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(DonbyGlassPalette.primaryText(isLight: isLight))
+                        .lineLimit(1)
+                    if let subtitle, !subtitle.isEmpty {
+                        Text(subtitle)
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: isLight))
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 6)
+                headerTrailing
+            }
+            content
+        }
+        .padding(padding)
+        .frame(width: width)
+        .frame(maxHeight: fillsHeight ? .infinity : nil, alignment: .topLeading)
+        .background(DonbyWindowBackdrop(style: surfaceStyle, role: backdropRole))
+        .clipShape(shape)
+        .overlay(
+            Group {
+                if showsBorder {
+                    shape.strokeBorder(
+                        DonbyGlassPalette.cardBorder(for: backdropRole == .cinemaPanel ? .darkFrosted : surfaceStyle),
+                        lineWidth: 0.8
+                    )
+                }
+            }
+        )
+    }
+}
+
+public extension DonbyPanelShell where HeaderTrailing == EmptyView {
+    init(
+        title: String,
+        subtitle: String? = nil,
+        surfaceStyle: DonbySurfaceStyle = .darkFrosted,
+        backdropRole: DonbyWindowBackdrop.Role = .cinemaPanel,
+        width: CGFloat? = nil,
+        cornerRadius: CGFloat = 16,
+        padding: CGFloat = 18,
+        spacing: CGFloat = 14,
+        showsBorder: Bool = true,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.init(
+            title: title, subtitle: subtitle, surfaceStyle: surfaceStyle, backdropRole: backdropRole,
+            width: width, cornerRadius: cornerRadius, padding: padding, spacing: spacing,
+            showsBorder: showsBorder, headerTrailing: { EmptyView() }, content: content
+        )
+    }
+}
+
 public struct DonbyWindowAppearanceBridge: NSViewRepresentable {
     public let style: DonbySurfaceStyle
     public let appearanceMode: AppAppearanceMode
@@ -338,22 +460,18 @@ public struct DonbySegmentedControl<Option: Hashable>: View {
                         .padding(.vertical, verticalPadding)
                         .frame(maxWidth: expandsEqually ? .infinity : nil, minHeight: 24)
                         .background(
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            RoundedRectangle(cornerRadius: 7.5, style: .continuous)
                                 .fill(isSelected ? accentColor : Color.clear)
                         )
-                        .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: 7.5, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(3)
         .background(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(isLightMode ? Color.black.opacity(0.05) : Color.white.opacity(0.08))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .strokeBorder(DonbyGlassPalette.separator(isLight: isLightMode), lineWidth: 0.5)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(isLightMode ? Color.black.opacity(0.05) : Color.white.opacity(0.065))
         )
     }
 }

@@ -107,6 +107,19 @@ public final class WatchPartySessionManager: ObservableObject {
     @Published public var pendingManualMatch: WatchPartyMediaDescriptor?
     @Published public internal(set) var jellyfinGroups: [JellyfinSyncPlayGroupSummary] = []
     @Published public private(set) var isPlayerWindowSuspended: Bool = false
+    @Published public var isLobbyPresented: Bool = false
+    @Published public var lobbyInitialTab: WatchPartyLobbyTab = .create
+    @Published public var lobbyPrefillInvite: String?
+    @Published public var lobbyContextItem: EmbyItem?
+    @Published public var lobbyContextServer: EmbyServerConfig?
+    @Published public var lobbyContextLocalURL: URL?
+    @Published public var activeToastText: String?
+    @Published public var preferredSheetHost: WatchPartySheetHost = .mainWindow
+    public weak var boundAppState: AppState?
+    var pendingInitialSeek: Double?
+    var mediaResolveGeneration: UInt64 = 0
+    var mediaResolveTask: Task<Void, Never>?
+    var toastClearTask: Task<Void, Never>?
 
     public let telemetryStore = WatchPartyTelemetryStore()
     public let chatStore = WatchPartyChatStore()
@@ -142,7 +155,6 @@ public final class WatchPartySessionManager: ObservableObject {
     // seeks/scrubs don't race each other out of order on the wire).
     private var sendQueueTask: Task<Void, Never>?
     private var pendingSend: PendingSend?
-    private var pendingSendContinuation: CheckedContinuation<Void, Never>?
     /// True only while `sendQueueTask` is a cancellable debounce sleep (no network call yet
     /// started). Lets `enqueueSend` tell an idle timer apart from an in-flight send so it never
     /// cancels an already-running `performSend`.

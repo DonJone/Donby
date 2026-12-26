@@ -248,12 +248,14 @@ static int64_t dk_disc_avio_seek(void* opaque, int64_t offset, int whence) {
         if (whence & AVSEEK_SIZE) return total;
         int base = whence & ~AVSEEK_FORCE;
         int64_t target = 0;
+        int64_t cur = (int64_t)bd_tell(disc->bd);
         if (base == SEEK_SET) target = offset;
-        else if (base == SEEK_CUR) target = (int64_t)bd_tell(disc->bd) + offset;
+        else if (base == SEEK_CUR) target = cur + offset;
         else if (base == SEEK_END) target = total + offset;
         else return AVERROR(EINVAL);
         if (target < 0) return AVERROR(EINVAL);
         if (total > 0 && target > total) target = total;
+        if (target == cur) return cur;
         int64_t actual = bd_seek(disc->bd, (uint64_t)target);
         if (actual < 0) {
             return dk_disc_is_interrupted(disc->interrupt_cb, disc->interrupt_opaque)

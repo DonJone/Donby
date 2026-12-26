@@ -77,23 +77,54 @@ enum CrossHostAuthRedirectPolicy {
         return headers
     }
 
+    private static func effectivePort(for url: URL?) -> Int? {
+        guard let url else { return nil }
+        if let port = url.port { return port }
+        switch url.scheme?.lowercased() {
+        case "https", "wss": return 443
+        case "http", "ws": return 80
+        default: return nil
+        }
+    }
+
+    static func isCrossOriginRedirect(
+        from originURL: URL?,
+        responseURL: URL?,
+        to targetURL: URL?
+    ) -> Bool {
+        let baseURL = originURL ?? responseURL
+        guard let fromHost = baseURL?.host?.lowercased(), !fromHost.isEmpty,
+              let toHost = targetURL?.host?.lowercased(), !toHost.isEmpty else {
+            return true
+        }
+        if fromHost != toHost { return true }
+        let fromScheme = baseURL?.scheme?.lowercased()
+        let toScheme = targetURL?.scheme?.lowercased()
+        if let fromScheme, let toScheme, fromScheme != toScheme { return true }
+        if effectivePort(for: baseURL) != effectivePort(for: targetURL) { return true }
+        return false
+    }
+
+    static func hasSensitiveHeaders(_ request: URLRequest) -> Bool {
+        guard let keys = request.allHTTPHeaderFields?.keys else { return false }
+        return keys.contains { sensitiveHeaderNames.contains($0.lowercased()) }
+    }
+
     static func sanitizedRedirectRequest(
         from originURL: URL?,
         responseURL: URL?,
         newRequest request: URLRequest
     ) -> URLRequest {
-        let fromHost = (originURL?.host ?? responseURL?.host)?.lowercased()
-        let toHost = request.url?.host?.lowercased()
-        guard let fromHost, !fromHost.isEmpty, let toHost, !toHost.isEmpty, fromHost == toHost else {
-            var sanitized = request
-            if let keys = sanitized.allHTTPHeaderFields?.keys {
-                for key in keys where sensitiveHeaderNames.contains(key.lowercased()) {
-                    sanitized.setValue(nil, forHTTPHeaderField: key)
-                }
-            }
-            return sanitized
+        guard isCrossOriginRedirect(from: originURL, responseURL: responseURL, to: request.url) else {
+            return request
         }
-        return request
+        var sanitized = request
+        if let keys = sanitized.allHTTPHeaderFields?.keys {
+            for key in keys where sensitiveHeaderNames.contains(key.lowercased()) {
+                sanitized.setValue(nil, forHTTPHeaderField: key)
+            }
+        }
+        return sanitized
     }
 
     static let redirectSafeSession: URLSession = {

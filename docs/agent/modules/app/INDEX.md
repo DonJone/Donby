@@ -1,6 +1,6 @@
 # Module Map: Main App State, Views & Native UI (`Sources/DonbyApp/`)
 
-> Last synced: `v2.2.37`. Load this index for non-player `DonbyApp` tasks, then load ONLY the relevant sub-doc below.
+> Last synced: `v2.3.0`. Load this index for non-player `DonbyApp` tasks, then load ONLY the relevant sub-doc below.
 > For player surface/HUD/engine/subtitles (`Sources/DonbyApp/Player/*`), load [modules/player/INDEX.md](../player/INDEX.md).
 > For optional UHDNow UI (`Sources/DonbyApp/Modules/UHD/*`), load [modules/uhd-module.md](../uhd-module.md).
 
@@ -11,7 +11,7 @@
 | App entry, window shell, sidebar/toolbar clamping, `AppState` & extensions, extension bootstrap, log viewer | [state-and-shell.md](state-and-shell.md) | `DonbyApp.swift`, `MainWindowView.swift`, `SidebarReorderSupport.swift`, `AppState*.swift` (7), `LogViewerSheet.swift`, `Extensions/DonbyAppExtension.swift` |
 | Emby home shelves, carousel swipe, category library grid, `DetailView` `#03` hero strip, series collections & seasons/episodes | [home-and-detail.md](home-and-detail.md) | `EmbyMainView.swift`, `MainCarouselView.swift`, `Views/MLibListView.swift`, `DetailView*.swift` (5) |
 | 120Hz AppKit `NSCollectionView`/`CALayer` cards, shelf scroll buttons, offscreen text/badge caches, artwork & metadata cache, prewarmer & loaders | [native-collection-and-artwork.md](native-collection-and-artwork.md) | `Components/Native*.swift` (7), `ArtworkCacheEngine.swift`, `ArtworkDownloadManager.swift`, `HomeArtworkPrewarmer.swift`, `ImageMetadataCacheCoordinator.swift`, `MediaArtworkViews.swift`, `HeroTopEdgeBackdrop.swift`, `MediaCards.swift` |
-| Liquid Glass surfaces, optical frosted circular chrome, detached-hover menus, non-blue theme form controls, brand marks, rating badges & toolbar icons | [design-system.md](design-system.md) | `Components/LiquidGlassSystem.swift`, `OpticalGlassChrome.swift`, `DonbyThemeControls.swift`, `BrandMarks.swift`, `RatingBadgesStripView.swift`, `ToolbarIconsAndControls.swift` |
+| Liquid Glass surfaces, optical frosted circular chrome, dark cinema panel kit, detached-hover menus, non-blue theme form controls, brand marks, rating badges & toolbar icons | [design-system.md](design-system.md) | `Components/DonbyPanelKit.swift`, `Components/LiquidGlassSystem.swift`, `OpticalGlassChrome.swift`, `DonbyThemeControls.swift`, `BrandMarks.swift`, `RatingBadgesStripView.swift`, `ToolbarIconsAndControls.swift` |
 | Server list/config/line picker, Files browser, Settings & updater, Downloads, Search, Series Collections, IPTV, Watch Records, Universal Watch Party | [feature-views.md](feature-views.md) | `ServerViews.swift`, `ServerConfigSheet.swift`, `Views/{FilesModuleView*,SettingsView*,DownloadsView*,DownloadRowCards,GlobalSearchView*,PersonDetailSheet,SeriesCollectionDetailView*,IPTVModuleView,RecordsView}.swift`, `WatchParty/*.swift` |
 
 ## 2. Cross-Cutting App Invariants

@@ -684,6 +684,22 @@ struct CastEngineTests {
         #expect(crossSanitized.value(forHTTPHeaderField: "Proxy-Authorization") == nil)
         #expect(crossSanitized.value(forHTTPHeaderField: "User-Agent") == "Donby/Test")
         #expect(crossSanitized.value(forHTTPHeaderField: "Range") == "bytes=0-1023")
+
+        let crossSchemeTarget = URL(string: "http://emby.example.com/Videos/1/stream")!
+        let crossSchemeSanitized = CrossHostAuthRedirectPolicy.sanitizedRedirectRequest(
+            from: origin, responseURL: origin, newRequest: makeRedirectRequest(to: crossSchemeTarget)
+        )
+        #expect(crossSchemeSanitized.value(forHTTPHeaderField: "Authorization") == nil)
+        #expect(crossSchemeSanitized.value(forHTTPHeaderField: "X-Emby-Token") == nil)
+        #expect(crossSchemeSanitized.value(forHTTPHeaderField: "Cookie") == nil)
+
+        let crossPortTarget = URL(string: "https://emby.example.com:8443/Videos/1/stream")!
+        let crossPortSanitized = CrossHostAuthRedirectPolicy.sanitizedRedirectRequest(
+            from: origin, responseURL: origin, newRequest: makeRedirectRequest(to: crossPortTarget)
+        )
+        #expect(crossPortSanitized.value(forHTTPHeaderField: "Authorization") == nil)
+        #expect(crossPortSanitized.value(forHTTPHeaderField: "X-Emby-Token") == nil)
+        #expect(crossPortSanitized.value(forHTTPHeaderField: "Cookie") == nil)
     }
 
     // MARK: - 9. Cast HTTP Hardening (Connection Cap, Header Timeout, No Wildcard CORS)

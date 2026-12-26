@@ -440,4 +440,40 @@ extension DanmakuCoreTests {
         #expect(DanmakuClient.animeQuality(s1, for: ep3) == 0)
         #expect(DanmakuClient.animeQuality(s2, for: ep3) == 1)
     }
+
+    @Test("DanmakuSessionCache enforces LRU caps for bangumi and manual bindings")
+    func danmakuSessionCacheBoundedEviction() async {
+        let cache = DanmakuSessionCache()
+        let ep = DanmakuBangumiEpisode(
+            option: DanmakuEpisodeOption(episodeId: 1, episodeTitle: "EP1", platform: .bilibili),
+            number: 1
+        )
+        for i in 0..<(DanmakuSessionCache.maxBangumiEntries + 2) {
+            await cache.storeBangumi(
+                sourceId: "src",
+                keyword: "show-\(i)",
+                season: 1,
+                value: .init(animeTitle: "Show \(i)", platform: .bilibili, episodes: [ep], priorityFingerprint: "fp")
+            )
+            if i == 0 {
+                // Touch entry 0 after adding entry 1 later.
+                _ = await cache.cachedBangumi(sourceId: "src", keyword: "show-0", season: 1, priorityFingerprint: "fp")
+            }
+        }
+        #expect(await cache.cachedBangumi(sourceId: "src", keyword: "show-0", season: 1, priorityFingerprint: "fp") == nil)
+        #expect(await cache.cachedBangumi(sourceId: "src", keyword: "show-1", season: 1, priorityFingerprint: "fp") == nil)
+        #expect(await cache.cachedBangumi(sourceId: "src", keyword: "show-2", season: 1, priorityFingerprint: "fp") != nil)
+
+        for i in 0..<(DanmakuSessionCache.maxManualBindingEntries + 2) {
+            await cache.storeManualBinding(
+                seriesKey: "series-\(i)",
+                sourceId: "src",
+                animeTitle: "Series \(i)",
+                episodes: [ep.option]
+            )
+        }
+        #expect(await cache.manualBinding(for: "series-0") == nil)
+        #expect(await cache.manualBinding(for: "series-1") == nil)
+        #expect(await cache.manualBinding(for: "series-2") != nil)
+    }
 }

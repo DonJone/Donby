@@ -366,12 +366,6 @@ impl DKStreamBridge {
         }
     }
 
-    pub fn clear_direct_slices(&self) {
-        if let Ok(mut st) = self.partials_mtx.lock() {
-            st.direct_slices.clear();
-        }
-    }
-
     /// In-kernel AVIO read: satisfies L1 SlabPool, L2 pread, and active partial pages directly
     /// inside Rust; falls back to `miss_read_cb` only on true uncached misses.
     pub unsafe fn avio_read(&self, dst: *mut u8, count: i32) -> i32 {

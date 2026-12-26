@@ -126,38 +126,65 @@ actor DanmakuSessionCache {
         let episodes: [DanmakuEpisodeOption]
     }
 
+    static let maxBangumiEntries = 64
+    static let maxCommentEntries = 12
+    static let maxManualBindingEntries = 64
+
     private var bangumiByKey: [String: CachedBangumi] = [:]
+    private var recentBangumiKeys: [String] = []
     private var commentsByKey: [String: [DanmakuComment]] = [:]
     private var recentCommentKeys: [String] = []
     private var manualSeriesBindings: [String: ManualSeriesBinding] = [:]
+    private var recentManualBindingKeys: [String] = []
 
     private func commentKey(sourceId: String, episodeId: Int) -> String {
         "\(sourceId)|\(episodeId)"
+    }
+
+    private static func recordAccess(
+        key: String,
+        order: inout [String],
+        maxEntries: Int,
+        evict: (String) -> Void
+    ) {
+        order.removeAll { $0 == key }
+        order.append(key)
+        while order.count > maxEntries {
+            let oldest = order.removeFirst()
+            evict(oldest)
+        }
     }
 
     /// A hit is only returned when it was chosen under the same priority settings.
     func cachedBangumi(sourceId: String, keyword: String, season: Int?, priorityFingerprint: String) -> CachedBangumi? {
         let key = DanmakuClient.bangumiCacheKey(sourceId: sourceId, keyword: keyword, season: season)
         guard let hit = bangumiByKey[key], hit.priorityFingerprint == priorityFingerprint else { return nil }
+        recentBangumiKeys.removeAll { $0 == key }
+        recentBangumiKeys.append(key)
         return hit
     }
 
     func storeBangumi(sourceId: String, keyword: String, season: Int?, value: CachedBangumi) {
         guard !value.episodes.isEmpty else { return }
-        bangumiByKey[DanmakuClient.bangumiCacheKey(sourceId: sourceId, keyword: keyword, season: season)] = value
+        let key = DanmakuClient.bangumiCacheKey(sourceId: sourceId, keyword: keyword, season: season)
+        bangumiByKey[key] = value
+        Self.recordAccess(key: key, order: &recentBangumiKeys, maxEntries: Self.maxBangumiEntries) { oldest in
+            bangumiByKey.removeValue(forKey: oldest)
+        }
     }
 
     func cachedComments(sourceId: String, episodeId: Int) -> [DanmakuComment]? {
-        commentsByKey[commentKey(sourceId: sourceId, episodeId: episodeId)]
+        let key = commentKey(sourceId: sourceId, episodeId: episodeId)
+        guard let hit = commentsByKey[key] else { return nil }
+        recentCommentKeys.removeAll { $0 == key }
+        recentCommentKeys.append(key)
+        return hit
     }
 
     func storeComments(_ comments: [DanmakuComment], sourceId: String, episodeId: Int) {
         let key = commentKey(sourceId: sourceId, episodeId: episodeId)
         commentsByKey[key] = comments
-        recentCommentKeys.removeAll { $0 == key }
-        recentCommentKeys.append(key)
-        if recentCommentKeys.count > 12, let oldest = recentCommentKeys.first {
-            recentCommentKeys.removeFirst()
+        Self.recordAccess(key: key, order: &recentCommentKeys, maxEntries: Self.maxCommentEntries) { oldest in
             commentsByKey.removeValue(forKey: oldest)
         }
     }
@@ -169,18 +196,25 @@ actor DanmakuSessionCache {
             animeTitle: animeTitle,
             episodes: episodes
         )
+        Self.recordAccess(key: seriesKey, order: &recentManualBindingKeys, maxEntries: Self.maxManualBindingEntries) { oldest in
+            manualSeriesBindings.removeValue(forKey: oldest)
+        }
     }
 
     func manualBinding(for seriesKey: String) -> ManualSeriesBinding? {
-        guard !seriesKey.isEmpty else { return nil }
-        return manualSeriesBindings[seriesKey]
+        guard !seriesKey.isEmpty, let hit = manualSeriesBindings[seriesKey] else { return nil }
+        recentManualBindingKeys.removeAll { $0 == seriesKey }
+        recentManualBindingKeys.append(seriesKey)
+        return hit
     }
 
     func clearAll() {
         bangumiByKey.removeAll()
+        recentBangumiKeys.removeAll()
         commentsByKey.removeAll()
         recentCommentKeys.removeAll()
         manualSeriesBindings.removeAll()
+        recentManualBindingKeys.removeAll()
     }
 }
 

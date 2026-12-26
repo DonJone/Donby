@@ -36,9 +36,24 @@ public struct WatchPartyLobbySheet: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            headerRow
-
+        DonbyPanelShell(
+            title: L10n.t("watchparty.entry.watch_together", "Watch Together"),
+            subtitle: effectiveItem?.name ?? L10n.t("watchparty.subtitle", "与好友跨平台同步播放进度"),
+            surfaceStyle: appState.surfaceStyle,
+            backdropRole: .sheet,
+            width: 440,
+            padding: 22,
+            spacing: 16
+        ) {
+            ToolbarVectorButton(tooltip: L10n.t("watchparty.close", "关闭"), action: { dismiss() }) { hovered in
+                let col = appState.isLightMode
+                    ? (hovered ? Color.black : Color(white: 0.35))
+                    : (hovered ? .white : Color(white: 0.72))
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(col)
+            }
+        } content: {
             if let error = manager.lastError, !error.isEmpty {
                 errorBanner(error)
             }
@@ -47,7 +62,20 @@ public struct WatchPartyLobbySheet: View {
                 detectedInviteBanner(detected)
             }
 
-            tabPicker
+            DonbySegmentedControl(
+                options: [WatchPartyLobbyTab.create, WatchPartyLobbyTab.join],
+                selection: $selectedTab,
+                isLightMode: appState.isLightMode,
+                accentColor: appState.accentColor,
+                accentTextColor: appState.accentTextColor,
+                fontSize: 12.5,
+                verticalPadding: 6,
+                expandsEqually: true
+            ) { tab in
+                tab == .create
+                    ? L10n.t("watchparty.lobby.tab.create", "创建房间")
+                    : L10n.t("watchparty.lobby.tab.join", "加入房间")
+            }
 
             Group {
                 if selectedTab == .create {
@@ -59,14 +87,6 @@ public struct WatchPartyLobbySheet: View {
 
             footerButtons
         }
-        .padding(22)
-        .frame(width: 440)
-        .background(DonbyWindowBackdrop(style: appState.surfaceStyle, role: .sheet))
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(DonbyGlassPalette.cardBorder(for: appState.surfaceStyle), lineWidth: 0.8)
-        )
         .onAppear {
             manager.clearError()
             selectedTab = manager.lobbyInitialTab
@@ -106,29 +126,6 @@ public struct WatchPartyLobbySheet: View {
         }
         detectedClipboardInvite = parsed
         dismissedDetectedInvite = false
-    }
-
-    private var headerRow: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(L10n.t("watchparty.entry.watch_together", "Watch Together"))
-                    .font(.system(size: 16.5, weight: .bold))
-                    .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                Text(effectiveItem?.name ?? L10n.t("watchparty.subtitle", "与好友跨平台同步播放进度"))
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
-                    .lineLimit(1)
-            }
-            Spacer()
-            ToolbarVectorButton(tooltip: L10n.t("watchparty.close", "关闭"), action: { dismiss() }) { hovered in
-                let col = appState.isLightMode
-                    ? (hovered ? Color.black : Color(white: 0.35))
-                    : (hovered ? .white : Color(white: 0.72))
-                Image(systemName: "xmark")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(col)
-            }
-        }
     }
 
     private func errorBanner(_ message: String) -> some View {
@@ -186,24 +183,6 @@ public struct WatchPartyLobbySheet: View {
         .padding(10)
         .background(appState.accentColor.opacity(0.10))
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-    }
-
-    private var tabPicker: some View {
-        HStack(spacing: 6) {
-            segmentButton(
-                title: L10n.t("watchparty.lobby.tab.create", "创建房间"),
-                isSelected: selectedTab == .create
-            ) { selectedTab = .create }
-            segmentButton(
-                title: L10n.t("watchparty.lobby.tab.join", "加入房间"),
-                isSelected: selectedTab == .join
-            ) { selectedTab = .join }
-        }
-        .padding(3)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(appState.isLightMode ? Color.black.opacity(0.05) : Color.white.opacity(0.06))
-        )
     }
 
     @ViewBuilder
@@ -404,22 +383,6 @@ public struct WatchPartyLobbySheet: View {
             runtimeTicks: item.runTimeTicks,
             localFilename: filename
         )
-    }
-
-    private func segmentButton(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
-                .foregroundStyle(isSelected ? appState.accentTextColor : DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(isSelected ? appState.accentColor : Color.clear)
-                )
-                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        }
-        .buttonStyle(.plain)
     }
 
     private func pillOption(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {

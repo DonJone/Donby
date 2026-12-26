@@ -1,5 +1,5 @@
 #[path = "subtitle/async_worker.rs"]
-mod sub_async_worker;
+pub(crate) mod sub_async_worker;
 
 use crate::abi::{
     CGImageRef, CVPixelBufferRef, DKChapterInfo, DKCustomIOAbortCallback, DKCustomIOCloseCallback,
@@ -382,13 +382,6 @@ pub unsafe extern "C" fn dk_player_set_secondary_subtitle_time_scale(
         sub.set_secondary_time_scale(scale);
     }
     sub_async_worker::nudge(player);
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn dk_player_get_secondary_subtitle_time_scale(player: *mut DKPlayer) -> f64 {
-    let guard = ReaderGuard::acquire(player);
-    let Some(p) = guard.player else { return 1.0 };
-    p.sub_mtx.lock().map(|s| s.secondary_time_scale).unwrap_or(1.0)
 }
 
 #[no_mangle]
