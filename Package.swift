@@ -132,7 +132,7 @@ var packageTargets: [Target] = [
         name: "DonbyCoreTests",
         dependencies: testDependencies,
         path: "Tests/DonbyCoreTests",
-        swiftSettings: pureSwiftSettings
+        swiftSettings: pureSwiftSettings + [.unsafeFlags(["-Xfrontend", "-disable-target-os-checking"])]
     )
 ]
 

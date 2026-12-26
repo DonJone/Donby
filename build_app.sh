@@ -28,6 +28,21 @@ HOST_ARCH="$(uname -m)"
 export DONBY_ARCH="${DONBY_ARCH:-$HOST_ARCH}"
 export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-13.0}"
 
+# Auto-select an installed isolated compat deps prefix on macOS > DONBY_MAX_DYLIB_MINOS
+# locally so ./build_app.sh, ./scripts/dev.sh, and ./scripts/package_dmg.sh always share the
+# same Package.swift DonbyKernelC flags and never thrash the SwiftPM build cache or dylibs.
+if [ -z "${CI:-}" ] && [ -z "${DONBY_DEPS_PREFIX:-}" ] && [ "$DONBY_ARCH" != "universal" ]; then
+    HOST_MACOS_VERSION="$(sw_vers -productVersion 2>/dev/null || echo "0.0")"
+    HOST_MACOS_MAJOR="${HOST_MACOS_VERSION%%.*}"
+    MAX_COMPAT_MAJOR="${DONBY_MAX_DYLIB_MINOS:-15}"
+    if [ "${HOST_MACOS_MAJOR:-0}" -gt "$MAX_COMPAT_MAJOR" ]; then
+        DEFAULT_COMPAT_PREFIX="${DONBY_COMPAT_DEPS_ROOT:-${HOME}/donby-deps-${DONBY_ARCH}}/donby-prefix"
+        if [ -f "${DEFAULT_COMPAT_PREFIX}/include/libavcodec/avcodec.h" ] && [ -e "${DEFAULT_COMPAT_PREFIX}/lib/libavcodec.dylib" ]; then
+            export DONBY_DEPS_PREFIX="${DEFAULT_COMPAT_PREFIX}"
+        fi
+    fi
+fi
+
 SWIFT_ARCH_ARGS=()
 if [ "$DONBY_ARCH" = "universal" ]; then
     SWIFT_ARCH_ARGS=(--arch arm64 --arch x86_64)
@@ -36,29 +51,57 @@ elif [ "$DONBY_ARCH" != "$HOST_ARCH" ]; then
 fi
 
 BUILD_CONFIG="${DONBY_BUILD_CONFIG:-release}"
+SWIFT_BUILD_HELP="$(swift build --help 2>/dev/null || true)"
 BUILD_SYS_ARGS=()
-if swift build --help 2>/dev/null | grep -q -- '--build-system'; then
+if echo "$SWIFT_BUILD_HELP" | grep -q -- '--build-system'; then
     BUILD_SYS_ARGS=(--build-system "${DONBY_BUILD_SYSTEM:-native}")
 fi
 
 SWIFT_OPT_ARGS=()
 if [ "$BUILD_CONFIG" = "release" ] && [ "${DONBY_WMO:-0}" != "1" ]; then
-    # Multi-core incremental -O avoids single-threaded WMO stalls on 1-file edits (~46s -> ~2s)
+    # Multi-core incremental -O is faster on both cold and incremental builds and enables CI caching
     SWIFT_OPT_ARGS=(-Xswiftc -no-whole-module-optimization -Xswiftc -incremental)
 fi
+
+if [ "${DONBY_DEBUG_SYMBOLS:-0}" != "1" ]; then
+    if echo "$SWIFT_BUILD_HELP" | grep -q -- '-debug-info-format'; then
+        SWIFT_OPT_ARGS+=(-debug-info-format none)
+    fi
+    if echo "$SWIFT_BUILD_HELP" | grep -q -- '--disable-index-store'; then
+        SWIFT_OPT_ARGS+=(--disable-index-store)
+    fi
+fi
+
+MODULE_CACHE_DIR="$(pwd)/.build/ModuleCache-${DONBY_ARCH}"
+mkdir -p "$MODULE_CACHE_DIR"
+SWIFT_OPT_ARGS+=(
+    -Xswiftc -module-cache-path -Xswiftc "$MODULE_CACHE_DIR"
+    -Xcc "-fmodules-cache-path=${MODULE_CACHE_DIR}"
+)
 
 echo "==> Building Rust playback kernel (libdonby_kernel.a, arch=${DONBY_ARCH})..."
 ./build_kernel.sh
 
-BIN_DIR="$(swift build "${BUILD_SYS_ARGS[@]}" "${SWIFT_ARCH_ARGS[@]}" --sdk "$SDK_PATH" -c "$BUILD_CONFIG" --show-bin-path)"
-BIN_PATH="${BIN_DIR}/Donby"
-if [ -f "build_kernel/libdonby_kernel.a" ] && [ -f "$BIN_PATH" ] && [ "build_kernel/libdonby_kernel.a" -nt "$BIN_PATH" ]; then
-    echo "==> Kernel staticlib updated; forcing Donby executable relink..."
-    rm -f "$BIN_PATH"
+# Derive SwiftPM bin dir directly to avoid an extra manifest parse (~1-6s per build).
+BIN_DIR=""
+if [ "$DONBY_ARCH" != "universal" ]; then
+    BIN_DIR="$(pwd)/.build/${DONBY_ARCH}-apple-macosx/${BUILD_CONFIG}"
+fi
+if [ -n "$BIN_DIR" ]; then
+    BIN_PATH="${BIN_DIR}/Donby"
+    if [ -f "build_kernel/libdonby_kernel.a" ] && [ -f "$BIN_PATH" ] && [ "build_kernel/libdonby_kernel.a" -nt "$BIN_PATH" ]; then
+        echo "==> Kernel staticlib updated; forcing Donby executable relink..."
+        rm -f "$BIN_PATH"
+    fi
 fi
 
 echo "==> Building Donby (${BUILD_CONFIG}, arch=${DONBY_ARCH}) binary..."
 swift build "${BUILD_SYS_ARGS[@]}" "${SWIFT_ARCH_ARGS[@]}" --sdk "$SDK_PATH" -c "$BUILD_CONFIG" "${SWIFT_OPT_ARGS[@]}"
+
+if [ -z "$BIN_DIR" ] || [ ! -f "${BIN_DIR}/Donby" ]; then
+    BIN_DIR="$(swift build "${BUILD_SYS_ARGS[@]}" "${SWIFT_ARCH_ARGS[@]}" --sdk "$SDK_PATH" -c "$BUILD_CONFIG" --show-bin-path)"
+fi
+BIN_PATH="${BIN_DIR}/Donby"
 APP_DIR="${DONBY_APP_DIR:-/Applications/Donby.app}"
 
 # Always remove any stray workspace ./Donby.app so LaunchServices & Dock never see two Donby.app bundles
@@ -78,30 +121,46 @@ if [ "${FORCE_BUNDLE_DYLIBS:-0}" = "1" ]; then
     rm -rf "$APP_DIR/Contents/Frameworks"
 fi
 
-cp "$BIN_PATH" "$APP_DIR/Contents/MacOS/Donby"
-chmod +x "$APP_DIR/Contents/MacOS/Donby"
+copy_cow() {
+    cp -c "$1" "$2" 2>/dev/null || cp "$1" "$2"
+}
 
-if [ ! -f "Resources/AppIcon.icns" ] || [ "scripts/generate_icon.swift" -nt "Resources/AppIcon.icns" ]; then
+copy_cow "$BIN_PATH" "$APP_DIR/Contents/MacOS/Donby"
+chmod +x "$APP_DIR/Contents/MacOS/Donby"
+if [ "$BUILD_CONFIG" = "release" ] && [ "${DONBY_STRIP_BINARY:-1}" = "1" ] && [ "${DONBY_DEBUG_SYMBOLS:-0}" != "1" ]; then
+    strip -x "$APP_DIR/Contents/MacOS/Donby"
+fi
+
+NEED_ICON_REGEN=0
+if [ ! -f "Resources/AppIcon.icns" ] || [ "${DONBY_REGEN_ICON:-0}" = "1" ]; then
+    NEED_ICON_REGEN=1
+elif [ -z "${CI:-}" ] && [ "scripts/generate_icon.swift" -nt "Resources/AppIcon.icns" ] && \
+     [ -n "$(git status --porcelain -- scripts/generate_icon.swift 2>/dev/null || true)" ]; then
+    NEED_ICON_REGEN=1
+fi
+if [ "$NEED_ICON_REGEN" = "1" ]; then
     echo "==> Generating native macOS AppIcon..."
     swift -sdk "$SDK_PATH" scripts/generate_icon.swift
 fi
 if [ -f "Resources/AppIcon.icns" ]; then
-    cp "Resources/AppIcon.icns" "$APP_DIR/Contents/Resources/AppIcon.icns"
+    copy_cow "Resources/AppIcon.icns" "$APP_DIR/Contents/Resources/AppIcon.icns"
 fi
-cp Resources/uhdnow_*.png "$APP_DIR/Contents/Resources/" 2>/dev/null || true
+for img in Resources/uhdnow_*.png(N); do
+    copy_cow "$img" "$APP_DIR/Contents/Resources/$(basename "$img")"
+done
 if [ -f "Resources/silero_vad_16k.safetensors" ]; then
-    cp "Resources/silero_vad_16k.safetensors" "$APP_DIR/Contents/Resources/silero_vad_16k.safetensors"
+    copy_cow "Resources/silero_vad_16k.safetensors" "$APP_DIR/Contents/Resources/silero_vad_16k.safetensors"
 fi
 
 LOCALIZATIONS_SRC="Sources/DonbyCore/Resources/Localizations"
 if [ -d "$LOCALIZATIONS_SRC" ]; then
     echo "==> Copying UI localizations (*.lproj)..."
     for lproj in "$LOCALIZATIONS_SRC"/*.lproj(N/); do
-        cp -R "$lproj" "$APP_DIR/Contents/Resources/"
+        cp -cR "$lproj" "$APP_DIR/Contents/Resources/" 2>/dev/null || cp -R "$lproj" "$APP_DIR/Contents/Resources/"
     done
 fi
 
-APP_VERSION="${DONBY_VERSION:-2.2.41}"
+APP_VERSION="${DONBY_VERSION:-2.2.42}"
 BUILD_NUMBER="${DONBY_BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
 MIN_MACOS="${DONBY_MIN_MACOS:-13.0}"
 

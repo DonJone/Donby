@@ -6,7 +6,7 @@
 ## 1. Repository Overview
 - **Product**: Donby — native macOS media player (macOS 13+, Apple Silicon & Intel x64) for Emby / Jellyfin / UHDNow / local media.
 - **Stack**: SwiftUI + AppKit (`DonbyApp`, `DonbyCore`, `DonbyNetwork`, optional `DonbyUHDModule`), Metal EDR renderer (`DonbyMetalRenderer`), Rust + FFmpeg/VideoToolbox/AudioToolbox/libass playback kernel (`KernelRust` + C11 header shim `DonbyKernelC`; legacy C++20 baseline archived on `legacy/cpp-kernel`).
-- **Current Version**: `2.2.41` (bound to every code commit + changelog entry + GitHub Release per `AGENTS.md`; default channel: `pre-release`).
+- **Current Version**: `2.2.42` (bound to every code commit + changelog entry + GitHub Release per `AGENTS.md`; default channel: `pre-release`).
 
 ## 2. Task-to-Module Routing Table
 
@@ -31,7 +31,7 @@
 - [decisions/007-libbluray-udfread-and-strm-playback.md](decisions/007-libbluray-udfread-and-strm-playback.md) — Direct `libbluray`/`libudfread` linkage with 2048B custom-AVIO block streaming over Turbo and local `.strm` origin-path identity.
 
 ## 4. Changelog Shards (L2)
-- [changelog/v2.2.md](changelog/v2.2.md) — Active shard (`v2.2.40`–`v2.2.41`: DLNA/AirPlay casting engine with lossless fMP4/HLS remux and real-time VideoToolbox + `libass` subtitle burn-in MPEG-TS; Stable true Super Frame MCFI overhaul).
+- [changelog/v2.2.md](changelog/v2.2.md) — Active shard (`v2.2.40`–`v2.2.42`: fast `macos-15` cross-compile CI with shared incremental cache, SSD write reduction, stripped binary & `ULFO` DMG; DLNA/AirPlay casting + VideoToolbox `libass` burn-in; Stable true Super Frame MCFI overhaul).
 - [changelog/v2.2.35-v2.2.39.md](changelog/v2.2.35-v2.2.39.md) — Archived shard (`v2.2.35`–`v2.2.39`: danmaku pause/resume CoreAnimation & clock fix, live HUD playback speed pill/badge, zero-rate-limit Atom update fallback & reliable update push scheduling, flat frosted glass buttons & official flat Emby icon, UHD OpenAPI sync, compat deps prefix, Stable Christmas Eve Update).
 - [changelog/v2.2.30-v2.2.34.md](changelog/v2.2.30-v2.2.34.md) — Archived shard (`v2.2.30`–`v2.2.34`: 5-mode frosted & slate-dark theme overhaul, macOS media keys & Now Playing ownership guard, AirPods routing arbitration & `AudioQueue` rebuild, Retina/4K subtitles & crisp card typography, Trakt dual-token revocation, SDR-to-HDR ITM + SuperFrame Metal engine).
 - [changelog/v2.2.25-v2.2.29.md](changelog/v2.2.25-v2.2.29.md) — Archived shard (`v2.2.25`–`v2.2.29`: Watch Party v2 architectural overhaul, 5-way blind audit hardening, live CF DO v2 deployment & 10/10 E2E verification, 27-language localization completion, overlay/transport/auto-advance fixes, and macOS 15 dylib-compat release gate + pure-Swift Mach-O pre-install guard).
