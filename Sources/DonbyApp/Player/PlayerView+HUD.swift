@@ -45,6 +45,8 @@ extension PlayerView {
                         companion.makeTopBarControls(activeDrawer: $activeDrawer)
                     }
 
+                    topBarCastButtonView
+
                     PlayerTopDanmakuPill(
                         controller: danmakuController,
                         server: resolvedServer,
@@ -181,14 +183,10 @@ extension PlayerView {
             onCommitSeek: { seekTo($0) },
             onToggleMute: {
                 isMuted.toggle()
-                if let handle = playerHandle {
-                    dk_player_set_volume(handle, volume, isMuted)
-                }
+                if isCastingActive { handleCastVolumeSync() } else if let handle = playerHandle { dk_player_set_volume(handle, volume, isMuted) }
             },
             onVolumeChanged: { v in
-                if let handle = playerHandle {
-                    dk_player_set_volume(handle, v, v == 0)
-                }
+                if isCastingActive { handleCastVolumeSync(overrideVolume: v) } else if let handle = playerHandle { dk_player_set_volume(handle, v, v == 0) }
             },
             onVolumeDragStateChanged: { dragging in
                 autoHideBox.isDraggingVolume = dragging

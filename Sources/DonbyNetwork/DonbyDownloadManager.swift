@@ -53,6 +53,14 @@ public final class DonbyDownloadManager: ObservableObject {
         }
     }
 
+    public func isItemDownloadedOrActive(itemId: String, serverId: UUID? = nil) -> Bool {
+        entries.contains { entry in
+            guard entry.itemId == itemId, serverId == nil || entry.serverId == serverId else { return false }
+            return entry.status == .queued || entry.status == .downloading
+                || (entry.status == .completed && !isBackingFileMissing(for: entry))
+        }
+    }
+
     public func cleanupRedundantCacheIfMaterialized(assetKey: String) {
         guard let existing = entry(for: assetKey),
               existing.status == .completed,
@@ -294,7 +302,8 @@ public final class DonbyDownloadManager: ObservableObject {
         removedAssetKeys.remove(assetKey)
         missingLocalFileAssetKeys.remove(assetKey)
 
-        let layout = DonbyOfflineLibraryStorage.makeLayoutPaths(
+        let layout = resolveCollisionFreeLayoutPaths(
+            assetKey: assetKey,
             item: item,
             seriesItem: seriesItem,
             mediaSource: resource.mediaSource,

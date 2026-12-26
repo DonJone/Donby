@@ -1,6 +1,6 @@
 # Kernel Sub-Module: Lifecycle, Demux, Tracks & C ABI
 
-> Last synced: `v2.2.3`
+> Last synced: `v2.2.41`
 
 ## 1. Module Responsibilities
 - `KernelRust/src/lib.rs`: Crate root, module declarations, `LOG_CALLBACK` / `LIVE_PLAYERS` registry, `dk_rust_forward_ffmpeg_log` (feeding thread-local open-error capture), `ReaderGuard`, URL normalization/redaction (`normalize_path_or_url`, `redact_url_for_log`).
@@ -19,6 +19,11 @@
 - `KernelRust/src/abi.rs`: Frozen C ABI `#[repr(C)]` structs/enums, compile-time size/align assertions, `offset_of!` tests, `DKGpuColorUniforms::default_sdr()`, and C-string helpers (`cchar_array_to_string`, `write_str_to_cchar`).
 - `KernelRust/src/ffi.rs`: `extern "C"` bindings for `dk_ffi_shim.c` and `libass`, plus RAII wrappers (`AvPacket`, `AvFrame`, `OwnedPixelBuffer`).
 - `Sources/DonbyKernelC/include/donby_kernel.h`: Frozen C ABI header declaring 7 `#[repr(C)]` structs/enums and 39 `dk_*` functions (including `dk_player_is_seeking`).
+- `Sources/DonbyKernelC/include/donby_cast_remux.h`: Standalone pure C11 public header declaring `DKCastRemuxer`, `DKCastMediaProbe`, `DKCastStreamWriteCallback`, and `dk_cast_remux_*` entrypoints.
+- `Sources/DonbyKernelC/dk_cast_remux_internal.h`: Private pure C11 header sharing `struct DKCastRemuxer`, `DKCastTrackClock`, and seek/audio/timestamp helpers between `dk_cast_remux.c` and `dk_cast_remux_fmp4.c`.
+- `Sources/DonbyKernelC/dk_cast_remux.c`: Pure C11 FFmpeg 9 lossless video-copy (`h264_mp4toannexb` / `hevc_mp4toannexb`) + optional 48kHz stereo AAC-LC (`SwrContext` + `AVAudioFifo`, fresh AAC encoder reopen on seek) HLS MPEG-TS segment remuxer over local paths or custom `TurboStreamByteHandle` AVIO.
+- `Sources/DonbyKernelC/dk_cast_remux_fmp4.c`: Pure C11 FFmpeg 9 streaming lossless video-copy Fragmented MP4 (`hvc1`/`avc1` + `frag_keyframe+empty_moov+default_base_moof`, keyframe seek + PTS rebase to 0) over write-only `AVIOContext` for 8-bit/10-bit HEVC HDR and H.264 DLNA playback.
+- `Sources/DonbyKernelC/dk_cast_remux_burnin.c`: Pure C11 FFmpeg 9 + `libass` + VideoToolbox (`h264_videotoolbox`, zero B-frames, in-band Annex-B SPS/PPS) real-time subtitle burn-in MPEG-TS streamer (`dk_cast_remux_stream_burnin_ts`) with NV12 alpha blending and unified A/V PTS rebase for DLNA renderers without sidecar subtitle support.
 - `Sources/DonbyKernelC/dk_ffi_shim_internal.h`: Internal pure C11 header declaring `DKShimStreamMeta`, callback typedefs, and prototypes for all `dk_shim_*` and `dk_disc_*` entrypoints across the C11 units.
 - `Sources/DonbyKernelC/dk_ffi_disc_internal.h`: Private C11 header declaring `DKDiscContext`, `DKDiscBlockSrc`, `DKDiscVobSeg`, and cross-unit DVD/block-reader helpers.
 - `Sources/DonbyKernelC/dk_ffi_disc.c`: Blu-ray `.iso`/`BDMV` `libbluray` integration (`bd_open_disc`/`bd_open_stream`), AACS/BD+ fast-fail error reporting, longest-title & chapter/language extraction, sector-16 ISO/UDF probe for extensionless custom AVIO streams, disc `AVIOContext` + PTS-offset normalization + `bd_seek_time` fallback, and `.iso`/`BDMV`/`VIDEO_TS` thumbnail input opener.

@@ -35,11 +35,15 @@ fi
 
 CLT_FW="/Library/Developer/CommandLineTools/Library/Developer/Frameworks"
 COMMON_FW_ARGS=()
+TEST_EXTRA_ARGS=()
 if [ -d "${CLT_FW}/Testing.framework" ]; then
     COMMON_FW_ARGS=(
         -Xswiftc -F -Xswiftc "$CLT_FW"
         -Xlinker -F -Xlinker "$CLT_FW"
         -Xlinker -rpath -Xlinker "$CLT_FW"
+    )
+    TEST_EXTRA_ARGS=(
+        -Xswiftc -Xfrontend -Xswiftc -disable-target-os-checking
     )
 fi
 
@@ -57,7 +61,7 @@ case "$CMD" in
         cargo test --manifest-path KernelRust/Cargo.toml
         TMPHOME="$(mktemp -d)"
         trap 'rm -rf "$TMPHOME"' EXIT
-        DONBY_HOME="$TMPHOME" swift test "${BUILD_SYS_ARGS[@]}" --sdk "$SDK_PATH" "${COMMON_FW_ARGS[@]}" --disable-xctest "$@"
+        DONBY_HOME="$TMPHOME" swift test "${BUILD_SYS_ARGS[@]}" --sdk "$SDK_PATH" "${COMMON_FW_ARGS[@]}" "${TEST_EXTRA_ARGS[@]}" --disable-xctest "$@"
         ;;
     app)
         exec ./build_app.sh "$@"

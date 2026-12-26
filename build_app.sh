@@ -101,7 +101,7 @@ if [ -d "$LOCALIZATIONS_SRC" ]; then
     done
 fi
 
-APP_VERSION="${DONBY_VERSION:-2.2.40}"
+APP_VERSION="${DONBY_VERSION:-2.2.41}"
 BUILD_NUMBER="${DONBY_BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
 MIN_MACOS="${DONBY_MIN_MACOS:-13.0}"
 
@@ -166,6 +166,13 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
     <string>${MIN_MACOS}</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Donby 需要访问本地网络以发现并向局域网内的 AirPlay 与 DLNA 设备投屏。</string>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_airplay._tcp</string>
+        <string>_raop._tcp</string>
+    </array>
     <key>NSAppTransportSecurity</key>
     <dict>
         <key>NSAllowsArbitraryLoads</key>

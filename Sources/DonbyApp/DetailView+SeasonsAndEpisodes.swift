@@ -231,9 +231,11 @@ extension DetailView {
     }
 
     private func buildEpisodeStatusMap(for eps: [EmbyItem]) -> [String: EpisodeCardStatus] {
+        let serverId = effectiveDetailServer?.id
         var downloadByItemId: [String: DownloadEntry] = [:]
         for entry in DonbyDownloadManager.shared.entries {
-            if entry.status == .completed {
+            if let serverId, entry.serverId != serverId { continue }
+            if entry.status == .completed && !DonbyDownloadManager.shared.isBackingFileMissing(for: entry) {
                 downloadByItemId[entry.itemId] = entry
             } else if (entry.status == .downloading || entry.status == .queued),
                       downloadByItemId[entry.itemId] == nil {
@@ -255,7 +257,6 @@ extension DetailView {
             }
         }
 
-        let serverId = effectiveDetailServer?.id
         var cachedByItemId: [String: CachedMediaSummary] = [:]
         for summary in cachedUnpinnedAssets where serverId == nil || summary.serverId == serverId {
             if let itemId = summary.itemId, cachedByItemId[itemId] == nil {
@@ -471,8 +472,8 @@ extension DetailView {
                 }
             }
 
-            // Bottom title row: Primary title, subtitle, and (i) info button
-            HStack(alignment: .center, spacing: 6) {
+            // Bottom title row: Primary title, subtitle, direct download action, and (i) info button
+            HStack(alignment: .center, spacing: 4) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ep.seriesName ?? item.name)
                         .font(.system(size: 13.5, weight: .bold))
@@ -486,6 +487,44 @@ extension DetailView {
                 }
 
                 Spacer()
+
+                if let srv = effectiveDetailServer, !srv.host.isEmpty {
+                    if isEpDownloading {
+                        Button {
+                            appState.selectSidebarModule(.downloads)
+                        } label: {
+                            DownloadVectorIcon(
+                                state: .active(progress: epDownloadEntry?.progressFraction ?? 0.08),
+                                size: 13.5,
+                                color: appState.lightSurfaceAccentColor
+                            )
+                            .frame(width: 28, height: 28)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(L10n.t("detail.hero.text.016", "已在下载队列等待"))
+                    } else if !isEpDownloaded {
+                        let targetEp = ((ep.seriesName == nil || ep.seriesName!.isEmpty) ? ep.withSeriesName(item.name) : ep)
+                            .withOriginalTitleFallback(item.originalTitle)
+                        Button {
+                            Task {
+                                await appState.enqueueDownload(
+                                    server: srv,
+                                    item: targetEp,
+                                    seriesItemHint: item
+                                )
+                            }
+                        } label: {
+                            Image(systemName: "arrow.down.circle")
+                                .font(.system(size: 15))
+                                .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+                                .frame(width: 28, height: 28)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(L10n.t("detail.episodes.label.012", "下载此集"))
+                    }
+                }
 
                 Button {
                     selectedEpisodeForInfo = ep

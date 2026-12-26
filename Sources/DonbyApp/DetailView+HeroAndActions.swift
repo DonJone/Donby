@@ -379,15 +379,65 @@ extension DetailView {
         return item
     }
 
+    var heroDownloadTargetEpisode: EmbyItem? {
+        guard item.isSeries, !episodes.isEmpty else { return nil }
+        let serverId = effectiveDetailServer?.id
+        return DonbyOfflineLibraryStorage.selectNextSeriesEpisode(
+            from: episodes,
+            preferredFocusId: heroTargetEpisode?.id,
+            isDownloadedOrActive: { ep in
+                DonbyDownloadManager.shared.isItemDownloadedOrActive(itemId: ep.id, serverId: serverId)
+            }
+        )
+    }
+
     @ViewBuilder
     private var detailDownloadButton: some View {
-        let matchingEntry = DonbyDownloadManager.shared.entries.first {
-            $0.itemId == item.id && (selectedSourceId.isEmpty || $0.mediaSourceId == selectedSourceId)
-        }
-        let cachedSummary = (matchingEntry == nil) ? cachedProgressSnapshot(
-            forItemId: item.id,
-            serverId: effectiveDetailServer?.id,
-            mediaSourceId: selectedSourceId.isEmpty ? nil : selectedSourceId
+        let _ = observedDownloadIndex.revision
+        let serverId = effectiveDetailServer?.id
+        let nextSeriesEpisode = heroDownloadTargetEpisode
+        let singleSeasonAllHandled = item.isSeries && !episodes.isEmpty && nextSeriesEpisode == nil && seasons.count <= 1
+        let activeSeriesEntry: DownloadEntry? = singleSeasonAllHandled ? DonbyDownloadManager.shared.entries.first { entry in
+            (serverId == nil || entry.serverId == serverId)
+                && (entry.status == .downloading || entry.status == .queued)
+                && episodes.contains(where: { $0.id == entry.itemId })
+        } : nil
+        let targetDownloadItem: EmbyItem = {
+            if let ep = nextSeriesEpisode {
+                let withName = (ep.seriesName == nil || ep.seriesName!.isEmpty) ? ep.withSeriesName(item.name) : ep
+                return withName.withOriginalTitleFallback(item.originalTitle)
+            }
+            return item
+        }()
+        let matchingEntry: DownloadEntry? = {
+            if item.isSeries {
+                if let ep = nextSeriesEpisode {
+                    return DonbyDownloadManager.shared.entries.first {
+                        $0.itemId == ep.id && (serverId == nil || $0.serverId == serverId)
+                    }
+                }
+                if singleSeasonAllHandled {
+                    if let active = activeSeriesEntry { return active }
+                    return DonbyDownloadManager.shared.entries.first { entry in
+                        (serverId == nil || entry.serverId == serverId)
+                            && entry.status == .completed
+                            && !DonbyDownloadManager.shared.isBackingFileMissing(for: entry)
+                            && episodes.contains(where: { $0.id == entry.itemId })
+                    }
+                }
+                return nil
+            }
+            return DonbyDownloadManager.shared.entries.first { entry in
+                entry.itemId == item.id
+                    && (serverId == nil || entry.serverId == serverId)
+                    && (selectedSourceId.isEmpty || entry.mediaSourceId == selectedSourceId)
+                    && !(entry.status == .completed && DonbyDownloadManager.shared.isBackingFileMissing(for: entry))
+            }
+        }()
+        let cachedSummary = (matchingEntry == nil && (!item.isSeries || nextSeriesEpisode != nil)) ? cachedProgressSnapshot(
+            forItemId: targetDownloadItem.id,
+            serverId: serverId,
+            mediaSourceId: targetDownloadItem.id == item.id && !selectedSourceId.isEmpty ? selectedSourceId : nil
         ) : nil
         let serverAllows = effectiveDetailServer.map { appState.canDownload(from: $0) } ?? true
         let defaultInk = Color(red: 0.12, green: 0.12, blue: 0.14)
@@ -424,6 +474,9 @@ extension DetailView {
                 if let cached = cachedSummary {
                     return String(format: L10n.t("detail.hero.text.017", "已播放缓存 %.0f%%（点击从断点继续下载至 ~/Movies/Donby）"), cached.progressFraction * 100)
                 }
+                if let ep = nextSeriesEpisode, let code = ep.episodeCodeString {
+                    return "\(L10n.t("detail.episodes.label.012", "下载此集")) · \(code)"
+                }
                 return item.isSeries ? L10n.t("detail.hero.text.019", "下载首集或未看剧集至 ~/Movies/Donby") : L10n.t("detail.hero.text.018", "下载至 ~/Movies/Donby")
             }
         }()
@@ -432,7 +485,7 @@ extension DetailView {
             size: 38,
             tooltip: tip,
             action: {
-                if matchingEntry?.status == .completed {
+                if matchingEntry?.status == .completed || (singleSeasonAllHandled && activeSeriesEntry != nil) {
                     appState.selectSidebarModule(.downloads)
                     return
                 }
@@ -440,12 +493,14 @@ extension DetailView {
                     appState.showToast(L10n.t("detail.hero.toast.020", "当前为离线模式"), icon: "internaldrive.fill")
                     return
                 }
+                let downloadTarget = targetDownloadItem
+                let preferredSrc = (downloadTarget.id == item.id && !selectedSourceId.isEmpty) ? selectedSourceId : nil
                 Task {
                     await appState.enqueueDownload(
                         server: server,
-                        item: item,
+                        item: downloadTarget,
                         seriesItemHint: item.isSeries ? item : nil,
-                        preferredSourceId: selectedSourceId.isEmpty ? nil : selectedSourceId
+                        preferredSourceId: preferredSrc
                     )
                 }
             }

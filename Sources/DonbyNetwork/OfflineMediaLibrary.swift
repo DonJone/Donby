@@ -188,15 +188,74 @@ public enum DonbyOfflineLibraryStorage {
         return "mkv"
     }
 
+    private static func appendDisambiguator(_ base: String, suffix: String, fallback: String) -> String {
+        guard !suffix.isEmpty else {
+            return sanitizeFileName(base, fallback: fallback)
+        }
+        let maxBaseLen = max(16, 120 - suffix.count)
+        let trimmedBase = String(sanitizeFileName(base, fallback: fallback).prefix(maxBaseLen))
+            .trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+        let safeBase = trimmedBase.isEmpty ? fallback : trimmedBase
+        return sanitizeFileName("\(safeBase)\(suffix)", fallback: "\(fallback)\(suffix)")
+    }
+
+    /// Selects the next episode to download for a series, skipping episodes already completed
+    /// (with valid backing file) or currently queued/downloading.
+    /// - When `preferredFocusId` is provided (e.g. DetailView current season), starts at that episode
+    ///   and advances forward (wrapping if needed) to the next undownloaded episode.
+    /// - Otherwise picks the first unplayed undownloaded episode, falling back to any undownloaded episode.
+    /// - Returns `nil` only when every episode in `episodes` is already downloaded or in-flight.
+    public static func selectNextSeriesEpisode(
+        from episodes: [EmbyItem],
+        preferredFocusId: String? = nil,
+        isDownloadedOrActive: (EmbyItem) -> Bool
+    ) -> EmbyItem? {
+        guard !episodes.isEmpty else { return nil }
+        let ordered = episodes.enumerated().sorted { lhs, rhs in
+            let sA = lhs.element.parentIndexNumber ?? 1
+            let sB = rhs.element.parentIndexNumber ?? 1
+            let normA = sA == 0 ? Int.max : sA
+            let normB = sB == 0 ? Int.max : sB
+            if normA != normB { return normA < normB }
+            let eA = lhs.element.indexNumber ?? Int.max
+            let eB = rhs.element.indexNumber ?? Int.max
+            if eA != eB { return eA < eB }
+            return lhs.offset < rhs.offset
+        }.map(\.element)
+
+        if let focusId = preferredFocusId,
+           let focusIdx = ordered.firstIndex(where: { $0.id == focusId }) {
+            if !isDownloadedOrActive(ordered[focusIdx]) {
+                return ordered[focusIdx]
+            }
+            if focusIdx + 1 < ordered.count,
+               let nextAfter = ordered[(focusIdx + 1)...].first(where: { !isDownloadedOrActive($0) }) {
+                return nextAfter
+            }
+            return ordered[..<focusIdx].first(where: { !isDownloadedOrActive($0) })
+        }
+
+        if let unplayed = ordered.first(where: { $0.userData?.played != true && !isDownloadedOrActive($0) }) {
+            return unplayed
+        }
+        return ordered.first(where: { !isDownloadedOrActive($0) })
+    }
+
     public static func makeLayoutPaths(
         item: EmbyItem,
         seriesItem: EmbyItem?,
         mediaSource: MediaSourceInfo,
-        streamURL: URL
+        streamURL: URL,
+        disambiguator: String? = nil
     ) -> OfflineLibraryPaths {
         ensureRootDirectories()
         let root = moviesDonbyRootURL
         let ext = resolveVideoExtension(item: item, mediaSource: mediaSource, streamURL: streamURL)
+        let suffix: String = {
+            guard let raw = disambiguator else { return "" }
+            let clean = sanitizeFileName(raw, fallback: "")
+            return clean.isEmpty ? "" : " [\(clean)]"
+        }()
 
         let isEpisodeItem = item.isEpisode || (item.seriesId?.isEmpty == false) || (item.seriesName?.isEmpty == false)
         if isEpisodeItem {
@@ -220,11 +279,18 @@ public enum DonbyOfflineLibraryStorage {
             let epCode = String(format: "S%02dE%02d", max(0, seasonNumber), max(0, epNumber))
             let cleanEpName = sanitizeFileName(item.name, fallback: epCode)
             let stemTitle: String = {
-                let seriesShort = sanitizeFileName(rawSeriesTitle, fallback: "Series")
+                let seriesShort = String(sanitizeFileName(rawSeriesTitle, fallback: "Series").prefix(56))
+                    .trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+                let safeSeries = seriesShort.isEmpty ? "Series" : seriesShort
+                let base: String
                 if cleanEpName.lowercased() == epCode.lowercased() {
-                    return "\(seriesShort) - \(epCode)"
+                    base = "\(safeSeries) - \(epCode)"
+                } else {
+                    let epShort = String(cleanEpName.prefix(44))
+                        .trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+                    base = epShort.isEmpty ? "\(safeSeries) - \(epCode)" : "\(safeSeries) - \(epCode) - \(epShort)"
                 }
-                return sanitizeFileName("\(seriesShort) - \(epCode) - \(cleanEpName)")
+                return appendDisambiguator(base, suffix: suffix, fallback: epCode)
             }()
 
             let videoURL = seasonDir.appendingPathComponent("\(stemTitle).\(ext)")
@@ -251,16 +317,17 @@ public enum DonbyOfflineLibraryStorage {
                 return base
             }()
             let movieDir = root.appendingPathComponent(movieFolderTitle, isDirectory: true)
+            let movieStem = appendDisambiguator(movieFolderTitle, suffix: suffix, fallback: "Media")
 
-            let videoURL = movieDir.appendingPathComponent("\(movieFolderTitle).\(ext)")
+            let videoURL = movieDir.appendingPathComponent("\(movieStem).\(ext)")
             return OfflineLibraryPaths(
                 rootDirectory: root,
                 seriesFolderURL: nil,
                 seasonFolderURL: nil,
                 itemFolderURL: movieDir,
                 videoFileURL: videoURL,
-                metadataFileURL: movieDir.appendingPathComponent("\(movieFolderTitle).meta.json"),
-                thumbFileURL: movieDir.appendingPathComponent("\(movieFolderTitle)-thumb.jpg"),
+                metadataFileURL: movieDir.appendingPathComponent("\(movieStem).meta.json"),
+                thumbFileURL: movieDir.appendingPathComponent("\(movieStem)-thumb.jpg"),
                 primaryPosterFileURL: movieDir.appendingPathComponent("poster.jpg"),
                 backdropFileURL: movieDir.appendingPathComponent("backdrop.jpg"),
                 clearLogoFileURL: movieDir.appendingPathComponent("clearlogo.png"),

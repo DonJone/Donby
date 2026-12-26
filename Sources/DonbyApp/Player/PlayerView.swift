@@ -70,6 +70,7 @@ public struct PlayerView: View {
     @StateObject var companionBox = DonbyPlayerCompanionBox()
     @StateObject var danmakuController = DanmakuPlayerController()
     @ObservedObject var danmakuStore = DanmakuSettingsStore.shared
+    @ObservedObject var castController = DonbyCastController.shared
 
     var resolvedServer: EmbyServerConfig {
         appState.servers.first(where: { $0.id == session.server.id }) ?? session.server
@@ -141,7 +142,7 @@ public struct PlayerView: View {
     }
 
     private var shouldShowWindowChrome: Bool {
-        showControls || isOpeningMedia || openingErrorMessage != nil
+        showControls || isOpeningMedia || openingErrorMessage != nil || isCastingActive
     }
 
     /// Gates Super Frame on both runtime capability (thermal/low-power) and hardware/device
@@ -299,7 +300,9 @@ public struct PlayerView: View {
                 PlayerDetailedStatsHUDOverlayView(appState: appState, telemetryBox: telemetryBox)
             }
 
-            if isOpeningMedia || (!hasRenderedFirstFrame && openingErrorMessage == nil) {
+            if isCastingActive {
+                castingStageOverlayView
+            } else if isOpeningMedia || (!hasRenderedFirstFrame && openingErrorMessage == nil) {
                 PlayerLoadingOverlayView {
                     exitPlayer()
                 }
@@ -355,7 +358,7 @@ public struct PlayerView: View {
                             }
                         }
                     Spacer()
-                    if showControls && hasRenderedFirstFrame && !isOpeningMedia && openingErrorMessage == nil {
+                    if (showControls || isCastingActive) && (hasRenderedFirstFrame || isCastingActive) && !isOpeningMedia && openingErrorMessage == nil {
                         bottomControlBar
                             .background(PlayerNonDraggableBackdrop())
                             .background(

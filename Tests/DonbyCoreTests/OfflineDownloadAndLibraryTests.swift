@@ -588,4 +588,155 @@ struct OfflineDownloadAndLibraryTests {
         let usage = DonbyTurboCacheEngine.shared.calculateDiskUsage()
         #expect(usage.unpinnedCacheBytes >= 1_500_000)
     }
+
+    @Test @MainActor func seriesNextEpisodeSelectionSkipsDownloadedAndQueuedEpisodes() async throws {
+        resetDownloadManager()
+        defer { resetDownloadManager() }
+
+        let server = makeTestServer()
+        let seriesId = "series-multi-dl-1"
+        let seriesName = "Multi Episode Show"
+        let s00e01 = makeEpisodeItem(id: "ep-s00e01", name: "Special", seriesId: seriesId, seriesName: seriesName, season: 0, episode: 1)
+        let e1 = makeEpisodeItem(id: "ep-s01e01", name: "Ep 1", seriesId: seriesId, seriesName: seriesName, season: 1, episode: 1)
+        let e2 = makeEpisodeItem(id: "ep-s01e02", name: "Ep 2", seriesId: seriesId, seriesName: seriesName, season: 1, episode: 2)
+        let e3 = makeEpisodeItem(id: "ep-s01e03", name: "Ep 3", seriesId: seriesId, seriesName: seriesName, season: 1, episode: 3)
+        let allEps = [s00e01, e3, e1, e2]
+
+        let isActiveOrDone: (EmbyItem) -> Bool = { ep in
+            DonbyDownloadManager.shared.isItemDownloadedOrActive(itemId: ep.id, serverId: server.id)
+        }
+
+        // 1. Fresh series prefers regular season S01E01 over Specials S00E01
+        let pick1 = DonbyOfflineLibraryStorage.selectNextSeriesEpisode(from: allEps, isDownloadedOrActive: isActiveOrDone)
+        #expect(pick1?.id == e1.id)
+
+        // 2. Mark E1 as completed on disk -> next selection MUST advance to E2 (not E1 again)
+        let r1 = makeResource(itemId: e1.id, sourceId: "src-e1")
+        let l1 = DonbyOfflineLibraryStorage.makeLayoutPaths(item: e1, seriesItem: nil, mediaSource: r1.mediaSource, streamURL: r1.streamURL)
+        try FileManager.default.createDirectory(at: l1.itemFolderURL, withIntermediateDirectories: true)
+        try Data("e1-bytes".utf8).write(to: l1.videoFileURL, options: .atomic)
+        let o1 = DonbyDownloadManager.shared.enqueueDownload(
+            server: server, item: e1, resource: r1, title: seriesName, subtitle: "S01E01", posterURLString: nil
+        )
+        #expect(o1 == .alreadyCompleted)
+        #expect(DonbyDownloadManager.shared.isItemDownloadedOrActive(itemId: e1.id, serverId: server.id))
+
+        let pick2 = DonbyOfflineLibraryStorage.selectNextSeriesEpisode(from: allEps, isDownloadedOrActive: isActiveOrDone)
+        #expect(pick2?.id == e2.id)
+        let focusPick2 = DonbyOfflineLibraryStorage.selectNextSeriesEpisode(
+            from: [e1, e2, e3], preferredFocusId: e1.id, isDownloadedOrActive: isActiveOrDone
+        )
+        #expect(focusPick2?.id == e2.id)
+
+        // 3. Clearing completed queue hides E1 from queue UI, but disk file still counts as downloaded
+        DonbyDownloadManager.shared.clearCompletedDownloads()
+        #expect(DonbyDownloadManager.shared.isItemDownloadedOrActive(itemId: e1.id, serverId: server.id))
+        let pickAfterClear = DonbyOfflineLibraryStorage.selectNextSeriesEpisode(from: [e1, e2, e3], isDownloadedOrActive: isActiveOrDone)
+        #expect(pickAfterClear?.id == e2.id)
+
+        // 4. Pause E2 -> paused entry is NOT skipped so clicking download resumes E2; queued E2 IS skipped to E3
+        let r2 = makeResource(itemId: e2.id, sourceId: "src-e2")
+        let o2 = DonbyDownloadManager.shared.enqueueDownload(
+            server: server, item: e2, resource: r2, title: seriesName, subtitle: "S01E02", posterURLString: nil
+        )
+        #expect(o2 == .queued)
+        let pickWhileE2Queued = DonbyOfflineLibraryStorage.selectNextSeriesEpisode(
+            from: [e1, e2, e3], preferredFocusId: e1.id, isDownloadedOrActive: isActiveOrDone
+        )
+        #expect(pickWhileE2Queued?.id == e3.id)
+
+        DonbyDownloadManager.shared.pauseAllDownloads()
+        let pickWhileE2Paused = DonbyOfflineLibraryStorage.selectNextSeriesEpisode(
+            from: [e1, e2, e3], preferredFocusId: e1.id, isDownloadedOrActive: isActiveOrDone
+        )
+        #expect(pickWhileE2Paused?.id == e2.id)
+
+        // 5. Focused E3 wraps around to E2 when E3 is completed
+        let r3 = makeResource(itemId: e3.id, sourceId: "src-e3")
+        let l3 = DonbyOfflineLibraryStorage.makeLayoutPaths(item: e3, seriesItem: nil, mediaSource: r3.mediaSource, streamURL: r3.streamURL)
+        try FileManager.default.createDirectory(at: l3.itemFolderURL, withIntermediateDirectories: true)
+        try Data("e3-bytes".utf8).write(to: l3.videoFileURL, options: .atomic)
+        _ = DonbyDownloadManager.shared.enqueueDownload(
+            server: server, item: e3, resource: r3, title: seriesName, subtitle: "S01E03", posterURLString: nil
+        )
+        let wrapPick = DonbyOfflineLibraryStorage.selectNextSeriesEpisode(
+            from: [e1, e2, e3], preferredFocusId: e3.id, isDownloadedOrActive: isActiveOrDone
+        )
+        #expect(wrapPick?.id == e2.id)
+
+        // 6. When E1 backing file is deleted externally, E1 becomes downloadable again
+        try FileManager.default.removeItem(at: l1.videoFileURL)
+        await DonbyDownloadManager.shared.reconcilePlayableFilesAsync()
+        #expect(!DonbyDownloadManager.shared.isItemDownloadedOrActive(itemId: e1.id, serverId: server.id))
+        let pickAfterExternalDelete = DonbyOfflineLibraryStorage.selectNextSeriesEpisode(
+            from: [e1, e2, e3], preferredFocusId: e1.id, isDownloadedOrActive: isActiveOrDone
+        )
+        #expect(pickAfterExternalDelete?.id == e1.id)
+    }
+
+    @Test @MainActor func multiEpisodeDownloadAvoidsLongTitleAndMissingIndexPathCollisions() throws {
+        resetDownloadManager()
+        defer { resetDownloadManager() }
+
+        let server = makeTestServer()
+        let longTitle = String(repeating: "UltraLongSeriesName", count: 8) // 152 chars > 120-char filename cap
+        let longSeries = EmbyItem(id: "series-long-1", name: longTitle, type: "Series", productionYear: 2025)
+        let longEp1 = makeEpisodeItem(id: "long-ep-1", name: "Opening", seriesId: longSeries.id, seriesName: longTitle, season: 1, episode: 1)
+        let longEp2 = makeEpisodeItem(id: "long-ep-2", name: "Opening", seriesId: longSeries.id, seriesName: longTitle, season: 1, episode: 2)
+
+        let res1 = makeResource(itemId: longEp1.id, sourceId: "src-l1")
+        let res2 = makeResource(itemId: longEp2.id, sourceId: "src-l2")
+        let layout1 = DonbyOfflineLibraryStorage.makeLayoutPaths(item: longEp1, seriesItem: longSeries, mediaSource: res1.mediaSource, streamURL: res1.streamURL)
+        let layout2 = DonbyOfflineLibraryStorage.makeLayoutPaths(item: longEp2, seriesItem: longSeries, mediaSource: res2.mediaSource, streamURL: res2.streamURL)
+        #expect(layout1.videoFileURL.path != layout2.videoFileURL.path)
+        #expect(layout1.videoFileURL.lastPathComponent.contains("S01E01"))
+        #expect(layout2.videoFileURL.lastPathComponent.contains("S01E02"))
+
+        // Enqueue E1 as completed on disk, then E2 MUST enqueue cleanly instead of falsely returning .alreadyCompleted
+        try FileManager.default.createDirectory(at: layout1.itemFolderURL, withIntermediateDirectories: true)
+        try Data("ep1".utf8).write(to: layout1.videoFileURL, options: .atomic)
+        #expect(DonbyDownloadManager.shared.enqueueDownload(
+            server: server, item: longEp1, seriesItem: longSeries, resource: res1, title: longTitle, subtitle: "S01E01", posterURLString: nil
+        ) == .alreadyCompleted)
+        #expect(DonbyDownloadManager.shared.enqueueDownload(
+            server: server, item: longEp2, seriesItem: longSeries, resource: res2, title: longTitle, subtitle: "S01E02", posterURLString: nil
+        ) == .queued)
+        DonbyDownloadManager.shared.pauseAllDownloads()
+
+        // Missing indexNumber (nil) + identical episode title: E1 and E2 share base path -> E2 must disambiguate
+        let unnumberedSeries = EmbyItem(id: "series-unnum-1", name: "Unnumbered Drama", type: "Series", productionYear: 2025)
+        let uEp1 = EmbyItem(id: "unnum-ep-aaa111", name: "Episode", type: "Episode", container: "mkv", seriesId: unnumberedSeries.id, seriesName: unnumberedSeries.name, indexNumber: nil, parentIndexNumber: 1)
+        let uEp2 = EmbyItem(id: "unnum-ep-bbb222", name: "Episode", type: "Episode", container: "mkv", seriesId: unnumberedSeries.id, seriesName: unnumberedSeries.name, indexNumber: nil, parentIndexNumber: 1)
+        let uRes1 = makeResource(itemId: uEp1.id, sourceId: "src-u1")
+        let uRes2 = makeResource(itemId: uEp2.id, sourceId: "src-u2")
+        let uLayout1 = DonbyOfflineLibraryStorage.makeLayoutPaths(item: uEp1, seriesItem: unnumberedSeries, mediaSource: uRes1.mediaSource, streamURL: uRes1.streamURL)
+        try FileManager.default.createDirectory(at: uLayout1.itemFolderURL, withIntermediateDirectories: true)
+        try Data("u-ep1".utf8).write(to: uLayout1.videoFileURL, options: .atomic)
+        DonbyOfflineLibraryStorage.writeEpisodeOrMovieSidecar(
+            assetKey: DonbyTurboCacheEngine.makeAssetKey(serverId: server.id, itemId: uEp1.id, mediaSourceId: uRes1.mediaSource.id),
+            server: server, item: uEp1, mediaSource: uRes1.mediaSource, layout: uLayout1, subtitles: []
+        )
+
+        #expect(DonbyDownloadManager.shared.enqueueDownload(
+            server: server, item: uEp1, seriesItem: unnumberedSeries, resource: uRes1, title: unnumberedSeries.name, subtitle: nil, posterURLString: nil
+        ) == .alreadyCompleted)
+        let uOut2 = DonbyDownloadManager.shared.enqueueDownload(
+            server: server, item: uEp2, seriesItem: unnumberedSeries, resource: uRes2, title: unnumberedSeries.name, subtitle: nil, posterURLString: nil
+        )
+        #expect(uOut2 == .queued)
+        DonbyDownloadManager.shared.pauseAllDownloads()
+
+        let entry1 = try #require(DonbyDownloadManager.shared.entry(forItemId: uEp1.id, serverId: server.id))
+        let entry2 = try #require(DonbyDownloadManager.shared.entry(forItemId: uEp2.id, serverId: server.id))
+        #expect(entry1.localVideoFilePath != entry2.localVideoFilePath)
+
+        // Materialize E2 at its disambiguated path -> re-enqueuing E2 now accurately reports .alreadyCompleted
+        let path2 = try #require(entry2.localVideoFilePath)
+        try Data("u-ep2".utf8).write(to: URL(fileURLWithPath: path2), options: .atomic)
+        DonbyDownloadManager.shared.markCompleted(assetKey: entry2.assetKey, totalBytes: 5)
+        let uOut2Again = DonbyDownloadManager.shared.enqueueDownload(
+            server: server, item: uEp2, seriesItem: unnumberedSeries, resource: uRes2, title: unnumberedSeries.name, subtitle: nil, posterURLString: nil
+        )
+        #expect(uOut2Again == .alreadyCompleted)
+    }
 }
