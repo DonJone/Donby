@@ -551,6 +551,8 @@ public struct PlayerView: View {
             if let km = keyMonitor { NSEvent.removeMonitor(km); keyMonitor = nil }
             syncDisplaySleepInhibition(forceDisable: true)
             deactivateAudioRouteSession()
+            if castController.phase.isActive { stopCastingWithoutResume() }
+            castController.stopDiscovery()
             stopNativeKernel()
         }
         .donbyOnChange(of: shouldPreventDisplaySleep) { _ in

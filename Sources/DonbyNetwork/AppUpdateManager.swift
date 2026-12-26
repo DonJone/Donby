@@ -3,6 +3,7 @@ import Darwin
 import AppKit
 import SwiftUI
 import CryptoKit
+import Security
 import DonbyCore
 
 public enum AppUpdateState: Equatable, Sendable {
@@ -103,12 +104,19 @@ public final class AppUpdateManager: ObservableObject {
         activeDownloadTask = Task { [weak self] in
             guard let self else { return }
             do {
-                let updatesDir = DonbyStoragePaths.cachesDirectoryURL
+                let updatesRoot = DonbyStoragePaths.cachesDirectoryURL
                     .appendingPathComponent("DonbyUpdates", isDirectory: true)
-                    .appendingPathComponent(release.tagName, isDirectory: true)
-
+                guard let destPackage = AppUpdateSecurityPolicy.validatedCacheURL(
+                    in: updatesRoot,
+                    tagName: release.tagName,
+                    assetName: asset.name
+                ) else {
+                    throw NSError(domain: "DonbyUpdater", code: -8, userInfo: [
+                        NSLocalizedDescriptionKey: L10n.t("update.error.invalidPath", "更新包路径或版本标签不安全，已拒绝下载")
+                    ])
+                }
+                let updatesDir = destPackage.deletingLastPathComponent()
                 try FileManager.default.createDirectory(at: updatesDir, withIntermediateDirectories: true)
-                let destPackage = updatesDir.appendingPathComponent(asset.name)
 
                 if !Self.verifyExistingCachedPackage(destPackage, expectedSize: asset.size) {
                     try? FileManager.default.removeItem(at: destPackage)
@@ -129,19 +137,30 @@ public final class AppUpdateManager: ObservableObject {
                 guard !Task.isCancelled else { return }
                 state = .verifying(release: release)
 
-                var expectedSHA = asset.expectedSHA256
+                var expectedSHA = AppUpdateSecurityPolicy.normalizedSHA256(asset.expectedSHA256)
                 if expectedSHA == nil, let checksumAsset = release.checksumAsset {
-                    let checksumText = try await Self.fetchChecksumText(from: checksumAsset.browserDownloadURL)
-                    expectedSHA = AppVersionComparator.parseSHA256Checksum(from: checksumText, matchingFileName: asset.name)
-                }
-                if let expectedSHA {
-                    let actualSHA = try Self.computeFileSHA256(url: destPackage)
-                    guard actualSHA == expectedSHA else {
+                    do {
+                        let checksumText = try await Self.fetchChecksumText(from: checksumAsset.browserDownloadURL)
+                        expectedSHA = AppUpdateSecurityPolicy.normalizedSHA256(
+                            AppVersionComparator.parseSHA256Checksum(from: checksumText, matchingFileName: asset.name)
+                        )
+                    } catch {
                         try? FileManager.default.removeItem(at: destPackage)
-                        throw NSError(domain: "DonbyUpdater", code: -2, userInfo: [
-                            NSLocalizedDescriptionKey: L10n.t("update.error.checksumMismatch", "安装包 SHA-256 校验未通过，已自动删除损坏文件")
-                        ])
+                        throw error
                     }
+                }
+                guard let expectedSHA else {
+                    try? FileManager.default.removeItem(at: destPackage)
+                    throw NSError(domain: "DonbyUpdater", code: -7, userInfo: [
+                        NSLocalizedDescriptionKey: L10n.t("update.error.checksumMissing", "未获取到安装包 SHA-256 校验值，已拒绝安装并删除文件")
+                    ])
+                }
+                let actualSHA = try Self.computeFileSHA256(url: destPackage)
+                guard AppUpdateSecurityPolicy.verifyChecksumPolicy(expectedSHA256: expectedSHA, actualSHA256: actualSHA) else {
+                    try? FileManager.default.removeItem(at: destPackage)
+                    throw NSError(domain: "DonbyUpdater", code: -2, userInfo: [
+                        NSLocalizedDescriptionKey: L10n.t("update.error.checksumMismatch", "安装包 SHA-256 校验未通过，已自动删除损坏文件")
+                    ])
                 }
 
                 guard !Task.isCancelled else { return }
@@ -162,8 +181,16 @@ public final class AppUpdateManager: ObservableObject {
             state = .error(message: L10n.t("update.error.packageMissing", "未找到已下载的安装包，请重新检查下载"))
             return
         }
+        let updatesRoot = DonbyStoragePaths.cachesDirectoryURL
+            .appendingPathComponent("DonbyUpdates", isDirectory: true)
+        guard AppUpdateSecurityPolicy.isSafeTagName(release.tagName),
+              AppUpdateSecurityPolicy.isContained(packageURL, within: updatesRoot) else {
+            state = .error(message: L10n.t("update.error.invalidPath", "更新包路径或版本标签不安全，已拒绝安装"))
+            return
+        }
 
         let isZipPackage = packageURL.pathExtension.lowercased() == "zip"
+        let expectedBundleID = Bundle.main.bundleIdentifier ?? "com.don.Donby"
 
         guard let targetAppURL = Self.currentWritableAppBundleURL() else {
             if isZipPackage {
@@ -198,6 +225,13 @@ public final class AppUpdateManager: ObservableObject {
                             NSLocalizedDescriptionKey: "Update package incompatible with current macOS: \(compatResult.reason ?? "unknown")"
                         ])
                     }
+                    let sigResult = Self.verifyAppBundleSignatureAndIdentity(at: extractedApp, expectedBundleID: expectedBundleID)
+                    guard sigResult.isValid else {
+                        try? FileManager.default.removeItem(at: stageDir)
+                        throw NSError(domain: "DonbyUpdater", code: -9, userInfo: [
+                            NSLocalizedDescriptionKey: L10n.f("update.error.signatureInvalid", "更新包签名或应用标识校验未通过：%@", sigResult.reason ?? "unknown")
+                        ])
+                    }
                     try Self.spawnDetachedAppReplacer(
                         sourceAppURL: extractedApp,
                         mountPointToDetach: nil,
@@ -224,6 +258,13 @@ public final class AppUpdateManager: ObservableObject {
                         Self.detachDMG(mountPoint: mountPoint)
                         throw NSError(domain: "DonbyUpdater", code: -6, userInfo: [
                             NSLocalizedDescriptionKey: "Update image incompatible with current macOS: \(compatResult.reason ?? "unknown")"
+                        ])
+                    }
+                    let sigResult = Self.verifyAppBundleSignatureAndIdentity(at: mountedApp, expectedBundleID: expectedBundleID)
+                    guard sigResult.isValid else {
+                        Self.detachDMG(mountPoint: mountPoint)
+                        throw NSError(domain: "DonbyUpdater", code: -9, userInfo: [
+                            NSLocalizedDescriptionKey: L10n.f("update.error.signatureInvalid", "更新包签名或应用标识校验未通过：%@", sigResult.reason ?? "unknown")
                         ])
                     }
                     try Self.spawnDetachedAppReplacer(
@@ -443,6 +484,43 @@ public final class AppUpdateManager: ObservableObject {
         return String(data: data, encoding: .utf8) ?? ""
     }
 
+    nonisolated private static func verifyAppBundleSignatureAndIdentity(
+        at appURL: URL,
+        expectedBundleID: String
+    ) -> (isValid: Bool, reason: String?) {
+        let infoPlistURL = appURL.appendingPathComponent("Contents/Info.plist")
+        guard let plistData = try? Data(contentsOf: infoPlistURL),
+              let plist = try? PropertyListSerialization.propertyList(from: plistData, format: nil) as? [String: Any],
+              let bundleID = plist["CFBundleIdentifier"] as? String,
+              !bundleID.isEmpty,
+              bundleID == expectedBundleID else {
+            return (false, "bundle identifier mismatch")
+        }
+
+        var staticCode: SecStaticCode?
+        let createStatus = SecStaticCodeCreateWithPath(appURL as CFURL, [], &staticCode)
+        guard createStatus == errSecSuccess, let code = staticCode else {
+            return (false, "failed to create static code object (OSStatus \(createStatus))")
+        }
+
+        let flags = SecCSFlags(rawValue: UInt32(kSecCSStrictValidate | kSecCSCheckNestedCode))
+        let validityStatus = SecStaticCodeCheckValidity(code, flags, nil)
+        guard validityStatus == errSecSuccess else {
+            return (false, "code signature invalid (OSStatus \(validityStatus))")
+        }
+
+        var infoCF: CFDictionary?
+        let infoStatus = SecCodeCopySigningInformation(code, SecCSFlags(rawValue: UInt32(kSecCSSigningInformation)), &infoCF)
+        guard infoStatus == errSecSuccess,
+              let info = infoCF as? [String: Any],
+              let signingID = info[kSecCodeInfoIdentifier as String] as? String,
+              signingID == expectedBundleID else {
+            return (false, "signing identifier mismatch")
+        }
+
+        return (true, nil)
+    }
+
     nonisolated private static func computeFileSHA256(url: URL) throws -> String {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
@@ -560,6 +638,14 @@ public final class AppUpdateManager: ObservableObject {
         BACKUP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/donby-backup.XXXXXX" 2>/dev/null || echo "/tmp/donby-backup-$$")"
         mkdir -p "$BACKUP_DIR" 2>/dev/null || true
         BACKUP_CONTENTS="${BACKUP_DIR}/Contents"
+
+        # Verify source signature again right before replacing target (TOCTOU guard)
+        if [ -x /usr/bin/codesign ] && ! /usr/bin/codesign --verify --deep --strict "$SOURCE_APP" >/dev/null 2>&1; then
+            [ -n "$CLEANUP_DIR" ] && rm -rf "$CLEANUP_DIR" >/dev/null 2>&1 || true
+            [ -n "$MOUNT_POINT" ] && hdiutil detach "$MOUNT_POINT" -quiet >/dev/null 2>&1 || true
+            /usr/bin/open "$TARGET_APP"
+            exit 1
+        fi
 
         # Preserve top-level /Applications/Donby.app directory inode so macOS Dock never creates a second tile
         mkdir -p "$TARGET_APP" 2>/dev/null || true

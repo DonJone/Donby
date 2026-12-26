@@ -152,7 +152,7 @@ public enum UHDBrowserAuth {
 /// fresh installs default OFF, while existing explicit preferences or saved UHDNow servers stay enabled.
 public enum UHDModuleActivationPolicy {
     public static let enabledKey = "donby.module.uhd.enabled"
-    public static let savedServersKey = "donby.savedServers"
+    public static let savedServersKey = "donby.servers.v2"
 
     public static func resolveInitialEnabled(defaults: UserDefaults = .standard) -> Bool {
         if defaults.object(forKey: enabledKey) != nil {

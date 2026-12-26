@@ -196,8 +196,10 @@ public final class AppState: ObservableObject {
     }
     var saveServersDebounceTask: Task<Void, Never>? = nil
     var inFlightServersSaveTask: Task<Void, Never>? = nil
+    let serversSaveGate = PersistenceGenerationGate()
     var saveWatchHistoryTask: Task<Void, Never>? = nil
     var inFlightWatchHistorySaveTask: Task<Void, Never>? = nil
+    let watchHistorySaveGate = PersistenceGenerationGate()
     var lastRecordedWatchItemId: String? = nil
     var lastRecordedWatchPosition: Double = -1.0
     var lastRecordedWatchDate: Date = .distantPast
@@ -689,23 +691,28 @@ public final class AppState: ObservableObject {
     private func dispatchServersWriteOffMainActor() {
         let snapshot = servers
         let key = serversStorageKey
+        let gate = serversSaveGate
+        let generation = gate.nextGeneration()
         let previousTask = inFlightServersSaveTask
         inFlightServersSaveTask = Task.detached(priority: .utility) {
             _ = await previousTask?.value
-            Self.persistServersSnapshot(snapshot, storageKey: key)
+            Self.persistServersSnapshot(snapshot, storageKey: key, gate: gate, generation: generation)
         }
     }
 
     private func flushServersToDiskSync() {
         saveServersDebounceTask?.cancel()
         saveServersDebounceTask = nil
-        Self.persistServersSnapshot(servers, storageKey: serversStorageKey)
+        let generation = serversSaveGate.nextGeneration()
+        Self.persistServersSnapshot(servers, storageKey: serversStorageKey, gate: serversSaveGate, generation: generation)
     }
 
-    private nonisolated static func persistServersSnapshot(_ snapshot: [EmbyServerConfig], storageKey: String) {
-        let sanitized = ServerCredentialStore.shared.persistSecretsAndSanitizeForDefaults(snapshot)
-        if let data = try? JSONEncoder().encode(sanitized) {
-            UserDefaults.standard.set(data, forKey: storageKey)
+    private nonisolated static func persistServersSnapshot(_ snapshot: [EmbyServerConfig], storageKey: String, gate: PersistenceGenerationGate, generation: UInt64) {
+        gate.commitIfLatest(generation) {
+            let sanitized = ServerCredentialStore.shared.persistSecretsAndSanitizeForDefaults(snapshot)
+            if let data = try? JSONEncoder().encode(sanitized) {
+                UserDefaults.standard.set(data, forKey: storageKey)
+            }
         }
     }
 

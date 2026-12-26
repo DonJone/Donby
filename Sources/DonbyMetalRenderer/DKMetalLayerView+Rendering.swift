@@ -129,7 +129,7 @@ extension DKMetalLayerView {
             self.subtitleTexHeight = 0
             self.superFrameEngine?.teardown()
             self.superFrameEngine = nil
-            self.sceneLuminanceAnalyzer?.reset()
+            self.sceneLuminanceAnalyzer?.reset(using: self.commandQueue)
             if let cache = self.textureCache {
                 CVMetalTextureCacheFlush(cache, 0)
             }
@@ -311,7 +311,7 @@ extension DKMetalLayerView {
             superFrameEngine = nil
         } else if sfCtrl.reset {
             superFrameEngine?.reset()
-            sceneLuminanceAnalyzer?.reset()
+            sceneLuminanceAnalyzer?.reset(using: commandQueue)
         }
         let activeSuperFrameMode: DKSuperFrameMode = (shouldIngestSuperFrame && sfCtrl.mode != .off && metalLayer.pixelFormat == .rgba16Float) ? sfCtrl.mode : .off
         let effectiveSynthAlpha: Float? = (activeSuperFrameMode != .off) ? synthesisAlpha : nil
@@ -572,7 +572,7 @@ extension DKMetalLayerView {
         if colorOverride.dynamicRangeBoost != .off && uniforms.transfer_fn == 0 && uniforms.use_dovi_chain == 0 && uniforms.edr_headroom > 1.05,
            let dev = device {
             if sceneLuminanceAnalyzer == nil || sceneLuminanceAnalyzer?.deviceRegistryID != dev.registryID {
-                sceneLuminanceAnalyzer = DKSceneLuminanceAnalyzer(device: dev)
+                sceneLuminanceAnalyzer = DKSceneLuminanceAnalyzer(device: dev, commandQueue: queue)
             }
             if let analyzer = sceneLuminanceAnalyzer {
                 analyzer.isHUDReadbackEnabled = telemetryReadbackEnabled

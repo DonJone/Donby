@@ -286,3 +286,129 @@ test("POST /oauth/revoke rejects an oversized JSON body as 413", async () => {
   const body = await res.json();
   assert.equal(body.error, "payload_too_large");
 });
+
+test("GET /oauth/callback rejects invalid state on provider error", async () => {
+  const req = new Request(
+    "https://proxy.test/oauth/callback?error=access_denied&error_description=nope&state=bad%3Cstate%3E"
+  );
+  const res = await worker.fetch(req, ENV);
+  assert.equal(res.status, 302);
+  const target = new URL(res.headers.get("location"));
+  assert.equal(target.searchParams.get("state"), null);
+  assert.equal(target.searchParams.get("error"), "invalid_callback");
+  assert.equal(target.searchParams.get("error_description"), "Invalid state parameter.");
+});
+
+test("GET /oauth/callback truncates oversized error and error_description", async () => {
+  const longError = "e".repeat(200);
+  const longDesc = "d".repeat(500);
+  const req = new Request(
+    `https://proxy.test/oauth/callback?error=${longError}&error_description=${longDesc}&state=${STATE}`
+  );
+  const res = await worker.fetch(req, ENV);
+  assert.equal(res.status, 302);
+  const target = new URL(res.headers.get("location"));
+  assert.equal(target.searchParams.get("state"), STATE);
+  assert.equal(target.searchParams.get("error").length, 64);
+  assert.equal(target.searchParams.get("error_description").length, 256);
+});
+
+test("GET /oauth/callback drops invalid state when code is missing", async () => {
+  const req = new Request("https://proxy.test/oauth/callback?state=short");
+  const res = await worker.fetch(req, ENV);
+  assert.equal(res.status, 302);
+  const target = new URL(res.headers.get("location"));
+  assert.equal(target.searchParams.get("state"), null);
+  assert.equal(target.searchParams.get("error"), "invalid_callback");
+});
+
+test("OAuth routes use dedicated rate-limit bindings for callback and refresh", async () => {
+  const hits = { ip: 0, callback: 0, refresh: 0 };
+  const env = {
+    ...ENV,
+    IP_RATE_LIMITER: {
+      limit: async ({ key }) => {
+        assert.equal(key, "ip:203.0.113.10");
+        hits.ip += 1;
+        return { success: false };
+      },
+    },
+    OAUTH_CALLBACK_RATE_LIMITER: {
+      limit: async ({ key }) => {
+        assert.equal(key, "ip:203.0.113.10");
+        hits.callback += 1;
+        return { success: true };
+      },
+    },
+    OAUTH_REFRESH_RATE_LIMITER: {
+      limit: async ({ key }) => {
+        assert.equal(key, "ip:203.0.113.10");
+        hits.refresh += 1;
+        return { success: true };
+      },
+    },
+  };
+
+  const startRes = await worker.fetch(
+    new Request(
+      `https://proxy.test/oauth/start?state=${STATE}&code_challenge=${CODE_CHALLENGE}&code_challenge_method=S256`,
+      { headers: { "CF-Connecting-IP": "203.0.113.10" } }
+    ),
+    env
+  );
+  assert.equal(startRes.status, 429);
+
+  const callbackRes = await worker.fetch(
+    new Request(`https://proxy.test/oauth/callback?code=c1&state=${STATE}`, {
+      headers: { "CF-Connecting-IP": "203.0.113.10" },
+    }),
+    env
+  );
+  assert.equal(callbackRes.status, 302);
+
+  const mock = makeFetchMock([{ status: 200, body: { access_token: "AT", refresh_token: "RT" } }]);
+  await withMockFetch(mock, async () => {
+    const refreshRes = await worker.fetch(
+      new Request("https://proxy.test/oauth/refresh", {
+        method: "POST",
+        headers: { "CF-Connecting-IP": "203.0.113.10" },
+        body: JSON.stringify({ refresh_token: "RT" }),
+      }),
+      env
+    );
+    assert.equal(refreshRes.status, 200);
+  });
+
+  assert.deepEqual(hits, { ip: 1, callback: 1, refresh: 1 });
+});
+
+test("OAuth callback and refresh fall back to IP_RATE_LIMITER when dedicated bindings are omitted", async () => {
+  let ipHits = 0;
+  const env = {
+    ...ENV,
+    IP_RATE_LIMITER: {
+      limit: async () => {
+        ipHits += 1;
+        return { success: false };
+      },
+    },
+  };
+  const callbackRes = await worker.fetch(
+    new Request(`https://proxy.test/oauth/callback?code=c1&state=${STATE}`, {
+      headers: { "CF-Connecting-IP": "203.0.113.11" },
+    }),
+    env
+  );
+  assert.equal(callbackRes.status, 429);
+
+  const refreshRes = await worker.fetch(
+    new Request("https://proxy.test/oauth/refresh", {
+      method: "POST",
+      headers: { "CF-Connecting-IP": "203.0.113.11" },
+      body: JSON.stringify({ refresh_token: "RT" }),
+    }),
+    env
+  );
+  assert.equal(refreshRes.status, 429);
+  assert.equal(ipHits, 2);
+});

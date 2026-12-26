@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import Testing
 @testable import DonbyCore
@@ -643,5 +644,120 @@ struct CastEngineTests {
             print("[LIVE-CAST] Stopped cleanly at \(String(format: "%.1f", finalPos))s")
         }
         await MainActor.run { controller.stopDiscovery() }
+    }
+
+    // MARK: - 8. Cross-Host Redirect Auth Header Stripping
+
+    @Test func crossHostRedirectStripsSensitiveAuthHeaders() {
+        let origin = URL(string: "https://emby.example.com/videos/1/stream.mkv")!
+        let sameHostTarget = URL(string: "https://EMBY.EXAMPLE.COM/videos/1/direct.mkv")!
+        let crossHostTarget = URL(string: "https://cdn.thirdparty.test/object.mkv")!
+
+        func makeRedirectRequest(to url: URL) -> URLRequest {
+            var req = URLRequest(url: url)
+            req.setValue("Bearer secret", forHTTPHeaderField: "Authorization")
+            req.setValue("MediaBrowser Token=\"tok\"", forHTTPHeaderField: "X-Emby-Authorization")
+            req.setValue("tok", forHTTPHeaderField: "X-Emby-Token")
+            req.setValue("tok2", forHTTPHeaderField: "x-mediabrowser-token")
+            req.setValue("sid=abc", forHTTPHeaderField: "Cookie")
+            req.setValue("Basic xyz", forHTTPHeaderField: "Proxy-Authorization")
+            req.setValue("Donby/Test", forHTTPHeaderField: "User-Agent")
+            req.setValue("bytes=0-1023", forHTTPHeaderField: "Range")
+            return req
+        }
+
+        let sameSanitized = CrossHostAuthRedirectPolicy.sanitizedRedirectRequest(
+            from: origin, responseURL: origin, newRequest: makeRedirectRequest(to: sameHostTarget)
+        )
+        #expect(sameSanitized.value(forHTTPHeaderField: "Authorization") == "Bearer secret")
+        #expect(sameSanitized.value(forHTTPHeaderField: "X-Emby-Token") == "tok")
+        #expect(sameSanitized.value(forHTTPHeaderField: "Cookie") == "sid=abc")
+
+        let crossSanitized = CrossHostAuthRedirectPolicy.sanitizedRedirectRequest(
+            from: origin, responseURL: origin, newRequest: makeRedirectRequest(to: crossHostTarget)
+        )
+        #expect(crossSanitized.value(forHTTPHeaderField: "Authorization") == nil)
+        #expect(crossSanitized.value(forHTTPHeaderField: "X-Emby-Authorization") == nil)
+        #expect(crossSanitized.value(forHTTPHeaderField: "X-Emby-Token") == nil)
+        #expect(crossSanitized.value(forHTTPHeaderField: "X-MediaBrowser-Token") == nil)
+        #expect(crossSanitized.value(forHTTPHeaderField: "Cookie") == nil)
+        #expect(crossSanitized.value(forHTTPHeaderField: "Proxy-Authorization") == nil)
+        #expect(crossSanitized.value(forHTTPHeaderField: "User-Agent") == "Donby/Test")
+        #expect(crossSanitized.value(forHTTPHeaderField: "Range") == "bytes=0-1023")
+    }
+
+    // MARK: - 9. Cast HTTP Hardening (Connection Cap, Header Timeout, No Wildcard CORS)
+
+    @Test func localMediaServerHardeningHeadersCapAndTimeout() async throws {
+        #expect(CastLocalMediaServer.maxActiveConnections == 32)
+        #expect(CastLocalMediaServer.headerReadTimeoutSeconds == 5.0)
+
+        let hdr = String(decoding: CastHTTPHelper.buildHeader(statusLine: "200 OK", contentType: "text/plain", contentLength: 2), as: UTF8.self)
+        #expect(!hdr.lowercased().contains("access-control-allow-origin"))
+
+        let server = CastLocalMediaServer()
+        defer { server.stop() }
+        let port = try server.start()
+
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.urlCache = nil
+        cfg.timeoutIntervalForRequest = 5
+        let session = URLSession(configuration: cfg)
+        defer { session.invalidateAndCancel() }
+
+        var optReq = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/cast/tok/media.mp4")!)
+        optReq.httpMethod = "OPTIONS"
+        let (_, optResp) = try await session.data(for: optReq)
+        let optHTTP = try #require(optResp as? HTTPURLResponse)
+        #expect(optHTTP.statusCode == 204)
+        #expect(optHTTP.value(forHTTPHeaderField: "Access-Control-Allow-Origin") == nil)
+
+        func openRawSocket(port: UInt16) -> Int32 {
+            let fd = socket(AF_INET, SOCK_STREAM, 0)
+            guard fd >= 0 else { return -1 }
+            var addr = sockaddr_in()
+            addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+            addr.sin_family = sa_family_t(AF_INET)
+            addr.sin_port = port.bigEndian
+            addr.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
+            let ok = withUnsafePointer(to: &addr) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) == 0
+                }
+            }
+            if !ok { close(fd); return -1 }
+            return fd
+        }
+
+        var fds: [Int32] = []
+        defer { fds.forEach { close($0) } }
+        for _ in 0..<(CastLocalMediaServer.maxActiveConnections + 8) {
+            let fd = openRawSocket(port: port)
+            if fd >= 0 { fds.append(fd) }
+        }
+        try await Task.sleep(nanoseconds: 250_000_000)
+
+        var closedCount = 0
+        for fd in fds {
+            var pfd = pollfd(fd: fd, events: Int16(POLLIN | POLLHUP), revents: 0)
+            if poll(&pfd, 1, 0) > 0 {
+                var byte: UInt8 = 0
+                if recv(fd, &byte, 1, MSG_PEEK | MSG_DONTWAIT) <= 0 { closedCount += 1 }
+            }
+        }
+        #expect(closedCount >= 1)
+
+        // Wait for header-read timeout on an open idle socket (5s + margin)
+        let idleFD = fds.first { fd in
+            var byte: UInt8 = 0
+            return recv(fd, &byte, 1, MSG_PEEK | MSG_DONTWAIT) < 0
+        }
+        if let idleFD {
+            var tv = timeval(tv_sec: 7, tv_usec: 0)
+            setsockopt(idleFD, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
+            var buf: UInt8 = 0
+            let n = recv(idleFD, &buf, 1, 0)
+            #expect(n == 0)
+        }
     }
 }

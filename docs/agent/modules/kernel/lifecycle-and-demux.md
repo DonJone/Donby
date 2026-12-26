@@ -1,6 +1,6 @@
 # Kernel Sub-Module: Lifecycle, Demux, Tracks & C ABI
 
-> Last synced: `v2.2.41`
+> Last synced: `v2.2.44`
 
 ## 1. Module Responsibilities
 - `KernelRust/src/lib.rs`: Crate root, module declarations, `LOG_CALLBACK` / `LIVE_PLAYERS` registry, `dk_rust_forward_ffmpeg_log` (feeding thread-local open-error capture), `ReaderGuard`, URL normalization/redaction (`normalize_path_or_url`, `redact_url_for_log`).
@@ -47,3 +47,4 @@
 7. Close audio/video codecs, `SwrContext`, `SwsContext`/pool, and `SubtitleEngine` stream state.
 8. Close `format_ctx` / `custom_avio_ctx` / `disc_ctx` (`bd_close` / `udfread_close` after FFmpeg `AVFormatContext` & `AVIOContext` teardown) and invoke `custom_io` `close_cb`.
 9. Reset stream indices and set state to `DKPlayerState::Idle`.
+10. **Disk Bitmap Header Validation & Cast Subtitle Probe Guard (`v2.2.44`)**: `DKChunkStore::decode_bitmap` (`KernelRust/src/net/disk_reconcile.rs`) validates header `chunk_size`, `total_size`, `word_count` upper bound, and exact body byte length (returning `None` on mismatch). `dk_cast_extract_subtitle_srt_path` (`Sources/DonbyKernelC/dk_cast_remux.c`) attaches a 15s deadline `interrupt_callback`, bounds `probesize`/`analyzeduration`, sets `AVDISCARD_ALL` on non-target streams, and seeds PGS/DVD 1920x1080 dimensions before `avformat_find_stream_info`.

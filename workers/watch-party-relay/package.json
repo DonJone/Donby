@@ -13,7 +13,6 @@
     "start:node": "tsx src/node/index.ts"
   },
   "dependencies": {
-    "@cloudflare/workerd-darwin-arm64": "^1.20261217.1",
     "ws": "^8.18.0"
   },
   "devDependencies": {

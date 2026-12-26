@@ -6,7 +6,7 @@
 ## 1. Repository Overview
 - **Product**: Donby — native macOS media player (macOS 13+, Apple Silicon & Intel x64) for Emby / Jellyfin / UHDNow / local media.
 - **Stack**: SwiftUI + AppKit (`DonbyApp`, `DonbyCore`, `DonbyNetwork`, optional `DonbyUHDModule`), Metal EDR renderer (`DonbyMetalRenderer`), Rust + FFmpeg/VideoToolbox/AudioToolbox/libass playback kernel (`KernelRust` + C11 header shim `DonbyKernelC`; legacy C++20 baseline archived on `legacy/cpp-kernel`).
-- **Current Version**: `2.2.43` (bound to every code commit + changelog entry + GitHub Release per `AGENTS.md`; default channel: `pre-release`).
+- **Current Version**: `2.2.44` (bound to every code commit + changelog entry + GitHub Release per `AGENTS.md`; default channel: `pre-release`).
 
 ## 2. Task-to-Module Routing Table
 
@@ -31,7 +31,7 @@
 - [decisions/007-libbluray-udfread-and-strm-playback.md](decisions/007-libbluray-udfread-and-strm-playback.md) — Direct `libbluray`/`libudfread` linkage with 2048B custom-AVIO block streaming over Turbo and local `.strm` origin-path identity.
 
 ## 4. Changelog Shards (L2)
-- [changelog/v2.2.md](changelog/v2.2.md) — Active shard (`v2.2.40`–`v2.2.43`: pure-Python Mach-O bundler, `/bin/cp -cRp` APFS CoW, parallel DMG/ZIP, `--fast` hot-install, zero-Rosetta local dual-arch `arm64`+`x86_64` release & `macos-26` CI upgrade; `macos-15` cross-compile CI & SSD write reduction; DLNA/AirPlay casting + VideoToolbox `libass` burn-in; Stable true Super Frame MCFI overhaul).
+- [changelog/v2.2.md](changelog/v2.2.md) — Active shard (`v2.2.40`–`v2.2.44`: Ponytail Ultra security/stability hardening #1–#16 across CI, updater, Workers, vault, network/cast, AppState, Rust kernel & renderer; pure-Python Mach-O bundler, local dual-arch release & `macos-26` CI; `macos-15` cross-compile CI & SSD write reduction; DLNA/AirPlay casting + VideoToolbox `libass` burn-in; Stable true Super Frame MCFI overhaul).
 - [changelog/v2.2.35-v2.2.39.md](changelog/v2.2.35-v2.2.39.md) — Archived shard (`v2.2.35`–`v2.2.39`: danmaku pause/resume CoreAnimation & clock fix, live HUD playback speed pill/badge, zero-rate-limit Atom update fallback & reliable update push scheduling, flat frosted glass buttons & official flat Emby icon, UHD OpenAPI sync, compat deps prefix, Stable Christmas Eve Update).
 - [changelog/v2.2.30-v2.2.34.md](changelog/v2.2.30-v2.2.34.md) — Archived shard (`v2.2.30`–`v2.2.34`: 5-mode frosted & slate-dark theme overhaul, macOS media keys & Now Playing ownership guard, AirPods routing arbitration & `AudioQueue` rebuild, Retina/4K subtitles & crisp card typography, Trakt dual-token revocation, SDR-to-HDR ITM + SuperFrame Metal engine).
 - [changelog/v2.2.25-v2.2.29.md](changelog/v2.2.25-v2.2.29.md) — Archived shard (`v2.2.25`–`v2.2.29`: Watch Party v2 architectural overhaul, 5-way blind audit hardening, live CF DO v2 deployment & 10/10 E2E verification, 27-language localization completion, overlay/transport/auto-advance fixes, and macOS 15 dylib-compat release gate + pure-Swift Mach-O pre-install guard).

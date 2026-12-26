@@ -1,7 +1,7 @@
 import Foundation
 
 public enum DonbyAppInfo {
-    public static let fallbackVersion = "2.2.43"
+    public static let fallbackVersion = "2.2.44"
     public static var version: String {
         (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? fallbackVersion
     }
@@ -318,6 +318,47 @@ public enum MachOCompatibilityGuard {
     }
 }
 
+public enum AppUpdateSecurityPolicy {
+    public static func isSafeAssetName(_ name: String) -> Bool {
+        guard !name.isEmpty, name != ".", name != "..",
+              !name.contains("/"), !name.contains("\\"), !name.contains("\0"),
+              name.trimmingCharacters(in: .whitespacesAndNewlines) == name else { return false }
+        return URL(fileURLWithPath: name).lastPathComponent == name
+    }
+
+    public static func isSafeTagName(_ tag: String) -> Bool {
+        guard !tag.isEmpty, tag != ".", !tag.contains(".."),
+              !tag.contains("/"), !tag.contains("\\"), !tag.contains("\0") else { return false }
+        return tag.range(of: "^[vV]?[0-9A-Za-z._-]+$", options: .regularExpression) != nil
+    }
+
+    public static func isContained(_ candidateURL: URL, within directoryURL: URL) -> Bool {
+        let base = directoryURL.standardizedFileURL.path
+        let prefix = base.hasSuffix("/") ? base : base + "/"
+        return candidateURL.standardizedFileURL.path.hasPrefix(prefix)
+    }
+
+    public static func validatedCacheURL(in updatesRoot: URL, tagName: String, assetName: String) -> URL? {
+        guard isSafeTagName(tagName), isSafeAssetName(assetName) else { return nil }
+        let tagDir = updatesRoot.appendingPathComponent(tagName, isDirectory: true)
+        guard isContained(tagDir, within: updatesRoot) else { return nil }
+        let fileURL = tagDir.appendingPathComponent(assetName)
+        return (isContained(fileURL, within: tagDir) && isContained(fileURL, within: updatesRoot)) ? fileURL : nil
+    }
+
+    public static func normalizedSHA256(_ raw: String?) -> String? {
+        guard let t = raw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+              t.count == 64, t.allSatisfy({ $0.isHexDigit }) else { return nil }
+        return t
+    }
+
+    public static func verifyChecksumPolicy(expectedSHA256: String?, actualSHA256: String) -> Bool {
+        guard let expected = normalizedSHA256(expectedSHA256),
+              let actual = normalizedSHA256(actualSHA256) else { return false }
+        return expected == actual
+    }
+}
+
 public enum AppUpdateChannel: String, CaseIterable, Codable, Identifiable, Sendable {
     case stable = "stable"
     case prerelease = "prerelease"
@@ -411,21 +452,10 @@ public enum AppUpdateParseError: LocalizedError, Sendable {
 
 public enum AppVersionComparator {
     private struct GitHubReleaseDTO: Decodable {
-        let tag_name: String
-        let name: String?
-        let body: String?
-        let html_url: String
-        let published_at: String?
-        let draft: Bool?
-        let prerelease: Bool?
-        let assets: [GitHubAssetDTO]?
+        let tag_name: String; let name: String?; let body: String?; let html_url: String
+        let published_at: String?; let draft: Bool?; let prerelease: Bool?; let assets: [GitHubAssetDTO]?
     }
-
-    private struct GitHubAssetDTO: Decodable {
-        let name: String
-        let browser_download_url: String
-        let size: Int64?
-    }
+    private struct GitHubAssetDTO: Decodable { let name: String; let browser_download_url: String; let size: Int64? }
 
     public static func normalizeVersion(_ raw: String) -> String {
         var trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -537,9 +567,11 @@ public enum AppVersionComparator {
     }
 
     private static func buildReleaseInfo(from dto: GitHubReleaseDTO, preferredArch: String) -> AppReleaseInfo? {
-        guard let htmlURL = URL(string: dto.html_url) else { return nil }
+        guard AppUpdateSecurityPolicy.isSafeTagName(dto.tag_name),
+              let htmlURL = URL(string: dto.html_url) else { return nil }
         let assets = (dto.assets ?? []).compactMap { asset -> AppReleaseAsset? in
-            guard let url = URL(string: asset.browser_download_url) else { return nil }
+            guard AppUpdateSecurityPolicy.isSafeAssetName(asset.name),
+                  let url = URL(string: asset.browser_download_url) else { return nil }
             return AppReleaseAsset(name: asset.name, browserDownloadURL: url, size: max(0, asset.size ?? 0))
         }
 
@@ -594,27 +626,14 @@ public enum AppVersionComparator {
     }
 
     private struct PlatformManifestEntryDTO: Decodable {
-        let dmg_name: String?
-        let dmg_sha256: String?
-        let dmg_size: Int64?
-        let zip_name: String?
-        let zip_sha256: String?
-        let zip_size: Int64?
+        let dmg_name: String?; let dmg_sha256: String?; let dmg_size: Int64?
+        let zip_name: String?; let zip_sha256: String?; let zip_size: Int64?
     }
-
     private struct StaticManifestDTO: Decodable {
-        let version: String
-        let tag_name: String
-        let published_at: String?
-        let arch: String?
-        let dmg_name: String?
-        let dmg_sha256: String?
-        let dmg_size: Int64?
-        let zip_name: String?
-        let zip_sha256: String?
-        let zip_size: Int64?
-        let platforms: [String: PlatformManifestEntryDTO]?
-        let notes: String?
+        let version: String; let tag_name: String; let published_at: String?; let arch: String?
+        let dmg_name: String?; let dmg_sha256: String?; let dmg_size: Int64?
+        let zip_name: String?; let zip_sha256: String?; let zip_size: Int64?
+        let platforms: [String: PlatformManifestEntryDTO]?; let notes: String?
     }
 
     public struct GitHubAtomReleaseEntry: Equatable, Sendable {
@@ -647,7 +666,7 @@ public enum AppVersionComparator {
                 let idTag = curId.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "/").last.map(String.init) ?? ""
                 let tag = !curLinkTag.isEmpty ? curLinkTag : idTag
                 let title = curTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !tag.isEmpty {
+                if !tag.isEmpty && AppUpdateSecurityPolicy.isSafeTagName(tag) {
                     let lt = title.lowercased(), ltag = tag.lowercased()
                     let isPre = lt.contains("pre-release") || lt.contains("prerelease") || lt.contains("beta") || lt.contains("alpha")
                         || ltag.contains("-beta") || ltag.contains("-alpha") || ltag.contains("-rc")
@@ -684,66 +703,35 @@ public enum AppVersionComparator {
         }
         let norm = normalizeVersion(dto.version.isEmpty ? dto.tag_name : dto.version)
         let tag = dto.tag_name.isEmpty ? "v\(norm)" : dto.tag_name
+        guard AppUpdateSecurityPolicy.isSafeTagName(tag) else {
+            throw AppUpdateParseError.invalidPayload
+        }
         let downloadBase = releaseBaseURL.appendingPathComponent("download").appendingPathComponent(tag)
         let htmlURL = releaseBaseURL.appendingPathComponent("tag").appendingPathComponent(tag)
 
         let archLower = preferredArch.lowercased()
         let selectedPlatform: PlatformManifestEntryDTO? = dto.platforms?[archLower] ?? dto.platforms?["universal"]
-
-        let rawZipName: String?
-        let rawZipSha: String?
-        let rawZipSize: Int64?
-        let rawDmgName: String?
-        let rawDmgSha: String?
-        let rawDmgSize: Int64?
-
+        let (rawZipName, rawZipSha, rawZipSize, rawDmgName, rawDmgSha, rawDmgSize): (String?, String?, Int64?, String?, String?, Int64?)
         if let p = selectedPlatform {
-            rawZipName = p.zip_name
-            rawZipSha = p.zip_sha256
-            rawZipSize = p.zip_size
-            rawDmgName = p.dmg_name
-            rawDmgSha = p.dmg_sha256
-            rawDmgSize = p.dmg_size
+            (rawZipName, rawZipSha, rawZipSize, rawDmgName, rawDmgSha, rawDmgSize) = (p.zip_name, p.zip_sha256, p.zip_size, p.dmg_name, p.dmg_sha256, p.dmg_size)
         } else {
             let topArch = dto.arch?.lowercased()
             let topCompatible: Bool = {
-                if let topArch {
-                    return topArch == archLower || topArch == "universal"
-                }
-                if let candidateName = dto.zip_name ?? dto.dmg_name,
-                   let nameArch = classifyAssetArchitecture(candidateName) {
-                    return nameArch == archLower || nameArch == "universal"
-                }
+                if let topArch { return topArch == archLower || topArch == "universal" }
+                if let c = dto.zip_name ?? dto.dmg_name, let na = classifyAssetArchitecture(c) { return na == archLower || na == "universal" }
                 return archLower == "arm64"
             }()
-            if topCompatible {
-                rawZipName = dto.zip_name
-                rawZipSha = dto.zip_sha256
-                rawZipSize = dto.zip_size
-                rawDmgName = dto.dmg_name
-                rawDmgSha = dto.dmg_sha256
-                rawDmgSize = dto.dmg_size
-            } else {
-                rawZipName = nil; rawZipSha = nil; rawZipSize = nil
-                rawDmgName = nil; rawDmgSha = nil; rawDmgSize = nil
-            }
+            (rawZipName, rawZipSha, rawZipSize, rawDmgName, rawDmgSha, rawDmgSize) = topCompatible
+                ? (dto.zip_name, dto.zip_sha256, dto.zip_size, dto.dmg_name, dto.dmg_sha256, dto.dmg_size)
+                : (nil, nil, nil, nil, nil, nil)
         }
-
         let zipAsset: AppReleaseAsset? = rawZipName.flatMap { name in
-            AppReleaseAsset(
-                name: name,
-                browserDownloadURL: downloadBase.appendingPathComponent(name),
-                size: max(0, rawZipSize ?? 0),
-                expectedSHA256: rawZipSha
-            )
+            guard AppUpdateSecurityPolicy.isSafeAssetName(name) else { return nil }
+            return AppReleaseAsset(name: name, browserDownloadURL: downloadBase.appendingPathComponent(name), size: max(0, rawZipSize ?? 0), expectedSHA256: rawZipSha)
         }
         let dmgAsset: AppReleaseAsset? = rawDmgName.flatMap { name in
-            AppReleaseAsset(
-                name: name,
-                browserDownloadURL: downloadBase.appendingPathComponent(name),
-                size: max(0, rawDmgSize ?? 0),
-                expectedSHA256: rawDmgSha
-            )
+            guard AppUpdateSecurityPolicy.isSafeAssetName(name) else { return nil }
+            return AppReleaseAsset(name: name, browserDownloadURL: downloadBase.appendingPathComponent(name), size: max(0, rawDmgSize ?? 0), expectedSHA256: rawDmgSha)
         }
         let cleanTitle = (titleOverride?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
             ? titleOverride!.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -772,6 +760,7 @@ public enum AppVersionComparator {
     }
 
     public static func parseSHA256Checksum(from content: String, matchingFileName fileName: String) -> String? {
+        guard AppUpdateSecurityPolicy.isSafeAssetName(fileName) else { return nil }
         let targetName = fileName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let lines = content.components(separatedBy: .newlines)
         for line in lines {

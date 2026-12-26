@@ -432,10 +432,12 @@ extension PlayerView {
     }
 
     func captureCurrentFrameScreenshot() {
-        guard let input = DKMetalLayerView.activeInstance?.currentFrameSnapshotInput() else {
+        guard let metalView = DKMetalLayerView.activeInstance,
+              let input = metalView.currentFrameSnapshotInput() else {
             appState.showToast(L10n.t("player.screenshot.not_ready", "当前画面尚未就绪，无法截图"), icon: "camera", isError: true)
             return
         }
+        let colorOverride = metalView.colorOverride
         let rawTitle = topBarTitleString
         let sanitizedTitle = rawTitle
             .replacingOccurrences(of: "/", with: "-")
@@ -449,6 +451,7 @@ extension PlayerView {
                 pixelBuffer: input.pixelBuffer,
                 colorUniforms: input.colorUniforms,
                 edrHeadroom: input.edrHeadroom,
+                colorOverride: colorOverride,
                 maxDimension: 3840
             ) else {
                 await MainActor.run {
@@ -699,12 +702,15 @@ extension PlayerView {
         if isLocal {
             let thumbKey = "local_frame_\(effectiveLocalPath)"
             let shouldCapture = isFinal || ArtworkImageCache.shared.imageFromMemory(for: thumbKey) == nil
-            if shouldCapture, let input = DKMetalLayerView.activeInstance?.currentFrameSnapshotInput() {
+            if shouldCapture, let metalView = DKMetalLayerView.activeInstance,
+               let input = metalView.currentFrameSnapshotInput() {
+                let colorOverride = metalView.colorOverride
                 Task.detached(priority: .utility) {
                     if let cgImg = DKMetalLayerView.renderOffscreenCGImage(
                         pixelBuffer: input.pixelBuffer,
                         colorUniforms: input.colorUniforms,
                         edrHeadroom: input.edrHeadroom,
+                        colorOverride: colorOverride,
                         maxDimension: 480
                     ) {
                         let snapshot = NSImage(cgImage: cgImg, size: NSSize(width: cgImg.width, height: cgImg.height))

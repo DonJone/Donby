@@ -354,10 +354,15 @@ struct UHDAndArtworkIntegrationTests {
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
+        #expect(UHDModuleActivationPolicy.savedServersKey == "donby.servers.v2")
+        #expect(UHDModuleActivationPolicy.resolveInitialEnabled(defaults: defaults) == false)
+
+        let savedEmby = [EmbyServerConfig(name: "Emby", type: .emby, host: "emby.example.test", port: 443, isHttps: true, username: "demo", iconURL: "emby")]
+        defaults.set(try JSONEncoder().encode(savedEmby), forKey: "donby.servers.v2")
         #expect(UHDModuleActivationPolicy.resolveInitialEnabled(defaults: defaults) == false)
 
         let savedUHD = [EmbyServerConfig(name: "UHDNow", type: .uhdNative, host: "api.example.test", port: 443, isHttps: true, username: "demo")]
-        defaults.set(try JSONEncoder().encode(savedUHD), forKey: UHDModuleActivationPolicy.savedServersKey)
+        defaults.set(try JSONEncoder().encode(savedUHD), forKey: "donby.servers.v2")
         #expect(UHDModuleActivationPolicy.resolveInitialEnabled(defaults: defaults) == true)
 
         defaults.set(false, forKey: UHDModuleActivationPolicy.enabledKey)

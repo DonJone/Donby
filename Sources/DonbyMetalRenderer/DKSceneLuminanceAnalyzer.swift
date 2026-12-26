@@ -106,6 +106,7 @@ internal final class DKSceneLuminanceAnalyzer {
     // MARK: State
 
     private let device: MTLDevice
+    private let commandQueue: MTLCommandQueue
     let deviceRegistryID: UInt64
 
     private let downsamplePipeline: MTLComputePipelineState
@@ -175,9 +176,13 @@ internal final class DKSceneLuminanceAnalyzer {
     // scene change settles within a second.
     private static let emaAlpha: Float = 0.08
 
-    init?(device: MTLDevice) {
+    init?(device: MTLDevice, commandQueue: MTLCommandQueue? = nil) {
         self.device = device
         self.deviceRegistryID = device.registryID
+        guard let sharedQueue = commandQueue ?? device.makeCommandQueue() else {
+            return nil
+        }
+        self.commandQueue = sharedQueue
 
         guard let library = try? device.makeLibrary(source: Self.shaderSource, options: nil),
               let downsampleFn = library.makeFunction(name: "dk_luma_downsample_64x36"),
@@ -216,35 +221,34 @@ internal final class DKSceneLuminanceAnalyzer {
         }
         self.statsBuffers = buffers
 
-        guard Self.zeroFill(buffers, device: device) else {
+        guard Self.zeroFill(buffers, commandQueue: sharedQueue) else {
             return nil
         }
     }
 
-    /// Zero-fills the private ping-pong buffers so the first few frames see `flags == 0`
-    /// (no valid prior stats) rather than undefined GPU memory. Only ever used at
-    /// construction and on `reset()` — not part of the per-frame hot path, so this one-time
-    /// blit (and its implicit commit) carries no steady-state CPU-stall cost.
-    private static func zeroFill(_ buffers: [MTLBuffer], device: MTLDevice) -> Bool {
-        guard let queue = device.makeCommandQueue() else {
+    /// Zero-fills the private ping-pong buffers in a single command buffer and blit
+    /// encoder so the first few frames see `flags == 0` rather than undefined GPU memory.
+    /// Only ever used at construction and on `reset()`.
+    private static func zeroFill(_ buffers: [MTLBuffer], commandQueue: MTLCommandQueue) -> Bool {
+        guard !buffers.isEmpty else {
+            return true
+        }
+        guard let cb = commandQueue.makeCommandBuffer(), let blit = cb.makeBlitCommandEncoder() else {
             return false
         }
         for buffer in buffers {
-            guard let cb = queue.makeCommandBuffer(), let blit = cb.makeBlitCommandEncoder() else {
-                return false
-            }
             blit.fill(buffer: buffer, range: 0..<buffer.length, value: 0)
-            blit.endEncoding()
-            cb.commit()
         }
+        blit.endEncoding()
+        cb.commit()
         return true
     }
 
     /// Clears accumulated EMA state (e.g. on seek/source change) so the next frame starts
     /// from neutral instead of carrying over a stale key/peak from a different clip.
-    func reset() {
+    func reset(using queue: MTLCommandQueue? = nil) {
         writeIndex = 0
-        _ = Self.zeroFill(statsBuffers, device: device)
+        _ = Self.zeroFill(statsBuffers, commandQueue: queue ?? commandQueue)
         pendingDispatch = false
     }
 
@@ -272,7 +276,7 @@ internal final class DKSceneLuminanceAnalyzer {
     /// synchronization needed is Metal's automatic GPU-side hazard tracking between this
     /// buffer's prior write and the fragment encoder's read — no CPU wait, ever.
     func encode(commandBuffer: MTLCommandBuffer, lumaTexture: MTLTexture, isFullRange: Bool) -> MTLBuffer {
-        guard lumaTexture.width > 0, lumaTexture.height > 0 else {
+        guard lumaTexture.width > 0, lumaTexture.height > 0, !statsBuffers.isEmpty else {
             return neutralBuffer
         }
 

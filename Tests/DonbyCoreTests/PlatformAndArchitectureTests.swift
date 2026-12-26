@@ -410,4 +410,76 @@ struct PlatformAndArchitectureTests {
         #expect(backend.writeVaultData(payload) == errSecSuccess)
         #expect(backend.readVaultData() == .found(payload))
     }
+
+    @Test func appUpdateSecurityPolicyRejectsPathTraversalAndUnsafeTags() throws {
+        // Safe vs traversal asset names
+        #expect(AppUpdateSecurityPolicy.isSafeAssetName("Donby-2.2.43-macOS-arm64.app.zip"))
+        #expect(AppUpdateSecurityPolicy.isSafeAssetName("Donby-2.2.43-macOS-x86_64.dmg"))
+        #expect(AppUpdateSecurityPolicy.isSafeAssetName("SHA256SUMS.txt"))
+        #expect(!AppUpdateSecurityPolicy.isSafeAssetName(""))
+        #expect(!AppUpdateSecurityPolicy.isSafeAssetName("."))
+        #expect(!AppUpdateSecurityPolicy.isSafeAssetName(".."))
+        #expect(!AppUpdateSecurityPolicy.isSafeAssetName("../evil.dmg"))
+        #expect(!AppUpdateSecurityPolicy.isSafeAssetName("sub/Donby.dmg"))
+        #expect(!AppUpdateSecurityPolicy.isSafeAssetName("sub\\Donby.dmg"))
+        #expect(!AppUpdateSecurityPolicy.isSafeAssetName("Donby.dmg\0.txt"))
+        #expect(!AppUpdateSecurityPolicy.isSafeAssetName(" Donby.dmg"))
+
+        // Safe vs traversal tag names
+        #expect(AppUpdateSecurityPolicy.isSafeTagName("v2.2.43"))
+        #expect(AppUpdateSecurityPolicy.isSafeTagName("2.2.43-beta.1"))
+        #expect(AppUpdateSecurityPolicy.isSafeTagName("V2.2.43_rc1"))
+        #expect(!AppUpdateSecurityPolicy.isSafeTagName(""))
+        #expect(!AppUpdateSecurityPolicy.isSafeTagName("."))
+        #expect(!AppUpdateSecurityPolicy.isSafeTagName(".."))
+        #expect(!AppUpdateSecurityPolicy.isSafeTagName("v2.2..43"))
+        #expect(!AppUpdateSecurityPolicy.isSafeTagName("../v2.2.43"))
+        #expect(!AppUpdateSecurityPolicy.isSafeTagName("v2/evil"))
+        #expect(!AppUpdateSecurityPolicy.isSafeTagName("v2\\evil"))
+        #expect(!AppUpdateSecurityPolicy.isSafeTagName("v2.2.43?x=1"))
+        #expect(!AppUpdateSecurityPolicy.isSafeTagName("v2.2.43\0"))
+
+        // Containment check under DonbyUpdates
+        let updatesRoot = URL(fileURLWithPath: "/tmp/DonbyUpdates", isDirectory: true)
+        let safeURL = AppUpdateSecurityPolicy.validatedCacheURL(
+            in: updatesRoot,
+            tagName: "v2.2.43",
+            assetName: "Donby-2.2.43-macOS-arm64.app.zip"
+        )
+        #expect(safeURL?.standardizedFileURL.path == "/tmp/DonbyUpdates/v2.2.43/Donby-2.2.43-macOS-arm64.app.zip")
+        #expect(AppUpdateSecurityPolicy.validatedCacheURL(in: updatesRoot, tagName: "../evil", assetName: "a.zip") == nil)
+        #expect(AppUpdateSecurityPolicy.validatedCacheURL(in: updatesRoot, tagName: "v2.2.43", assetName: "../a.zip") == nil)
+        #expect(!AppUpdateSecurityPolicy.isContained(URL(fileURLWithPath: "/tmp/DonbyUpdatesEvil/v2.2.43/a.zip"), within: updatesRoot))
+        #expect(!AppUpdateSecurityPolicy.isContained(URL(fileURLWithPath: "/tmp/DonbyUpdates/../a.zip"), within: updatesRoot))
+        #expect(!AppUpdateSecurityPolicy.isContained(updatesRoot, within: updatesRoot))
+
+        // Static manifest rejects traversal tag and drops traversal asset names
+        let evilTagManifest = """
+        {"version":"2.2.44","tag_name":"../evil","zip_name":"Donby.app.zip"}
+        """.data(using: .utf8)!
+        #expect(throws: AppUpdateParseError.self) {
+            _ = try AppVersionComparator.parseStaticManifestJSON(data: evilTagManifest, preferredArch: "arm64")
+        }
+
+        let evilAssetManifest = """
+        {"version":"2.2.44","tag_name":"v2.2.44","zip_name":"../evil.app.zip","dmg_name":"sub/evil.dmg"}
+        """.data(using: .utf8)!
+        let parsedEvilAsset = try AppVersionComparator.parseStaticManifestJSON(data: evilAssetManifest, preferredArch: "arm64")
+        #expect(parsedEvilAsset.zipAsset == nil)
+        #expect(parsedEvilAsset.dmgAsset == nil)
+    }
+
+    @Test func appUpdateChecksumPolicyIsFailClosed() {
+        let validA = String(repeating: "a", count: 64)
+        let validAUpper = String(repeating: "A", count: 64)
+        let validB = String(repeating: "b", count: 64)
+
+        #expect(!AppUpdateSecurityPolicy.verifyChecksumPolicy(expectedSHA256: nil, actualSHA256: validA))
+        #expect(!AppUpdateSecurityPolicy.verifyChecksumPolicy(expectedSHA256: "", actualSHA256: validA))
+        #expect(!AppUpdateSecurityPolicy.verifyChecksumPolicy(expectedSHA256: "short", actualSHA256: validA))
+        #expect(!AppUpdateSecurityPolicy.verifyChecksumPolicy(expectedSHA256: validA, actualSHA256: validB))
+        #expect(!AppUpdateSecurityPolicy.verifyChecksumPolicy(expectedSHA256: validA, actualSHA256: ""))
+        #expect(AppUpdateSecurityPolicy.verifyChecksumPolicy(expectedSHA256: validA, actualSHA256: validA))
+        #expect(AppUpdateSecurityPolicy.verifyChecksumPolicy(expectedSHA256: validAUpper, actualSHA256: validA))
+    }
 }

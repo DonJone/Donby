@@ -77,8 +77,15 @@ extension AppState {
         scheduleSaveWatchHistory(immediate: true)
     }
 
-    private nonisolated static func persistWatchHistorySnapshot(_ snapshot: [WatchRecordItem], storageKey: String) {
-        if let data = try? JSONEncoder().encode(snapshot) {
+    private nonisolated static func persistWatchHistorySnapshot(
+        _ snapshot: [WatchRecordItem],
+        storageKey: String,
+        gate: PersistenceGenerationGate,
+        generation: UInt64
+    ) {
+        guard gate.currentGeneration == generation else { return }
+        guard let data = try? JSONEncoder().encode(snapshot) else { return }
+        gate.commitIfLatest(generation) {
             UserDefaults.standard.set(data, forKey: storageKey)
         }
     }
@@ -196,16 +203,24 @@ extension AppState {
     func flushWatchHistorySync() {
         saveWatchHistoryTask?.cancel()
         saveWatchHistoryTask = nil
-        Self.persistWatchHistorySnapshot(watchHistory, storageKey: watchHistoryStorageKey)
+        let generation = watchHistorySaveGate.nextGeneration()
+        Self.persistWatchHistorySnapshot(
+            watchHistory,
+            storageKey: watchHistoryStorageKey,
+            gate: watchHistorySaveGate,
+            generation: generation
+        )
     }
 
     private func dispatchWatchHistoryWriteOffMainActor() {
         let snapshot = watchHistory
         let key = watchHistoryStorageKey
+        let gate = watchHistorySaveGate
+        let generation = gate.nextGeneration()
         let previousTask = inFlightWatchHistorySaveTask
         inFlightWatchHistorySaveTask = Task.detached(priority: .utility) {
             _ = await previousTask?.value
-            Self.persistWatchHistorySnapshot(snapshot, storageKey: key)
+            Self.persistWatchHistorySnapshot(snapshot, storageKey: key, gate: gate, generation: generation)
         }
     }
 

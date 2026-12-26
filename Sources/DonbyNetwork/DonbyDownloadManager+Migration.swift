@@ -122,43 +122,43 @@ extension DonbyDownloadManager {
         return res.success
     }
 
+    nonisolated static func materializeFileAtomically(
+        from src: URL, to destinationURL: URL, copyInsteadOfMove: Bool, expectedSize: Int64
+    ) throws {
+        let fm = FileManager.default
+        let dir = destinationURL.deletingLastPathComponent()
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        let actualSize = (try fm.attributesOfItem(atPath: src.path)[.size] as? NSNumber)?.int64Value ?? -1
+        if expectedSize > 0 && actualSize < expectedSize {
+            throw NSError(domain: "DonbyDownloadManager", code: -1, userInfo: [NSLocalizedDescriptionKey: "Downloaded file shorter than expected (\(actualSize) < \(expectedSize))"])
+        }
+        let stagingURL = copyInsteadOfMove ? dir.appendingPathComponent(".donby-tmp-\(UUID().uuidString)") : src
+        if copyInsteadOfMove { try fm.copyItem(at: src, to: stagingURL) }
+        defer { if copyInsteadOfMove && fm.fileExists(atPath: stagingURL.path) { try? fm.removeItem(at: stagingURL) } }
+        if expectedSize > 0 && actualSize > expectedSize {
+            let handle = try FileHandle(forUpdating: stagingURL)
+            try handle.truncate(atOffset: UInt64(expectedSize))
+            try handle.close()
+        }
+        if fm.fileExists(atPath: destinationURL.path) { _ = try fm.replaceItemAt(destinationURL, withItemAt: stagingURL) }
+        else { try fm.moveItem(at: stagingURL, to: destinationURL) }
+    }
+
     nonisolated private static func materializeCompletedVideoFile(
         store: TieredAssetChunkStore,
         destinationURL: URL,
         expectedSize: Int64
     ) -> (success: Bool, keptCacheForActiveReader: Bool) {
         let fm = FileManager.default
-        let dir = destinationURL.deletingLastPathComponent()
-        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
-
         store.prepareContiguousMediaBinForMaterialization()
         let src = store.dataFileURL
         guard fm.fileExists(atPath: src.path) else {
             return (fm.fileExists(atPath: destinationURL.path), false)
         }
-
-        // If PlayerView is currently streaming from this ChunkStore, use APFS CoW copy instead of moving media.bin out from under the reader.
         let hasActiveReaders = store.activeReaderCount > 0
-        if !hasActiveReaders {
-            store.closeFileHandles()
-        } else {
-            store.flushMeta()
-        }
-
+        if !hasActiveReaders { store.closeFileHandles() } else { store.flushMeta() }
         do {
-            if fm.fileExists(atPath: destinationURL.path) {
-                try fm.removeItem(at: destinationURL)
-            }
-            if hasActiveReaders {
-                try fm.copyItem(at: src, to: destinationURL)
-            } else {
-                try fm.moveItem(at: src, to: destinationURL)
-            }
-            if expectedSize > 0 {
-                let handle = try FileHandle(forUpdating: destinationURL)
-                try handle.truncate(atOffset: UInt64(expectedSize))
-                try handle.close()
-            }
+            try materializeFileAtomically(from: src, to: destinationURL, copyInsteadOfMove: hasActiveReaders, expectedSize: expectedSize)
             return (true, hasActiveReaders)
         } catch {
             return (false, hasActiveReaders)
@@ -188,9 +188,8 @@ extension DonbyDownloadManager {
                 }
                 return
             }
-            var req = URLRequest(url: url, timeoutInterval: 15)
-            for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
-            if let (data, resp) = try? await URLSession.shared.data(for: req),
+            let req = EmbyClient.shared.makeImageRequest(url: url, server: server)
+            if let (data, resp) = try? await CrossHostAuthRedirectPolicy.redirectSafeSession.data(for: req),
                let http = resp as? HTTPURLResponse,
                (200...299).contains(http.statusCode),
                data.count > 128,
@@ -255,22 +254,24 @@ extension DonbyDownloadManager {
         let subDir = layout.itemFolderURL
         let videoStem = layout.videoFileURL.deletingPathExtension().lastPathComponent
 
+        let serverHost = URL(string: server.activeBaseURL)?.host?.lowercased()
+        let session = CrossHostAuthRedirectPolicy.redirectSafeSession
         var savedSubs: [OfflineSubtitleAsset] = []
         for (ord, sub) in subtitles.enumerated() {
             if Task.isCancelled || !isAssetActiveForWrites(assetKey: assetKey, removalEpoch: removalEpoch) { return }
             let dlURL = DownloadEntry.derivePreferredDownloadURL(from: sub.url)
             var req = URLRequest(url: dlURL, timeoutInterval: 15)
-            for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
+            for (k, v) in CrossHostAuthRedirectPolicy.hostScopedHeaders(headers, for: dlURL, serverHost: serverHost) { req.setValue(v, forHTTPHeaderField: k) }
             var fetchedData: Data?
-            if let (d, r) = try? await URLSession.shared.data(for: req),
+            if let (d, r) = try? await session.data(for: req),
                let http = r as? HTTPURLResponse,
                (200...299).contains(http.statusCode),
                !d.isEmpty {
                 fetchedData = d
             } else if dlURL != sub.url {
                 var fbReq = URLRequest(url: sub.url, timeoutInterval: 15)
-                for (k, v) in headers { fbReq.setValue(v, forHTTPHeaderField: k) }
-                if let (d, _) = try? await URLSession.shared.data(for: fbReq), !d.isEmpty {
+                for (k, v) in CrossHostAuthRedirectPolicy.hostScopedHeaders(headers, for: sub.url, serverHost: serverHost) { fbReq.setValue(v, forHTTPHeaderField: k) }
+                if let (d, _) = try? await session.data(for: fbReq), !d.isEmpty {
                     fetchedData = d
                 }
             }
