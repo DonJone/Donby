@@ -570,4 +570,40 @@ describe("RoomState v2: media sanitization, baseEpoch guard, host failover, resu
     const bufferingStart = room.applyStateUpdate(hostMemberId, { isBuffering: true }, t0 + 200);
     assert.equal(bufferingStart.structuralChange, true);
   });
+
+  it("prepareBroadcastSnapshot matches canonical state:snapshot wire format for all members", () => {
+    const t0 = 1_700_000_000_000;
+    const { room, hostMemberId } = RoomState.create(
+      { displayName: "Host", media: SAMPLE_MEDIA },
+      t0,
+      "BRD234",
+    );
+    const bob = room.join("Bob", room.joinToken, t0 + 10);
+    const carol = room.join("Carol", room.joinToken, t0 + 20);
+    room.addChatMessage(hostMemberId, "hello", t0 + 30);
+
+    for (const explicitSeek of [false, true]) {
+      const prepared = room.prepareBroadcastSnapshot(t0 + 40, explicitSeek);
+      assert.equal(prepared.memberIds.size, 3);
+      assert.equal(prepared.memberIds.has("unknown"), false);
+
+      for (const memberId of [hostMemberId, bob.memberId, carol.memberId]) {
+        assert.equal(prepared.memberIds.has(memberId), true);
+        const parsed = JSON.parse(prepared.serializeFor(memberId));
+        const expected = explicitSeek
+          ? {
+              type: "state:snapshot",
+              snapshot: room.buildSnapshot(memberId, t0 + 40),
+              relayElapsedMs: 0,
+              explicitSeek: true,
+            }
+          : {
+              type: "state:snapshot",
+              snapshot: room.buildSnapshot(memberId, t0 + 40),
+              relayElapsedMs: 0,
+            };
+        assert.deepEqual(parsed, expected);
+      }
+    }
+  });
 });

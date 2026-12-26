@@ -475,5 +475,16 @@ extension DanmakuCoreTests {
         #expect(await cache.manualBinding(for: "series-0") == nil)
         #expect(await cache.manualBinding(for: "series-1") == nil)
         #expect(await cache.manualBinding(for: "series-2") != nil)
+
+        let sample = [DanmakuComment(id: "c1", timeSeconds: 1.0, mode: 1, colorRGB: 0xFFFFFF, text: "hi")]
+        for i in 0..<(DanmakuSessionCache.maxCommentEntries + 2) {
+            await cache.storeComments(sample, sourceId: "src", episodeId: i)
+            if i == 2 {
+                _ = await cache.cachedComments(sourceId: "src", episodeId: 0)
+            }
+        }
+        #expect(await cache.cachedComments(sourceId: "src", episodeId: 1) == nil)
+        #expect(await cache.cachedComments(sourceId: "src", episodeId: 2) == nil)
+        #expect(await cache.cachedComments(sourceId: "src", episodeId: 0) != nil)
     }
 }

@@ -111,9 +111,11 @@ export class RoomRegistry {
   }
 
   private broadcastSnapshot(managed: ManagedRoom, now: number, explicitSeek = false): void {
+    if (managed.sockets.size === 0) return;
+    const prepared = managed.state.prepareBroadcastSnapshot(now, explicitSeek);
     for (const [ws, memberId] of managed.sockets.entries()) {
-      if (!managed.state.findMember(memberId)) continue;
-      this.sendSnapshotTo(managed, ws, memberId, now, explicitSeek);
+      if (!prepared.memberIds.has(memberId)) continue;
+      this.sendRawGuarded(ws, prepared.serializeFor(memberId), true);
     }
   }
 

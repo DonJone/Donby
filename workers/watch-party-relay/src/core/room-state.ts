@@ -885,4 +885,30 @@ export class RoomState {
       recentChat: this.data.recentChat,
     };
   }
+
+  /**
+   * Pre-serializes the shared snapshot fields once so room broadcasts run in
+   * O(N) total work instead of O(N^2), splicing only each recipient's
+   * `localMemberId` and exposing an O(1) membership set.
+   */
+  prepareBroadcastSnapshot(
+    now: number,
+    explicitSeek = false,
+  ): { readonly memberIds: ReadonlySet<string>; serializeFor(localMemberId: string): string } {
+    const { localMemberId: _ignored, ...sharedFields } = this.buildSnapshot("", now);
+    const memberIds = new Set(sharedFields.members.map((m) => m.id));
+    const prefix =
+      '{"type":"state:snapshot","snapshot":' +
+      JSON.stringify(sharedFields).slice(0, -1) +
+      ',"localMemberId":';
+    const suffix = explicitSeek
+      ? '},"relayElapsedMs":0,"explicitSeek":true}'
+      : '},"relayElapsedMs":0}';
+    return {
+      memberIds,
+      serializeFor(localMemberId: string): string {
+        return prefix + JSON.stringify(localMemberId) + suffix;
+      },
+    };
+  }
 }

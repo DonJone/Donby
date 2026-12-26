@@ -734,4 +734,29 @@ struct NetworkPlaybackAndDownloadTests {
         #expect(lastCommitted == finalGen)
         #expect(highestCommitted == finalGen)
     }
+
+    @Test func chunkStoreFallsBackGracefullyWhenDiskPathIsUnwritable() throws {
+        let tmpDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("donby-unwritable-store-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+        try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        let blockerFile = tmpDir.appendingPathComponent("not-a-directory")
+        try Data("block".utf8).write(to: blockerFile)
+
+        // rootDirectory points to a regular file so persistent disk open fails; must not fatalError.
+        let store = TieredAssetChunkStore(
+            assetKey: "disk_fallback",
+            rootDirectory: blockerFile,
+            chunkSize: 65_536,
+            maxMemoryBytes: 32 * 1024 * 1024,
+            persistDisk: true
+        )
+        #expect(!store.isStorageUnavailable)
+        let payload = Data(repeating: 0xAB, count: 65_536)
+        store.setTotalSize(Int64(payload.count), sourceURL: "https://example.invalid/video.mkv")
+        store.storeChunk(index: 0, data: payload, cacheInMemory: true)
+        #expect(store.readChunk(index: 0) == payload)
+        store.flushMeta()
+        store.closeFileHandles()
+    }
 }
