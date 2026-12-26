@@ -124,6 +124,8 @@ internal final class DKSuperFrameEngine {
     private var l3Height: Int = 0
 
     private var validFrameCount: Int = 0
+    private(set) var prevFramePts: Double?
+    private(set) var currFramePts: Double?
 
     // Lifetime counters for honest telemetry -- promoted only once the owning command
     // buffer passes every failure guard and reaches `commit()`.
@@ -327,9 +329,17 @@ internal final class DKSuperFrameEngine {
         splatBuffer = newSplatBuf
         sceneCutBuffer = newSceneCutBuffer
         validFrameCount = 0
+        prevFramePts = nil
+        currFramePts = nil
         sceneCutBufferHasData = false
 
         return true
+    }
+
+    /// `true` iff `currRGBA` already holds a valid ingested frame matching `pts`.
+    func hasCurrentFrame(atPts pts: Double) -> Bool {
+        guard validFrameCount >= 1, let cPts = currFramePts else { return false }
+        return abs(cPts - pts) < 1e-4
     }
 
     /// Swaps prev/curr history slots so the incoming decoded source frame renders into
@@ -341,14 +351,27 @@ internal final class DKSuperFrameEngine {
         swap(&prevFeatL2, &currFeatL2)
         swap(&prevFeatL3, &currFeatL3)
         swap(&prevSmall64x36, &currSmall64x36)
+        swap(&prevFramePts, &currFramePts)
     }
 
     /// Marks that a real frame has been rendered into `currRGBA`.
-    func markCurrentFrameValid() {
+    func markCurrentFrameValid(pts: Double? = nil) {
         if validFrameCount < 2 {
             validFrameCount += 1
         }
+        currFramePts = pts
         pendingSourceFrameValid = true
+    }
+
+    /// Extracts only the 4-level perceptual YCbCr feature pyramid + 64x36 thumbnail for
+    /// `currRGBA` without running optical flow (used when seeding `prevRGBA` on a cold
+    /// lookahead pair before ingesting the future target frame into `currRGBA`).
+    func encodeFeatureExtractionOnly(commandBuffer: MTLCommandBuffer) {
+        guard let currRGBA, let currFeatL0, let currFeatL1, let currFeatL2, let currFeatL3, let currSmall64x36,
+              let enc = commandBuffer.makeComputeCommandEncoder() else { return }
+        enc.label = "sf_extract_features"
+        encodeFeaturePyramid(enc: enc, rgba: currRGBA, l0: currFeatL0, l1: currFeatL1, l2: currFeatL2, l3: currFeatL3, small: currSmall64x36)
+        enc.endEncoding()
     }
 
     // MARK: - Encoding
@@ -360,27 +383,7 @@ internal final class DKSuperFrameEngine {
         guard let currRGBA, let currFeatL0, let currFeatL1, let currFeatL2, let currFeatL3, let currSmall64x36,
               let enc = commandBuffer.makeComputeCommandEncoder() else { return }
         enc.label = "sf_flow_analysis"
-
-        dispatch2D(enc, pipelineExtractFeatures, width: l0Width, height: l0Height) {
-            enc.setTexture(currRGBA, index: 0)
-            enc.setTexture(currFeatL0, index: 1)
-        }
-        dispatch2D(enc, pipelineDownsample, width: l1Width, height: l1Height) {
-            enc.setTexture(currFeatL0, index: 0)
-            enc.setTexture(currFeatL1, index: 1)
-        }
-        dispatch2D(enc, pipelineDownsample, width: l2Width, height: l2Height) {
-            enc.setTexture(currFeatL1, index: 0)
-            enc.setTexture(currFeatL2, index: 1)
-        }
-        dispatch2D(enc, pipelineDownsample, width: l3Width, height: l3Height) {
-            enc.setTexture(currFeatL2, index: 0)
-            enc.setTexture(currFeatL3, index: 1)
-        }
-        dispatch2D(enc, pipelineDownsample, width: Self.smallFeatW, height: Self.smallFeatH) {
-            enc.setTexture(currFeatL2, index: 0)
-            enc.setTexture(currSmall64x36, index: 1)
-        }
+        encodeFeaturePyramid(enc: enc, rgba: currRGBA, l0: currFeatL0, l1: currFeatL1, l2: currFeatL2, l3: currFeatL3, small: currSmall64x36)
 
         guard hasValidPair,
               let prevFeatL0, let prevFeatL1, let prevFeatL2, let prevFeatL3, let prevSmall64x36,
@@ -451,7 +454,7 @@ internal final class DKSuperFrameEngine {
     /// Projects optical flow to intermediate time `t = alpha` via direct L0->L0 Softmax Splatting,
     /// fills disoccluded wakes with layer-repelled background flow, runs 2-pass image-guided
     /// diffusion, and synthesizes the full-resolution linear Display P3 frame in one encoder.
-    func encodeSynthesize(commandBuffer: MTLCommandBuffer, alpha: Float, mode: DKSuperFrameMode) -> (texture: MTLTexture, synthesized: Bool)? {
+    func encodeSynthesize(commandBuffer: MTLCommandBuffer, alpha: Float, mode: DKSuperFrameMode, cutSnapAlpha: Float = 0.5) -> (texture: MTLTexture, synthesized: Bool)? {
         guard let currRGBA else { return nil }
         guard hasValidPair,
               let prevRGBA, let synthRGBA,
@@ -472,7 +475,7 @@ internal final class DKSuperFrameEngine {
         }
         enc.label = "sf_synthesize"
 
-        var uniforms = makeUniforms(alpha: alpha, mode: mode, flowW: l0Width, flowH: l0Height, searchRadius: 1, hasCoarse: 0)
+        var uniforms = makeUniforms(alpha: alpha, mode: mode, flowW: l0Width, flowH: l0Height, searchRadius: 1, hasCoarse: 0, cutSnapAlpha: cutSnapAlpha)
 
         // 1. Clear 3-channel L0 atomic-sum splat buffer.
         enc.setComputePipelineState(pipelineClearSplat)
@@ -566,6 +569,8 @@ internal final class DKSuperFrameEngine {
 
     func reset() {
         validFrameCount = 0
+        prevFramePts = nil
+        currFramePts = nil
         sceneCutBufferHasData = false
         discardPendingTelemetry()
     }
@@ -590,6 +595,8 @@ internal final class DKSuperFrameEngine {
         alphaWeightTex = nil; alphaWeightSmoothTex = nil
         splatBuffer = nil; sceneCutBuffer = nil
         validFrameCount = 0
+        prevFramePts = nil
+        currFramePts = nil
         sceneCutBufferHasData = false
         targetWidth = 0; targetHeight = 0
         l0Width = 0; l0Height = 0
@@ -711,13 +718,35 @@ internal final class DKSuperFrameEngine {
         encoder.dispatchThreadgroups(groups, threadsPerThreadgroup: threadsPerGroup)
     }
 
+    private func encodeFeaturePyramid(
+        enc: MTLComputeCommandEncoder,
+        rgba: MTLTexture, l0: MTLTexture, l1: MTLTexture, l2: MTLTexture, l3: MTLTexture, small: MTLTexture
+    ) {
+        dispatch2D(enc, pipelineExtractFeatures, width: l0Width, height: l0Height) {
+            enc.setTexture(rgba, index: 0); enc.setTexture(l0, index: 1)
+        }
+        dispatch2D(enc, pipelineDownsample, width: l1Width, height: l1Height) {
+            enc.setTexture(l0, index: 0); enc.setTexture(l1, index: 1)
+        }
+        dispatch2D(enc, pipelineDownsample, width: l2Width, height: l2Height) {
+            enc.setTexture(l1, index: 0); enc.setTexture(l2, index: 1)
+        }
+        dispatch2D(enc, pipelineDownsample, width: l3Width, height: l3Height) {
+            enc.setTexture(l2, index: 0); enc.setTexture(l3, index: 1)
+        }
+        dispatch2D(enc, pipelineDownsample, width: Self.smallFeatW, height: Self.smallFeatH) {
+            enc.setTexture(l2, index: 0); enc.setTexture(small, index: 1)
+        }
+    }
+
     private func makeUniforms(
         alpha: Float,
         mode: DKSuperFrameMode,
         flowW: Int,
         flowH: Int,
         searchRadius: Int32,
-        hasCoarse: UInt32
+        hasCoarse: UInt32,
+        cutSnapAlpha: Float = 0.5
     ) -> DKSuperFrameUniforms {
         let cutThresh: Float = (mode == .smooth) ? 0.22 : 0.26
         let lumaJump: Float = (mode == .smooth) ? 0.24 : 0.28
@@ -733,7 +762,8 @@ internal final class DKSuperFrameEngine {
             searchRadius: searchRadius,
             hasCoarse: hasCoarse,
             splatWidth: UInt32(l0Width),
-            splatHeight: UInt32(l0Height)
+            splatHeight: UInt32(l0Height),
+            cutSnapAlpha: cutSnapAlpha
         )
     }
 

@@ -311,7 +311,7 @@ internal enum DKSuperFrameShaders {
         constexpr sampler s(address::clamp_to_edge, filter::linear);
 
         if (cut.isCut != 0u || cut.globalConfidence < 0.10f) {
-            half4 snapped = (u.alpha < 0.5f) ? prevRGBA.read(gid) : currRGBA.read(gid);
+            half4 snapped = (u.alpha < u.cutSnapAlpha) ? prevRGBA.read(gid) : currRGBA.read(gid);
             outRGBA.write(snapped, gid);
             return;
         }

@@ -100,6 +100,8 @@ public struct DKRenderTelemetrySnapshot: Sendable, Equatable {
     public var synthFrameCount: UInt64
     public var sourceFrameCount: UInt64
     public var sceneCutCount: UInt64
+    /// Total content-level duplicate source frames skipped by cross-frame interpolation.
+    public var duplicateSkippedCount: UInt64
     /// The alpha most recently passed into `renderInterpolatedFrame`, or nil if none yet.
     public var lastAlpha: Float?
     public var hasValidPair: Bool
@@ -138,6 +140,7 @@ public struct DKRenderTelemetrySnapshot: Sendable, Equatable {
         synthFrameCount: 0,
         sourceFrameCount: 0,
         sceneCutCount: 0,
+        duplicateSkippedCount: 0,
         lastAlpha: nil,
         hasValidPair: false,
         historyTextureBytes: 0,
@@ -202,6 +205,7 @@ extension DKRenderTelemetrySnapshot {
         interpolatedFPS: Double,
         lastAlpha: Float?,
         superFrameRequestedMode: DKSuperFrameMode,
+        duplicateSkippedCount: UInt64 = 0,
         ticksSinceRender: Int,
         maxTickGapMs: Double,
         dedupSkipCount: Int,
@@ -232,6 +236,7 @@ extension DKRenderTelemetrySnapshot {
             synthFrameCount: components.synthFrameCount,
             sourceFrameCount: components.sourceFrameCount,
             sceneCutCount: components.sceneCutCount,
+            duplicateSkippedCount: duplicateSkippedCount,
             lastAlpha: lastAlpha,
             hasValidPair: components.hasValidPair,
             historyTextureBytes: components.historyTextureBytes,

@@ -1,9 +1,28 @@
 import AppKit
+import CoreVideo
 import Metal
 import simd
 import DonbyKernelC
 
 // MARK: - Super Frame (MCFI) Ingest, Synthesis & Linear Display P3 Presentation
+
+/// Future unique-content frame target paired with the current source frame for zero-lag
+/// cross-frame interpolation across duplicate anime frames.
+internal struct DKSuperFrameLookaheadTarget {
+    let pixelBuffer: CVPixelBuffer
+    let pts: Double
+    let colorUniforms: DKGpuColorUniforms
+}
+
+/// Compact per-frame Super Frame render parameters passed through `renderFrame`.
+internal struct DKSuperFrameRenderRequest {
+    var shouldIngest: Bool = true
+    var synthesisAlpha: Float? = nil
+    var cadenceBypassReason: DKSuperFrameBypassReason? = nil
+    var sourcePts: Double? = nil
+    var lookaheadTarget: DKSuperFrameLookaheadTarget? = nil
+    var cutSnapAlpha: Float = 0.5
+}
 
 extension DKMetalLayerView {
 
@@ -20,7 +39,7 @@ extension DKMetalLayerView {
     /// preserving exact EDR headroom, HDR/SDR transfer behavior, live ITM scene luminance,
     /// and crisp subtitle overlays with zero double-gamma corruption.
     @discardableResult
-    public func renderInterpolatedFrame(alpha: Float) -> InterpolatedRenderResult {
+    public func renderInterpolatedFrame(alpha: Float, cutSnapAlpha: Float = 0.5) -> InterpolatedRenderResult {
         guard renderLock.try() else {
             setRenderSkipReason("tryLockBusy")
             return InterpolatedRenderResult(presented: false, synthesized: false)
@@ -59,7 +78,7 @@ extension DKMetalLayerView {
 
         guard let drawable = metalLayer.nextDrawable(),
               let buffer = queue.makeCommandBuffer(),
-              let synthResult = engine.encodeSynthesize(commandBuffer: buffer, alpha: alpha, mode: sfCtrl.mode) else {
+              let synthResult = engine.encodeSynthesize(commandBuffer: buffer, alpha: alpha, mode: sfCtrl.mode, cutSnapAlpha: cutSnapAlpha) else {
             return InterpolatedRenderResult(presented: false, synthesized: false)
         }
 
@@ -163,7 +182,8 @@ extension DKMetalLayerView {
         vMax: Float,
         uniforms: inout DKGpuColorUniforms,
         colorOverride: DKVideoColorOverride,
-        mode: DKSuperFrameMode
+        mode: DKSuperFrameMode,
+        sourcePts: Double? = nil
     ) -> DKSuperFrameEngine? {
         guard mode != .off,
               let dev = device,
@@ -180,32 +200,21 @@ extension DKMetalLayerView {
         engine.advanceHistorySlot()
         guard let histTex = engine.currentFrameTexture else { return nil }
 
-        let histPass = MTLRenderPassDescriptor()
-        histPass.colorAttachments[0].texture = histTex
-        histPass.colorAttachments[0].loadAction = .dontCare
-        histPass.colorAttachments[0].storeAction = .store
-        guard let hEnc = commandBuffer.makeRenderCommandEncoder(descriptor: histPass) else {
+        guard encodeBiPlanarToTexture(
+            commandBuffer: commandBuffer,
+            pipeline: pipeline,
+            targetTex: histTex,
+            yTex: yTex,
+            uvTex: uvTex,
+            uMax: uMax,
+            vMax: vMax,
+            uniforms: &uniforms,
+            colorOverride: colorOverride
+        ) else {
             return nil
         }
-        var hvu = DKVertexUniforms(scale: SIMD2<Float>(1.0, 1.0), uvRect: SIMD4<Float>(0.0, 0.0, uMax, vMax))
-        var htm = DKToneMapConstants(
-            uniforms: uniforms,
-            colorOverride: superFrameHistoryColorOverride(from: colorOverride),
-            viewportSize: SIMD2<Float>(Float(histTex.width), Float(histTex.height)),
-            frameSeed: 0
-        )
-        var neutral = DKSceneLuminanceStats()
-        hEnc.setRenderPipelineState(pipeline)
-        hEnc.setVertexBytes(&hvu, length: MemoryLayout<DKVertexUniforms>.stride, index: 0)
-        hEnc.setFragmentTexture(yTex, index: 0)
-        hEnc.setFragmentTexture(uvTex, index: 1)
-        hEnc.setFragmentBytes(&uniforms, length: MemoryLayout<DKGpuColorUniforms>.stride, index: 0)
-        hEnc.setFragmentBytes(&htm, length: MemoryLayout<DKToneMapConstants>.stride, index: 1)
-        hEnc.setFragmentBytes(&neutral, length: MemoryLayout<DKSceneLuminanceStats>.stride, index: 2)
-        hEnc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
-        hEnc.endEncoding()
 
-        engine.markCurrentFrameValid()
+        engine.markCurrentFrameValid(pts: sourcePts)
         engine.encodeFlowAnalysis(commandBuffer: commandBuffer, mode: mode)
         return engine
     }
@@ -220,7 +229,8 @@ extension DKMetalLayerView {
         height: Int,
         uniforms: DKGpuColorUniforms,
         colorOverride: DKVideoColorOverride,
-        mode: DKSuperFrameMode
+        mode: DKSuperFrameMode,
+        sourcePts: Double? = nil
     ) -> DKSuperFrameEngine? {
         guard mode != .off,
               let dev = device,
@@ -237,18 +247,213 @@ extension DKMetalLayerView {
         engine.advanceHistorySlot()
         guard let histTex = engine.currentFrameTexture else { return nil }
 
-        let histPass = MTLRenderPassDescriptor()
-        histPass.colorAttachments[0].texture = histTex
-        histPass.colorAttachments[0].loadAction = .dontCare
-        histPass.colorAttachments[0].storeAction = .store
-        guard let hEnc = commandBuffer.makeRenderCommandEncoder(descriptor: histPass) else {
+        guard encodeBGRAToTexture(
+            commandBuffer: commandBuffer,
+            bgraPipeline: bgraPipeline,
+            targetTex: histTex,
+            bgraTex: bgraTex,
+            uniforms: uniforms,
+            colorOverride: colorOverride
+        ) else {
             return nil
         }
+
+        engine.markCurrentFrameValid(pts: sourcePts)
+        engine.encodeFlowAnalysis(commandBuffer: commandBuffer, mode: mode)
+        return engine
+    }
+
+    /// Ingests a lookahead unique-content pair `(startFrame @ startPts, target @ target.pts)`
+    /// into `DKSuperFrameEngine` on a single command buffer. In steady state, `startFrame` is
+    /// already in `currRGBA` from the previous span, so it promotes to `prevRGBA` via O(1)
+    /// slot swap with zero re-upload and only uploads `target` + runs optical flow once.
+    internal func encodeSuperFrameLookaheadPair(
+        commandBuffer: MTLCommandBuffer,
+        cache: CVMetalTextureCache,
+        startPixelBuffer: CVPixelBuffer,
+        startPts: Double?,
+        startUniforms: DKGpuColorUniforms,
+        target: DKSuperFrameLookaheadTarget,
+        width: Int,
+        height: Int,
+        colorOverride: DKVideoColorOverride,
+        mode: DKSuperFrameMode
+    ) -> DKSuperFrameEngine? {
+        guard mode != .off,
+              let dev = device,
+              DKSuperFrameCapability.isSupported(device: dev) else {
+            return nil
+        }
+        if superFrameEngine == nil || superFrameEngine?.deviceRegistryID != dev.registryID {
+            superFrameEngine = DKSuperFrameEngine(device: dev)
+        }
+        guard let engine = superFrameEngine,
+              engine.ensureTargets(width: width, height: height, mode: mode) else {
+            return nil
+        }
+
+        let reuseCurrAsPrev = startPts.map { engine.hasCurrentFrame(atPts: $0) } ?? false
+        if reuseCurrAsPrev {
+            engine.advanceHistorySlot()
+        } else {
+            // Cold start / post-seek / post-static-hold: seed `currRGBA` + feature pyramid
+            // with `startPixelBuffer`, then swap it into `prevRGBA` before uploading `target`.
+            guard let seedTex = engine.currentFrameTexture else { return nil }
+            var startU = startUniforms
+            startU.edr_headroom = currentEDRHeadroom
+            guard encodePixelBufferToHistoryTexture(
+                commandBuffer: commandBuffer,
+                cache: cache,
+                pixelBuffer: startPixelBuffer,
+                targetTex: seedTex,
+                uniforms: &startU,
+                colorOverride: colorOverride
+            ) else {
+                return nil
+            }
+            engine.markCurrentFrameValid(pts: startPts)
+            engine.encodeFeatureExtractionOnly(commandBuffer: commandBuffer)
+            engine.advanceHistorySlot()
+        }
+
+        guard let currTex = engine.currentFrameTexture else { return nil }
+        var targetU = target.colorUniforms
+        targetU.edr_headroom = currentEDRHeadroom
+        guard encodePixelBufferToHistoryTexture(
+            commandBuffer: commandBuffer,
+            cache: cache,
+            pixelBuffer: target.pixelBuffer,
+            targetTex: currTex,
+            uniforms: &targetU,
+            colorOverride: colorOverride
+        ) else {
+            return nil
+        }
+
+        engine.markCurrentFrameValid(pts: target.pts)
+        engine.encodeFlowAnalysis(commandBuffer: commandBuffer, mode: mode)
+        return engine
+    }
+
+    private func encodePixelBufferToHistoryTexture(
+        commandBuffer: MTLCommandBuffer,
+        cache: CVMetalTextureCache,
+        pixelBuffer: CVPixelBuffer,
+        targetTex: MTLTexture,
+        uniforms: inout DKGpuColorUniforms,
+        colorOverride: DKVideoColorOverride
+    ) -> Bool {
+        let pf = CVPixelBufferGetPixelFormatType(pixelBuffer)
+        let planeCount = CVPixelBufferGetPlaneCount(pixelBuffer)
+        if planeCount == 2 {
+            guard let pipeline = pipelineVideoMaster else { return false }
+            let is10Bit = DKMetalLayerView.isTenBitBiPlanar(pf)
+            if is10Bit && uniforms.bit_depth < 10 { uniforms.bit_depth = 10 }
+            else if !is10Bit { uniforms.bit_depth = 8 }
+            let widthY = CVPixelBufferGetWidthOfPlane(pixelBuffer, 0)
+            let heightY = CVPixelBufferGetHeightOfPlane(pixelBuffer, 0)
+            let widthUV = CVPixelBufferGetWidthOfPlane(pixelBuffer, 1)
+            let heightUV = CVPixelBufferGetHeightOfPlane(pixelBuffer, 1)
+            let cleanW = CVPixelBufferGetWidth(pixelBuffer)
+            let cleanH = CVPixelBufferGetHeight(pixelBuffer)
+            let yFmt: MTLPixelFormat = is10Bit ? .r16Unorm : .r8Unorm
+            let uvFmt: MTLPixelFormat = is10Bit ? .rg16Unorm : .rg8Unorm
+            var yRef: CVMetalTexture?
+            var uvRef: CVMetalTexture?
+            let sY = CVMetalTextureCacheCreateTextureFromImage(kCFAllocatorDefault, cache, pixelBuffer, nil, yFmt, widthY, heightY, 0, &yRef)
+            let sUV = CVMetalTextureCacheCreateTextureFromImage(kCFAllocatorDefault, cache, pixelBuffer, nil, uvFmt, widthUV, heightUV, 1, &uvRef)
+            guard sY == kCVReturnSuccess, sUV == kCVReturnSuccess,
+                  let yTex = yRef.flatMap({ CVMetalTextureGetTexture($0) }),
+                  let uvTex = uvRef.flatMap({ CVMetalTextureGetTexture($0) }) else {
+                return false
+            }
+            let uMax = widthY > 0 ? min(1.0, Float(cleanW) / Float(widthY)) : 1.0
+            let vMax = heightY > 0 ? min(1.0, Float(cleanH) / Float(heightY)) : 1.0
+            return encodeBiPlanarToTexture(
+                commandBuffer: commandBuffer,
+                pipeline: pipeline,
+                targetTex: targetTex,
+                yTex: yTex,
+                uvTex: uvTex,
+                uMax: uMax,
+                vMax: vMax,
+                uniforms: &uniforms,
+                colorOverride: colorOverride
+            )
+        } else {
+            guard let bgraPipe = pipelineBGRA else { return false }
+            let w = CVPixelBufferGetWidth(pixelBuffer)
+            let h = CVPixelBufferGetHeight(pixelBuffer)
+            var ref: CVMetalTexture?
+            let s = CVMetalTextureCacheCreateTextureFromImage(kCFAllocatorDefault, cache, pixelBuffer, nil, .bgra8Unorm, w, h, 0, &ref)
+            guard s == kCVReturnSuccess, let bgraTex = ref.flatMap({ CVMetalTextureGetTexture($0) }) else {
+                return false
+            }
+            return encodeBGRAToTexture(
+                commandBuffer: commandBuffer,
+                bgraPipeline: bgraPipe,
+                targetTex: targetTex,
+                bgraTex: bgraTex,
+                uniforms: uniforms,
+                colorOverride: colorOverride
+            )
+        }
+    }
+
+    private func encodeBiPlanarToTexture(
+        commandBuffer: MTLCommandBuffer,
+        pipeline: MTLRenderPipelineState,
+        targetTex: MTLTexture,
+        yTex: MTLTexture,
+        uvTex: MTLTexture,
+        uMax: Float,
+        vMax: Float,
+        uniforms: inout DKGpuColorUniforms,
+        colorOverride: DKVideoColorOverride
+    ) -> Bool {
+        let histPass = MTLRenderPassDescriptor()
+        histPass.colorAttachments[0].texture = targetTex
+        histPass.colorAttachments[0].loadAction = .dontCare
+        histPass.colorAttachments[0].storeAction = .store
+        guard let hEnc = commandBuffer.makeRenderCommandEncoder(descriptor: histPass) else { return false }
+        var hvu = DKVertexUniforms(scale: SIMD2<Float>(1.0, 1.0), uvRect: SIMD4<Float>(0.0, 0.0, uMax, vMax))
+        var htm = DKToneMapConstants(
+            uniforms: uniforms,
+            colorOverride: superFrameHistoryColorOverride(from: colorOverride),
+            viewportSize: SIMD2<Float>(Float(targetTex.width), Float(targetTex.height)),
+            frameSeed: 0
+        )
+        var neutral = DKSceneLuminanceStats()
+        hEnc.setRenderPipelineState(pipeline)
+        hEnc.setVertexBytes(&hvu, length: MemoryLayout<DKVertexUniforms>.stride, index: 0)
+        hEnc.setFragmentTexture(yTex, index: 0)
+        hEnc.setFragmentTexture(uvTex, index: 1)
+        hEnc.setFragmentBytes(&uniforms, length: MemoryLayout<DKGpuColorUniforms>.stride, index: 0)
+        hEnc.setFragmentBytes(&htm, length: MemoryLayout<DKToneMapConstants>.stride, index: 1)
+        hEnc.setFragmentBytes(&neutral, length: MemoryLayout<DKSceneLuminanceStats>.stride, index: 2)
+        hEnc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+        hEnc.endEncoding()
+        return true
+    }
+
+    private func encodeBGRAToTexture(
+        commandBuffer: MTLCommandBuffer,
+        bgraPipeline: MTLRenderPipelineState,
+        targetTex: MTLTexture,
+        bgraTex: MTLTexture,
+        uniforms: DKGpuColorUniforms,
+        colorOverride: DKVideoColorOverride
+    ) -> Bool {
+        let histPass = MTLRenderPassDescriptor()
+        histPass.colorAttachments[0].texture = targetTex
+        histPass.colorAttachments[0].loadAction = .dontCare
+        histPass.colorAttachments[0].storeAction = .store
+        guard let hEnc = commandBuffer.makeRenderCommandEncoder(descriptor: histPass) else { return false }
         var hvu = DKVertexUniforms(scale: SIMD2<Float>(1.0, 1.0), uvRect: SIMD4<Float>(0.0, 0.0, 1.0, 1.0))
         var htm = DKToneMapConstants(
             uniforms: uniforms,
             colorOverride: superFrameHistoryColorOverride(from: colorOverride),
-            viewportSize: SIMD2<Float>(Float(histTex.width), Float(histTex.height)),
+            viewportSize: SIMD2<Float>(Float(targetTex.width), Float(targetTex.height)),
             frameSeed: 0
         )
         var neutral = DKSceneLuminanceStats()
@@ -259,10 +464,7 @@ extension DKMetalLayerView {
         hEnc.setFragmentBytes(&neutral, length: MemoryLayout<DKSceneLuminanceStats>.stride, index: 2)
         hEnc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         hEnc.endEncoding()
-
-        engine.markCurrentFrameValid()
-        engine.encodeFlowAnalysis(commandBuffer: commandBuffer, mode: mode)
-        return engine
+        return true
     }
 
     /// Shared render pass presenting an already-linear Display P3 RGBA16F texture (either
@@ -326,6 +528,7 @@ extension DKMetalLayerView {
         cache: CVMetalTextureCache,
         engine: DKSuperFrameEngine?,
         synthesisAlpha: Float?,
+        cutSnapAlpha: Float = 0.5,
         superFrameMode: DKSuperFrameMode,
         scale: SIMD2<Float>,
         uniforms: inout DKGpuColorUniforms,
@@ -341,7 +544,7 @@ extension DKMetalLayerView {
               let engine,
               engine.hasValidPair,
               let linearPipe = pipelineLinearP3,
-              let synthRes = engine.encodeSynthesize(commandBuffer: commandBuffer, alpha: alpha, mode: superFrameMode) else {
+              let synthRes = engine.encodeSynthesize(commandBuffer: commandBuffer, alpha: alpha, mode: superFrameMode, cutSnapAlpha: cutSnapAlpha) else {
             return nil
         }
 

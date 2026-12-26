@@ -1,6 +1,6 @@
 # Module Map: Playback Kernel (`KernelRust` + `DonbyKernelC` ABI)
 
-> Last synced: `v2.2.41` (C++20 baseline archived on `legacy/cpp-kernel`). Read [../../decisions/003-rust-kernel-migration.md](../../decisions/003-rust-kernel-migration.md), [../../decisions/004-zero-serial-rtt-instant-play-v3.md](../../decisions/004-zero-serial-rtt-instant-play-v3.md), [../../decisions/005-zero-crate-rust-media-data-plane-2a.md](../../decisions/005-zero-crate-rust-media-data-plane-2a.md), [../../decisions/006-intel-x64-and-hackintosh-support.md](../../decisions/006-intel-x64-and-hackintosh-support.md), and [../../decisions/007-libbluray-udfread-and-strm-playback.md](../../decisions/007-libbluray-udfread-and-strm-playback.md) for architecture rationale.
+> Last synced: `v2.3.2` (C++20 baseline archived on `legacy/cpp-kernel`). Read [../../decisions/003-rust-kernel-migration.md](../../decisions/003-rust-kernel-migration.md), [../../decisions/004-zero-serial-rtt-instant-play-v3.md](../../decisions/004-zero-serial-rtt-instant-play-v3.md), [../../decisions/005-zero-crate-rust-media-data-plane-2a.md](../../decisions/005-zero-crate-rust-media-data-plane-2a.md), [../../decisions/006-intel-x64-and-hackintosh-support.md](../../decisions/006-intel-x64-and-hackintosh-support.md), and [../../decisions/007-libbluray-udfread-and-strm-playback.md](../../decisions/007-libbluray-udfread-and-strm-playback.md) for architecture rationale.
 
 ## 1. Sub-Document Routing
 
@@ -12,7 +12,7 @@
 
 ## 2. File Inventory
 
-- `Sources/DonbyKernelC/include/donby_kernel.h` (**FROZEN C ABI**) — `dk_player_*` / `dk_*` public entrypoints (including `dk_player_get_rate`, `dk_player_is_seeking`, `dk_player_notify_audio_route_change`, `dk_player_copy_last_open_error`, and persistent timeline `dk_thumbnailer_*`) plus `dk_net_*` 2A data plane & `dk_net_init_tls_ca`.
+- `Sources/DonbyKernelC/include/donby_kernel.h` (**FROZEN C ABI**) — `dk_player_*` / `dk_*` public entrypoints (including `dk_player_peek_future_frame`, `dk_player_get_rate`, `dk_player_is_seeking`, `dk_player_notify_audio_route_change`, `dk_player_copy_last_open_error`, and persistent timeline `dk_thumbnailer_*`) plus `dk_net_*` 2A data plane & `dk_net_init_tls_ca`.
 - `Sources/DonbyKernelC/include/donby_cast_remux.h` (pure C11 public header) — `DKCastRemuxer`, `DKCastMediaProbe`, `DKCastStreamWriteCallback`, and `dk_cast_remux_*` entrypoints for lossless video-copy casting remux.
 - `Sources/DonbyKernelC/dk_cast_remux_internal.h` (pure C11 internal header) — shared `struct DKCastRemuxer`, `DKCastTrackClock`, and cross-unit seek/audio/timestamp helpers for `dk_cast_remux.c` and `dk_cast_remux_fmp4.c`.
 - `Sources/DonbyKernelC/dk_cast_remux.c` (pure C11) — FFmpeg 9 lossless video-copy (`h264_mp4toannexb` / `hevc_mp4toannexb`) + optional 48kHz stereo AAC-LC (`AVAudioFifo` + `SwrContext`, fresh encoder reopen on seek) HLS MPEG-TS segment remuxer over local files or custom `TurboStreamByteHandle` AVIO.
@@ -33,12 +33,12 @@
   - `player.rs` — `DKPlayer` (`#[repr(C)]`, including `initial_open_seek_pending`, `open_fatal_tls_abort`, `last_open_error_mtx`), sub-state structs, RAII guards, lock partial order docs.
   - `lifecycle.rs` — AVIO/interrupt thunks, `create_raw`/`destroy_raw`/`request_abort_raw`, `open_with_tracks`, 9-step `close_session`.
   - `demux.rs` — `demux_worker`, buffer backpressure, DoVi probe, `execute_pending_seek`.
-  - `video.rs` — VT callbacks, software fallback, `video_decode_worker`, `acquire_frame`, `extract_video_thumbnail`.
+  - `video.rs` — VT callbacks, software fallback, `video_decode_worker`, `acquire_frame`, `peek_future_frame` (read-only leaf-lock lookahead for Super Frame duplicate skipping), `extract_video_thumbnail`.
   - `thumbnail.rs` — Persistent `DKThumbnailer` C ABI (`dk_thumbnailer_create_from_path`, `dk_thumbnailer_create_from_store`, `dk_thumbnailer_has_index`, `dk_thumbnailer_ensure_index`, `dk_thumbnailer_extract`, `dk_thumbnailer_extract_with_fetch`, `dk_thumbnailer_destroy`) with cache-only + on-demand fetch `StoreReadCtx` over `Arc<DKChunkStore>` (`retain_reader`/`release_reader`, deferred `Cues` index loading, `cues_poisoned` recovery, and `had_miss` tracking).
   - `audio.rs` — AQ buffer trampolines, `get_audio_clock` (`try_read` lock-free on `CVDisplayLink`), `get_master_clock`, `fill_audio_buffer`, `init_audio_queue`, `try_start_audio_queue_if_ready`, `start_audio_queue_with_buffered_data` (Bluetooth handover retry + invalid-device rebuild trigger), `handle_pending_audio_rebuffer`, `audio_decode_worker`.
   - `audio_control.rs` — Per-player `"donby-aq-ctrl"` background worker for non-blocking `AudioQueuePause`/`AudioQueueStart` (with resume-error route rebuild) and `rate_dirty` `PlayRate` dispatch, `AudioQueueSlot` `RwLock` lifecycle (`init_audio_queue_slot`, `dispose_audio_queue_slot`, `handle_pending_audio_route_rebuild`, `aq_route_change_trampoline`), playback controls (`play`, `pause`, `set_rate`, `set_volume`, `notify_audio_route_change`), seek barriers, and teardown sync.
   - `tracks.rs` — Auto-subtitle scoring, subtitle packet history, track/chapter getters, `select_track`.
-  - `c_api.rs` — 41 `#[no_mangle] extern "C" fn dk_*` thin ABI wrappers (including `dk_player_get_rate`, `dk_player_is_seeking`, `dk_player_copy_last_open_error`, and `dk_player_notify_metal_first_frame` `[StartupTiming]` emitter).
+  - `c_api.rs` — 42 `#[no_mangle] extern "C" fn dk_*` thin ABI wrappers (including `dk_player_peek_future_frame`, `dk_player_get_rate`, `dk_player_is_seeking`, `dk_player_copy_last_open_error`, and `dk_player_notify_metal_first_frame` `[StartupTiming]` emitter).
   - `c_api_net.rs` — `#[no_mangle] extern "C" fn dk_net_*` (including `dk_net_init_tls_ca`) & `dk_player_attach_stream_bridge` C ABI wrappers for the 2A media data plane.
   - `net/` (zero-dependency 2A media data plane):
     - `net/mod.rs` — Darwin `SEEK_DATA`/`SEEK_HOLE` sparse extent helpers, physical-RAM-tiered budget sizing, and `PlaybackCompanionPacer`.

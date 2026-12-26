@@ -1,6 +1,6 @@
 import Foundation
 
-/// 48-byte uniform layout shared identically between Swift and MSL compute kernels.
+/// 64-byte uniform layout shared identically between Swift and MSL compute kernels.
 internal struct DKSuperFrameUniforms {
     var alpha: Float
     var mode: UInt32
@@ -14,6 +14,10 @@ internal struct DKSuperFrameUniforms {
     var hasCoarse: UInt32
     var splatWidth: UInt32
     var splatHeight: UInt32
+    var cutSnapAlpha: Float
+    var _pad0: UInt32 = 0
+    var _pad1: UInt32 = 0
+    var _pad2: UInt32 = 0
 }
 
 /// 32-byte GPU-written scene-cut & global flow-quality statistics buffer (`storageModeShared`).
@@ -56,6 +60,10 @@ internal enum DKSuperFrameFlowShaders {
         uint  hasCoarse;
         uint  splatWidth;
         uint  splatHeight;
+        float cutSnapAlpha;
+        uint  _pad0;
+        uint  _pad1;
+        uint  _pad2;
     };
 
     struct DKSuperFrameSceneCutStatsMSL {
