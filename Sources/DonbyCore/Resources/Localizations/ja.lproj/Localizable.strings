@@ -1782,9 +1782,8 @@
 "player.sdrToHdr.vivid" = "ビビッド";
 "player.superFrame.title" = "フレーム補間";
 "player.superFrame.off" = "オフ";
-"player.superFrame.low" = "スムーズ";
-"player.superFrame.medium" = "標準";
-"player.superFrame.high" = "ウルトラ";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "現在のGPUまたは温度状態では利用できません";
 "player.enhancement.section" = "画質強化";
 

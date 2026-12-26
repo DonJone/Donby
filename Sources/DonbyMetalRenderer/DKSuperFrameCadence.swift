@@ -66,7 +66,7 @@ public struct DKSuperFrameCadence: Sendable {
         /// `currRGBA` (`1`), or `nil` when synthesis should not run on this tick.
         public let synthesisAlpha: Float?
         /// `true` when Super Frame is active, no new frame arrived, and this tick was
-        /// intentionally skipped by `.smooth` 60Hz pacing on a 120Hz ProMotion display.
+        /// intentionally skipped by `.fps60` 60Hz pacing on a 120Hz ProMotion display.
         public let isPacedSkip: Bool
         /// Honest bypass reason from the cadence state machine (`nil` when active).
         public let bypassReason: DKSuperFrameBypassReason?
@@ -320,11 +320,12 @@ public struct DKSuperFrameCadence: Sendable {
         }
 
         // High-FPS auto-bypass: if effective unique-content frame rate already approaches or
-        // exceeds display refresh rate (e.g. true 60fps on 60Hz, or 30fps@2x on 60Hz), bypass
-        // both optical-flow ingest and synthesis to save GPU power. A 60fps container padded
-        // with duplicate frames (e.g. 24fps/12fps anime) has `effectiveSpanDur > estimatedSourceDuration`
-        // and still interpolates smoothly.
+        // exceeds the effective target frame rate (60 fps for `.fps60`, or display refresh for
+        // `.fps120`), bypass both optical-flow ingest and synthesis to save GPU power. A 60fps
+        // container padded with duplicate frames (e.g. 24fps/12fps anime) has
+        // `effectiveSpanDur > estimatedSourceDuration` and still interpolates smoothly.
         let safeRefresh = max(1.0 / 240.0, min(1.0 / 24.0, displayRefreshPeriod))
+        let targetDisplayPeriod: Double = (mode == .fps60) ? max(safeRefresh, 1.0 / 60.0) : safeRefresh
         let plannedSpanDur: Double = {
             if let plan = lookahead, let target = plan.nextUniquePts, target > pts + Self.minSourceDuration {
                 return target - pts
@@ -336,7 +337,7 @@ public struct DKSuperFrameCadence: Sendable {
         }()
         if state == .locked, estimatedSourceDuration > 0 {
             let effectiveContentDur = max(estimatedSourceDuration, plannedSpanDur) / playbackRate
-            if effectiveContentDur <= safeRefresh * 1.15 {
+            if effectiveContentDur <= targetDisplayPeriod * 1.15 {
                 state = .bypassed
                 clearLookaheadSpan()
                 if genuinelyNewFrame { historyStale = true; hasContinuousPair = false }
@@ -351,7 +352,7 @@ public struct DKSuperFrameCadence: Sendable {
             }
         } else if state == .bypassed, estimatedSourceDuration > 0 {
             let effectiveContentDur = max(estimatedSourceDuration, plannedSpanDur) / playbackRate
-            if effectiveContentDur <= safeRefresh * 1.15 {
+            if effectiveContentDur <= targetDisplayPeriod * 1.15 {
                 clearLookaheadSpan()
                 if genuinelyNewFrame { historyStale = true; hasContinuousPair = false }
                 return TickDecision(
@@ -486,7 +487,7 @@ public struct DKSuperFrameCadence: Sendable {
         }
 
         if !genuinelyNewFrame, let s = spanStartPts, let e = spanEndPts {
-            if mode == .smooth && safeRefresh < (1.0 / 85.0) {
+            if mode == .fps60 && safeRefresh < (1.0 / 85.0) {
                 if lastPacedPresentUptime > 0 && (uptime - lastPacedPresentUptime) < (1.0 / 68.0) {
                     return TickDecision(
                         isNewSourceFrame: false,
@@ -536,10 +537,10 @@ public struct DKSuperFrameCadence: Sendable {
             )
         }
 
-        // `.smooth` mode targets calm ~60Hz cinema fluidity on 120Hz ProMotion panels
-        // (presenting every other in-between tick), while `.auto` and `.ultra` target the
+        // `.fps60` mode targets smooth ~60Hz output on 120Hz ProMotion panels
+        // (presenting every other in-between tick), while `.fps120` targets the
         // full display refresh rate (up to 120Hz).
-        if !genuinelyNewFrame && mode == .smooth && safeRefresh < (1.0 / 85.0) {
+        if !genuinelyNewFrame && mode == .fps60 && safeRefresh < (1.0 / 85.0) {
             if lastPacedPresentUptime > 0 && (uptime - lastPacedPresentUptime) < (1.0 / 68.0) {
                 return TickDecision(
                     isNewSourceFrame: false,

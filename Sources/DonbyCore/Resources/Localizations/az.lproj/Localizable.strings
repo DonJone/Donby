@@ -1782,9 +1782,8 @@
 "player.sdrToHdr.vivid" = "Canlı";
 "player.superFrame.title" = "Super Kadr";
 "player.superFrame.off" = "Bağlı";
-"player.superFrame.low" = "Səlis";
-"player.superFrame.medium" = "Standart";
-"player.superFrame.high" = "Ultra";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "Cari GPU və ya istilik vəziyyətində əlçatan deyil";
 "player.enhancement.section" = "Təsvir Təkmilləşdirmə";
 

@@ -1782,9 +1782,8 @@
 "player.sdrToHdr.vivid" = "Vif";
 "player.superFrame.title" = "Super Frame";
 "player.superFrame.off" = "Désactivé";
-"player.superFrame.low" = "Fluide";
-"player.superFrame.medium" = "Standard";
-"player.superFrame.high" = "Ultra";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "Indisponible avec ce GPU ou cet état thermique";
 "player.enhancement.section" = "Amélioration d'image";
 

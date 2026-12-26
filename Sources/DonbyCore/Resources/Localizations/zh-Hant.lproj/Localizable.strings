@@ -1782,9 +1782,8 @@
 "player.sdrToHdr.vivid" = "鮮明";
 "player.superFrame.title" = "超幀";
 "player.superFrame.off" = "關閉";
-"player.superFrame.low" = "柔和";
-"player.superFrame.medium" = "標準";
-"player.superFrame.high" = "極致";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "目前裝置或功耗狀態無法使用";
 "player.enhancement.section" = "畫質增強";
 

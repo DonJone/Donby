@@ -1782,9 +1782,8 @@
 "player.sdrToHdr.vivid" = "Aýdyň";
 "player.superFrame.title" = "Super Kadr";
 "player.superFrame.off" = "Öçük";
-"player.superFrame.low" = "Tekiz";
-"player.superFrame.medium" = "Standart";
-"player.superFrame.high" = "Ultra";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "Häzirki GPU ýa-da gyzgynlyk ýagdaýynda elýeterli däl";
 "player.enhancement.section" = "Şekil gowulandyrma";
 

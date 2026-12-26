@@ -1782,9 +1782,8 @@
 "player.sdrToHdr.vivid" = "Яскравий";
 "player.superFrame.title" = "Суперкадр";
 "player.superFrame.off" = "Вимк.";
-"player.superFrame.low" = "Плавний";
-"player.superFrame.medium" = "Стандарт";
-"player.superFrame.high" = "Ультра";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "Недоступно для поточної GPU або температури";
 "player.enhancement.section" = "Покращення зображення";
 

@@ -1782,9 +1782,8 @@
 "player.sdrToHdr.vivid" = "Yorqin";
 "player.superFrame.title" = "Super Kadr";
 "player.superFrame.off" = "O'chiq";
-"player.superFrame.low" = "Silliq";
-"player.superFrame.medium" = "Standart";
-"player.superFrame.high" = "Ultra";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "Joriy GPU yoki harorat holatida mavjud emas";
 "player.enhancement.section" = "Tasvirni yaxshilash";
 

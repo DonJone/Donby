@@ -74,13 +74,21 @@ public struct DKVideoColorOverride: Sendable, Equatable {
     }
 }
 
-/// Pure MetalRenderer-side Super Frame (frame interpolation) quality tier.
-/// Never crosses the kernel ABI boundary and is NOT part of `DKToneMapConstants`.
+/// Pure MetalRenderer-side Super Frame (frame interpolation) target frame rate.
+/// Every active tier uses full high-precision optical flow and differs only in output pacing
+/// (`60 fps` vs native up to `120 fps`). Never crosses the kernel ABI boundary.
 public enum DKSuperFrameMode: UInt32, Sendable, Equatable, CaseIterable {
     case off = 0
-    case smooth = 1
-    case auto = 2
-    case ultra = 3
+    case fps60 = 1
+    case fps120 = 2
+
+    public var displayLabel: String {
+        switch self {
+        case .off: return "off"
+        case .fps60: return "60 fps"
+        case .fps120: return "120 fps"
+        }
+    }
 }
 
 /// 16-byte scene-luminance EMA state layout at `[[buffer(2)]]`.

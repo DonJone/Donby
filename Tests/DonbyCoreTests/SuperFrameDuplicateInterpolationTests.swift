@@ -281,7 +281,7 @@ struct SuperFrameDuplicateInterpolationTests {
                 isPaused: false,
                 playbackRate: 1.0,
                 displayRefreshPeriod: refresh,
-                mode: .auto
+                mode: .fps120
             )
         }
         #expect(cadence.state == .locked)
@@ -306,7 +306,7 @@ struct SuperFrameDuplicateInterpolationTests {
             isPaused: false,
             playbackRate: 1.0,
             displayRefreshPeriod: refresh,
-            mode: .auto,
+            mode: .fps120,
             lookahead: on2Plan
         )
         #expect(startDec.shouldIngestLookaheadTarget == true)
@@ -326,7 +326,7 @@ struct SuperFrameDuplicateInterpolationTests {
                 isPaused: false,
                 playbackRate: 1.0,
                 displayRefreshPeriod: refresh,
-                mode: .auto
+                mode: .fps120
             )
             #expect(d.shouldIngestSourceFrame == false)
             if let a = d.synthesisAlpha { alphas.append(a) }
@@ -343,7 +343,7 @@ struct SuperFrameDuplicateInterpolationTests {
             isPaused: false,
             playbackRate: 1.0,
             displayRefreshPeriod: refresh,
-            mode: .auto
+            mode: .fps120
         )
         #expect(dupDec.isSkippedDuplicateFrame == true)
         #expect(dupDec.shouldIngestSourceFrame == false)
@@ -364,7 +364,7 @@ struct SuperFrameDuplicateInterpolationTests {
                 isPaused: false,
                 playbackRate: 1.0,
                 displayRefreshPeriod: refresh,
-                mode: .auto
+                mode: .fps120
             )
             if let a = d.synthesisAlpha { alphas.append(a) }
         }
@@ -389,7 +389,7 @@ struct SuperFrameDuplicateInterpolationTests {
             isPaused: false,
             playbackRate: 1.0,
             displayRefreshPeriod: refresh,
-            mode: .auto,
+            mode: .fps120,
             lookahead: DKSuperFrameCadence.LookaheadPlan(nextUniquePts: c0Pts, skippedDuplicateCount: 1, isStaticHold: false)
         )
         #expect(bDec.shouldIngestLookaheadTarget == true)
@@ -407,7 +407,7 @@ struct SuperFrameDuplicateInterpolationTests {
             _ = cadence.step(
                 pts: pts, isNewFrame: true, masterPos: max(0.001, pts - 0.015), uptime: 5.0 + pts,
                 isSeeking: false, isPaused: false, playbackRate: 1.0,
-                displayRefreshPeriod: refresh, mode: .auto
+                displayRefreshPeriod: refresh, mode: .fps120
             )
         }
         #expect(cadence.state == .locked)
@@ -416,7 +416,7 @@ struct SuperFrameDuplicateInterpolationTests {
         let holdDec = cadence.step(
             pts: 5 * srcDur, isNewFrame: true, masterPos: 5 * srcDur - 0.015, uptime: 5.0 + 5 * srcDur,
             isSeeking: false, isPaused: false, playbackRate: 1.0,
-            displayRefreshPeriod: refresh, mode: .auto,
+            displayRefreshPeriod: refresh, mode: .fps120,
             lookahead: DKSuperFrameCadence.LookaheadPlan(nextUniquePts: nil, skippedDuplicateCount: 4, isStaticHold: true)
         )
         #expect(cadence.isInStaticHold == true)
@@ -426,7 +426,7 @@ struct SuperFrameDuplicateInterpolationTests {
         let midHold = cadence.step(
             pts: 7 * srcDur, isNewFrame: true, masterPos: 7 * srcDur - 0.015, uptime: 5.0 + 7 * srcDur,
             isSeeking: false, isPaused: false, playbackRate: 1.0,
-            displayRefreshPeriod: refresh, mode: .auto,
+            displayRefreshPeriod: refresh, mode: .fps120,
             lookahead: DKSuperFrameCadence.LookaheadPlan(nextUniquePts: 10 * srcDur, skippedDuplicateCount: 2, isStaticHold: false),
             isDuplicateOfPrevious: true
         )
@@ -437,7 +437,7 @@ struct SuperFrameDuplicateInterpolationTests {
         let exitHold = cadence.step(
             pts: 9 * srcDur, isNewFrame: true, masterPos: 9 * srcDur - 0.015, uptime: 5.0 + 9 * srcDur,
             isSeeking: false, isPaused: false, playbackRate: 1.0,
-            displayRefreshPeriod: refresh, mode: .auto,
+            displayRefreshPeriod: refresh, mode: .fps120,
             lookahead: DKSuperFrameCadence.LookaheadPlan(nextUniquePts: 10 * srcDur, skippedDuplicateCount: 0, isStaticHold: false),
             isDuplicateOfPrevious: true
         )
@@ -459,7 +459,7 @@ struct SuperFrameDuplicateInterpolationTests {
             lockSpanDec = cadence.step(
                 pts: pts, isNewFrame: true, masterPos: pts - 0.015, uptime: 1.0 + pts,
                 isSeeking: false, isPaused: false, playbackRate: 1.0,
-                displayRefreshPeriod: refresh, mode: .auto,
+                displayRefreshPeriod: refresh, mode: .fps120,
                 lookahead: DKSuperFrameCadence.LookaheadPlan(nextUniquePts: pts + 3 * srcDur, skippedDuplicateCount: 2, isStaticHold: false)
             )
         }
@@ -473,7 +473,7 @@ struct SuperFrameDuplicateInterpolationTests {
         let midDec = cadence.step(
             pts: basePts + 5 * srcDur, isNewFrame: true, masterPos: basePts + 5 * srcDur - 0.015, uptime: 1.0 + basePts + 5 * srcDur,
             isSeeking: false, isPaused: false, playbackRate: 1.0,
-            displayRefreshPeriod: refresh, mode: .auto
+            displayRefreshPeriod: refresh, mode: .fps120
         )
         #expect(midDec.bypassReason == nil)
         #expect(midDec.isSkippedDuplicateFrame == true)
@@ -483,12 +483,26 @@ struct SuperFrameDuplicateInterpolationTests {
         let nextDec = cadence.step(
             pts: basePts + 7 * srcDur, isNewFrame: true, masterPos: basePts + 7 * srcDur - 0.015, uptime: 1.0 + basePts + 7 * srcDur,
             isSeeking: false, isPaused: false, playbackRate: 1.0,
-            displayRefreshPeriod: refresh, mode: .auto,
+            displayRefreshPeriod: refresh, mode: .fps120,
             lookahead: DKSuperFrameCadence.LookaheadPlan(nextUniquePts: basePts + 10 * srcDur, skippedDuplicateCount: 2, isStaticHold: false)
         )
         #expect(nextDec.bypassReason == nil)
         #expect(nextDec.shouldIngestLookaheadTarget == true)
         #expect(nextDec.synthesisAlpha != nil)
+
+        // True 60fps source with `.fps60` target on 120Hz ProMotion MUST auto-bypass as `.highSourceFPS`.
+        var target60On120 = DKSuperFrameCadence(kernelPopLeadSeconds: 0.015)
+        var bypassCount60 = 0
+        for i in 0..<12 {
+            let pts = basePts + Double(i) * srcDur
+            let d = target60On120.step(
+                pts: pts, isNewFrame: true, masterPos: pts - 0.015, uptime: 5.0 + pts,
+                isSeeking: false, isPaused: false, playbackRate: 1.0,
+                displayRefreshPeriod: 1.0 / 120.0, mode: .fps60
+            )
+            if d.bypassReason == .highSourceFPS { bypassCount60 += 1 }
+        }
+        #expect(bypassCount60 >= 6)
     }
 
     // MARK: - Real Metal GPU Cut-Snap Timing Test
@@ -501,7 +515,7 @@ struct SuperFrameDuplicateInterpolationTests {
             return
         }
         let w = 256, h = 144
-        #expect(engine.ensureTargets(width: w, height: h, mode: .auto))
+        #expect(engine.ensureTargets(width: w, height: h, mode: .fps120))
 
         let makeSolid: (Float, Float, Float) -> MTLTexture? = { r, g, b in
             let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba16Float, width: w, height: h, mipmapped: false)
@@ -542,7 +556,7 @@ struct SuperFrameDuplicateInterpolationTests {
         blitCopy(cb1, srcB, try #require(engine.currentFrameTexture))
         engine.markCurrentFrameValid(pts: 0.0833)
         #expect(engine.hasCurrentFrame(atPts: 0.0833) == true)
-        engine.encodeFlowAnalysis(commandBuffer: cb1, mode: .auto)
+        engine.encodeFlowAnalysis(commandBuffer: cb1, mode: .fps120)
         cb1.commit()
         cb1.waitUntilCompleted()
 
@@ -567,13 +581,13 @@ struct SuperFrameDuplicateInterpolationTests {
         // With cutSnapAlpha = 0.75 (on-2s bridged cut): alpha=0.60 MUST stay on shot A (R ~ 0.85),
         // while alpha=0.85 MUST snap to shot B (R ~ 0.10).
         let cb2 = try #require(queue.makeCommandBuffer())
-        let resBefore = try #require(engine.encodeSynthesize(commandBuffer: cb2, alpha: 0.60, mode: .auto, cutSnapAlpha: 0.75))
+        let resBefore = try #require(engine.encodeSynthesize(commandBuffer: cb2, alpha: 0.60, mode: .fps120, cutSnapAlpha: 0.75))
         cb2.commit()
         cb2.waitUntilCompleted()
         #expect(readCenterR(resBefore.texture) > 0.70)
 
         let cb3 = try #require(queue.makeCommandBuffer())
-        let resAfter = try #require(engine.encodeSynthesize(commandBuffer: cb3, alpha: 0.85, mode: .auto, cutSnapAlpha: 0.75))
+        let resAfter = try #require(engine.encodeSynthesize(commandBuffer: cb3, alpha: 0.85, mode: .fps120, cutSnapAlpha: 0.75))
         cb3.commit()
         cb3.waitUntilCompleted()
         #expect(readCenterR(resAfter.texture) < 0.25)

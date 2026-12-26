@@ -1782,9 +1782,8 @@
 "player.sdrToHdr.vivid" = "สดใส";
 "player.superFrame.title" = "แทรกเฟรม";
 "player.superFrame.off" = "ปิด";
-"player.superFrame.low" = "นุ่มนวล";
-"player.superFrame.medium" = "มาตรฐาน";
-"player.superFrame.high" = "สูงสุด";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "ไม่พร้อมใช้งานบน GPU หรือสถานะความร้อนปัจจุบัน";
 "player.enhancement.section" = "ปรับปรุงภาพ";
 

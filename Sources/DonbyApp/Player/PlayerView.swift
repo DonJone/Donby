@@ -159,9 +159,8 @@ public struct PlayerView: View {
     var metalSuperFrameMode: DKSuperFrameMode {
         switch colorPipelineState.superFrameMode {
         case .off: return .off
-        case .low: return .smooth
-        case .medium: return .auto
-        case .high: return .ultra
+        case .fps60: return .fps60
+        case .fps120: return .fps120
         }
     }
 

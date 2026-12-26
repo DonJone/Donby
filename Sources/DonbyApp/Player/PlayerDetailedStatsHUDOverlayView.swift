@@ -107,7 +107,7 @@ struct PlayerDetailedStatsHUDOverlayView: View {
                 row(L10n.t("player.statsHud.scene_luminance", "场景亮度"), store.sceneLuminanceLabel)
             }
             section(L10n.t("player.statsHud.section.superFrame", "超帧 (MCFI)")) {
-                row(L10n.t("player.statsHud.requested", "请求强度"), "\(store.renderSnapshot.superFrameRequestedMode)")
+                row(L10n.t("player.statsHud.requested", "请求强度"), store.renderSnapshot.superFrameRequestedMode.displayLabel)
                 row(L10n.t("player.statsHud.status", "状态"), store.superFrameStatusText, color: store.superFrameDisplayActive ? .green : .white.opacity(0.75))
                 row(L10n.t("player.statsHud.flow_dispatches", "光流调度次数"), "\(store.renderSnapshot.flowDispatchCount)")
                 row(L10n.t("player.statsHud.synth_vs_source", "合成/源帧"), "\(store.renderSnapshot.synthFrameCount) / \(store.renderSnapshot.sourceFrameCount)")

@@ -209,7 +209,7 @@ internal final class DKSuperFrameEngine {
 
     /// Allocates (or reallocates on size/tier change) all private GPU targets for the given
     /// full video resolution and Super Frame quality tier.
-    func ensureTargets(width: Int, height: Int, mode: DKSuperFrameMode = .auto) -> Bool {
+    func ensureTargets(width: Int, height: Int, mode: DKSuperFrameMode = .fps120) -> Bool {
         guard width > 0, height > 0 else { return false }
         let targetLongEdge = Self.pyramidLongEdge(videoWidth: width, videoHeight: height, mode: mode)
         let (newL0W, newL0H) = Self.aspectMatchedSize(videoWidth: width, videoHeight: height, maxLongEdge: targetLongEdge)
@@ -403,7 +403,9 @@ internal final class DKSuperFrameEngine {
         }
         pendingFlowDispatch = true
 
-        let coarseRadius: Int32 = (mode == .smooth) ? 7 : ((mode == .ultra) ? 11 : 9)
+        // Both 60 fps and 120 fps run full high-precision optical flow (60 fps has 2x frame
+        // budget and runs synthesis half as often, so it never needs lower-precision flow).
+        let coarseRadius: Int32 = 11
 
         // 1. 4-level coarse-to-fine forward flow (prev -> curr, +v).
         encodeFlowPyramid(
@@ -748,8 +750,8 @@ internal final class DKSuperFrameEngine {
         hasCoarse: UInt32,
         cutSnapAlpha: Float = 0.5
     ) -> DKSuperFrameUniforms {
-        let cutThresh: Float = (mode == .smooth) ? 0.22 : 0.26
-        let lumaJump: Float = (mode == .smooth) ? 0.24 : 0.28
+        let cutThresh: Float = 0.26
+        let lumaJump: Float = 0.28
         return DKSuperFrameUniforms(
             alpha: alpha,
             mode: mode.rawValue,
@@ -771,9 +773,7 @@ internal final class DKSuperFrameEngine {
         let is4K = max(videoWidth, videoHeight) > 1920
         switch mode {
         case .off: return 480
-        case .smooth: return 480
-        case .auto: return 640
-        case .ultra: return is4K ? 768 : 640
+        case .fps60, .fps120: return is4K ? 768 : 640
         }
     }
 

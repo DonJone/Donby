@@ -8,22 +8,25 @@ import DonbyKernelC
 @Suite("SDR-to-HDR & Super Frame Core Tests")
 struct SDRToHDRAndSuperFrameTests {
     @Test func superFrameModeMetadataAndDefaults() {
-        #expect(PlayerSuperFrameMode.allCases == [.off, .low, .medium, .high])
+        #expect(PlayerSuperFrameMode.allCases == [.off, .fps60, .fps120])
         #expect(PlayerSuperFrameMode.off.rawValue == 0)
-        #expect(PlayerSuperFrameMode.low.rawValue == 1)
-        #expect(PlayerSuperFrameMode.medium.rawValue == 2)
-        #expect(PlayerSuperFrameMode.high.rawValue == 3)
+        #expect(PlayerSuperFrameMode.fps60.rawValue == 1)
+        #expect(PlayerSuperFrameMode.fps120.rawValue == 2)
+        #expect(PlayerSuperFrameMode.off.targetFPS == nil)
+        #expect(PlayerSuperFrameMode.fps60.targetFPS == 60)
+        #expect(PlayerSuperFrameMode.fps120.targetFPS == 120)
 
         #expect(PlayerSuperFrameMode.off.localizationKey == "player.superFrame.off")
-        #expect(PlayerSuperFrameMode.low.localizationKey == "player.superFrame.low")
-        #expect(PlayerSuperFrameMode.medium.localizationKey == "player.superFrame.medium")
-        #expect(PlayerSuperFrameMode.high.localizationKey == "player.superFrame.high")
+        #expect(PlayerSuperFrameMode.fps60.localizationKey == "player.superFrame.fps60")
+        #expect(PlayerSuperFrameMode.fps120.localizationKey == "player.superFrame.fps120")
+        #expect(PlayerSuperFrameMode.fps60.displayTitle == "60 fps")
+        #expect(PlayerSuperFrameMode.fps120.displayTitle == "120 fps")
 
         var state = PlayerColorPipelineState()
         #expect(state.superFrameMode == .off)
         #expect(state.isDefault)
 
-        state.superFrameMode = .medium
+        state.superFrameMode = .fps60
         #expect(!state.isDefault)
 
         state.resetToDefault()
@@ -38,7 +41,7 @@ struct SDRToHDRAndSuperFrameTests {
             colorMode: .original,
             textureMode: .off,
             textureStrength: .medium,
-            superFrameMode: .high
+            superFrameMode: .fps120
         )
 
         let capableWithVideo = active.sanitized(
@@ -47,7 +50,7 @@ struct SDRToHDRAndSuperFrameTests {
             hasVideoTrack: true,
             superFrameCapable: true
         )
-        #expect(capableWithVideo.superFrameMode == .high)
+        #expect(capableWithVideo.superFrameMode == .fps120)
 
         let unsupportedGPU = active.sanitized(
             isDolbyVision: false,
@@ -79,10 +82,11 @@ struct SDRToHDRAndSuperFrameTests {
         #expect(PlayerEnhancementPreferences.loadDefaultSuperFrame(from: defaults) == .off)
 
         PlayerEnhancementPreferences.saveDefaultBoost(.high, to: defaults)
-        PlayerEnhancementPreferences.saveDefaultSuperFrame(.medium, to: defaults)
-
+        PlayerEnhancementPreferences.saveDefaultSuperFrame(.fps60, to: defaults)
         #expect(PlayerEnhancementPreferences.loadDefaultBoost(from: defaults) == .high)
-        #expect(PlayerEnhancementPreferences.loadDefaultSuperFrame(from: defaults) == .medium)
+        #expect(PlayerEnhancementPreferences.loadDefaultSuperFrame(from: defaults) == .fps60)
+        defaults.set(3, forKey: PlayerEnhancementPreferences.superFrameDefaultKey)
+        #expect(PlayerEnhancementPreferences.loadDefaultSuperFrame(from: defaults) == .fps120)
 
         defaults.set(999, forKey: PlayerEnhancementPreferences.hdrDefaultsKey)
         defaults.set(777, forKey: PlayerEnhancementPreferences.superFrameDefaultKey)
@@ -181,7 +185,7 @@ struct HUDHonestyInvariantTests {
 
     @Test func superFrameRejectsNonEDRPixelFormat() {
         let reason = DKSuperFrameBypassDecision.evaluate(
-            mode: .smooth,
+            mode: .fps60,
             pixelFormat: .bgra8Unorm_srgb,
             isNewFrame: true,
             device: MTLCreateSystemDefaultDevice(),
@@ -194,7 +198,7 @@ struct HUDHonestyInvariantTests {
         guard let device = MTLCreateSystemDefaultDevice() else { return }
         let engine = DKSuperFrameEngine(device: device)
         let reason = DKSuperFrameBypassDecision.evaluate(
-            mode: .smooth,
+            mode: .fps60,
             pixelFormat: .rgba16Float,
             isNewFrame: false,
             device: device,
@@ -207,7 +211,7 @@ struct HUDHonestyInvariantTests {
     @Test func superFramePropagatesCadenceBypassReason() {
         guard let device = MTLCreateSystemDefaultDevice(), DKSuperFrameCapability.isSupported(device: device) else { return }
         let reason = DKSuperFrameBypassDecision.evaluate(
-            mode: .auto,
+            mode: .fps120,
             pixelFormat: .rgba16Float,
             isNewFrame: true,
             device: device,
@@ -219,7 +223,7 @@ struct HUDHonestyInvariantTests {
 
     @Test func superFrameWithoutDeviceIsUnsupported() {
         let reason = DKSuperFrameBypassDecision.evaluate(
-            mode: .smooth,
+            mode: .fps60,
             pixelFormat: .rgba16Float,
             isNewFrame: true,
             device: nil,
@@ -233,7 +237,7 @@ struct HUDHonestyInvariantTests {
             return // No Metal device on this runner -- nothing GPU-backed to assert here.
         }
         let reason = DKSuperFrameBypassDecision.evaluate(
-            mode: .smooth,
+            mode: .fps60,
             pixelFormat: .rgba16Float,
             isNewFrame: true,
             device: device,
@@ -353,7 +357,7 @@ struct SuperFrameMCFIVerificationTests {
                     isPaused: false,
                     playbackRate: 1.0,
                     displayRefreshPeriod: dt,
-                    mode: .auto
+                    mode: .fps120
                 )
                 if let alpha = dec.synthesisAlpha {
                     // Pair is `(currentFrameIndex - 1, currentFrameIndex)`, so continuous position is:
@@ -382,7 +386,7 @@ struct SuperFrameMCFIVerificationTests {
             lastDec = highFps60.step(
                 pts: t, isNewFrame: true, masterPos: t, uptime: 10.0 + t,
                 isSeeking: false, isPaused: false, playbackRate: 1.0,
-                displayRefreshPeriod: dur60, mode: .auto
+                displayRefreshPeriod: dur60, mode: .fps120
             )
         }
         #expect(lastDec?.bypassReason == .highSourceFPS)
@@ -400,13 +404,13 @@ struct SuperFrameMCFIVerificationTests {
             let dec = highFps120.step(
                 pts: Double(frameIdx) * dur60, isNewFrame: isNew, masterPos: t, uptime: 10.0 + t,
                 isSeeking: false, isPaused: false, playbackRate: 1.0,
-                displayRefreshPeriod: dt120, mode: .auto
+                displayRefreshPeriod: dt120, mode: .fps120
             )
             if dec.synthesisAlpha != nil { activeCount120 += 1 }
         }
         #expect(activeCount120 >= 10)
 
-        // 3. `.smooth` mode on 120Hz paces in-between ticks to ~60Hz (`isPacedSkip == true`, no bypass flash).
+        // 3. `.fps60` mode on 120Hz paces in-between ticks to ~60Hz (`isPacedSkip == true`, no bypass flash).
         var smooth120 = DKSuperFrameCadence()
         let srcDur = 1.0 / 24.0
         var pacedSkips = 0
@@ -422,7 +426,7 @@ struct SuperFrameMCFIVerificationTests {
             let dec = smooth120.step(
                 pts: Double(frameIdx) * srcDur, isNewFrame: isNew, masterPos: t, uptime: 10.0 + t,
                 isSeeking: false, isPaused: false, playbackRate: 1.0,
-                displayRefreshPeriod: dt120, mode: .smooth
+                displayRefreshPeriod: dt120, mode: .fps60
             )
             if dec.isPacedSkip {
                 pacedSkips += 1
@@ -445,7 +449,7 @@ struct SuperFrameMCFIVerificationTests {
             let dec = fastRate.step(
                 pts: Double(fastFrameIdx) * srcDur, isNewFrame: isNew, masterPos: masterPos, uptime: 20.0 + wall,
                 isSeeking: false, isPaused: false, playbackRate: 2.0,
-                displayRefreshPeriod: dt120, mode: .auto
+                displayRefreshPeriod: dt120, mode: .fps120
             )
             if let alpha = dec.synthesisAlpha {
                 fastPositions.append(Double(fastFrameIdx - 1) + Double(alpha))
@@ -468,7 +472,7 @@ struct SuperFrameMCFIVerificationTests {
 
         let w = 640
         let h = 360
-        #expect(engine.ensureTargets(width: w, height: h, mode: .auto))
+        #expect(engine.ensureTargets(width: w, height: h, mode: .fps120))
 
         // Helper to upload an RGBA16F linear P3 host image into `engine.currentFrameTexture` (private) via blit.
         func uploadAndAnalyze(pixels: [Float], mode: DKSuperFrameMode) throws {
@@ -561,37 +565,37 @@ struct SuperFrameMCFIVerificationTests {
 
         // Test 1: Bright 48x48 block moves +32px right (cx: 240 -> 272) at y=180 (outside top-left corner,
         // specifically exercising the fixed sf_extract_luma full-frame UV and fixed warp signs & non-erasing synthesis).
-        try uploadAndAnalyze(pixels: makeBoxFrame(cx: 240, cy: 180, halfSize: 24, bg: 0.02, fg: 0.85), mode: .auto)
-        try uploadAndAnalyze(pixels: makeBoxFrame(cx: 272, cy: 180, halfSize: 24, bg: 0.02, fg: 0.85), mode: .auto)
+        try uploadAndAnalyze(pixels: makeBoxFrame(cx: 240, cy: 180, halfSize: 24, bg: 0.02, fg: 0.85), mode: .fps120)
+        try uploadAndAnalyze(pixels: makeBoxFrame(cx: 272, cy: 180, halfSize: 24, bg: 0.02, fg: 0.85), mode: .fps120)
         #expect(engine.hasValidPair)
         #expect(engine.flowDispatchCount == 1)
 
         // At alpha = 0.50, block center MUST land at x = 256 (bright > 0.65), while left/right ghost regions
         // outside [256-24, 256+24] = [232, 280] MUST stay dark (< 0.15) -- proving real MCFI, not 50/50 fade!
-        let mid50 = synthesizeAndReadback(alpha: 0.50, mode: .auto)
+        let mid50 = synthesizeAndReadback(alpha: 0.50, mode: .fps120)
         #expect(sampleR(mid50, x: 256, y: 180) > 0.65)
         #expect(sampleR(mid50, x: 222, y: 180) < 0.15)
         #expect(sampleR(mid50, x: 290, y: 180) < 0.15)
 
         // At alpha = 0.25, block center MUST land at x = 248 (covering [224, 272]).
-        let mid25 = synthesizeAndReadback(alpha: 0.25, mode: .auto)
+        let mid25 = synthesizeAndReadback(alpha: 0.25, mode: .fps120)
         #expect(sampleR(mid25, x: 248, y: 180) > 0.65)
         #expect(sampleR(mid25, x: 286, y: 180) < 0.15)
 
         // At alpha = 0.75, block center MUST land at x = 264 (covering [240, 288]).
-        let mid75 = synthesizeAndReadback(alpha: 0.75, mode: .auto)
+        let mid75 = synthesizeAndReadback(alpha: 0.75, mode: .fps120)
         #expect(sampleR(mid75, x: 264, y: 180) > 0.65)
         #expect(sampleR(mid75, x: 226, y: 180) < 0.15)
 
         // Test 2: Hard scene cut (dark 0.02 -> bright 0.85) MUST snap cleanly without ghosting.
         engine.reset()
-        try uploadAndAnalyze(pixels: makeBoxFrame(cx: 320, cy: 180, halfSize: 1, bg: 0.02, fg: 0.02), mode: .auto)
-        try uploadAndAnalyze(pixels: makeBoxFrame(cx: 320, cy: 180, halfSize: 1, bg: 0.85, fg: 0.85), mode: .auto)
+        try uploadAndAnalyze(pixels: makeBoxFrame(cx: 320, cy: 180, halfSize: 1, bg: 0.02, fg: 0.02), mode: .fps120)
+        try uploadAndAnalyze(pixels: makeBoxFrame(cx: 320, cy: 180, halfSize: 1, bg: 0.85, fg: 0.85), mode: .fps120)
         let cutStats = engine.latestSceneCutStats()
         #expect(cutStats?.isCut == 1)
 
-        let snapPrev = synthesizeAndReadback(alpha: 0.25, mode: .auto)
-        let snapCurr = synthesizeAndReadback(alpha: 0.75, mode: .auto)
+        let snapPrev = synthesizeAndReadback(alpha: 0.25, mode: .fps120)
+        let snapCurr = synthesizeAndReadback(alpha: 0.75, mode: .fps120)
         #expect(sampleR(snapPrev, x: 320, y: 180) < 0.08)
         #expect(sampleR(snapCurr, x: 320, y: 180) > 0.78)
 
@@ -635,10 +639,10 @@ struct SuperFrameMCFIVerificationTests {
         let pan0 = makePanFrame(offsetX: 0, offsetY: 0)
         let pan1 = makePanFrame(offsetX: 20, offsetY: 8)
         let panTruthMid = makePanFrame(offsetX: 10, offsetY: 4)
-        try uploadAndAnalyze(pixels: pan0, mode: .ultra)
-        try uploadAndAnalyze(pixels: pan1, mode: .ultra)
+        try uploadAndAnalyze(pixels: pan0, mode: .fps60)
+        try uploadAndAnalyze(pixels: pan1, mode: .fps60)
         #expect(engine.latestSceneCutStats()?.isCut == 0)
-        let panSynth = synthesizeAndReadback(alpha: 0.50, mode: .ultra)
+        let panSynth = synthesizeAndReadback(alpha: 0.50, mode: .fps60)
 
         // Compare interior MAE (excluding 48px border margin) against analytical midpoint truth vs naive 50/50 blend.
         var synthErrSum: Double = 0
@@ -696,12 +700,12 @@ struct SuperFrameMCFIVerificationTests {
         engine.reset()
         let shotA = makeLetterboxedShot(variant: 0)
         let shotB = makeLetterboxedShot(variant: 1)
-        try uploadAndAnalyze(pixels: shotA, mode: .auto)
-        try uploadAndAnalyze(pixels: shotB, mode: .auto)
+        try uploadAndAnalyze(pixels: shotA, mode: .fps120)
+        try uploadAndAnalyze(pixels: shotB, mode: .fps120)
         let darkCut = engine.latestSceneCutStats()
         #expect(darkCut?.isCut == 1)
         #expect((darkCut?.occFailRatio ?? 0) > 0.52)
-        let darkSnap = synthesizeAndReadback(alpha: 0.50, mode: .auto)
+        let darkSnap = synthesizeAndReadback(alpha: 0.50, mode: .fps120)
         #expect(abs(sampleR(darkSnap, x: 300, y: 180) - shotB[(180 * w + 300) * 4]) < 0.005)
     }
 

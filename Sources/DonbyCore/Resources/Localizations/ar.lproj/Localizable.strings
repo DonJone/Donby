@@ -1782,9 +1782,8 @@
 "player.sdrToHdr.vivid" = "زاهي";
 "player.superFrame.title" = "الإطارات الفائقة";
 "player.superFrame.off" = "إيقاف";
-"player.superFrame.low" = "سلس";
-"player.superFrame.medium" = "قياسي";
-"player.superFrame.high" = "فائق";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "غير متاح لبطاقة الرسوميات أو الحالة الحرارية الحالية";
 "player.enhancement.section" = "تحسين الصورة";
 

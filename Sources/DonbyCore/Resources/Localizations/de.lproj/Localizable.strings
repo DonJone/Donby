@@ -1782,9 +1782,8 @@
 "player.sdrToHdr.vivid" = "Lebendig";
 "player.superFrame.title" = "Super Frame";
 "player.superFrame.off" = "Aus";
-"player.superFrame.low" = "Sanft";
-"player.superFrame.medium" = "Standard";
-"player.superFrame.high" = "Ultra";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "Bei aktueller GPU oder Temperatur nicht verfügbar";
 "player.enhancement.section" = "Bildverbesserung";
 

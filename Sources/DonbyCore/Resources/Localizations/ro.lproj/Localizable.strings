@@ -1782,9 +1782,8 @@
 "player.sdrToHdr.vivid" = "Viu";
 "player.superFrame.title" = "Super Frame";
 "player.superFrame.off" = "Oprit";
-"player.superFrame.low" = "Fluid";
-"player.superFrame.medium" = "Standard";
-"player.superFrame.high" = "Ultra";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "Indisponibil pe GPU-ul sau starea termică actuală";
 "player.enhancement.section" = "Îmbunătățire imagine";
 

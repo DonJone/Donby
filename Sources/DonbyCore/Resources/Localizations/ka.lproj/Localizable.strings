@@ -1782,9 +1782,8 @@
 "player.sdrToHdr.vivid" = "კაშკაშა";
 "player.superFrame.title" = "სუპერ კადრი";
 "player.superFrame.off" = "გამორთული";
-"player.superFrame.low" = "გლუვი";
-"player.superFrame.medium" = "სტანდარტული";
-"player.superFrame.high" = "ულტრა";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "მიუწვდომელია მიმდინარე GPU-ზე ან თერმულ მდგომარეობაში";
 "player.enhancement.section" = "გამოსახულების გაუმჯობესება";
 

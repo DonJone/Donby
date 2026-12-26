@@ -1782,9 +1782,8 @@
 "player.sdrToHdr.vivid" = "Sống động";
 "player.superFrame.title" = "Siêu khung hình";
 "player.superFrame.off" = "Tắt";
-"player.superFrame.low" = "Mượt";
-"player.superFrame.medium" = "Tiêu chuẩn";
-"player.superFrame.high" = "Tối đa";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "Không khả dụng với GPU hoặc trạng thái nhiệt hiện tại";
 "player.enhancement.section" = "Tăng cường hình ảnh";
 

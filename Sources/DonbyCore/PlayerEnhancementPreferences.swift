@@ -77,6 +77,8 @@ public struct PlayerEnhancementPreferences: Sendable, Equatable {
     public static func loadDefaultSuperFrame(from defaults: UserDefaults = .standard) -> PlayerSuperFrameMode {
         guard defaults.object(forKey: superFrameDefaultKey) != nil else { return .off }
         let stored = UInt32(exactly: defaults.integer(forKey: superFrameDefaultKey)) ?? .max
+        // Migrate legacy `.high` (rawValue 3) seamlessly onto `.fps120`.
+        if stored == 3 { return .fps120 }
         return PlayerSuperFrameMode(rawValue: stored) ?? .off
     }
 

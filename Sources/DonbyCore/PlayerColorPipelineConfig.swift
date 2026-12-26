@@ -89,32 +89,38 @@ public enum PlayerTextureStrength: String, CaseIterable, Identifiable, Sendable,
     }
 }
 
-/// Session-scoped Super Frame (motion-compensated frame interpolation) intensity tier.
-/// Mirrors `PlayerDynamicRangeBoost`'s off/low/medium/high shape; stays pure Swift/renderer-side
-/// (`+FrameInterpolation.swift`) and never crosses into the frozen DK kernel ABI.
+/// Session-scoped Super Frame (motion-compensated frame interpolation) target frame rate.
+/// Every active tier runs the full high-precision optical-flow pipeline; tiers differ only in
+/// target output pacing (`60 fps` vs native up to `120 fps`).
 public enum PlayerSuperFrameMode: UInt32, Sendable, Equatable, CaseIterable, Codable {
     case off = 0
-    case low = 1
-    case medium = 2
-    case high = 3
+    case fps60 = 1
+    case fps120 = 2
+
+    /// Target output frame rate in frames per second (`nil` when `.off`).
+    public var targetFPS: Int? {
+        switch self {
+        case .off: return nil
+        case .fps60: return 60
+        case .fps120: return 120
+        }
+    }
 
     /// Localization catalog key consumed by `L10n.t(_:_:)`.
     public var localizationKey: String {
         switch self {
         case .off: return "player.superFrame.off"
-        case .low: return "player.superFrame.low"
-        case .medium: return "player.superFrame.medium"
-        case .high: return "player.superFrame.high"
+        case .fps60: return "player.superFrame.fps60"
+        case .fps120: return "player.superFrame.fps120"
         }
     }
 
-    /// Fallback Chinese title used when `localizationKey` has no catalog entry yet.
+    /// Fallback title used when `localizationKey` has no catalog entry yet.
     public var defaultChineseTitle: String {
         switch self {
         case .off: return "关闭"
-        case .low: return "柔和"
-        case .medium: return "标准"
-        case .high: return "极致"
+        case .fps60: return "60 fps"
+        case .fps120: return "120 fps"
         }
     }
 
