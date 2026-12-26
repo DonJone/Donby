@@ -29,7 +29,9 @@ resolve_sdk() {
 
 SDK_PATH="$(resolve_sdk)"
 HOST_ARCH="$(uname -m)"
-TARGET_ARCH="${DONBY_ARCH:-$HOST_ARCH}"
+export DONBY_ARCH="${DONBY_ARCH:-$HOST_ARCH}"
+export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-13.0}"
+TARGET_ARCH="$DONBY_ARCH"
 
 # Auto-select isolated compat deps prefix on macOS > DONBY_MAX_DYLIB_MINOS locally so
 # dev/test/app/release builds share ONE Package.swift dependency prefix and ONE Cargo target dir.
@@ -50,8 +52,19 @@ if [ -n "${DONBY_DEPS_PREFIX:-}" ]; then
     if [ -d "${COMPAT_ROOT}/lib" ]; then
         COMPAT_LIB_RPATH_ARGS=(-Xlinker -rpath -Xlinker "${COMPAT_ROOT}/lib")
     fi
+    COMPAT_RUST_BIN=""
     if [ -x "${COMPAT_ROOT}/bin/cargo" ] && [ -x "${COMPAT_ROOT}/bin/rustc" ]; then
-        export PATH="${COMPAT_ROOT}/bin:${PATH}"
+        COMPAT_RUST_BIN="${COMPAT_ROOT}/bin"
+    elif [ -x "${COMPAT_ROOT}/host-rust/bin/cargo" ] && [ -x "${COMPAT_ROOT}/host-rust/bin/rustc" ]; then
+        COMPAT_RUST_BIN="${COMPAT_ROOT}/host-rust/bin"
+    elif [ "$TARGET_ARCH" != "$HOST_ARCH" ]; then
+        HOST_COMPAT_ROOT="${DONBY_HOST_COMPAT_DEPS_ROOT:-${HOME}/donby-deps-${HOST_ARCH}}"
+        if [ -x "${HOST_COMPAT_ROOT}/bin/cargo" ] && [ -x "${HOST_COMPAT_ROOT}/bin/rustc" ]; then
+            COMPAT_RUST_BIN="${HOST_COMPAT_ROOT}/bin"
+        fi
+    fi
+    if [ -n "$COMPAT_RUST_BIN" ]; then
+        export PATH="${COMPAT_RUST_BIN}:${PATH}"
         if [ -z "${CARGO_TARGET_DIR:-}" ]; then
             export CARGO_TARGET_DIR="$(pwd)/KernelRust/target-compat"
         fi

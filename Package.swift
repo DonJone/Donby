@@ -5,6 +5,17 @@ import Foundation
 let packageRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().path
 let env = ProcessInfo.processInfo.environment
 let targetArch = env["DONBY_ARCH"] ?? ""
+let hostArch: String = {
+    #if arch(arm64)
+    return "arm64"
+    #elseif arch(x86_64)
+    return "x86_64"
+    #else
+    return "arm64"
+    #endif
+}()
+let effectiveArch = targetArch.isEmpty ? hostArch : targetArch
+let kernelLibDir = "\(packageRoot)/build_kernel/\(effectiveArch)"
 let homebrewPrefix: String = {
     if let explicit = env["DONBY_DEPS_PREFIX"] ?? env["HOMEBREW_PREFIX"],
        !explicit.isEmpty,
@@ -89,7 +100,7 @@ var packageTargets: [Target] = [
         ],
         linkerSettings: [
             .unsafeFlags([
-                "-L\(packageRoot)/build_kernel",
+                "-L\(kernelLibDir)",
                 "-ldonby_kernel",
                 "-L\(homebrewPrefix)/lib",
                 "-L\(homebrewPrefix)/opt/ffmpeg/lib",
