@@ -228,16 +228,21 @@ def bundle_app(app_path: str) -> None:
         for raw_dep in deps:
             if is_system_lib(raw_dep):
                 continue
-            if is_dylib and raw_dep.startswith("@rpath/"):
-                cand_name = raw_dep[len("@rpath/") :]
-                cand_in_fw = os.path.join(frameworks_dir, cand_name)
-                if os.path.exists(cand_in_fw):
-                    kept_dylib_names.add(cand_name)
-                    if cand_in_fw not in processed_targets:
-                        queue.append((cand_in_fw, cand_in_fw, True))
-                    continue
 
-            real_src = resolve_dep_path(raw_dep, origin_bin, exec_dir, origin_rpaths, fallback_lib_dirs)
+            real_src: str | None = None
+            try:
+                real_src = resolve_dep_path(raw_dep, origin_bin, exec_dir, origin_rpaths, fallback_lib_dirs)
+            except FileNotFoundError:
+                if is_dylib and raw_dep.startswith("@rpath/"):
+                    cand_name = raw_dep[len("@rpath/") :]
+                    cand_in_fw = os.path.join(frameworks_dir, cand_name)
+                    if os.path.exists(cand_in_fw):
+                        kept_dylib_names.add(cand_name)
+                        if cand_in_fw not in processed_targets:
+                            queue.append((cand_in_fw, cand_in_fw, True))
+                        continue
+                raise
+
             canonical_name = bundled_by_realpath.get(real_src)
             if canonical_name is None:
                 canonical_name = os.path.basename(real_src)
@@ -245,14 +250,10 @@ def bundle_app(app_path: str) -> None:
                 kept_dylib_names.add(canonical_name)
                 bundled_by_realpath[real_src] = canonical_name
                 if is_cached_dylib_valid(dest_path, real_src):
-                    # Walk cached dylib's @rpath closure so transitive libs stay marked as kept
-                    for sub_dep in get_dependencies(dest_path, is_dylib=True):
-                        if sub_dep.startswith("@rpath/"):
-                            sub_name = sub_dep[len("@rpath/") :]
-                            sub_dest = os.path.join(frameworks_dir, sub_name)
-                            if os.path.exists(sub_dest) and sub_dest not in processed_targets:
-                                kept_dylib_names.add(sub_name)
-                                queue.append((sub_dest, sub_dest, True))
+                    # Walk the real source's transitive closure so every transitive dep is
+                    # verified against the active dependency prefix (never keeping stale
+                    # Homebrew dylibs from a prior prefix).
+                    queue.append((dest_path, real_src, True))
                 else:
                     shutil.copy2(real_src, dest_path)
                     os.chmod(dest_path, 0o755)

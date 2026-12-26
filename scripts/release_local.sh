@@ -111,7 +111,7 @@ if [ "$CI_RELEASE" != "1" ] && [ "${HOST_MACOS_MAJOR:-0}" -gt "$MAX_COMPAT_MAJOR
         export DONBY_DEPS_PREFIX="${COMPAT_PREFIX_CANDIDATE}"
         echo "==> Host macOS ${HOST_MACOS_VERSION} > ${MAX_COMPAT_MAJOR}: using isolated compat deps prefix (${DONBY_DEPS_PREFIX}) with strict macOS ${MAX_COMPAT_MAJOR} dylib compat gate."
     elif [ "$FORCE_LOCAL_UPLOAD" != "1" ]; then
-        echo "==> Host macOS ${HOST_MACOS_VERSION} > ${MAX_COMPAT_MAJOR}: no isolated compat deps prefix found; delegating release binary packaging to GitHub Actions (macos-15 + macos-15-intel) so bundled Homebrew dylibs stay compatible with macOS 15.x."
+        echo "==> Host macOS ${HOST_MACOS_VERSION} > ${MAX_COMPAT_MAJOR}: no isolated compat deps prefix found; delegating release binary packaging to GitHub Actions (macos-15 arm64 + x86_64) so bundled dylibs stay compatible with macOS 15.x."
         echo "    Tip: run ./scripts/setup_compat_deps.sh to enable local macOS ${MAX_COMPAT_MAJOR}-compatible packaging."
         CI_RELEASE=1
     fi
@@ -233,7 +233,7 @@ echo "==> [4/4] Syncing tag ${TAG} locally..."
 git fetch origin "refs/tags/${TAG}:refs/tags/${TAG}" --force
 
 if [ "$CI_RELEASE" = "1" ]; then
-    echo "==> Release ${TAG} created; GitHub Actions (macos-15 + macos-15-intel) will build & attach arm64 + x86_64 assets:"
+    echo "==> Release ${TAG} created; GitHub Actions (macos-15 arm64 + x86_64) will build & attach arm64 + x86_64 assets:"
 else
     echo "==> Release ${TAG} published successfully (local build, zero CI queue):"
 fi

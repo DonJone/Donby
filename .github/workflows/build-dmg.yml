@@ -24,9 +24,15 @@ on:
           - all
           - arm64
           - x86_64
+      ref:
+        description: "要检出的 Git Tag 或 Commit（留空则使用当前分支）"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: build-dmg-${{ github.event_name == 'workflow_dispatch' && format('dispatch-{0}-{1}', inputs.version || 'latest', inputs.arch || 'all') || github.ref }}
@@ -45,15 +51,18 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # Both arm64 and x86_64 build on Apple Silicon macos-15 (x86_64 cross-compiles
+          # natively with swiftc --arch x86_64 + rustc --target x86_64-apple-darwin +
+          # conda-forge osx-64 deps), avoiding slow macos-15-intel runners and queue waits.
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.event_name }}" = "pull_request" ]; then
             echo "should_build=true" >> "$GITHUB_OUTPUT"
             TARGET_ARCH="${{ inputs.arch || 'all' }}"
             if [ "$TARGET_ARCH" = "arm64" ]; then
               echo 'matrix=[{"arch":"arm64","os":"macos-15"}]' >> "$GITHUB_OUTPUT"
             elif [ "$TARGET_ARCH" = "x86_64" ]; then
-              echo 'matrix=[{"arch":"x86_64","os":"macos-15-intel"}]' >> "$GITHUB_OUTPUT"
+              echo 'matrix=[{"arch":"x86_64","os":"macos-15"}]' >> "$GITHUB_OUTPUT"
             else
-              echo 'matrix=[{"arch":"arm64","os":"macos-15"},{"arch":"x86_64","os":"macos-15-intel"}]' >> "$GITHUB_OUTPUT"
+              echo 'matrix=[{"arch":"arm64","os":"macos-15"},{"arch":"x86_64","os":"macos-15"}]' >> "$GITHUB_OUTPUT"
             fi
             exit 0
           fi
@@ -62,17 +71,24 @@ jobs:
             TAG="${GITHUB_REF_NAME}"
             VER="${TAG#v}"
             ASSETS_JSON="$(gh release view "$TAG" --repo "${{ github.repository }}" --json assets --jq '[.assets[].name]' 2>/dev/null || echo '[]')"
-            MATRIX_JSON="$(python3 - "$VER" "$ASSETS_JSON" <<'PY'
-          import json, sys
+            eval "$(python3 - "$VER" "$ASSETS_JSON" <<'PY'
+          import json, shlex, sys
           ver = sys.argv[1]
           assets = set(json.loads(sys.argv[2]))
           targets = []
-          for arch, runner in (("arm64", "macos-15"), ("x86_64", "macos-15-intel")):
+          for arch in ("arm64", "x86_64"):
               dmg = f"Donby-{ver}-macOS-{arch}.dmg"
               zip_name = f"Donby-{ver}-macOS-{arch}.app.zip"
               if dmg not in assets or zip_name not in assets:
-                  targets.append({"arch": arch, "os": runner})
-          print(json.dumps(targets))
+                  targets.append({"arch": arch, "os": "macos-15"})
+          if len(targets) == 2:
+              missing_arch = "all"
+          elif len(targets) == 1:
+              missing_arch = targets[0]["arch"]
+          else:
+              missing_arch = ""
+          print(f"MATRIX_JSON={shlex.quote(json.dumps(targets))}")
+          print(f"MISSING_ARCH={shlex.quote(missing_arch)}")
           PY
           )"
             if [ "$MATRIX_JSON" = "[]" ]; then
@@ -81,7 +97,21 @@ jobs:
               echo "matrix=[]" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            echo "Building missing release architectures: ${MATRIX_JSON}"
+            # GitHub Actions caches saved on refs/tags/v* are isolated to that single tag,
+            # so subsequent tags cannot reuse them. Dispatch onto --ref main (checking out
+            # exact TAG via inputs.ref) so every release shares the warm main incremental cache.
+            if gh workflow run build-dmg.yml \
+                --repo "${{ github.repository }}" \
+                --ref main \
+                -f "version=${VER}" \
+                -f "arch=${MISSING_ARCH}" \
+                -f "ref=${TAG}"; then
+              echo "Dispatched ${TAG} (${MISSING_ARCH}) onto ref=main for shared incremental build cache."
+              echo "should_build=false" >> "$GITHUB_OUTPUT"
+              echo "matrix=[]" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::warning::Could not dispatch onto ref=main; building missing release architectures directly under ${TAG}: ${MATRIX_JSON}"
             echo "should_build=true" >> "$GITHUB_OUTPUT"
             echo "matrix=${MATRIX_JSON}" >> "$GITHUB_OUTPUT"
             exit 0
@@ -96,7 +126,7 @@ jobs:
           fi
 
           echo "should_build=true" >> "$GITHUB_OUTPUT"
-          echo 'matrix=[{"arch":"arm64","os":"macos-15"},{"arch":"x86_64","os":"macos-15-intel"}]' >> "$GITHUB_OUTPUT"
+          echo 'matrix=[{"arch":"arm64","os":"macos-15"},{"arch":"x86_64","os":"macos-15"}]' >> "$GITHUB_OUTPUT"
 
   build-macos-dmg:
     name: Build & Package DMG (macOS ${{ matrix.arch }})
@@ -107,11 +137,14 @@ jobs:
       matrix:
         include: ${{ fromJson(needs.preflight.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          fetch-depth: 0
 
       - name: Verify agent docs & source size gate
         run: python3 ./scripts/check_agent_docs.py
@@ -129,6 +162,7 @@ jobs:
           HOMEBREW_NO_AUTO_UPDATE: "1"
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: |
+          HOST_ARCH="$(uname -m)"
           if [ "${{ matrix.arch }}" = "x86_64" ]; then
             DEPS_PREFIX="${HOME}/donby-deps-x86_64"
             export PKG_CONFIG_PATH="${DEPS_PREFIX}/lib/pkgconfig"
@@ -139,6 +173,8 @@ jobs:
               for l in avformat avcodec avutil swresample swscale ass bluray udfread; do
                 test -e "${DEPS_PREFIX}/lib/lib${l}.dylib" || return 1
               done
+              lipo -archs "${DEPS_PREFIX}/lib/libavcodec.dylib" | grep -q "x86_64" || return 1
+              lipo -archs "${DEPS_PREFIX}/lib/libbluray.dylib" | grep -q "x86_64" || return 1
               if otool -L "${DEPS_PREFIX}/lib/libbluray.dylib" "${DEPS_PREFIX}/lib/libudfread.dylib" | grep -qE "(/usr/local|/opt/homebrew)"; then
                 return 1
               fi
@@ -147,33 +183,70 @@ jobs:
               echo "Intel x86_64 media dependencies cache hit: all required headers and dylibs are present."
             else
               echo "==> Installing prebuilt x86_64 FFmpeg & libass via conda-forge (micromamba)..."
+              HOST_CONDA_SUBDIR="osx-arm64"
+              if [ "$HOST_ARCH" = "x86_64" ]; then
+                HOST_CONDA_SUBDIR="osx-64"
+              fi
               MAMBA_BIN="${RUNNER_TEMP}/micromamba"
-              curl -fsSL "https://micro.mamba.pm/api/micromamba/osx-64/latest" | tar -xj -C "${RUNNER_TEMP}" bin/micromamba
+              curl -fsSL "https://micro.mamba.pm/api/micromamba/${HOST_CONDA_SUBDIR}/latest" | tar -xj -C "${RUNNER_TEMP}" bin/micromamba
               mv "${RUNNER_TEMP}/bin/micromamba" "${MAMBA_BIN}"
-              "${MAMBA_BIN}" create -y -p "${DEPS_PREFIX}" -c conda-forge \
-                ffmpeg libass pkg-config meson ninja
+              "${MAMBA_BIN}" create -y --no-rc --override-channels -p "${DEPS_PREFIX}" --platform osx-64 -c conda-forge \
+                ffmpeg libass
 
-              echo "==> Building libudfread 1.2.0 & libbluray 1.5.0 into ${DEPS_PREFIX}..."
+              # Install native host build tools (meson/ninja/pkg-config) in RUNNER_TEMP so
+              # cross-building libudfread & libbluray on arm64 requires zero Rosetta emulation.
+              HOST_TOOLS="${RUNNER_TEMP}/host-tools"
+              "${MAMBA_BIN}" create -y --no-rc --override-channels -p "${HOST_TOOLS}" --platform "${HOST_CONDA_SUBDIR}" -c conda-forge \
+                pkg-config meson ninja
+
+              echo "==> Building libudfread 1.2.0 & libbluray 1.5.0 (x86_64) into ${DEPS_PREFIX}..."
               SRC_WORK="${RUNNER_TEMP}/videolan-src"
               mkdir -p "${SRC_WORK}"
-              export PATH="${DEPS_PREFIX}/bin:${PATH}"
-              export CC="/usr/bin/clang"
-              export CXX="/usr/bin/clang++"
+              export PATH="${HOST_TOOLS}/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+              export PKG_CONFIG_PATH="${DEPS_PREFIX}/lib/pkgconfig"
+              export PKG_CONFIG_LIBDIR="${DEPS_PREFIX}/lib/pkgconfig"
               export MACOSX_DEPLOYMENT_TARGET="13.0"
-              export CFLAGS="-arch x86_64 -mmacosx-version-min=13.0"
-              export LDFLAGS="-arch x86_64 -mmacosx-version-min=13.0 -Wl,-headerpad_max_install_names"
+
+              MESON_CROSS_ARGS=()
+              if [ "$HOST_ARCH" != "x86_64" ]; then
+                CROSS_FILE="${SRC_WORK}/macos-x86_64.cross"
+                cat > "${CROSS_FILE}" <<CROSS
+          [binaries]
+          c = ['/usr/bin/clang', '-arch', 'x86_64', '-mmacosx-version-min=13.0']
+          cpp = ['/usr/bin/clang++', '-arch', 'x86_64', '-mmacosx-version-min=13.0']
+          ar = '/usr/bin/ar'
+          strip = '/usr/bin/strip'
+          pkg-config = '${HOST_TOOLS}/bin/pkg-config'
+
+          [built-in options]
+          c_link_args = ['-arch', 'x86_64', '-mmacosx-version-min=13.0', '-Wl,-headerpad_max_install_names']
+          cpp_link_args = ['-arch', 'x86_64', '-mmacosx-version-min=13.0', '-Wl,-headerpad_max_install_names']
+
+          [host_machine]
+          system = 'darwin'
+          cpu_family = 'x86_64'
+          cpu = 'x86_64'
+          endian = 'little'
+          CROSS
+                MESON_CROSS_ARGS=(--cross-file "${CROSS_FILE}")
+              else
+                export CC="/usr/bin/clang"
+                export CXX="/usr/bin/clang++"
+                export CFLAGS="-arch x86_64 -mmacosx-version-min=13.0"
+                export LDFLAGS="-arch x86_64 -mmacosx-version-min=13.0 -Wl,-headerpad_max_install_names"
+              fi
 
               curl -fsSL "https://code.videolan.org/videolan/libudfread/-/archive/1.2.0/libudfread-1.2.0.tar.gz" -o "${SRC_WORK}/libudfread.tar.gz"
               tar -xzf "${SRC_WORK}/libudfread.tar.gz" -C "${SRC_WORK}"
               meson setup "${SRC_WORK}/libudfread-1.2.0/build" "${SRC_WORK}/libudfread-1.2.0" \
-                --prefix="${DEPS_PREFIX}" --libdir=lib --buildtype=release -Ddefault_library=shared
+                "${MESON_CROSS_ARGS[@]}" --prefix="${DEPS_PREFIX}" --libdir=lib --buildtype=release -Ddefault_library=shared
               meson compile -C "${SRC_WORK}/libudfread-1.2.0/build"
               meson install -C "${SRC_WORK}/libudfread-1.2.0/build"
 
               curl -fsSL "https://download.videolan.org/pub/videolan/libbluray/1.5.0/libbluray-1.5.0.tar.xz" -o "${SRC_WORK}/libbluray.tar.xz"
               tar -xf "${SRC_WORK}/libbluray.tar.xz" -C "${SRC_WORK}"
               meson setup "${SRC_WORK}/libbluray-1.5.0/build" "${SRC_WORK}/libbluray-1.5.0" \
-                --prefix="${DEPS_PREFIX}" --libdir=lib --buildtype=release -Ddefault_library=shared \
+                "${MESON_CROSS_ARGS[@]}" --prefix="${DEPS_PREFIX}" --libdir=lib --buildtype=release -Ddefault_library=shared \
                 -Denable_tools=false -Denable_examples=false -Denable_docs=false -Dbdj_jar=disabled \
                 -Dembed_udfread=false -Dfreetype=disabled -Dfontconfig=disabled -Dlibxml2=disabled
               meson compile -C "${SRC_WORK}/libbluray-1.5.0/build"
@@ -199,10 +272,36 @@ jobs:
           else
             brew install ffmpeg libass libbluray libudfread
           fi
+
           if ! command -v cargo >/dev/null 2>&1; then
             curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+            export PATH="${HOME}/.cargo/bin:${PATH}"
             echo "${HOME}/.cargo/bin" >> "${GITHUB_PATH}"
           fi
+          if [ "${{ matrix.arch }}" = "x86_64" ] && [ "$HOST_ARCH" != "x86_64" ]; then
+            rustup target add x86_64-apple-darwin
+          fi
+
+      - name: Compute toolchain fingerprint for build cache
+        id: toolchain
+        run: |
+          FP="$({ swift --version; xcrun --show-sdk-version; rustc --version; } | shasum -a 256 | awk '{print substr($1,1,12)}')"
+          echo "id=${FP}" >> "$GITHUB_OUTPUT"
+          echo "Toolchain cache fingerprint (${{ matrix.arch }}): ${FP}"
+
+      - name: Cache Rust & Swift incremental build (${{ matrix.arch }})
+        uses: actions/cache@v4
+        with:
+          path: |
+            .build
+            KernelRust/target
+            build_kernel/libdonby_kernel.a
+          key: build-v1-${{ matrix.arch }}-${{ steps.toolchain.outputs.id }}-${{ hashFiles('Package.swift', 'KernelRust/Cargo.toml', 'Sources/**', 'KernelRust/src/**') }}
+          restore-keys: |
+            build-v1-${{ matrix.arch }}-${{ steps.toolchain.outputs.id }}-
+
+      - name: Restore deterministic Git commit mtimes for incremental cache
+        run: python3 ./scripts/restore_git_mtimes.py
 
       - name: Resolve build version
         id: meta
@@ -231,11 +330,18 @@ jobs:
           fi
           chmod +x build_app.sh build_kernel.sh scripts/package_dmg.sh
           ./scripts/package_dmg.sh
+          # Record the exact built commit SHA inside .build/ so the next CI run touches
+          # every file changed in `git diff <prev_sha> HEAD` and never skips stale objects.
+          mkdir -p .build
+          git rev-parse HEAD > .build/.donby-cache-commit
+          rm -rf .build/pkg-staging-* .build/dmg-stage.*
 
       - name: Verify standalone dylib closure, arch slice & bundle signature
         run: |
           codesign --verify --deep --strict Donby.app
-          lipo -archs Donby.app/Contents/MacOS/Donby | grep -q "${{ matrix.arch }}"
+          BUILT_ARCHS="$(lipo -archs Donby.app/Contents/MacOS/Donby)"
+          echo "Built Donby arch slices: ${BUILT_ARCHS}"
+          echo "${BUILT_ARCHS}" | grep -qx "${{ matrix.arch }}"
           echo "=== Main Executable Dynamic Links ==="
           otool -L Donby.app/Contents/MacOS/Donby
           if otool -L Donby.app/Contents/MacOS/Donby Donby.app/Contents/Frameworks/*.dylib | grep -E "(/opt/homebrew|/usr/local|${HOME}/donby-deps|/usr/lib/libhvf\.dylib)"; then
@@ -259,8 +365,8 @@ jobs:
   publish-release:
     name: Merge Multi-Arch Assets & Publish GitHub Release
     needs: [preflight, build-macos-dmg]
-    # always(): publish whichever architectures succeeded, so a slow/failed Intel leg
-    # no longer blocks the arm64 assets from reaching the release.
+    # always(): publish whichever architectures succeeded, so a slow/failed arch leg
+    # no longer blocks the other architecture's assets from reaching the release.
     if: always() && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.version != '')) && needs.preflight.result == 'success' && needs.preflight.outputs.should_build == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -367,3 +473,36 @@ jobs:
               --generate-notes \
               --notes $'### 安装说明 (macOS 13.0+ · Apple Silicon & Intel x64)\n1. 请按设备架构下载对应 `Donby-*.dmg`（`arm64` 适用于 Apple Silicon，`x86_64` 适用于 Intel Mac 与 x64 黑苹果）。\n2. 安装包已内嵌全部 `FFmpeg` / `libass` 运行库，无需额外部署 Homebrew 环境。\n3. 由于开源构建采用本地 Ad-hoc 签名（未接入付费 Apple Developer 公证），首次打开如提示“无法验证开发者”或“已损坏”，请在终端执行一次：\n   ```bash\n   sudo xattr -rd com.apple.quarantine /Applications/Donby.app\n   ```'
           fi
+
+      - name: Prune superseded build caches (keep latest 2 per arch)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - "${{ github.repository }}" <<'PY'
+          import json, subprocess, sys
+          repo = sys.argv[1]
+          raw = subprocess.check_output(
+              ["gh", "api", f"repos/{repo}/actions/caches?per_page=100"],
+              text=True,
+          )
+          caches = json.loads(raw).get("actions_caches", [])
+          by_arch = {"arm64": [], "x86_64": []}
+          for c in caches:
+              key = c.get("key", "")
+              if key.startswith("build-v1-arm64-"):
+                  by_arch["arm64"].append(c)
+              elif key.startswith("build-v1-x86_64-"):
+                  by_arch["x86_64"].append(c)
+          for arch, items in by_arch.items():
+              items.sort(key=lambda x: x.get("created_at", ""), reverse=True)
+              for old in items[2:]:
+                  cid = old["id"]
+                  subprocess.run(
+                      ["gh", "api", "-X", "DELETE", f"repos/{repo}/actions/caches/{cid}"],
+                      check=False,
+                      stdout=subprocess.DEVNULL,
+                      stderr=subprocess.DEVNULL,
+                  )
+                  print(f"Pruned old {arch} build cache id={cid} ({old.get('key')})")
+          PY

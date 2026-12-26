@@ -4,6 +4,23 @@ set -euo pipefail
 cd "$(dirname "$0")"
 export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-13.0}"
 
+HOST_ARCH="$(uname -m)"
+TARGET_ARCH="${DONBY_ARCH:-$HOST_ARCH}"
+
+# Auto-select an installed isolated compat deps prefix on macOS > DONBY_MAX_DYLIB_MINOS
+# when running locally so dev, app, and release builds share ONE Rust toolchain and target cache.
+if [ -z "${CI:-}" ] && [ -z "${DONBY_DEPS_PREFIX:-}" ] && [ "$TARGET_ARCH" != "universal" ]; then
+    HOST_MACOS_VERSION="$(sw_vers -productVersion 2>/dev/null || echo "0.0")"
+    HOST_MACOS_MAJOR="${HOST_MACOS_VERSION%%.*}"
+    MAX_COMPAT_MAJOR="${DONBY_MAX_DYLIB_MINOS:-15}"
+    if [ "${HOST_MACOS_MAJOR:-0}" -gt "$MAX_COMPAT_MAJOR" ]; then
+        DEFAULT_COMPAT_PREFIX="${DONBY_COMPAT_DEPS_ROOT:-${HOME}/donby-deps-${TARGET_ARCH}}/donby-prefix"
+        if [ -f "${DEFAULT_COMPAT_PREFIX}/include/libavcodec/avcodec.h" ] && [ -e "${DEFAULT_COMPAT_PREFIX}/lib/libavcodec.dylib" ]; then
+            export DONBY_DEPS_PREFIX="${DEFAULT_COMPAT_PREFIX}"
+        fi
+    fi
+fi
+
 # When building against an isolated compat deps prefix (e.g. ~/donby-deps-arm64/donby-prefix),
 # prefer the prefix's conda-forge Rust toolchain (minos 11.0 libstd) over host Homebrew rustc
 # (whose libstd tracks the host macOS version) and isolate its Cargo target directory so dev and
@@ -22,8 +39,6 @@ if [ -n "${CARGO_TARGET_DIR:-}" ]; then
     TARGET_BASE="${CARGO_TARGET_DIR}"
 fi
 
-HOST_ARCH="$(uname -m)"
-TARGET_ARCH="${DONBY_ARCH:-$HOST_ARCH}"
 PROFILE="${DONBY_RUST_PROFILE:-release}"
 CARGO_ARGS=(--manifest-path KernelRust/Cargo.toml)
 PROFILE_DIR="debug"
