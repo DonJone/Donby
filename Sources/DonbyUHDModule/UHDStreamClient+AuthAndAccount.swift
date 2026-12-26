@@ -277,7 +277,7 @@ extension UHDStreamClient {
                 let hasNext = idx + 1 < candidates.count
                 if hasNext && UHDModuleEndpoints.shouldFallbackToStandardEndpoint(after: error, authKind: .token) {
                     DonbyLogger.shared.log(
-                        "UHD 令牌校验优先节点 \(base) 回退至备用节点: \(error.localizedDescription)",
+                        "UHD 令牌校验优先入口回退至备用入口: \(error.localizedDescription)",
                         level: .info,
                         subsystem: "UHD"
                     )

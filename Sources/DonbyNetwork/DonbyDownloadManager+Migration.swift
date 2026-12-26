@@ -25,7 +25,8 @@ final class DownloadAssemblerBox: @unchecked Sendable {
         speedMeter: SlidingWindowSpeedMeter,
         byteCounter: LiveDownloadByteCounter
     ) {
-        guard let p = dk_net_assembler_create(store.rawStore, Int32(startChunk), Int32(bound.currentEnd())) else {
+        guard let rawStore = store.rawStore,
+              let p = dk_net_assembler_create(rawStore, Int32(startChunk), Int32(bound.currentEnd())) else {
             return nil
         }
         self.ptr = p

@@ -665,15 +665,13 @@ public struct DonbyGlassMenuPicker<Option: Hashable>: View {
 
             Menu {
                 ForEach(options, id: \.self) { opt in
-                    Button {
-                        selection = opt
-                    } label: {
-                        if selection == opt {
-                            Label(title(opt), systemImage: "checkmark")
-                        } else {
-                            Text(title(opt))
-                        }
-                    }
+                    Toggle(
+                        title(opt),
+                        isOn: Binding(
+                            get: { selection == opt },
+                            set: { _ in selection = opt }
+                        )
+                    )
                 }
             } label: {
                 Color.clear

@@ -19,6 +19,7 @@ ARCH="${DONBY_ARCH:-$HOST_ARCH}"
 DEPS_ROOT=""
 REBUILD=0
 CHECK_ONLY=0
+SKIP_RUST=0
 LIBUDFREAD_VER="1.2.0"
 LIBBLURAY_VER="1.5.0"
 
@@ -40,16 +41,20 @@ while [ "$#" -gt 0 ]; do
         --check-only)
             CHECK_ONLY=1
             ;;
+        --no-rust)
+            SKIP_RUST=1
+            ;;
         -h|--help)
             cat <<EOF
-Usage: $0 [--arch arm64|x86_64] [--prefix <dir>] [--rebuild] [--check-only]
+Usage: $0 [--arch arm64|x86_64] [--prefix <dir>] [--rebuild] [--check-only] [--no-rust]
 
 Creates and verifies an isolated macOS 13+-compatible media dependency prefix
 using conda-forge prebuilt FFmpeg/libass plus macOS-13-targeted libudfread and
 libbluray, exposing only the 8 media libraries under <prefix>/donby-prefix.
-On Apple Silicon, `--arch x86_64` cross-provisions with zero Rosetta emulation
-and installs noarch `rust-std-x86_64-apple-darwin` into ~/donby-deps-arm64 (or
-<prefix>/host-rust if no host compat prefix exists).
+On Apple Silicon, \`--arch x86_64\` cross-provisions with zero Rosetta emulation
+and installs noarch \`rust-std-x86_64-apple-darwin\` into ~/donby-deps-arm64 (or
+<prefix>/host-rust if no host compat prefix exists). Pass \`--no-rust\` (used by
+CI with official rustup) to skip conda-forge Rust and keep build tools ephemeral.
 
 Defaults:
   --arch   \${DONBY_ARCH:-\$(uname -m)} (current: ${ARCH})
@@ -144,7 +149,9 @@ verify_prefix() {
     done
 
     local rust_root=""
-    rust_root="$(find_rust_root "${root}")" || return 1
+    if [ "$SKIP_RUST" != "1" ]; then
+        rust_root="$(find_rust_root "${root}")" || return 1
+    fi
 
     python3 -B - "$REPO_ROOT" "$root" "$rust_root" "$ARCH" "$RUST_TARGET" "$max_minos" <<'PY'
 from collections import deque
@@ -210,25 +217,30 @@ if issues:
     print(f"Dylib compatibility check failed ({len(issues)} issue(s), highest minos={highest}):\n  {preview}", file=sys.stderr)
     sys.exit(1)
 
-rlib_dir = os.path.join(rust_root, "lib", "rustlib", rust_target, "lib")
-rlibs = [
-    os.path.join(rlib_dir, f)
-    for f in os.listdir(rlib_dir)
-    if f.startswith("libstd-") and f.endswith(".rlib")
-] if os.path.isdir(rlib_dir) else []
-if not rlibs:
-    print(f"Missing compat rust libstd for {rust_target} under {rlib_dir}", file=sys.stderr)
-    sys.exit(1)
-std_minos = bundle_dylibs.get_minos_version(rlibs[0])
-if not std_minos or int(std_minos.split(".")[0]) > int(max_minos):
-    print(f"Compat rust libstd minos={std_minos} exceeds macOS {max_minos}", file=sys.stderr)
-    sys.exit(1)
-
-print(
-    f"==> Verified {len(seen)} transitive {arch} dylibs "
-    f"(highest minos={highest}, rust libstd minos={std_minos} via {rust_root}, "
-    f"<= macOS {max_minos}, zero Homebrew/libhvf refs)."
-)
+if rust_root:
+    rlib_dir = os.path.join(rust_root, "lib", "rustlib", rust_target, "lib")
+    rlibs = [
+        os.path.join(rlib_dir, f)
+        for f in os.listdir(rlib_dir)
+        if f.startswith("libstd-") and f.endswith(".rlib")
+    ] if os.path.isdir(rlib_dir) else []
+    if not rlibs:
+        print(f"Missing compat rust libstd for {rust_target} under {rlib_dir}", file=sys.stderr)
+        sys.exit(1)
+    std_minos = bundle_dylibs.get_minos_version(rlibs[0])
+    if not std_minos or int(std_minos.split(".")[0]) > int(max_minos):
+        print(f"Compat rust libstd minos={std_minos} exceeds macOS {max_minos}", file=sys.stderr)
+        sys.exit(1)
+    print(
+        f"==> Verified {len(seen)} transitive {arch} dylibs "
+        f"(highest minos={highest}, rust libstd minos={std_minos} via {rust_root}, "
+        f"<= macOS {max_minos}, zero Homebrew/libhvf refs)."
+    )
+else:
+    print(
+        f"==> Verified {len(seen)} transitive {arch} dylibs "
+        f"(highest minos={highest}, <= macOS {max_minos}, zero Homebrew/libhvf refs)."
+    )
 PY
 }
 
@@ -278,7 +290,7 @@ curl -fsSL "https://micro.mamba.pm/api/micromamba/${HOST_CONDA_SUBDIR}/latest" \
     | tar -xj -C "${WORK_DIR}" bin/micromamba
 MAMBA_BIN="${WORK_DIR}/bin/micromamba"
 
-if [ "$IS_CROSS" = "0" ]; then
+if [ "$IS_CROSS" = "0" ] && [ "$SKIP_RUST" != "1" ]; then
     echo "==> [2/4] Installing conda-forge ${CONDA_SUBDIR} ffmpeg, libass, pkg-config, meson, ninja, rust..."
     "${MAMBA_BIN}" create -y --no-rc --override-channels \
         -p "${DEPS_ROOT}" \
@@ -287,7 +299,11 @@ if [ "$IS_CROSS" = "0" ]; then
         ffmpeg libass pkg-config meson ninja rust
     BUILD_TOOLS_BIN="${DEPS_ROOT}/bin"
 else
-    echo "==> [2/4] Cross-provisioning conda-forge ${CONDA_SUBDIR} ffmpeg & libass (zero Rosetta)..."
+    if [ "$IS_CROSS" = "1" ]; then
+        echo "==> [2/4] Cross-provisioning conda-forge ${CONDA_SUBDIR} ffmpeg & libass (zero Rosetta)..."
+    else
+        echo "==> [2/4] Installing conda-forge ${CONDA_SUBDIR} ffmpeg & libass (skipping conda rust)..."
+    fi
     "${MAMBA_BIN}" create -y --no-rc --override-channels \
         -p "${DEPS_ROOT}" \
         --platform "${CONDA_SUBDIR}" \
@@ -303,7 +319,9 @@ else
         pkg-config meson ninja
     BUILD_TOOLS_BIN="${HOST_TOOLS}/bin"
 
-    if [ -x "${HOST_COMPAT_ROOT}/bin/rustc" ] && [ -x "${HOST_COMPAT_ROOT}/bin/cargo" ]; then
+    if [ "$SKIP_RUST" = "1" ]; then
+        echo "==>       Skipping conda-forge Rust installation (--no-rust)."
+    elif [ -x "${HOST_COMPAT_ROOT}/bin/rustc" ] && [ -x "${HOST_COMPAT_ROOT}/bin/cargo" ]; then
         HOST_RUSTC_VER="$("${HOST_COMPAT_ROOT}/bin/rustc" --version | awk '{print $2}')"
         EXISTING_RLIBS=("${HOST_COMPAT_ROOT}/lib/rustlib/${RUST_TARGET}/lib"/libstd-*.rlib(N))
         if [ "${#EXISTING_RLIBS[@]}" -eq 0 ]; then

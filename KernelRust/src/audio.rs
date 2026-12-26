@@ -1,5 +1,5 @@
 #[path = "audio_control.rs"]
-mod audio_control;
+pub(crate) mod audio_control;
 
 use crate::abi::DKPlayerState;
 use crate::clock::{elapsed_since_ns, load_f64, steady_now_ns, store_f64};

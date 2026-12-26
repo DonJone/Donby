@@ -93,11 +93,6 @@ impl GlobalSlabPool {
         }
     }
 
-    pub fn set_budget_bytes(&mut self, max_bytes: usize) {
-        self.max_bytes = max_bytes.clamp(32 * 1024 * 1024, 2 * 1024 * 1024 * 1024);
-        self.evict_until_within_budget(0, None);
-    }
-
     pub fn acquire_page(&mut self) -> SlabPage {
         self.free_pages.pop().unwrap_or_else(SlabPage::new_heap)
     }

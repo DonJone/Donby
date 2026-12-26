@@ -143,6 +143,7 @@ struct PlayerColorPipelineTests {
         #expect(PlayerColorPipelineState().drawerSummary == "原盘映射")
         #expect(PlayerColorPipelineState(dynamicRange: .sdr).drawerSummary == "SDR")
         #expect(PlayerColorPipelineState(dynamicRangeBoost: .low).drawerSummary == "提升(低)")
+        #expect(PlayerColorPipelineState(superFrameMode: .medium).drawerSummary == "超帧(标准)")
         #expect(PlayerColorPipelineState(colorMode: .bwFilm).drawerSummary == "黑白胶片")
         #expect(PlayerColorPipelineState(textureMode: .screen, textureStrength: .medium).drawerSummary == "幕布纹理(中)")
 
@@ -169,9 +170,10 @@ struct PlayerColorPipelineTests {
             dynamicRangeBoost: .high,
             colorMode: .highContrastBW,
             textureMode: .filmGrain,
-            textureStrength: .low
+            textureStrength: .low,
+            superFrameMode: .high
         )
-        #expect(allStages.drawerSummary == "Dolby Vision · 提升(高) · 高对比黑白 · 胶片颗粒(低)")
+        #expect(allStages.drawerSummary == "Dolby Vision · 提升(高) · 超帧(极致) · 高对比黑白 · 胶片颗粒(低)")
         #expect(allStages.textureMenuValueTitle == "胶片颗粒(低)")
     }
 }

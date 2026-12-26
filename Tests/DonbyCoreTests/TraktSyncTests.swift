@@ -626,6 +626,40 @@ struct TraktSyncTests {
         }
         #expect(freshStore.load().accessToken.isEmpty)
     }
+
+    @Test("MDBListCredentialStore encrypts API key at rest and migrates legacy UserDefaults")
+    func mdblistCredentialStoreRoundTripAndMigration() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("donby-mdblist-vault-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let suiteName = "com.don.Donby.tests.mdblist.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let vaultURL = dir.appendingPathComponent("mdblist.vault")
+        let makeBackend = { EncryptedFileVaultBackend(fileURL: vaultURL, machineSalt: "unit-test-mdblist") }
+
+        // 1. Legacy plaintext migration into encrypted vault and removal from UserDefaults
+        defaults.set("  legacy-mdblist-key-123  ", forKey: MDBListCredentialStore.legacyUserDefaultsKey)
+        let migratedStore = MDBListCredentialStore(backend: makeBackend(), defaults: defaults)
+        #expect(migratedStore.load() == "legacy-mdblist-key-123")
+        #expect(defaults.object(forKey: MDBListCredentialStore.legacyUserDefaultsKey) == nil)
+        let rawMigrated = try Data(contentsOf: vaultURL)
+        #expect(!rawMigrated.contains(Data("legacy-mdblist-key-123".utf8)))
+
+        // 2. Fresh store instance reloads encrypted key
+        let reloadedStore = MDBListCredentialStore(backend: makeBackend(), defaults: defaults)
+        #expect(reloadedStore.load() == "legacy-mdblist-key-123")
+
+        // 3. Save new key and verify clearing deletes the vault file
+        #expect(reloadedStore.save("updated-mdblist-key-456"))
+        let verifyUpdated = MDBListCredentialStore(backend: makeBackend(), defaults: defaults)
+        #expect(verifyUpdated.load() == "updated-mdblist-key-456")
+        #expect(verifyUpdated.save(""))
+        #expect(!FileManager.default.fileExists(atPath: vaultURL.path))
+    }
 }
 
 private final class MockTraktURLProtocol: URLProtocol {

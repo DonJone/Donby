@@ -417,19 +417,17 @@ internal final class TurboStreamingSessionHub: NSObject, URLSessionDataDelegate,
         }
         var sanitizedRequest = request
         if let finalURL = sanitizedRequest.url {
-            let origHost = originURL?.host?.lowercased()
-            let nextHost = finalURL.host?.lowercased()
-            let crossHost = (origHost != nil && nextHost != nil && origHost != nextHost)
-            var authStripped = false
-            if crossHost {
-                let hadAuth = sanitizedRequest.value(forHTTPHeaderField: "Authorization") != nil
-                    || sanitizedRequest.value(forHTTPHeaderField: "X-Emby-Authorization") != nil
-                    || sanitizedRequest.value(forHTTPHeaderField: "X-Emby-Token") != nil
-                sanitizedRequest.setValue(nil, forHTTPHeaderField: "Authorization")
-                sanitizedRequest.setValue(nil, forHTTPHeaderField: "X-Emby-Authorization")
-                sanitizedRequest.setValue(nil, forHTTPHeaderField: "X-Emby-Token")
-                authStripped = hadAuth
-            }
+            let crossHost = CrossHostAuthRedirectPolicy.isCrossOriginRedirect(
+                from: originURL,
+                responseURL: response.url,
+                to: finalURL
+            )
+            let authStripped = crossHost && CrossHostAuthRedirectPolicy.hasSensitiveHeaders(sanitizedRequest)
+            sanitizedRequest = CrossHostAuthRedirectPolicy.sanitizedRedirectRequest(
+                from: originURL,
+                responseURL: response.url,
+                newRequest: sanitizedRequest
+            )
             if chunkIdx == 0 && hopNumber <= 5 {
                 let fromScheme = response.url?.scheme?.lowercased() ?? originURL?.scheme?.lowercased() ?? "unknown"
                 let toScheme = finalURL.scheme?.lowercased() ?? "unknown"

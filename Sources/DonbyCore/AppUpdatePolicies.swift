@@ -1,7 +1,7 @@
 import Foundation
 
 public enum DonbyAppInfo {
-    public static let fallbackVersion = "2.2.44"
+    public static let fallbackVersion = "2.3.0"
     public static var version: String {
         (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? fallbackVersion
     }
@@ -118,12 +118,12 @@ public enum MachOCompatibilityGuard {
     private static let maxReadBytes = 1_048_576
 
     private static func readU32LE(_ d: Data, _ offset: Int) -> UInt32? {
-        guard offset + 4 <= d.count else { return nil }
+        guard offset >= 0, d.count >= 4, offset <= d.count - 4 else { return nil }
         return UInt32(d[offset]) | (UInt32(d[offset + 1]) << 8) | (UInt32(d[offset + 2]) << 16) | (UInt32(d[offset + 3]) << 24)
     }
 
     private static func readU32BE(_ d: Data, _ offset: Int) -> UInt32? {
-        guard offset + 4 <= d.count else { return nil }
+        guard offset >= 0, d.count >= 4, offset <= d.count - 4 else { return nil }
         return (UInt32(d[offset]) << 24) | (UInt32(d[offset + 1]) << 16) | (UInt32(d[offset + 2]) << 8) | UInt32(d[offset + 3])
     }
 
@@ -132,72 +132,67 @@ public enum MachOCompatibilityGuard {
     }
 
     private static func minOSFromThinHeader(_ data: Data, at base: Int, requiredCPUType: UInt32) -> (major: Int, minor: Int, patch: Int)? {
-        guard let cputype = readU32LE(data, base + 4), cputype == requiredCPUType,
+        guard base >= 0, data.count >= 32, base <= data.count - 32,
+              let cputype = readU32LE(data, base + 4), cputype == requiredCPUType,
               let ncmdsU = readU32LE(data, base + 16),
               let sizeofcmdsU = readU32LE(data, base + 20) else { return nil }
         var offset = base + 32
-        let end = min(offset + Int(sizeofcmdsU), data.count)
-        var count = 0
+        let end = offset + min(Int(clamping: sizeofcmdsU), data.count - offset)
+        var count: UInt32 = 0
         var found: (major: Int, minor: Int, patch: Int)? = nil
-        while offset + 8 <= end, count < Int(ncmdsU) {
-            guard let cmd = readU32LE(data, offset), let cmdsize = readU32LE(data, offset + 4), cmdsize >= 8 else { break }
+        while end - offset >= 8, count < ncmdsU {
+            guard let cmd = readU32LE(data, offset),
+                  let cmdsizeU = readU32LE(data, offset + 4),
+                  cmdsizeU >= 8, UInt64(cmdsizeU) <= UInt64(end - offset) else { break }
             if cmd == 0x32, let platform = readU32LE(data, offset + 8), platform == 1,
                let minos = readU32LE(data, offset + 12) {
                 found = decodeXYZ(minos)
             } else if cmd == 0x24, let version = readU32LE(data, offset + 8) {
                 found = decodeXYZ(version)
             }
-            offset += Int(cmdsize)
+            offset += Int(cmdsizeU)
             count += 1
         }
         return found
     }
 
     public static func minimumOSVersion(headerBytes data: Data, requiredArch: String) -> (major: Int, minor: Int, patch: Int)? {
-        let targetArch = requiredArch.lowercased()
         let requiredCPUType: UInt32
-        switch targetArch {
+        switch requiredArch.lowercased() {
         case "arm64", "aarch64": requiredCPUType = 0x0100_000c
         case "x86_64", "x64": requiredCPUType = 0x0100_0007
         default: return nil
         }
         guard data.count >= 8 else { return nil }
-        let magicLE = readU32LE(data, 0) ?? 0
-        let magicBE = readU32BE(data, 0) ?? 0
-
-        if magicLE == 0xfeed_facf {
+        if readU32LE(data, 0) == 0xfeed_facf {
             return minOSFromThinHeader(data, at: 0, requiredCPUType: requiredCPUType)
         }
-        if magicBE == 0xcafe_babe {
-            let count = Int(readU32BE(data, 4) ?? 0)
-            guard count > 0, count <= 32 else { return nil }
-            for idx in 0..<count {
-                let entryOffset = 8 + idx * 20
-                guard let cputype = readU32BE(data, entryOffset), cputype == requiredCPUType,
-                      let sliceOffset = readU32BE(data, entryOffset + 8) else { continue }
-                return minOSFromThinHeader(data, at: Int(sliceOffset), requiredCPUType: requiredCPUType)
+        let magicBE = readU32BE(data, 0) ?? 0
+        guard magicBE == 0xcafe_babe || magicBE == 0xcafe_babf else { return nil }
+        let isFat64 = magicBE == 0xcafe_babf
+        let entrySize = isFat64 ? 32 : 20
+        let count = Int(readU32BE(data, 4) ?? 0)
+        guard count > 0, count <= 32 else { return nil }
+        for idx in 0..<count {
+            let entryOffset = 8 + idx * entrySize
+            guard let cputype = readU32BE(data, entryOffset), cputype == requiredCPUType else { continue }
+            let sliceOffsetU64: UInt64
+            if isFat64 {
+                guard let offHi = readU32BE(data, entryOffset + 8), let offLo = readU32BE(data, entryOffset + 12) else { continue }
+                sliceOffsetU64 = (UInt64(offHi) << 32) | UInt64(offLo)
+            } else {
+                guard let off = readU32BE(data, entryOffset + 8) else { continue }
+                sliceOffsetU64 = UInt64(off)
             }
-            return nil
-        }
-        if magicBE == 0xcafe_babf {
-            let count = Int(readU32BE(data, 4) ?? 0)
-            guard count > 0, count <= 32 else { return nil }
-            for idx in 0..<count {
-                let entryOffset = 8 + idx * 32
-                guard let cputype = readU32BE(data, entryOffset), cputype == requiredCPUType,
-                      let offHi = readU32BE(data, entryOffset + 8), let offLo = readU32BE(data, entryOffset + 12) else { continue }
-                let sliceOffset = Int((UInt64(offHi) << 32) | UInt64(offLo))
-                return minOSFromThinHeader(data, at: sliceOffset, requiredCPUType: requiredCPUType)
-            }
-            return nil
+            guard sliceOffsetU64 < UInt64(data.count), let sliceOffset = Int(exactly: sliceOffsetU64) else { return nil }
+            return minOSFromThinHeader(data, at: sliceOffset, requiredCPUType: requiredCPUType)
         }
         return nil
     }
 
     public static func validateBinary(at url: URL, requiredArch: String, host: (major: Int, minor: Int, patch: Int)) -> MachOCompatibilityResult {
-        let targetArch = requiredArch.lowercased()
         let requiredCPUType: UInt32
-        switch targetArch {
+        switch requiredArch.lowercased() {
         case "arm64", "aarch64": requiredCPUType = 0x0100_000c
         case "x86_64", "x64": requiredCPUType = 0x0100_0007
         default: return MachOCompatibilityResult(isCompatible: false, reason: "unsupported arch: \(requiredArch)")
@@ -212,7 +207,7 @@ public enum MachOCompatibilityGuard {
         let magicLE = readU32LE(fatHeader, 0) ?? 0
         let magicBE = readU32BE(fatHeader, 0) ?? 0
 
-        var sliceOffset = 0
+        var sliceOffset: UInt64 = 0
         if magicLE == 0xfeed_facf {
             sliceOffset = 0
         } else if magicBE == 0xcafe_babe || magicBE == 0xcafe_babf {
@@ -225,16 +220,16 @@ public enum MachOCompatibilityGuard {
             guard let table = try? handle.read(upToCount: count * entrySize), table.count == count * entrySize else {
                 return MachOCompatibilityResult(isCompatible: false, reason: "truncated fat header in \(url.lastPathComponent)")
             }
-            var found: Int? = nil
+            var found: UInt64? = nil
             for idx in 0..<count {
                 let entryOffset = idx * entrySize
                 guard let cputype = readU32BE(table, entryOffset), cputype == requiredCPUType else { continue }
                 if isFat64 {
                     guard let offHi = readU32BE(table, entryOffset + 8), let offLo = readU32BE(table, entryOffset + 12) else { continue }
-                    found = Int((UInt64(offHi) << 32) | UInt64(offLo))
+                    found = (UInt64(offHi) << 32) | UInt64(offLo)
                 } else {
                     guard let off = readU32BE(table, entryOffset + 8) else { continue }
-                    found = Int(off)
+                    found = UInt64(off)
                 }
                 break
             }
@@ -246,7 +241,7 @@ public enum MachOCompatibilityGuard {
             return MachOCompatibilityResult(isCompatible: false, reason: "not a Mach-O binary: \(url.lastPathComponent)")
         }
 
-        guard (try? handle.seek(toOffset: UInt64(sliceOffset))) != nil else {
+        guard (try? handle.seek(toOffset: sliceOffset)) != nil else {
             return MachOCompatibilityResult(isCompatible: false, reason: "cannot seek to \(requiredArch) slice in \(url.lastPathComponent)")
         }
         guard let sliceData = try? handle.read(upToCount: maxReadBytes), !sliceData.isEmpty else {
@@ -255,64 +250,66 @@ public enum MachOCompatibilityGuard {
         guard let minOS = minOSFromThinHeader(sliceData, at: 0, requiredCPUType: requiredCPUType) else {
             return MachOCompatibilityResult(isCompatible: false, reason: "no \(requiredArch) slice or unreadable Mach-O header in \(url.lastPathComponent)")
         }
-        let compatible = (minOS.major, minOS.minor, minOS.patch) <= (host.major, host.minor, host.patch)
-        if compatible { return .compatible }
+        if (minOS.major, minOS.minor, minOS.patch) <= (host.major, host.minor, host.patch) { return .compatible }
         return MachOCompatibilityResult(
             isCompatible: false,
             reason: "\(url.lastPathComponent) requires macOS \(minOS.major).\(minOS.minor).\(minOS.patch), host is \(host.major).\(host.minor).\(host.patch)"
         )
     }
 
+    private static func bundleExecutableURL(for bundleURL: URL, defaultName: String? = nil) -> URL? {
+        let fm = FileManager.default
+        let ext = bundleURL.pathExtension.lowercased()
+        let name = bundleURL.deletingPathExtension().lastPathComponent
+        if ext == "framework" {
+            return ["Versions/Current/\(name)", "Versions/A/\(name)", name]
+                .map { bundleURL.appendingPathComponent($0) }
+                .first { fm.fileExists(atPath: $0.path) }
+        }
+        let infoPlist = bundleURL.appendingPathComponent("Contents/Info.plist")
+        let plistName = (try? Data(contentsOf: infoPlist))
+            .flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] }
+            .flatMap { $0["CFBundleExecutable"] as? String }
+        return bundleURL.appendingPathComponent("Contents/MacOS/\(plistName ?? defaultName ?? name)")
+    }
+
     public static func validateAppBundle(at appURL: URL, requiredArch: String, host: (major: Int, minor: Int, patch: Int)) -> MachOCompatibilityResult {
         let fm = FileManager.default
-        var binaries: [URL] = []
-
-        var execName = "Donby"
-        let infoPlist = appURL.appendingPathComponent("Contents/Info.plist")
-        if let plistData = try? Data(contentsOf: infoPlist),
-           let plist = try? PropertyListSerialization.propertyList(from: plistData, format: nil) as? [String: Any],
-           let name = plist["CFBundleExecutable"] as? String {
-            execName = name
+        guard let mainExecURL = bundleExecutableURL(for: appURL, defaultName: "Donby") else {
+            return MachOCompatibilityResult(isCompatible: false, reason: "main executable missing: Donby")
         }
-        binaries.append(appURL.appendingPathComponent("Contents/MacOS/\(execName)"))
-
-        let frameworksDir = appURL.appendingPathComponent("Contents/Frameworks")
-        if let children = try? fm.contentsOfDirectory(at: frameworksDir, includingPropertiesForKeys: nil) {
-            for child in children {
-                let ext = child.pathExtension.lowercased()
-                if ext == "dylib" {
-                    binaries.append(child)
-                } else if ext == "framework" {
-                    let name = child.deletingPathExtension().lastPathComponent
-                    let current = child.appendingPathComponent("Versions/Current/\(name)")
-                    let versionA = child.appendingPathComponent("Versions/A/\(name)")
-                    let flat = child.appendingPathComponent(name)
-                    if fm.fileExists(atPath: current.path) {
-                        binaries.append(current)
-                    } else if fm.fileExists(atPath: versionA.path) {
-                        binaries.append(versionA)
-                    } else if fm.fileExists(atPath: flat.path) {
-                        binaries.append(flat)
+        guard fm.fileExists(atPath: mainExecURL.resolvingSymlinksInPath().path) else {
+            return MachOCompatibilityResult(isCompatible: false, reason: "main executable missing: \(mainExecURL.lastPathComponent)")
+        }
+        var binaries: [URL] = [mainExecURL]
+        let nestedBundleExts: Set<String> = ["app", "xpc", "framework", "appex", "bundle", "plugin"]
+        let contentsURL = appURL.appendingPathComponent("Contents", isDirectory: true)
+        if let enumerator = fm.enumerator(
+            at: contentsURL,
+            includingPropertiesForKeys: [.isRegularFileKey, .isExecutableKey],
+            options: [.skipsHiddenFiles]
+        ) {
+            for case let url as URL in enumerator {
+                let ext = url.pathExtension.lowercased()
+                if ext == "dylib" || ext == "so" {
+                    binaries.append(url)
+                } else if nestedBundleExts.contains(ext), let exec = bundleExecutableURL(for: url) {
+                    binaries.append(exec)
+                } else if ext.isEmpty {
+                    let vals = try? url.resourceValues(forKeys: [.isRegularFileKey, .isExecutableKey])
+                    let parent = url.deletingLastPathComponent().lastPathComponent
+                    if vals?.isRegularFile == true, (parent == "Helpers" || (parent == "MacOS" && vals?.isExecutable == true)) {
+                        binaries.append(url)
                     }
                 }
             }
         }
-
-        let mainExecURL = binaries[0]
-        let mainExecResolved = mainExecURL.resolvingSymlinksInPath()
-        guard fm.fileExists(atPath: mainExecResolved.path) else {
-            return MachOCompatibilityResult(isCompatible: false, reason: "main executable missing: \(mainExecURL.lastPathComponent)")
-        }
-
         var seenRealPaths = Set<String>()
         for binary in binaries {
             let resolved = binary.resolvingSymlinksInPath()
-            guard fm.fileExists(atPath: resolved.path) else { continue }
-            guard seenRealPaths.insert(resolved.path).inserted else { continue }
+            guard fm.fileExists(atPath: resolved.path), seenRealPaths.insert(resolved.path).inserted else { continue }
             let result = validateBinary(at: resolved, requiredArch: requiredArch, host: host)
-            if !result.isCompatible {
-                return result
-            }
+            if !result.isCompatible { return result }
         }
         return .compatible
     }

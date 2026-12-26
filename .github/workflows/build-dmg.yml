@@ -210,119 +210,13 @@ jobs:
           TARGET_ARCH="${{ matrix.arch }}"
           DEPS_PREFIX="${HOME}/donby-deps-${TARGET_ARCH}"
           if [ "$TARGET_ARCH" = "x86_64" ]; then
-            TARGET_CONDA_SUBDIR="osx-64"
             RUST_TARGET="x86_64-apple-darwin"
           else
-            TARGET_CONDA_SUBDIR="osx-arm64"
             RUST_TARGET="aarch64-apple-darwin"
           fi
-          HOST_CONDA_SUBDIR="osx-arm64"
-          if [ "$HOST_ARCH" = "x86_64" ]; then
-            HOST_CONDA_SUBDIR="osx-64"
-          fi
 
-          check_deps() {
-            for h in libavformat/avformat.h libavcodec/avcodec.h libavutil/avutil.h libswresample/swresample.h libswscale/swscale.h ass/ass.h libbluray/bluray.h udfread/udfread.h; do
-              test -f "${DEPS_PREFIX}/include/${h}" || return 1
-            done
-            for l in avformat avcodec avutil swresample swscale ass bluray udfread; do
-              test -e "${DEPS_PREFIX}/lib/lib${l}.dylib" || return 1
-            done
-            lipo -archs "${DEPS_PREFIX}/lib/libavcodec.dylib" | grep -q "${TARGET_ARCH}" || return 1
-            lipo -archs "${DEPS_PREFIX}/lib/libbluray.dylib" | grep -q "${TARGET_ARCH}" || return 1
-            if otool -L "${DEPS_PREFIX}/lib/libbluray.dylib" "${DEPS_PREFIX}/lib/libudfread.dylib" | grep -qE "(/usr/local|/opt/homebrew)"; then
-              return 1
-            fi
-          }
-
-          if check_deps; then
-            echo "${TARGET_ARCH} media dependencies cache hit: all required headers and dylibs are present."
-          else
-            echo "==> Installing prebuilt ${TARGET_ARCH} FFmpeg & libass via conda-forge (micromamba)..."
-            MAMBA_BIN="${RUNNER_TEMP}/micromamba"
-            curl -fsSL "https://micro.mamba.pm/api/micromamba/${HOST_CONDA_SUBDIR}/latest" | tar -xj -C "${RUNNER_TEMP}" bin/micromamba
-            mv "${RUNNER_TEMP}/bin/micromamba" "${MAMBA_BIN}"
-            rm -rf "${DEPS_PREFIX}"
-            "${MAMBA_BIN}" create -y --no-rc --override-channels -p "${DEPS_PREFIX}" --platform "${TARGET_CONDA_SUBDIR}" -c conda-forge \
-              ffmpeg libass
-
-            # Install native host build tools (meson/ninja/pkg-config) in RUNNER_TEMP so
-            # building libudfread & libbluray needs zero Homebrew and zero Rosetta emulation.
-            HOST_TOOLS="${RUNNER_TEMP}/host-tools"
-            "${MAMBA_BIN}" create -y --no-rc --override-channels -p "${HOST_TOOLS}" --platform "${HOST_CONDA_SUBDIR}" -c conda-forge \
-              pkg-config meson ninja
-
-            echo "==> Building macOS 13.0-targeted libudfread 1.2.0 & libbluray 1.5.0 (${TARGET_ARCH}) into ${DEPS_PREFIX}..."
-            SRC_WORK="${RUNNER_TEMP}/videolan-src"
-            mkdir -p "${SRC_WORK}"
-            export PATH="${HOST_TOOLS}/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-            export PKG_CONFIG_PATH="${DEPS_PREFIX}/lib/pkgconfig"
-            export PKG_CONFIG_LIBDIR="${DEPS_PREFIX}/lib/pkgconfig"
-            export MACOSX_DEPLOYMENT_TARGET="13.0"
-
-            MESON_CROSS_ARGS=()
-            if [ "$HOST_ARCH" != "$TARGET_ARCH" ]; then
-              CROSS_FILE="${SRC_WORK}/macos-${TARGET_ARCH}.cross"
-              cat > "${CROSS_FILE}" <<CROSS
-          [binaries]
-          c = ['/usr/bin/clang', '-arch', '${TARGET_ARCH}', '-mmacosx-version-min=13.0']
-          cpp = ['/usr/bin/clang++', '-arch', '${TARGET_ARCH}', '-mmacosx-version-min=13.0']
-          ar = '/usr/bin/ar'
-          strip = '/usr/bin/strip'
-          pkg-config = '${HOST_TOOLS}/bin/pkg-config'
-
-          [built-in options]
-          c_link_args = ['-arch', '${TARGET_ARCH}', '-mmacosx-version-min=13.0', '-Wl,-headerpad_max_install_names']
-          cpp_link_args = ['-arch', '${TARGET_ARCH}', '-mmacosx-version-min=13.0', '-Wl,-headerpad_max_install_names']
-
-          [host_machine]
-          system = 'darwin'
-          cpu_family = '${TARGET_ARCH}'
-          cpu = '${TARGET_ARCH}'
-          endian = 'little'
-          CROSS
-              MESON_CROSS_ARGS=(--cross-file "${CROSS_FILE}")
-            else
-              export CC="/usr/bin/clang"
-              export CXX="/usr/bin/clang++"
-              export CFLAGS="-arch ${TARGET_ARCH} -mmacosx-version-min=13.0"
-              export LDFLAGS="-arch ${TARGET_ARCH} -mmacosx-version-min=13.0 -Wl,-headerpad_max_install_names"
-            fi
-
-            curl -fsSL "https://code.videolan.org/videolan/libudfread/-/archive/1.2.0/libudfread-1.2.0.tar.gz" -o "${SRC_WORK}/libudfread.tar.gz"
-            tar -xzf "${SRC_WORK}/libudfread.tar.gz" -C "${SRC_WORK}"
-            meson setup "${SRC_WORK}/libudfread-1.2.0/build" "${SRC_WORK}/libudfread-1.2.0" \
-              "${MESON_CROSS_ARGS[@]}" --prefix="${DEPS_PREFIX}" --libdir=lib --buildtype=release -Ddefault_library=shared
-            meson compile -C "${SRC_WORK}/libudfread-1.2.0/build"
-            meson install -C "${SRC_WORK}/libudfread-1.2.0/build"
-
-            curl -fsSL "https://download.videolan.org/pub/videolan/libbluray/1.5.0/libbluray-1.5.0.tar.xz" -o "${SRC_WORK}/libbluray.tar.xz"
-            tar -xf "${SRC_WORK}/libbluray.tar.xz" -C "${SRC_WORK}"
-            meson setup "${SRC_WORK}/libbluray-1.5.0/build" "${SRC_WORK}/libbluray-1.5.0" \
-              "${MESON_CROSS_ARGS[@]}" --prefix="${DEPS_PREFIX}" --libdir=lib --buildtype=release -Ddefault_library=shared \
-              -Denable_tools=false -Denable_examples=false -Denable_docs=false -Dbdj_jar=disabled \
-              -Dembed_udfread=false -Dfreetype=disabled -Dfontconfig=disabled -Dlibxml2=disabled
-            meson compile -C "${SRC_WORK}/libbluray-1.5.0/build"
-            meson install -C "${SRC_WORK}/libbluray-1.5.0/build"
-
-            check_deps
-            echo "${TARGET_ARCH} media dependencies installed successfully."
-          fi
-
-          # Expose only the 8 media header/library families to SwiftPM so conda-forge's
-          # ncurses/iconv/zlib headers (e.g. unctrl.h) never shadow macOS SDK Darwin modules.
-          SWIFT_PREFIX="${DEPS_PREFIX}/donby-prefix"
-          rm -rf "${SWIFT_PREFIX}"
-          mkdir -p "${SWIFT_PREFIX}/include" "${SWIFT_PREFIX}/lib"
-          for d in libavformat libavcodec libavutil libswresample libswscale ass libbluray udfread; do
-            ln -s "${DEPS_PREFIX}/include/${d}" "${SWIFT_PREFIX}/include/${d}"
-          done
-          for l in avformat avcodec avutil swresample swscale ass bluray udfread; do
-            for f in "${DEPS_PREFIX}/lib/lib${l}"*.dylib; do
-              test -e "${f}" && ln -s "${f}" "${SWIFT_PREFIX}/lib/$(basename "${f}")"
-            done
-          done
-          echo "DONBY_DEPS_PREFIX=${SWIFT_PREFIX}" >> "${GITHUB_ENV}"
+          ./scripts/setup_compat_deps.sh --arch "${TARGET_ARCH}" --prefix "${DEPS_PREFIX}" --no-rust
+          echo "DONBY_DEPS_PREFIX=${DEPS_PREFIX}/donby-prefix" >> "${GITHUB_ENV}"
 
           # Ensure official rustup toolchain (minos <= 11.0 libstd), never Homebrew rustc.
           if [ -x "${HOME}/.cargo/bin/cargo" ] && [ -x "${HOME}/.cargo/bin/rustup" ]; then

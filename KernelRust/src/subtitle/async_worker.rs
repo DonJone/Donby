@@ -3,7 +3,7 @@ use crate::player::DKPlayer;
 use std::ffi::c_void;
 use std::ptr;
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, Condvar, Mutex, OnceLock};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
 
 struct SubRequest {
@@ -24,31 +24,26 @@ struct ReadySubtitleFrame {
     bounds: Option<(i32, i32, i32)>,
 }
 
-struct SubWorkerHandle {
+pub(crate) struct SubWorkerHandle {
     req_mtx: Mutex<SubRequest>,
     req_cv: Condvar,
     ready_mtx: Mutex<ReadySubtitleFrame>,
     thread: Mutex<Option<JoinHandle<()>>>,
 }
 
-static SUB_WORKERS: OnceLock<Mutex<Vec<(usize, Arc<SubWorkerHandle>)>>> = OnceLock::new();
-
-fn registry() -> &'static Mutex<Vec<(usize, Arc<SubWorkerHandle>)>> {
-    SUB_WORKERS.get_or_init(|| Mutex::new(Vec::new()))
-}
-
 fn find_handle(player: *mut DKPlayer) -> Option<Arc<SubWorkerHandle>> {
-    let key = player as usize;
-    let reg = registry().lock().unwrap_or_else(|e| e.into_inner());
-    reg.iter().find(|(k, _)| *k == key).map(|(_, h)| Arc::clone(h))
+    let p = unsafe { player.as_ref()? };
+    let slot = p.sub_worker.lock().unwrap_or_else(|e| e.into_inner());
+    slot.as_ref().map(Arc::clone)
 }
 
 fn get_or_spawn(player: *mut DKPlayer) -> Arc<SubWorkerHandle> {
-    let key = player as usize;
-    let mut reg = registry().lock().unwrap_or_else(|e| e.into_inner());
-    if let Some((_, h)) = reg.iter().find(|(k, _)| *k == key) {
+    let p = unsafe { &*player };
+    let mut slot = p.sub_worker.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(h) = slot.as_ref() {
         return Arc::clone(h);
     }
+    let key = player as usize;
     let handle = Arc::new(SubWorkerHandle {
         req_mtx: Mutex::new(SubRequest {
             pts: 0.0,
@@ -77,7 +72,7 @@ fn get_or_spawn(player: *mut DKPlayer) -> Arc<SubWorkerHandle> {
     if let Ok(mut th) = handle.thread.lock() {
         *th = spawned;
     }
-    reg.push((key, Arc::clone(&handle)));
+    *slot = Some(Arc::clone(&handle));
     handle
 }
 
@@ -186,13 +181,12 @@ pub(crate) fn get_vertical_bounds(player: *mut DKPlayer) -> Option<Option<(i32, 
 }
 
 pub(crate) fn shutdown(player: *mut DKPlayer) {
-    let key = player as usize;
-    let handle = {
-        let mut reg = registry().lock().unwrap_or_else(|e| e.into_inner());
-        reg.iter()
-            .position(|(k, _)| *k == key)
-            .map(|idx| reg.swap_remove(idx).1)
-    };
+    let Some(p) = (unsafe { player.as_ref() }) else { return };
+    let handle = p
+        .sub_worker
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take();
     let Some(handle) = handle else { return };
     {
         let mut req = handle.req_mtx.lock().unwrap_or_else(|e| e.into_inner());

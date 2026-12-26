@@ -611,12 +611,8 @@ public struct PlayerDrawerGlassCard<Content: View>: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.white.opacity(0.055))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.09), lineWidth: 0.65)
+            RoundedRectangle(cornerRadius: DonbyPanelTokens.cardRadius, style: .continuous)
+                .fill(DonbyPanelTokens.cardFill)
         )
     }
 }

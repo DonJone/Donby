@@ -314,23 +314,62 @@ struct PlayerConsoleIconButton: View {
     }
 }
 
+enum PlayerHUDMenuChrome {
+    static let diameter: CGFloat = 28
+
+    static func fillColor(isHovered: Bool, isHighlighted: Bool = false, accentColor: Color = .clear) -> Color {
+        if isHighlighted {
+            return accentColor.opacity(isHovered ? 0.28 : 0.16)
+        }
+        return Color.white.opacity(isHovered ? 0.18 : 0.06)
+    }
+
+    static func strokeColor(isHovered: Bool, isHighlighted: Bool = false, accentColor: Color = .clear) -> Color {
+        if isHighlighted {
+            return accentColor.opacity(isHovered ? 1.0 : 0.88)
+        }
+        return Color.white.opacity(isHovered ? 0.62 : 0.28)
+    }
+
+    static func strokeWidth(isHovered: Bool, isHighlighted: Bool = false) -> CGFloat {
+        if isHighlighted { return 1.15 }
+        return isHovered ? 1.0 : 0.9
+    }
+
+    static func foregroundColor(
+        isHovered: Bool,
+        isHighlighted: Bool = false,
+        isDimmed: Bool = false,
+        accentColor: Color = .clear
+    ) -> Color {
+        if isHighlighted { return accentColor }
+        if isHovered { return .white }
+        return Color.white.opacity(isDimmed ? 0.72 : 0.94)
+    }
+}
+
 private struct PlayerCircleMenuVisual<Content: View>: View {
     @ViewBuilder let content: () -> Content
+    let isDimmed: Bool
     let hoverBox: DonbyMenuHoverBox
     @State private var isHovered = false
 
     var body: some View {
         ZStack {
             Circle()
-                .fill(Color.white.opacity(isHovered ? 0.18 : 0.0))
+                .fill(PlayerHUDMenuChrome.fillColor(isHovered: isHovered))
             Circle()
-                .strokeBorder(Color.white.opacity(isHovered ? 0.95 : 0.72), lineWidth: 1.15)
+                .strokeBorder(
+                    PlayerHUDMenuChrome.strokeColor(isHovered: isHovered),
+                    lineWidth: PlayerHUDMenuChrome.strokeWidth(isHovered: isHovered)
+                )
             content()
-                .font(.system(size: 11.5, weight: .semibold))
-                .foregroundStyle(.white.opacity(isHovered ? 1.0 : 0.92))
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(PlayerHUDMenuChrome.foregroundColor(isHovered: isHovered, isDimmed: isDimmed))
         }
-        .frame(width: 26, height: 26)
+        .frame(width: PlayerHUDMenuChrome.diameter, height: PlayerHUDMenuChrome.diameter)
         .animation(.easeOut(duration: 0.14), value: isHovered)
+        .animation(.easeOut(duration: 0.14), value: isDimmed)
         .onAppear {
             hoverBox.onHoverChange = { isHovered = $0 }
             isHovered = hoverBox.isHovered
@@ -340,30 +379,31 @@ private struct PlayerCircleMenuVisual<Content: View>: View {
 
 struct PlayerCircleMenu<Content: View, MenuItems: View>: View {
     let tooltip: String
+    var isDimmed: Bool = false
     @ViewBuilder let content: () -> Content
     @ViewBuilder let menuItems: () -> MenuItems
     @State private var hoverBox = DonbyMenuHoverBox()
 
     var body: some View {
         ZStack {
-            PlayerCircleMenuVisual(content: content, hoverBox: hoverBox)
+            PlayerCircleMenuVisual(content: content, isDimmed: isDimmed, hoverBox: hoverBox)
                 .allowsHitTesting(false)
 
             Menu {
                 menuItems()
             } label: {
                 Color.clear
-                    .frame(width: 26, height: 26)
+                    .frame(width: PlayerHUDMenuChrome.diameter, height: PlayerHUDMenuChrome.diameter)
                     .contentShape(Circle())
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
-            .frame(width: 26, height: 26)
+            .frame(width: PlayerHUDMenuChrome.diameter, height: PlayerHUDMenuChrome.diameter)
             .contentShape(Circle())
             .onHover { hoverBox.setHovered($0) }
         }
-        .frame(width: 26, height: 26)
+        .frame(width: PlayerHUDMenuChrome.diameter, height: PlayerHUDMenuChrome.diameter)
         .help(tooltip)
     }
 }
@@ -397,31 +437,31 @@ private struct PlayerSpeedPillVisual: View {
         let isCompact = label.count <= 2
         ZStack {
             Capsule()
-                .fill(
-                    isModified
-                        ? accentColor.opacity(isHovered ? 0.28 : 0.16)
-                        : Color.white.opacity(isHovered ? 0.18 : 0.0)
-                )
+                .fill(PlayerHUDMenuChrome.fillColor(isHovered: isHovered, isHighlighted: isModified, accentColor: accentColor))
             Capsule()
                 .strokeBorder(
-                    isModified
-                        ? accentColor.opacity(isHovered ? 1.0 : 0.92)
-                        : Color.white.opacity(isHovered ? 0.95 : 0.72),
-                    lineWidth: isModified ? 1.3 : 1.15
+                    PlayerHUDMenuChrome.strokeColor(isHovered: isHovered, isHighlighted: isModified, accentColor: accentColor),
+                    lineWidth: PlayerHUDMenuChrome.strokeWidth(isHovered: isHovered, isHighlighted: isModified)
                 )
             Text(label)
-                .font(.system(size: isCompact ? 10.5 : 10.0, weight: .bold, design: .rounded))
+                .font(.system(size: isCompact ? 11.0 : 10.5, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
                 .foregroundStyle(
-                    isModified
-                        ? accentColor
-                        : Color.white.opacity(isHovered ? 1.0 : 0.92)
+                    PlayerHUDMenuChrome.foregroundColor(
+                        isHovered: isHovered,
+                        isHighlighted: isModified,
+                        accentColor: accentColor
+                    )
                 )
-                .padding(.horizontal, isCompact ? 0 : 7)
+                .padding(.horizontal, isCompact ? 0 : 7.5)
         }
-        .frame(minWidth: 26, minHeight: 26, maxHeight: 26)
+        .frame(
+            minWidth: PlayerHUDMenuChrome.diameter,
+            minHeight: PlayerHUDMenuChrome.diameter,
+            maxHeight: PlayerHUDMenuChrome.diameter
+        )
         .fixedSize(horizontal: true, vertical: false)
         .animation(.easeOut(duration: 0.14), value: isHovered)
         .animation(.easeOut(duration: 0.16), value: isModified)

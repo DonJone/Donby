@@ -205,118 +205,77 @@ struct PlayerSubtitleStyleDrawerView: View {
         )
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-        // 样式与对齐 — Liquid Glass card stack
-        PlayerDrawerGlassCard {
-            Label(L10n.t("subtitle.style.align_section", "智能对齐与延迟"), systemImage: "waveform.badge.magnifyingglass")
-                .font(.system(size: 11.5, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.68))
+    private enum DualLayoutOption: Int, CaseIterable, Identifiable, Hashable {
+        case bottomPaired = 0
+        case split = 1
 
-            HStack(spacing: 7) {
+        var id: Int { rawValue }
+        var title: String {
+            switch self {
+            case .bottomPaired:
+                return L10n.t("subtitle.style.dual_layout.bottom_paired", "底部语义配对")
+            case .split:
+                return L10n.t("subtitle.style.dual_layout.split", "主底副顶分离")
+            }
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+        // 样式与对齐 — DonbyPanelKit card stack
+        DonbyPanelCard {
+            DonbyPanelSectionHeader(
+                L10n.t("subtitle.style.align_section", "智能对齐与延迟"),
+                systemImage: "waveform.badge.magnifyingglass"
+            )
+
+            HStack(spacing: 6) {
                 let audioAlignDisabled = (!hasActivePrimary || isAutoAligningSubtitle || !hasPlayerHandle)
-                Button {
-                    onAutoAlignAudio()
-                } label: {
-                    HStack(spacing: 5) {
-                        if activeAlignmentMode == .audioToSubtitle {
-                            ProgressView().controlSize(.mini)
-                        } else {
-                            Image(systemName: "waveform")
-                                .font(.system(size: 11, weight: .semibold))
-                        }
-                        Text(L10n.t("subtitle.align.audio", "字音对齐"))
-                    }
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(.white.opacity(audioAlignDisabled ? 0.48 : 0.96))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                    .background(
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .fill(Color.white.opacity(audioAlignDisabled ? 0.06 : 0.16))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .strokeBorder(Color.white.opacity(audioAlignDisabled ? 0.08 : 0.24), lineWidth: 0.7)
-                    )
-                    .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .disabled(audioAlignDisabled)
+                DonbyPanelActionButton(
+                    L10n.t("subtitle.align.audio", "字音对齐"),
+                    systemImage: "waveform",
+                    role: .secondary,
+                    accentTint: accentTint,
+                    isMonochrome: appState.isMonochromeTheme,
+                    isLoading: activeAlignmentMode == .audioToSubtitle,
+                    isDisabled: audioAlignDisabled,
+                    fullWidth: true,
+                    action: onAutoAlignAudio
+                )
                 .help(L10n.t("subtitle.align.audio_help", "以音轨为基准，通过 Silero VAD 自动校准字幕时间轴"))
 
                 let dualAlignDisabled = (!hasActivePrimary || !hasActiveSecondary || isAutoAligningSubtitle || !hasPlayerHandle)
-                Button {
-                    onAutoAlignDual()
-                } label: {
-                    HStack(spacing: 5) {
-                        if activeAlignmentMode == .dualSubtitles {
-                            ProgressView().controlSize(.mini)
-                        } else {
-                            Image(systemName: "arrow.left.arrow.right")
-                                .font(.system(size: 10.5, weight: .semibold))
-                        }
-                        Text(L10n.t("subtitle.align.dual", "双字对齐"))
-                    }
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(.white.opacity(dualAlignDisabled ? 0.48 : 0.96))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                    .background(
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .fill(Color.white.opacity(dualAlignDisabled ? 0.06 : 0.16))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .strokeBorder(Color.white.opacity(dualAlignDisabled ? 0.08 : 0.24), lineWidth: 0.7)
-                    )
-                    .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .disabled(dualAlignDisabled)
+                DonbyPanelActionButton(
+                    L10n.t("subtitle.align.dual", "双字对齐"),
+                    systemImage: "arrow.left.arrow.right",
+                    role: .secondary,
+                    accentTint: accentTint,
+                    isMonochrome: appState.isMonochromeTheme,
+                    isLoading: activeAlignmentMode == .dualSubtitles,
+                    isDisabled: dualAlignDisabled,
+                    fullWidth: true,
+                    action: onAutoAlignDual
+                )
                 .help(L10n.t("subtitle.align.dual_help", "对齐主/副字幕偏移及 23.976/25fps 帧率漂移（自动校验音轨基准）"))
 
                 if isAutoAligningSubtitle {
-                    Button {
+                    DonbyPanelActionButton(
+                        L10n.t("player.common.cancel", "取消"),
+                        role: .secondary,
+                        accentTint: accentTint,
+                        isMonochrome: appState.isMonochromeTheme
+                    ) {
                         alignmentCoordinator.cancel()
                         appState.showToast(L10n.t("subtitle.align.toast.cancelled", "已取消字幕对齐"), icon: "xmark.circle")
-                    } label: {
-                        Text(L10n.t("player.common.cancel", "取消"))
-                            .font(.system(size: 11.5, weight: .semibold))
-                            .foregroundStyle(accentTint)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 8)
-                            .background(
-                                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .fill(Color.white.opacity(0.08))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.65)
-                            )
-                            .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                     }
-                    .buttonStyle(.plain)
                 } else if lastSubtitleAlignUndo != nil {
-                    Button {
-                        onUndoAlign()
-                    } label: {
-                        Text(L10n.t("subtitle.style.undo", "撤销"))
-                            .font(.system(size: 11.5, weight: .semibold))
-                            .foregroundStyle(accentTint)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 8)
-                            .background(
-                                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .fill(Color.white.opacity(0.08))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.65)
-                            )
-                            .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
+                    DonbyPanelActionButton(
+                        L10n.t("subtitle.style.undo", "撤销"),
+                        role: .secondary,
+                        accentTint: accentTint,
+                        isMonochrome: appState.isMonochromeTheme,
+                        action: onUndoAlign
+                    )
                 }
             }
 
@@ -328,17 +287,13 @@ struct PlayerSubtitleStyleDrawerView: View {
                         .lineLimit(2)
                     Spacer()
                     if abs(secondarySubtitleTimeScale - 1.0) > 5e-4 {
-                        Button {
-                            onResetScale()
-                        } label: {
-                            Text(L10n.t("subtitle.style.reset_rate", "重置速率"))
-                                .font(.system(size: 10.5, weight: .semibold))
-                                .foregroundStyle(accentTint)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 3)
-                                .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
+                        DonbyPanelActionButton(
+                            L10n.t("subtitle.style.reset_rate", "重置速率"),
+                            role: .ghost,
+                            accentTint: accentTint,
+                            isMonochrome: appState.isMonochromeTheme,
+                            action: onResetScale
+                        )
                     }
                 }
             }
@@ -372,13 +327,17 @@ struct PlayerSubtitleStyleDrawerView: View {
             }
         }
 
-        PlayerDrawerGlassCard {
-            HStack {
-                Label(L10n.t("subtitle.style.basic_section", "基础样式"), systemImage: "textformat.size")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.68))
-                Spacer()
-                Button {
+        DonbyPanelCard {
+            DonbyPanelSectionHeader(
+                L10n.t("subtitle.style.basic_section", "基础样式"),
+                systemImage: "textformat.size"
+            ) {
+                DonbyPanelActionButton(
+                    L10n.t("player.common.restore_defaults", "恢复默认"),
+                    role: .ghost,
+                    accentTint: accentTint,
+                    isMonochrome: appState.isMonochromeTheme
+                ) {
                     clearAllDraftsAndTasks()
                     let prevDelay1 = appState.subtitleStyle.primaryDelaySeconds
                     let prevDelay2 = appState.subtitleStyle.secondaryDelaySeconds
@@ -386,91 +345,48 @@ struct PlayerSubtitleStyleDrawerView: View {
                     fresh.primaryDelaySeconds = prevDelay1
                     fresh.secondaryDelaySeconds = prevDelay2
                     appState.subtitleStyle = fresh
-                } label: {
-                    Text(L10n.t("player.common.restore_defaults", "恢复默认"))
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(accentTint)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Capsule().fill(Color.white.opacity(0.08)))
-                        .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
             }
 
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(L10n.t("subtitle.style.size", "大小")).font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white.opacity(0.9))
-                    Spacer()
-                    Text(String(format: "%.2fx", activeScale))
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.72))
-                    if abs(activeScale - 1.0) > 0.01 {
-                        Button {
-                            draftScale = nil
-                            appState.subtitleStyle.scale = 1.0
-                        } label: {
-                            Text(L10n.t("player.common.reset", "重置"))
-                                .font(.system(size: 10.5, weight: .semibold))
-                                .foregroundStyle(accentTint)
-                                .padding(.horizontal, 4)
-                                .padding(.vertical, 2)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
+            DonbyPanelSliderRow(
+                title: L10n.t("subtitle.style.size", "大小"),
+                valueText: String(format: "%.2fx", activeScale),
+                value: scaleBinding,
+                in: 0.6...1.8,
+                step: 0.05,
+                accentTint: accentTint,
+                showReset: abs(activeScale - 1.0) > 0.01,
+                onReset: {
+                    draftScale = nil
+                    appState.subtitleStyle.scale = 1.0
+                },
+                onEditingChanged: { editing in
+                    handleSliderEditingChanged(editing)
                 }
-                DonbySlider(
-                    value: scaleBinding,
-                    in: 0.6...1.8,
-                    step: 0.05,
-                    isLightMode: false,
-                    accentColor: accentTint,
-                    onEditingChanged: { editing in
-                        handleSliderEditingChanged(editing)
-                    }
-                )
-            }
+            )
 
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(L10n.t("subtitle.style.position", "位置")).font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white.opacity(0.9))
-                    Spacer()
-                    Text("\(Int(activeVerticalPos))%")
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.72))
-                    if abs(activeVerticalPos - 92.0) > 0.5 {
-                        Button {
-                            draftVerticalPos = nil
-                            appState.subtitleStyle.verticalPositionPercent = 92.0
-                        } label: {
-                            Text(L10n.t("player.common.reset", "重置"))
-                                .font(.system(size: 10.5, weight: .semibold))
-                                .foregroundStyle(accentTint)
-                                .padding(.horizontal, 4)
-                                .padding(.vertical, 2)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
+            DonbyPanelSliderRow(
+                title: L10n.t("subtitle.style.position", "位置"),
+                valueText: "\(Int(activeVerticalPos))%",
+                value: verticalPosBinding,
+                in: 60...100,
+                step: 1,
+                accentTint: accentTint,
+                showReset: abs(activeVerticalPos - 92.0) > 0.5,
+                onReset: {
+                    draftVerticalPos = nil
+                    appState.subtitleStyle.verticalPositionPercent = 92.0
+                },
+                onEditingChanged: { editing in
+                    handleSliderEditingChanged(editing)
                 }
-                DonbySlider(
-                    value: verticalPosBinding,
-                    in: 60...100,
-                    step: 1,
-                    isLightMode: false,
-                    accentColor: accentTint,
-                    onEditingChanged: { editing in
-                        handleSliderEditingChanged(editing)
-                    }
-                )
-            }
+            )
 
             VStack(alignment: .leading, spacing: 6) {
                 Text(L10n.t("subtitle.style.transform", "简繁转换"))
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(.white.opacity(0.86))
-                PlayerDrawerSegmentedPill(
+                DonbyPanelSegmentedControl(
                     options: SubtitleTextTransform.allCases,
                     selection: appState.subtitleStyle.transform,
                     title: { $0.shortTitle },
@@ -479,20 +395,23 @@ struct PlayerSubtitleStyleDrawerView: View {
             }
         }
 
-        PlayerDrawerGlassCard {
+        DonbyPanelCard {
             Button {
                 withAnimation(.easeInOut(duration: 0.18)) {
                     showMoreSubtitleOptions.toggle()
                 }
             } label: {
-                HStack {
-                    Label(L10n.t("subtitle.style.advanced_section", "高级外观"), systemImage: "slider.horizontal.3")
+                HStack(spacing: 6) {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.62))
+                    Text(L10n.t("subtitle.style.advanced_section", "高级外观"))
                         .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.84))
+                        .foregroundStyle(.white.opacity(0.82))
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.55))
+                        .foregroundStyle(.white.opacity(0.52))
                         .rotationEffect(.degrees(showMoreSubtitleOptions ? 90 : 0))
                 }
                 .padding(.vertical, 2)
@@ -505,138 +424,84 @@ struct PlayerSubtitleStyleDrawerView: View {
                     Toggle(L10n.t("subtitle.style.unify_pingfang", "统一苹方与影院双语配对"), isOn: $appState.subtitleStyle.unifyPingFangFont)
                     Toggle(L10n.t("subtitle.style.enhance_secondary_gold", "外语经典橙金增强"), isOn: $appState.subtitleStyle.enhanceSecondaryYellow)
 
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text(L10n.f("subtitle.style.secondary_scale", "外语副行比例 %.2fx", activeSecondaryScale))
-                                .font(.system(size: 11)).foregroundStyle(.white.opacity(0.82))
-                            Spacer()
-                            if abs(activeSecondaryScale - 0.60) > 0.01 {
-                                Button {
-                                    draftSecondaryScale = nil
-                                    appState.subtitleStyle.secondaryScale = 0.60
-                                } label: {
-                                    Text(L10n.t("player.common.reset", "重置"))
-                                        .font(.system(size: 10.5, weight: .semibold))
-                                        .foregroundStyle(accentTint)
-                                        .padding(.horizontal, 4)
-                                        .padding(.vertical, 2)
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                            }
+                    DonbyPanelSliderRow(
+                        title: L10n.t("subtitle.style.secondary_scale_label", "外语副行比例"),
+                        valueText: String(format: "%.2fx", activeSecondaryScale),
+                        value: secondaryScaleBinding,
+                        in: 0.45...0.90,
+                        step: 0.02,
+                        accentTint: accentTint,
+                        showReset: abs(activeSecondaryScale - 0.60) > 0.01,
+                        onReset: {
+                            draftSecondaryScale = nil
+                            appState.subtitleStyle.secondaryScale = 0.60
+                        },
+                        onEditingChanged: { editing in
+                            handleSliderEditingChanged(editing)
                         }
-                        DonbySlider(
-                            value: secondaryScaleBinding,
-                            in: 0.45...0.90,
-                            step: 0.02,
-                            isLightMode: false,
-                            accentColor: accentTint,
-                            onEditingChanged: { editing in
-                                handleSliderEditingChanged(editing)
-                            }
-                        )
-                    }
+                    )
 
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(L10n.f("subtitle.style.dual_gap", "双语行间距 %.0f px", activeDualGapPx))
-                            .font(.system(size: 11)).foregroundStyle(.white.opacity(0.82))
-                        DonbySlider(
-                            value: dualGapPxBinding,
-                            in: 2...20,
-                            step: 1,
-                            isLightMode: false,
-                            accentColor: accentTint,
-                            onEditingChanged: { editing in
-                                handleSliderEditingChanged(editing)
-                            }
-                        )
-                    }
+                    DonbyPanelSliderRow(
+                        title: L10n.t("subtitle.style.dual_gap_label", "双语行间距"),
+                        valueText: String(format: "%.0f px", activeDualGapPx),
+                        value: dualGapPxBinding,
+                        in: 2...20,
+                        step: 1,
+                        accentTint: accentTint,
+                        onEditingChanged: { editing in
+                            handleSliderEditingChanged(editing)
+                        }
+                    )
 
                     VStack(alignment: .leading, spacing: 6) {
                         Text(L10n.t("subtitle.style.dual_layout", "双语排版"))
-                            .font(.system(size: 11)).foregroundStyle(.white.opacity(0.82))
-                        HStack(spacing: 3) {
-                            ForEach([(0, L10n.t("subtitle.style.dual_layout.bottom_paired", "底部语义配对")), (1, L10n.t("subtitle.style.dual_layout.split", "主底副顶分离"))], id: \.0) { mode, label in
-                                let isSel = (appState.subtitleStyle.dualLayoutMode == mode)
-                                Button {
-                                    appState.subtitleStyle.dualLayoutMode = mode
-                                } label: {
-                                    Text(label)
-                                        .font(.system(size: 11, weight: isSel ? .semibold : .medium))
-                                        .foregroundStyle(isSel ? .white : .white.opacity(0.62))
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 5.5)
-                                        .background(Capsule().fill(isSel ? Color.white.opacity(0.18) : Color.clear))
-                                        .contentShape(Capsule())
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(3)
-                        .background(Capsule().fill(Color.white.opacity(0.06)))
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.86))
+                        DonbyPanelSegmentedControl(
+                            options: DualLayoutOption.allCases,
+                            selection: DualLayoutOption(rawValue: appState.subtitleStyle.dualLayoutMode) ?? .bottomPaired,
+                            title: { $0.title },
+                            onSelect: { appState.subtitleStyle.dualLayoutMode = $0.rawValue }
+                        )
                     }
 
                     if appState.subtitleStyle.dualLayoutMode == 0 {
                         Toggle(L10n.t("subtitle.style.primary_on_top", "主字幕在上、副字幕在下"), isOn: $appState.subtitleStyle.primaryOnTop)
                     }
 
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(L10n.f("subtitle.style.border_width", "描边宽度 %.1f", activeBorderWidth))
-                            .font(.system(size: 11)).foregroundStyle(.white.opacity(0.82))
-                        DonbySlider(
-                            value: borderWidthBinding,
-                            in: 0...6,
-                            step: 0.25,
-                            isLightMode: false,
-                            accentColor: accentTint,
-                            onEditingChanged: { editing in
-                                handleSliderEditingChanged(editing)
-                            }
-                        )
-                    }
+                    DonbyPanelSliderRow(
+                        title: L10n.t("subtitle.style.border_width_label", "描边宽度"),
+                        valueText: String(format: "%.1f", activeBorderWidth),
+                        value: borderWidthBinding,
+                        in: 0...6,
+                        step: 0.25,
+                        accentTint: accentTint,
+                        onEditingChanged: { editing in
+                            handleSliderEditingChanged(editing)
+                        }
+                    )
 
                     HStack {
                         Text(L10n.t("subtitle.style.hdr_brightness", "HDR 亮度"))
-                            .font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.86))
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.86))
                         Spacer()
-                        ZStack {
-                            HStack(spacing: 5) {
-                                Text(appState.subtitleStyle.hdrPeakNits.title)
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundStyle(.white)
-                                Image(systemName: "chevron.up.chevron.down")
-                                    .font(.system(size: 9, weight: .semibold))
-                                    .foregroundStyle(.white.opacity(0.6))
+                        DonbyPanelMenuButton(
+                            title: appState.subtitleStyle.hdrPeakNits.title,
+                            isHighlighted: false,
+                            accentTint: accentTint,
+                            isMonochrome: appState.isMonochromeTheme,
+                            fullWidth: false
+                        ) {
+                            ForEach(SubtitleHDRPeakNits.allCases) { nits in
+                                Toggle(
+                                    nits.title,
+                                    isOn: Binding(
+                                        get: { appState.subtitleStyle.hdrPeakNits == nits },
+                                        set: { _ in appState.subtitleStyle.hdrPeakNits = nits }
+                                    )
+                                )
                             }
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(Capsule().fill(Color.white.opacity(0.10)))
-                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.6))
-                            .allowsHitTesting(false)
-                        }
-                        .overlay {
-                            Menu {
-                                ForEach(SubtitleHDRPeakNits.allCases) { nits in
-                                    Button {
-                                        appState.subtitleStyle.hdrPeakNits = nits
-                                    } label: {
-                                        if appState.subtitleStyle.hdrPeakNits == nits {
-                                            Label(nits.title, systemImage: "checkmark")
-                                        } else {
-                                            Text(nits.title)
-                                        }
-                                    }
-                                }
-                            } label: {
-                                Color.clear
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .contentShape(Capsule())
-                            }
-                            .menuStyle(.button)
-                            .buttonStyle(.plain)
-                            .menuIndicator(.hidden)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .contentShape(Capsule())
                         }
                     }
 

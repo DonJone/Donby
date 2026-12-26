@@ -1,6 +1,6 @@
 # Kernel Sub-Module: Lifecycle, Demux, Tracks & C ABI
 
-> Last synced: `v2.2.44`
+> Last synced: `v2.3.0` (removed 3 zero-caller C ABIs; per-player `DKPlayer.sub_worker` replacing global `SUB_WORKERS` side-table; no-op `bd_seek` short-circuit in `dk_ffi_disc.c`)
 
 ## 1. Module Responsibilities
 - `KernelRust/src/lib.rs`: Crate root, module declarations, `LOG_CALLBACK` / `LIVE_PLAYERS` registry, `dk_rust_forward_ffmpeg_log` (feeding thread-local open-error capture), `ReaderGuard`, URL normalization/redaction (`normalize_path_or_url`, `redact_url_for_log`).

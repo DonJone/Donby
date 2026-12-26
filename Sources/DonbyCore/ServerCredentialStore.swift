@@ -396,3 +396,131 @@ public final class PersistenceGenerationGate: @unchecked Sendable {
         return true
     }
 }
+
+/// Encrypted local persistence for the MDBList API key.
+/// Reuses `EncryptedFileVaultBackend` (`Application Support/Donby/mdblist.vault`, AES-256-GCM, POSIX `0600`)
+/// so the key is never stored in plaintext `UserDefaults`, while honoring `DONBY_HOME` isolation.
+public final class MDBListCredentialStore: @unchecked Sendable {
+    public static let shared = MDBListCredentialStore()
+    public static let legacyUserDefaultsKey = "donby.mdblistAPIKey"
+
+    private struct Payload: Codable, Equatable {
+        var apiKey: String
+    }
+
+    private let backend: ServerCredentialVaultBackend
+    private let defaults: UserDefaults
+    private let lock = NSLock()
+    private var cached: String?
+
+    public init(backend: ServerCredentialVaultBackend? = nil, defaults: UserDefaults = .standard) {
+        if let backend {
+            self.backend = backend
+        } else {
+            let vaultURL = DonbyStoragePaths.applicationSupportDirectoryURL
+                .appendingPathComponent("Donby", isDirectory: true)
+                .appendingPathComponent("mdblist.vault")
+            self.backend = EncryptedFileVaultBackend(fileURL: vaultURL)
+        }
+        self.defaults = defaults
+    }
+
+    /// Loads the API key from the encrypted vault.
+    /// Migrates a non-empty legacy plaintext `UserDefaults` entry into the vault and removes the plaintext key.
+    public func load() -> String {
+        lock.lock()
+        defer { lock.unlock() }
+
+        let legacyRaw = defaults.string(forKey: Self.legacyUserDefaultsKey) ?? ""
+        let legacyTrimmed = legacyRaw.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if !legacyTrimmed.isEmpty {
+            let vaultKey = readVaultKeyLocked()
+            if let vaultKey, !vaultKey.isEmpty {
+                defaults.removeObject(forKey: Self.legacyUserDefaultsKey)
+                cached = vaultKey
+                return vaultKey
+            }
+            if vaultKey == "", writeVaultKeyLocked(legacyTrimmed) {
+                defaults.removeObject(forKey: Self.legacyUserDefaultsKey)
+                cached = legacyTrimmed
+                return legacyTrimmed
+            }
+            // Vault unreadable or write failed: preserve both files and return legacy value in memory.
+            return legacyTrimmed
+        }
+
+        if let cached {
+            return cached
+        }
+
+        let vaultKey = readVaultKeyLocked() ?? ""
+        if vaultKey.isEmpty && defaults.object(forKey: Self.legacyUserDefaultsKey) != nil {
+            defaults.removeObject(forKey: Self.legacyUserDefaultsKey)
+        }
+        cached = vaultKey
+        return vaultKey
+    }
+
+    @discardableResult
+    public func save(_ apiKey: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+
+        let trimmed = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        defaults.removeObject(forKey: Self.legacyUserDefaultsKey)
+        if trimmed.isEmpty {
+            let status = backend.deleteVaultData()
+            if status == errSecSuccess {
+                cached = ""
+                return true
+            }
+            return false
+        }
+        if writeVaultKeyLocked(trimmed) {
+            cached = trimmed
+            return true
+        }
+        return false
+    }
+
+    private func readVaultKeyLocked() -> String? {
+        switch backend.readVaultData() {
+        case .found(let data):
+            guard let decoded = try? JSONDecoder().decode(Payload.self, from: data) else {
+                DonbyLogger.shared.log(
+                    "MDBList 凭证保险库解码失败，保留原文件",
+                    level: .warning,
+                    subsystem: "Credentials"
+                )
+                return nil
+            }
+            return decoded.apiKey
+        case .notFound:
+            return ""
+        case .failure(let status):
+            DonbyLogger.shared.log(
+                "读取 MDBList 凭证保险库失败 (code: \(status))",
+                level: .warning,
+                subsystem: "Credentials"
+            )
+            return nil
+        }
+    }
+
+    private func writeVaultKeyLocked(_ apiKey: String) -> Bool {
+        guard let encoded = try? JSONEncoder().encode(Payload(apiKey: apiKey)) else {
+            return false
+        }
+        let status = backend.writeVaultData(encoded)
+        if status != errSecSuccess {
+            DonbyLogger.shared.log(
+                "写入 MDBList 凭证保险库失败 (code: \(status))",
+                level: .error,
+                subsystem: "Credentials"
+            )
+            return false
+        }
+        return true
+    }
+}

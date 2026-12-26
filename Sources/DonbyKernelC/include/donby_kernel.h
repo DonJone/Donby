@@ -185,7 +185,6 @@ bool      dk_player_get_subtitle_vertical_bounds(DKPlayer* player, int32_t* out_
 int32_t   dk_player_copy_recent_audio_16k(DKPlayer* player, float* out_pcm, int32_t max_samples, double* out_start_pts);
 int32_t   dk_player_get_subtitle_intervals(DKPlayer* player, bool is_secondary, DKSubtitleInterval* out_intervals, int32_t max_count);
 void      dk_player_set_secondary_subtitle_time_scale(DKPlayer* player, double scale);
-double    dk_player_get_secondary_subtitle_time_scale(DKPlayer* player);
 
 int       dk_player_get_chapter_count(DKPlayer* player);
 bool      dk_player_get_chapter_info(DKPlayer* player, int ordinal, DKChapterInfo* out_info);
@@ -235,7 +234,6 @@ typedef struct DKDownloadAssembler DKDownloadAssembler;
 
 // Call once on the main thread during early app startup before spawning worker threads.
 bool          dk_net_init_tls_ca(void);
-void          dk_net_set_memory_budget_bytes(int64_t max_bytes);
 void          dk_net_set_unpinned_disk_budget_bytes(int64_t max_bytes);
 void          dk_net_update_playback_companion_state(
     int32_t active_count_delta,
@@ -297,7 +295,6 @@ int32_t       dk_net_bridge_try_read_partial_or_direct(DKStreamBridge* bridge, i
 bool          dk_net_bridge_flush_final_attempt(DKStreamBridge* bridge, uint64_t attempt_id, bool succeeded, int32_t* out_completed_chunk);
 int32_t       dk_net_bridge_ingest_partial(DKStreamBridge* bridge, uint64_t attempt_id, const uint8_t* bytes, int32_t len, int32_t* out_completed_chunks, int32_t max_completed);
 void          dk_net_bridge_ingest_direct(DKStreamBridge* bridge, int64_t start_offset, const uint8_t* bytes, int32_t len);
-void          dk_net_bridge_clear_direct_slices(DKStreamBridge* bridge);
 void          dk_net_bridge_release(DKStreamBridge* bridge);
 void          dk_player_attach_stream_bridge(DKPlayer* player, DKStreamBridge* bridge);
 

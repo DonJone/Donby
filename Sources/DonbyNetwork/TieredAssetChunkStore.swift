@@ -100,7 +100,8 @@ public final class TieredAssetChunkStore: @unchecked Sendable {
     internal var maxMemoryBytes: Int
     internal var persistDisk: Bool
     internal var didNotifyFullyCached: Bool = false
-    internal let rawStore: OpaquePointer
+    internal let rawStore: OpaquePointer?
+    public var isStorageUnavailable: Bool { rawStore == nil }
 
     public init(
         assetKey: String,
@@ -128,40 +129,66 @@ public final class TieredAssetChunkStore: @unchecked Sendable {
 
         let assetDirPath = self.assetDirectory.path
         let seedIndices = loadedMeta.completedChunks.map { Int32($0) }
-        let openedStore: OpaquePointer? = seedIndices.withUnsafeBufferPointer { buf in
-            assetDirPath.withCString { cPath in
-                dk_net_store_open(
-                    cPath,
-                    loadedMeta.totalSize,
-                    Int32(loadedMeta.chunkSize),
-                    persistDisk || loadedMeta.pinned,
-                    loadedMeta.pinned,
-                    buf.baseAddress,
-                    Int32(buf.count)
-                )
+        var effectivePersist = persistDisk || loadedMeta.pinned
+        let openNative: (String, Bool, Bool) -> OpaquePointer? = { path, persist, pinned in
+            seedIndices.withUnsafeBufferPointer { buf in
+                path.withCString { cPath in
+                    dk_net_store_open(
+                        cPath,
+                        loadedMeta.totalSize,
+                        Int32(loadedMeta.chunkSize),
+                        persist,
+                        pinned,
+                        buf.baseAddress,
+                        Int32(buf.count)
+                    )
+                }
             }
         }
-        guard let openedStore else {
-            fatalError("Failed to initialize KernelRust DKChunkStore")
+        var openedStore = openNative(assetDirPath, effectivePersist, loadedMeta.pinned)
+        if openedStore == nil && effectivePersist {
+            DonbyLogger.shared.log(
+                "KernelRust DKChunkStore 持久化打开失败，降级为纯内存模式 (\(assetKey))",
+                level: .warning,
+                subsystem: "TurboCache"
+            )
+            effectivePersist = false
+            self.persistDisk = false
+            self.isClosedForDisk = true
+            let fallbackDir = FileManager.default.temporaryDirectory
+                .appendingPathComponent("donby-mem-fallback-\(assetKey)", isDirectory: true)
+            openedStore = openNative(fallbackDir.path, false, false)
+        }
+        if openedStore == nil {
+            DonbyLogger.shared.log(
+                "KernelRust DKChunkStore 初始化失败（可能磁盘已满或权限受限），已禁用此缓存句柄 (\(assetKey))",
+                level: .error,
+                subsystem: "TurboCache"
+            )
+            effectivePersist = false
+            self.persistDisk = false
+            self.isClosedForDisk = true
         }
         self.rawStore = openedStore
-        dk_net_store_update_config(openedStore, Int64(self.maxMemoryBytes), persistDisk || loadedMeta.pinned)
+        if let openedStore {
+            dk_net_store_update_config(openedStore, Int64(self.maxMemoryBytes), effectivePersist)
+        }
 
         var syncedMeta = loadedMeta
         syncedMeta.lastAccess = Date()
-        let reconciled = Self.fetchCompletedIndices(from: openedStore)
+        let reconciled = openedStore.map { Self.fetchCompletedIndices(from: $0) } ?? []
         let prunedCount = max(0, syncedMeta.completedChunks.count - reconciled.count)
         syncedMeta.completedChunks = reconciled
         self.meta = syncedMeta
         self.didNotifyFullyCached = syncedMeta.isFullyCached
 
-        if prunedCount > 0 {
+        if prunedCount > 0 && openedStore != nil {
             DonbyLogger.shared.log(
                 "检测到缓存索引与磁盘文件不一致，已自动清理 \(prunedCount) 个缺失/空洞分片 (\(assetKey))",
                 level: .warning,
                 subsystem: "TurboCache"
             )
-            if persistDisk || syncedMeta.pinned {
+            if effectivePersist {
                 writeMetaSnapshotToDisk(syncedMeta)
             }
         }
@@ -175,7 +202,9 @@ public final class TieredAssetChunkStore: @unchecked Sendable {
         if let snapshot {
             writeMetaSnapshotToDisk(snapshot)
         }
-        dk_net_store_release(rawStore)
+        if let rawStore {
+            dk_net_store_release(rawStore)
+        }
     }
 
     public func currentMeta() -> ChunkStoreMeta {
@@ -185,6 +214,7 @@ public final class TieredAssetChunkStore: @unchecked Sendable {
     }
 
     public func cachedBytesFast() -> Int64 {
+        guard let rawStore else { return 0 }
         var cached: Int64 = 0
         var total: Int64 = 0
         var full = false
@@ -193,6 +223,7 @@ public final class TieredAssetChunkStore: @unchecked Sendable {
     }
 
     public func progressFast() -> (cachedBytes: Int64, totalBytes: Int64, isFullyCached: Bool) {
+        guard let rawStore else { return (0, totalSizeFast(), false) }
         var cached: Int64 = 0
         var total: Int64 = 0
         var full = false
@@ -201,7 +232,8 @@ public final class TieredAssetChunkStore: @unchecked Sendable {
     }
 
     public func contiguousCachedEndOffset(fromByteOffset offset: Int64) -> Int64 {
-        dk_net_store_contiguous_cached_end_offset(rawStore, max(0, offset))
+        guard let rawStore else { return max(0, offset) }
+        return dk_net_store_contiguous_cached_end_offset(rawStore, max(0, offset))
     }
 
     public func totalSizeFast() -> Int64 {
@@ -211,15 +243,18 @@ public final class TieredAssetChunkStore: @unchecked Sendable {
     }
 
     public var activeReaderCount: Int {
-        Int(dk_net_store_active_readers(rawStore))
+        guard let rawStore else { return 0 }
+        return Int(dk_net_store_active_readers(rawStore))
     }
 
     public func retainReader() {
+        guard let rawStore else { return }
         dk_net_store_retain_reader(rawStore)
     }
 
     public func releaseReader() -> Int {
-        Int(dk_net_store_release_reader(rawStore))
+        guard let rawStore else { return 0 }
+        return Int(dk_net_store_release_reader(rawStore))
     }
 
     public func updateCachedMetadata(
@@ -266,7 +301,9 @@ public final class TieredAssetChunkStore: @unchecked Sendable {
         self.persistDisk = effectivePersist
         self.isClosedForDisk = false
         lock.unlock()
-        dk_net_store_update_config(rawStore, Int64(clampedMem), effectivePersist)
+        if let rawStore {
+            dk_net_store_update_config(rawStore, Int64(clampedMem), effectivePersist)
+        }
     }
 
     public func setPinned(_ pinned: Bool) {
@@ -282,7 +319,9 @@ public final class TieredAssetChunkStore: @unchecked Sendable {
         let shouldPersist = !isClosedForDisk && !isRemovedFromDisk
         let snapshot = meta
         lock.unlock()
-        dk_net_store_set_pinned(rawStore, pinned)
+        if let rawStore {
+            dk_net_store_set_pinned(rawStore, pinned)
+        }
         if shouldPersist {
             writeMetaSnapshotToDisk(snapshot)
         }
@@ -303,7 +342,7 @@ public final class TieredAssetChunkStore: @unchecked Sendable {
             }
         }
         lock.unlock()
-        if changedTotal {
+        if changedTotal, let rawStore {
             dk_net_store_set_total_size(rawStore, totalSize)
         }
         if let snapshot {
@@ -312,11 +351,13 @@ public final class TieredAssetChunkStore: @unchecked Sendable {
     }
 
     public func hasChunk(_ index: Int) -> Bool {
-        dk_net_store_has_chunk(rawStore, Int32(index))
+        guard let rawStore else { return false }
+        return dk_net_store_has_chunk(rawStore, Int32(index))
     }
 
     /// Creates a cache-only native `DKThumbnailer` backed strictly by already-cached L1/L2 chunks (zero network I/O).
     public func createCacheOnlyThumbnailer() -> OpaquePointer? {
+        guard let rawStore else { return nil }
         lock.lock()
         let removed = isRemovedFromDisk || isClosedForDisk
         lock.unlock()
@@ -331,7 +372,7 @@ public final class TieredAssetChunkStore: @unchecked Sendable {
     }
 
     public func storeChunk(index: Int, data: Data, cacheInMemory: Bool = true) {
-        guard !data.isEmpty else { return }
+        guard !data.isEmpty, let rawStore else { return }
         data.withUnsafeBytes { raw in
             guard let ptr = raw.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return }
             dk_net_store_write_slice(rawStore, Int32(index), ptr, Int32(raw.count), cacheInMemory)
@@ -365,7 +406,7 @@ public final class TieredAssetChunkStore: @unchecked Sendable {
     }
 
     public func readChunkBytes(index: Int, offsetInChunk: Int, into dst: UnsafeMutablePointer<UInt8>, count: Int) -> Int {
-        guard count > 0, offsetInChunk >= 0 else { return -1 }
+        guard count > 0, offsetInChunk >= 0, let rawStore else { return -1 }
         let n = Int(dk_net_store_read_bytes(rawStore, Int32(index), Int32(offsetInChunk), dst, Int32(count)))
         if n < 0 {
             evictStaleCompletedChunk(index: index)
@@ -374,6 +415,7 @@ public final class TieredAssetChunkStore: @unchecked Sendable {
     }
 
     public func readChunk(index: Int) -> Data? {
+        guard let rawStore else { return nil }
         let len = expectedChunkLength(for: index)
         guard len > 0 else { return nil }
         var data = Data(count: len)
@@ -409,15 +451,19 @@ public final class TieredAssetChunkStore: @unchecked Sendable {
     }
 
     public func evictBehindCursor(cursorChunk: Int, keepBackChunks: Int = 8) {
+        guard let rawStore else { return }
         dk_net_store_evict_behind_cursor(rawStore, Int32(cursorChunk), Int32(keepBackChunks))
     }
 
     public func evictDistantChunks(aroundChunk centerChunk: Int, keepBackChunks: Int = 16, keepAheadChunks: Int = 48) {
+        guard let rawStore else { return }
         dk_net_store_evict_distant_chunks(rawStore, Int32(centerChunk), Int32(keepBackChunks), Int32(keepAheadChunks))
     }
 
     public func flushMeta() {
-        dk_net_store_flush(rawStore)
+        if let rawStore {
+            dk_net_store_flush(rawStore)
+        }
         metaWriteQueue.sync {}
         lock.lock()
         let snapshot = meta
@@ -429,12 +475,16 @@ public final class TieredAssetChunkStore: @unchecked Sendable {
     }
 
     public func trimIdleMemoryKeepingPinned() {
-        dk_net_store_trim_idle_keeping_pinned(rawStore)
+        if let rawStore {
+            dk_net_store_trim_idle_keeping_pinned(rawStore)
+        }
         malloc_zone_pressure_relief(nil, 0)
     }
 
     public func closeFileHandles() {
-        dk_net_store_close_handles(rawStore)
+        if let rawStore {
+            dk_net_store_close_handles(rawStore)
+        }
         metaWriteQueue.sync {}
         lock.lock()
         let wasRemoved = isRemovedFromDisk
@@ -452,7 +502,9 @@ public final class TieredAssetChunkStore: @unchecked Sendable {
         isRemovedFromDisk = true
         isClosedForDisk = true
         lock.unlock()
-        dk_net_store_invalidate_for_removal(rawStore)
+        if let rawStore {
+            dk_net_store_invalidate_for_removal(rawStore)
+        }
         metaWriteQueue.sync {}
     }
 

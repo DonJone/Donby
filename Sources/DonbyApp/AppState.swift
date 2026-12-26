@@ -222,7 +222,9 @@ public final class AppState: ObservableObject {
     private var appearanceObservation: NSKeyValueObservation? = nil
     private var systemThemeNotificationCancellable: AnyCancellable? = nil
     @AppStorage("donby.showCarousel") public var showCarousel: Bool = true
-    @AppStorage("donby.mdblistAPIKey") public var mdblistAPIKey: String = ""
+    @Published public var mdblistAPIKey: String = "" {
+        didSet { if !isLoadingFromDisk { MDBListCredentialStore.shared.save(mdblistAPIKey) } }
+    }
     @AppStorage("donby.showMyMedia") public var showMyMedia: Bool = true {
         didSet { if !isLoadingFromDisk { refreshCachedHomeShelvesIfNeeded() } }
     }
@@ -487,6 +489,7 @@ public final class AppState: ObservableObject {
         self.isSidebarCollapsed = UserDefaults.standard.bool(forKey: "donby.defaultSidebarCollapsed")
         self.searchHistory = UserDefaults.standard.stringArray(forKey: searchHistoryStorageKey) ?? []
         isLoadingFromDisk = true
+        self.mdblistAPIKey = MDBListCredentialStore.shared.load()
         loadServersFromDisk()
         loadLocalFoldersFromDisk()
         let tabLayout = SidebarOrderingPolicy.loadSidebarTabLayout()
