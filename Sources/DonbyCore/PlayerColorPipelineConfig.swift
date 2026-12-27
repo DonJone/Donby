@@ -276,7 +276,8 @@ public enum PlayerAnime4KPreset: UInt32, Sendable, Equatable, CaseIterable, Coda
 }
 
 /// In-memory player color management state scoped to the active playback window.
-/// Never persisted to UserDefaults; resets to default when the player closes.
+/// The struct itself is not persisted. `PlayerEnhancementPreferences` seeds every field
+/// from the last user choice at session start.
 public struct PlayerColorPipelineState: Sendable, Equatable {
     public var dynamicRange: PlayerDynamicRangeTarget
     public var dynamicRangeBoost: PlayerDynamicRangeBoost

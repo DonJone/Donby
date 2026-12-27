@@ -616,4 +616,50 @@ struct PlayerColorPipelineTests {
         defaults.set("invalid", forKey: PlayerEnhancementPreferences.anime4KPresetDefaultKey)
         #expect(PlayerEnhancementPreferences.loadDefaultAnime4KPreset(from: defaults) == .modeA)
     }
+
+    @Test func rememberedPipelineStateRoundTripsAllPipelineFields() {
+        let suiteName = "com.don.Donby.test.remembered.\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suiteName) else {
+            Issue.record("Failed to create isolated UserDefaults suite")
+            return
+        }
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        #expect(PlayerEnhancementPreferences.rememberedPipelineState(from: defaults) == PlayerColorPipelineState())
+
+        var state = PlayerColorPipelineState()
+        state.dynamicRange = .sdr
+        state.dynamicRangeBoost = .high
+        state.colorMode = .bright
+        state.textureMode = .filmGrain
+        state.textureStrength = .high
+        state.superFrameEngine = .aiRIFE
+        state.superFrameTargetFPS = .fps120
+        state.superResolutionEngine = .anime4K
+        state.anime4KPreset = .modeC
+        PlayerEnhancementPreferences.saveRemembered(state, to: defaults)
+
+        let restored = PlayerEnhancementPreferences.rememberedPipelineState(from: defaults)
+        #expect(restored.dynamicRangeBoost == .high)
+        #expect(restored.superFrameEngine == .aiRIFE)
+        #expect(restored.superFrameTargetFPS == .fps120)
+        #expect(restored.superResolutionEngine == .anime4K)
+        #expect(restored.anime4KPreset == .modeC)
+        #expect(restored.dynamicRange == .sdr)
+        #expect(restored.colorMode == .bright)
+        #expect(restored.textureMode == .filmGrain)
+        #expect(restored.textureStrength == .high)
+
+        // Unknown stored values fall back to defaults instead of trapping.
+        defaults.set("bogus", forKey: PlayerEnhancementPreferences.colorModeDefaultKey)
+        #expect(PlayerEnhancementPreferences.rememberedPipelineState(from: defaults).colorMode == .original)
+        PlayerEnhancementPreferences.saveRemembered(state, to: defaults)
+
+        // Target FPS is kept even while the engine is off.
+        state.superFrameEngine = .off
+        PlayerEnhancementPreferences.saveRemembered(state, to: defaults)
+        let offRestored = PlayerEnhancementPreferences.rememberedPipelineState(from: defaults)
+        #expect(offRestored.superFrameEngine == .off)
+        #expect(offRestored.superFrameTargetFPS == .fps120)
+    }
 }

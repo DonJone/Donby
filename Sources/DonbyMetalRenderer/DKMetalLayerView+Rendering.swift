@@ -557,7 +557,9 @@ extension DKMetalLayerView {
         var sceneStatsBuffer: MTLBuffer? = nil
         var pendingSceneLuminance: DKSceneLuminanceTelemetry = .neutralFallback
         var usedLuminanceAnalyzer: DKSceneLuminanceAnalyzer? = nil
-        if colorOverride.dynamicRangeBoost != .off && uniforms.transfer_fn == 0 && uniforms.use_dovi_chain == 0 && uniforms.edr_headroom > 1.05,
+        let needsSDRSceneStats = (colorOverride.dynamicRangeBoost != .off
+            || (colorOverride.colorMode == .bright && colorOverride.dynamicRange != .sdr))
+        if needsSDRSceneStats && uniforms.transfer_fn == 0 && uniforms.use_dovi_chain == 0 && uniforms.edr_headroom > 1.05,
            let dev = device {
             if sceneLuminanceAnalyzer == nil || sceneLuminanceAnalyzer?.deviceRegistryID != dev.registryID {
                 sceneLuminanceAnalyzer = DKSceneLuminanceAnalyzer(device: dev, commandQueue: queue)

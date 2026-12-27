@@ -65,7 +65,7 @@ public struct PlayerView: View {
     @State var lastSubtitleAlignUndo: SubtitleAlignUndoState? = nil
     @State var secondarySubtitleTimeScale: Double = 1.0
     @State var isSecondaryAlignedToPrimary: Bool = false
-    @State var colorPipelineState = PlayerColorPipelineState()
+    @State var colorPipelineState = PlayerEnhancementPreferences.rememberedPipelineState()
     @State var previousSuperFrameEngineBeforeDownload: PlayerSuperFrameEngine = .off
     @State var telemetryBox = PlayerTelemetryBox()
     @StateObject var companionBox = DonbyPlayerCompanionBox()
@@ -173,6 +173,19 @@ public struct PlayerView: View {
         case .fps60: return .fps60
         case .fps120: return .fps120
         }
+    }
+
+    /// Menu-facing binding: user edits persist every color pipeline choice
+    /// (dynamic range, boost, color mode, texture, Super Frame, Super Resolution). Capability sanitization writes `colorPipelineState`
+    /// directly, so a temporary downgrade never overwrites the remembered choice.
+    var persistingColorPipelineBinding: Binding<PlayerColorPipelineState> {
+        Binding(
+            get: { colorPipelineState },
+            set: { newValue in
+                colorPipelineState = newValue
+                PlayerEnhancementPreferences.saveRemembered(newValue)
+            }
+        )
     }
 
     var metalSuperFrameEngine: DKSuperFrameEngineKind {

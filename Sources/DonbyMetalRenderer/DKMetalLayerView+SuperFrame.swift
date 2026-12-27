@@ -99,7 +99,9 @@ extension DKMetalLayerView {
         )
 
         let itmDecision = DKITMDecision.evaluate(uniforms: uniforms, colorOverride: colorState.override)
-        let useLiveStats = (colorState.override.dynamicRangeBoost != .off
+        let needsSDRSceneStats = (colorState.override.dynamicRangeBoost != .off
+            || (colorState.override.colorMode == .bright && colorState.override.dynamicRange != .sdr))
+        let useLiveStats = (needsSDRSceneStats
             && uniforms.transfer_fn == 0
             && uniforms.use_dovi_chain == 0
             && uniforms.edr_headroom > 1.05)

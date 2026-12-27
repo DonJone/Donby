@@ -40,6 +40,7 @@ enum DKMetalColorFilterShaders {
     inline float3 apply_vivid_color_filter(float3 p3,
                                            bool isHDRBase,
                                            float ceiling,
+                                           float shoulderKnee,
                                            DKVividColorPresetMSL preset) {
         const float3 kP3Lum = float3(0.22897456f, 0.69173852f, 0.07928691f);
         float3 safeP3 = max(p3, 0.0f);
@@ -53,9 +54,16 @@ enum DKMetalColorFilterShaders {
         float L1 = L * toe;
 
         // 2. Strictly monotonic perceptual midtone exposure lift anchored above pure black.
+        //    Without EDR headroom (ceiling == 1) a rational white-anchored curve keeps
+        //    0 -> 0 and 1 -> 1 exactly with healthy highlight slope for any lift >= 0;
+        //    above ceiling == 1 it blends smoothly into the EDR lift without any step jump.
         float anchor = smoothstep(0.002f, preset.shadowRollIn, L1);
         float lift = isHDRBase ? preset.liftHDR : preset.liftSDR;
-        float L2 = L1 * (1.0f + (lift * anchor) / (1.0f + preset.liftDecay * L1));
+        bool sdrClamped = (ceiling <= 1.0001f);
+        float ka = lift * anchor;
+        float L_sdr = L1 * (1.0f + ka) / (1.0f + ka * min(L1, 1.0f));
+        float L_edr = L1 * (1.0f + ka / (1.0f + preset.liftDecay * L1));
+        float L2 = sdrClamped ? L_sdr : mix(L_sdr, L_edr, smoothstep(1.00f, 1.30f, ceiling));
 
         // 3. C1-continuous perceptual midtone S-curve on [0, 1] seamlessly extending into EDR > 1.
         float L_out = L2;
@@ -70,7 +78,7 @@ enum DKMetalColorFilterShaders {
                 L_out = 1.0f + (L2 - 1.0f) * slope;
             }
         }
-        L_out = dk_tanh_shoulder_cap(L_out, ceiling, 0.86f);
+        L_out = sdrClamped ? min(L_out, ceiling) : dk_tanh_shoulder_cap(L_out, ceiling, shoulderKnee);
         float3 c = safeP3 * (L_out / L);
 
         // 4. Optional luminance-normalized split-tone balance, tapering cleanly near ceiling white.
@@ -125,11 +133,15 @@ enum DKMetalColorFilterShaders {
     }
 
     // Stage 3: Color rendition mode (vivid/bright presets + Display P3 photometric monochrome)
-    inline float3 apply_color_mode(float3 p3, bool isHDRBase, constant DKToneMapConstantsMSL &tm) {
+    inline float3 apply_color_mode(float3 p3,
+                                   bool isHDRBase,
+                                   constant DKToneMapConstantsMSL &tm,
+                                   constant DKSceneLuminanceStatsMSL &sceneStats) {
         if (tm.colorMode == 0u) {
             return p3;
         }
-        bool allowEDR = isHDRBase || (tm.dynamicRangeBoost != 0u && tm.physicalHeadroom > 1.05f && tm.dynamicRange != 3u);
+        bool hasEDR = (tm.physicalHeadroom > 1.05f && tm.dynamicRange != 3u);
+        bool allowEDR = isHDRBase || (tm.dynamicRangeBoost != 0u && hasEDR);
         float ceiling = allowEDR ? max(tm.physicalHeadroom, 1.0f) : 1.0f;
 
         if (tm.colorMode == 1u || tm.colorMode == 2u) {
@@ -157,18 +169,68 @@ enum DKMetalColorFilterShaders {
         }
 
         DKVividColorPresetMSL preset;
+        float shoulderKnee = 0.86f;
         if (tm.colorMode == 3u) {
-            // Bright & Clear: opens dim DV/HDR midtones & shadows cleanly with natural skin tones.
+            // Bright & Clear: XDR-headroom-aware, non-destructive luminance lift with
+            // high-key full-field protection and SDR-to-HDR stacking highlight safety.
+            float emaKey = (sceneStats.flags != 0u) ? clamp(sceneStats.emaKey, 0.04f, 0.65f) : 0.18f;
+            float keyGuard = mix(1.0f, 0.80f, smoothstep(0.30f, 0.60f, emaKey));
+            float hrBoost = hasEDR ? smoothstep(2.0f, 7.5f, tm.physicalHeadroom) : 0.0f;
+
+            float liftHDR;
+            float liftSDR;
+            float liftDecay;
+            if (isHDRBase) {
+                if (ceiling <= 1.0001f) {
+                    liftHDR = 0.85f;
+                    liftDecay = 0.85f;
+                } else {
+                    liftHDR = 1.00f + 0.35f * hrBoost;
+                    liftDecay = mix(1.02f, 0.90f, hrBoost);
+                }
+                liftSDR = 0.65f;
+                shoulderKnee = 0.90f;
+            } else if (tm.dynamicRangeBoost == 0u) {
+                liftHDR = 1.00f;
+                if (hasEDR) {
+                    // Standalone SDR on EDR/XDR: unlock a controlled gentle headroom slice
+                    // so bright tones breathe above 1.0 without compressing top highlights
+                    // or encroaching on SDR-to-HDR peak expansion.
+                    float hrNorm = smoothstep(1.2f, 7.5f, tm.physicalHeadroom);
+                    float sdrCap = mix(1.30f, 1.80f, hrNorm) * keyGuard;
+                    ceiling = min(max(tm.physicalHeadroom, 1.0f), max(sdrCap, 1.15f));
+                    liftSDR = (0.65f + 0.32f * hrBoost) * keyGuard;
+                    liftDecay = mix(0.92f, 0.72f, hrBoost);
+                    shoulderKnee = 0.90f;
+                } else {
+                    liftSDR = 0.65f;
+                    liftDecay = 0.85f;
+                }
+            } else {
+                // Stacked on SDR-to-HDR: keep midtones noticeably brighter while decaying
+                // rapidly across Stage-2 highlights so specular separation stays intact.
+                liftHDR = 1.00f;
+                if (ceiling <= 1.0001f) {
+                    liftSDR = (tm.dynamicRangeBoost == 1u) ? 0.48f : ((tm.dynamicRangeBoost == 2u) ? 0.38f : 0.30f);
+                    liftDecay = 0.85f;
+                } else {
+                    float stackScale = (tm.dynamicRangeBoost == 1u) ? 0.92f : ((tm.dynamicRangeBoost == 2u) ? 0.84f : 0.76f);
+                    liftSDR = (0.65f + 0.24f * hrBoost) * stackScale * keyGuard;
+                    liftDecay = (tm.dynamicRangeBoost == 1u) ? 1.25f : ((tm.dynamicRangeBoost == 2u) ? 1.55f : 1.85f);
+                    shoulderKnee = 0.92f;
+                }
+            }
+
             preset = {
-                0.00f, 0.018f, 0.62f, 0.22f, 0.85f, 0.06f,
-                1.06f, 0.16f, 0.75f,
+                0.00f, 0.018f, liftHDR, liftSDR, liftDecay, 0.09f,
+                1.08f, 0.22f, 0.78f,
                 float3(1.000f, 1.000f, 1.000f),
                 float3(1.000f, 1.000f, 1.000f)
             };
         } else if (tm.colorMode == 4u) {
             // Vivid: radiant midtone pop, crisp OLED blacks, and rich Display P3 vibrance.
             preset = {
-                0.06f, 0.032f, 0.72f, 0.28f, 0.75f, 0.22f,
+                0.06f, 0.032f, 0.80f, 0.38f, 0.75f, 0.22f,
                 1.18f, 0.34f, 0.62f,
                 float3(1.000f, 1.000f, 1.000f),
                 float3(1.000f, 1.000f, 1.000f)
@@ -176,7 +238,7 @@ enum DKMetalColorFilterShaders {
         } else if (tm.colorMode == 5u) {
             // Cinema Vivid: theatrical contrast, warm golden highlights, and subtle cool shadow depth.
             preset = {
-                0.05f, 0.038f, 0.48f, 0.14f, 0.80f, 0.28f,
+                0.05f, 0.038f, 0.48f, 0.20f, 0.80f, 0.28f,
                 1.15f, 0.24f, 0.68f,
                 float3(1.032f, 1.004f, 0.962f),
                 float3(0.985f, 0.998f, 1.022f)
@@ -184,7 +246,7 @@ enum DKMetalColorFilterShaders {
         } else if (tm.colorMode == 6u) {
             // Anime Pop: luminous cel highlights, high-chroma primaries, and crisp cool clarity.
             preset = {
-                0.02f, 0.025f, 0.58f, 0.24f, 0.78f, 0.15f,
+                0.02f, 0.025f, 0.58f, 0.32f, 0.78f, 0.15f,
                 1.24f, 0.42f, 0.35f,
                 float3(0.992f, 1.001f, 1.016f),
                 float3(1.000f, 1.000f, 1.000f)
@@ -192,7 +254,7 @@ enum DKMetalColorFilterShaders {
         } else {
             return p3;
         }
-        return apply_vivid_color_filter(p3, isHDRBase, ceiling, preset);
+        return apply_vivid_color_filter(p3, isHDRBase, ceiling, shoulderKnee, preset);
     }
     """
 }

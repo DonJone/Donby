@@ -398,12 +398,19 @@ extension DKMetalLayerView {
         return fract((p3.x + p3.y) * p3.z);
     }
 
-    // ITM v2 helpers: C1 highlight expansion, chroma compression, skin-tone mask.
-    inline float itm_highlight_expand(float Lt, float P, float targetPeak, float k) {
-        float span = max(targetPeak - P, 1e-4f);
-        float x = clamp((Lt - P) / span, 0.0f, 4.0f);
-        float denom = max(tanh(k), 1e-4f);
-        return P + span * (tanh(k * x) / denom);
+    // ITM v3 helpers: C1 highlight expansion, chroma compression, skin-tone mask.
+    // Maps input [P, 1] onto output [fP, targetPeak] so SDR white really reaches
+    // targetPeak. `a` is the start slope in normalized units: a < 1 gives a convex
+    // (specular-weighted) expansion, a >= 1 gives a concave roll-in. Both match the
+    // midtone slope at P (C1) and stay strictly monotonic.
+    inline float itm_highlight_expand(float Lt, float P, float fP, float midSlope, float targetPeak, float gammaHi) {
+        float spanIn = max(1.0f - P, 1e-4f);
+        float spanOut = max(targetPeak - fP, 1e-4f);
+        float x = clamp((Lt - P) / spanIn, 0.0f, 1.0f);
+        float a = midSlope * spanIn / spanOut;
+        float h = (a < 1.0f) ? (a * x + (1.0f - a) * pow(x, gammaHi))
+                             : (1.0f - pow(1.0f - x, a));
+        return fP + spanOut * h;
     }
 
     inline float3 itm_chroma_compress(float3 dir, float g, float chromaKnee) {
@@ -436,7 +443,8 @@ extension DKMetalLayerView {
         if (L <= 1e-6f) {
             return safeC;
         }
-        float midGain = mix(1.0f, 1.08f, smoothstep(0.05f, 0.55f, L));
+        float peakGain = (tm.dynamicRangeBoost == 1u) ? 1.06f : ((tm.dynamicRangeBoost == 2u) ? 1.10f : 1.14f);
+        float midGain = mix(1.0f, peakGain, smoothstep(0.05f, 0.55f, L));
         float3 chroma = safeC - L;
         float3 widened = L + chroma * midGain;
         float rollOff = smoothstep(0.65f, 1.0f, L);
@@ -468,36 +476,62 @@ extension DKMetalLayerView {
             float emaKey = (sceneStats.flags != 0u) ? clamp(sceneStats.emaKey, 0.04f, 0.65f) : 0.18f;
             float emaPeak = (sceneStats.flags != 0u) ? clamp(sceneStats.emaPeak, 0.45f, 1.2f) : 1.0f;
 
-            // Shadow/midtone C1 anchor: pivot slides lower in dark scenes so
+            // Shadow/midtone anchor: pivot slides lower in dark scenes so
             // speculars have more room to pop, while the black floor (L < 0.08)
             // stays pinned.
             float P = mix(0.28f, 0.38f, smoothstep(0.08f, 0.45f, emaKey));
-            float toeAmt = (tm.dynamicRangeBoost == 1u) ? 0.04f : ((tm.dynamicRangeBoost == 2u) ? 0.07f : 0.10f);
+            float toeAmt = (tm.dynamicRangeBoost == 1u) ? 0.03f : ((tm.dynamicRangeBoost == 2u) ? 0.05f : 0.07f);
             L_toe = L * (1.0f - toeAmt * smoothstep(0.08f, 0.0f, L));
+            float anchor = smoothstep(0.0f, 0.12f, L_toe);
 
             if (allowEDR) {
-                float desiredPeak = (tm.dynamicRangeBoost == 1u) ? 1.55f : ((tm.dynamicRangeBoost == 2u) ? 2.25f : 3.20f);
+                // Midtone exposure lift below P, then highlight expansion that maps
+                // SDR white exactly onto targetPeak (v2 only reached ~55% of it).
+                float midLift = (tm.dynamicRangeBoost == 1u) ? 0.08f : ((tm.dynamicRangeBoost == 2u) ? 0.14f : 0.20f);
+                float fP = P * (1.0f + midLift);
+                // Tuned for the MacBook Pro Liquid Retina XDR panel (1600 nit peak,
+                // 1000 nit full-field). EDR headroom = peak / current SDR white, so it
+                // is ~3.2 at max SDR brightness and ~6-10 indoors. The target peak is a
+                // fraction of the live headroom, so dim indoor viewing uses more of the
+                // panel instead of a fixed 1.8x-3.6x multiple.
+                float peakFrac = (tm.dynamicRangeBoost == 1u) ? 0.40f : ((tm.dynamicRangeBoost == 2u) ? 0.62f : 0.85f);
+                float peakLo = (tm.dynamicRangeBoost == 1u) ? 1.60f : ((tm.dynamicRangeBoost == 2u) ? 2.40f : 3.20f);
+                float peakHi = (tm.dynamicRangeBoost == 1u) ? 3.00f : ((tm.dynamicRangeBoost == 2u) ? 5.00f : 8.00f);
+                float desiredPeak = clamp(ceiling * peakFrac, peakLo, peakHi);
                 desiredPeak *= clamp(emaPeak, 0.85f, 1.15f);
-                float targetPeak = min(ceiling * 0.96f, max(desiredPeak, P + 0.05f));
-                float k = (tm.dynamicRangeBoost == 1u) ? 1.6f : ((tm.dynamicRangeBoost == 2u) ? 1.9f : 2.2f);
-                L_out = (L_toe <= P) ? L_toe : itm_highlight_expand(L_toe, P, targetPeak, k);
-                L_out = soft_knee_cap(L_out, ceiling);
+                // Full-field guard: bright high-key scenes back off so large areas stay
+                // under the 1000 nit sustained limit and do not trigger panel dimming.
+                desiredPeak *= mix(1.0f, 0.78f, smoothstep(0.30f, 0.60f, emaKey));
+                float targetPeak = max(min(ceiling * 0.96f, desiredPeak), fP + 0.05f);
+                float gammaHi = (tm.dynamicRangeBoost == 1u) ? 2.0f : ((tm.dynamicRangeBoost == 2u) ? 2.2f : 2.4f);
+                L_out = (L_toe <= P) ? L_toe * (1.0f + midLift * anchor)
+                                     : itm_highlight_expand(L_toe, P, fP, 1.0f + midLift, targetPeak, gammaHi);
+                L_out = min(L_out, ceiling);
             } else {
-                float u = max(L_toe - P, 0.0f) / max(1.0f - P, 1e-4f);
-                float punch = (tm.dynamicRangeBoost == 1u) ? 0.14f : ((tm.dynamicRangeBoost == 2u) ? 0.24f : 0.34f);
-                float L_boost = L_toe + punch * pow(clamp(u, 0.0f, 1.0f), 1.35f) * (1.0f - min(u, 1.0f) * 0.65f);
-                L_out = soft_knee_cap(L_boost, 1.0f);
+                // No EDR headroom: white-anchored midtone lift (1.0 -> 1.0 exactly).
+                // v2 used soft_knee_cap(x, 1.0) here, which dimmed SDR white to ~0.91.
+                float punch = (tm.dynamicRangeBoost == 1u) ? 0.18f : ((tm.dynamicRangeBoost == 2u) ? 0.28f : 0.38f);
+                L_out = L_toe + punch * L_toe * (1.0f - min(L_toe, 1.0f)) * anchor;
             }
 
+            // Chroma compression only in the expanded highlight band, so lifted
+            // midtones keep their saturation and speculars still roll toward white.
             float g = L_out / max(L_toe, 1e-4f);
-            float3 dir2 = itm_chroma_compress(dir, g, tm.chromaKnee);
+            float hiBand = smoothstep(0.55f, 1.0f, L_toe);
+            float3 dir2 = mix(dir, itm_chroma_compress(dir, g, tm.chromaKnee), hiBand);
             float skin = itm_skin_mask(dir);
-            float gSkin = mix(g, min(g, 1.25f), skin * clamp(tm.skinProtection, 0.0f, 1.0f));
+            float gSkin = mix(g, min(g, 1.35f), skin * clamp(tm.skinProtection, 0.0f, 1.0f));
             float3 res = dir2 * L_toe * gSkin;
 
             float maxC = max(res.r, max(res.g, res.b));
-            if (maxC > ceiling * 0.85f) {
-                res *= (soft_knee_cap(maxC, ceiling) / maxC);
+            if (allowEDR) {
+                float knee = ceiling * 0.92f;
+                if (maxC > knee) {
+                    float span = ceiling - knee;
+                    res *= (knee + span * tanh((maxC - knee) / span)) / maxC;
+                }
+            } else if (maxC > ceiling) {
+                res *= ceiling / maxC;
             }
             return res;
         } else {
@@ -567,7 +601,7 @@ extension DKMetalLayerView {
 
     inline float3 apply_color_pipeline_post(float3 p3, bool isHDRBase, float2 fragPosXY, constant DKToneMapConstantsMSL &tm, constant DKSceneLuminanceStatsMSL &sceneStats) {
         float3 c = apply_dynamic_range_boost(p3, isHDRBase, tm, sceneStats);
-        c = apply_color_mode(c, isHDRBase, tm);
+        c = apply_color_mode(c, isHDRBase, tm, sceneStats);
         c = apply_procedural_texture(c, fragPosXY, tm);
         return c;
     }

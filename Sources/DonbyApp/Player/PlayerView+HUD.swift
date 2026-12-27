@@ -168,7 +168,7 @@ extension PlayerView {
             showRemainingTime: $appState.showRemainingTime,
             volume: $volume,
             isMuted: $isMuted,
-            colorPipelineState: $colorPipelineState,
+            colorPipelineState: persistingColorPipelineBinding,
             superFrameContext: superFrameControlContext,
             superResolutionContext: superResolutionControlContext,
             showDetailedStatsHUD: $appState.showDetailedStatsHUD,

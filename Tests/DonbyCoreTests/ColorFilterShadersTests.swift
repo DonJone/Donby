@@ -25,7 +25,10 @@ struct ColorFilterShadersTests {
         pixels: [SIMD3<Float>],
         colorMode: DKVideoColorOverride.ColorMode,
         isHDR: Bool,
-        edrHeadroom: Float
+        edrHeadroom: Float,
+        dynamicRangeBoost: DKVideoColorOverride.DynamicRangeBoost = .off,
+        dynamicRange: DKVideoColorOverride.DynamicRangeTarget = .auto,
+        sceneStats: DKSceneLuminanceStats = DKSceneLuminanceStats()
     ) -> [SIMD3<Float>]? {
         guard let device = MTLCreateSystemDefaultDevice(),
               let queue = device.makeCommandQueue(),
@@ -91,21 +94,25 @@ struct ColorFilterShadersTests {
         uniforms.transfer_fn = isHDR ? 1 : 0
         uniforms.use_dovi_chain = isHDR ? 1 : 0
         uniforms.edr_headroom = edrHeadroom
-        let override = DKVideoColorOverride(colorMode: colorMode)
+        let override = DKVideoColorOverride(
+            dynamicRange: dynamicRange,
+            dynamicRangeBoost: dynamicRangeBoost,
+            colorMode: colorMode
+        )
         var tm = DKToneMapConstants(
             uniforms: uniforms,
             colorOverride: override,
             viewportSize: SIMD2<Float>(Float(width), 1.0),
             frameSeed: 0
         )
-        var neutral = DKSceneLuminanceStats()
+        var stats = sceneStats
 
         enc.setRenderPipelineState(linearPipe)
         enc.setVertexBytes(&vu, length: MemoryLayout<DKVertexUniforms>.stride, index: 0)
         enc.setFragmentTexture(srcTex, index: 0)
         enc.setFragmentBytes(&uniforms, length: MemoryLayout<DKGpuColorUniforms>.stride, index: 0)
         enc.setFragmentBytes(&tm, length: MemoryLayout<DKToneMapConstants>.stride, index: 1)
-        enc.setFragmentBytes(&neutral, length: MemoryLayout<DKSceneLuminanceStats>.stride, index: 2)
+        enc.setFragmentBytes(&stats, length: MemoryLayout<DKSceneLuminanceStats>.stride, index: 2)
         enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         enc.endEncoding()
         cb.commit()
@@ -199,6 +206,125 @@ struct ColorFilterShadersTests {
         // Cinema Vivid warms highlights (R > B); Anime Pop crisps highlights cool (B > R).
         #expect(cinema[5].x > cinema[5].z + 0.05)
         #expect(anime[5].z > anime[5].x + 0.03)
+    }
+
+    @Test func sdrToHDRReachesTargetPeakLiftsMidtonesAndNeverDimsSDRWhite() {
+        let count = 64
+        let ramp = (0..<count).map { i -> SIMD3<Float> in
+            let v = Float(i) / Float(count - 1)
+            return SIMD3<Float>(v, v, v)
+        }
+        let gray = Self.luma(SIMD3<Float>(repeating: 0.18))
+        var prevWhite: Float = 0
+        for boost in [DKVideoColorOverride.DynamicRangeBoost.low, .medium, .high] {
+            guard let edr = Self.runLinearP3(pixels: ramp + [SIMD3<Float>(repeating: 0.18)], colorMode: .original,
+                                             isHDR: false, edrHeadroom: 4.0, dynamicRangeBoost: boost),
+                  let flat = Self.runLinearP3(pixels: ramp + [SIMD3<Float>(repeating: 0.18)], colorMode: .original,
+                                              isHDR: false, edrHeadroom: 1.0, dynamicRangeBoost: boost) else {
+                return
+            }
+            // EDR: SDR white expands toward the preset share of live headroom (1.6 / 2.5 / 3.4 at 4.0).
+            let white = Self.luma(edr[count - 1])
+            #expect(white > prevWhite + 0.5)
+            #expect(white > 1.5)
+            #expect(max(edr[count - 1].x, max(edr[count - 1].y, edr[count - 1].z)) <= 4.01)
+            prevWhite = white
+            // Midtones get a real exposure lift, not only the highlights.
+            #expect(Self.luma(edr[count]) > gray * 1.07)
+            // No EDR headroom: SDR white stays at 1.0 (never dimmed) and midtones lift.
+            #expect(Self.luma(flat[count - 1]) >= 0.99)
+            #expect(Self.luma(flat[count]) > gray * 1.10)
+            var prevE: Float = -1
+            var prevF: Float = -1
+            for i in 0..<count {
+                #expect(Self.luma(edr[i]) >= prevE - 0.002)
+                #expect(Self.luma(flat[i]) >= prevF - 0.002)
+                #expect(max(flat[i].x, max(flat[i].y, flat[i].z)) <= 1.005)
+                prevE = Self.luma(edr[i])
+                prevF = Self.luma(flat[i])
+            }
+        }
+        #expect(prevWhite > 3.2)
+
+        // MacBook Pro XDR indoor brightness (headroom ~8): high boost uses most of the panel peak.
+        guard let xdr = Self.runLinearP3(pixels: [SIMD3<Float>(repeating: 1.0)], colorMode: .original,
+                                         isHDR: false, edrHeadroom: 8.0, dynamicRangeBoost: .high) else {
+            return
+        }
+        #expect(Self.luma(xdr[0]) > 6.0)
+        #expect(Self.luma(xdr[0]) <= 8.01)
+    }
+
+    @Test func brightAndClearAdaptsToXDRHeadroomGuardsHighKeyAndStacksCleanly() {
+        let probes: [SIMD3<Float>] = [
+            SIMD3<Float>(0.00, 0.00, 0.00), // 0: pure black
+            SIMD3<Float>(0.18, 0.18, 0.18), // 1: mid-gray
+            SIMD3<Float>(0.50, 0.50, 0.50), // 2: upper midtone
+            SIMD3<Float>(0.90, 0.90, 0.90), // 3: near-white highlight
+            SIMD3<Float>(1.00, 1.00, 1.00), // 4: diffuse white
+        ]
+        let normalKey = DKSceneLuminanceStats(emaKey: 0.18, emaPeak: 1.0, prevKey: 0.18, flags: 1)
+        let highKey = DKSceneLuminanceStats(emaKey: 0.58, emaPeak: 1.0, prevKey: 0.58, flags: 1)
+
+        // 1. HDR + Bright & Clear adapts to XDR headroom (indoor 8.0 brighter than max-brightness 3.2).
+        guard let hdr32 = Self.runLinearP3(pixels: probes + [SIMD3<Float>(repeating: 4.0)],
+                                           colorMode: .bright, isHDR: true, edrHeadroom: 3.2),
+              let hdr80 = Self.runLinearP3(pixels: probes + [SIMD3<Float>(repeating: 4.0)],
+                                           colorMode: .bright, isHDR: true, edrHeadroom: 8.0) else {
+            return
+        }
+        #expect(Self.luma(hdr32[0]) < 1e-4)
+        #expect(Self.luma(hdr80[0]) < 1e-4)
+        #expect(Self.luma(hdr32[1]) > 0.33)
+        #expect(Self.luma(hdr80[1]) > Self.luma(hdr32[1]) + 0.03)
+        #expect(Self.luma(hdr80[5]) > 4.9 && Self.luma(hdr80[5]) <= 8.01)
+
+        // 2. SDR standalone on XDR unlocks controlled gentle EDR headroom and backs off on high-key scenes.
+        guard let sdrFlat = Self.runLinearP3(pixels: probes, colorMode: .bright, isHDR: false, edrHeadroom: 1.0),
+              let sdrForced = Self.runLinearP3(pixels: probes, colorMode: .bright, isHDR: false, edrHeadroom: 8.0, dynamicRange: .sdr),
+              let sdr32 = Self.runLinearP3(pixels: probes, colorMode: .bright, isHDR: false, edrHeadroom: 3.2, sceneStats: normalKey),
+              let sdr80 = Self.runLinearP3(pixels: probes, colorMode: .bright, isHDR: false, edrHeadroom: 8.0, sceneStats: normalKey),
+              let sdr80HiKey = Self.runLinearP3(pixels: probes, colorMode: .bright, isHDR: false, edrHeadroom: 8.0, sceneStats: highKey) else {
+            return
+        }
+        #expect(Self.luma(sdrFlat[0]) < 1e-4)
+        #expect(Self.luma(sdrFlat[4]) >= 0.99 && Self.luma(sdrFlat[4]) <= 1.005)
+        #expect(Self.luma(sdrForced[4]) <= 1.005)
+        // Brighter than old SDR clamp while staying well below full SDR-to-HDR peak expansion.
+        #expect(Self.luma(sdr32[1]) > 0.27 && Self.luma(sdr32[4]) > 1.20 && Self.luma(sdr32[4]) < 1.60)
+        #expect(Self.luma(sdr80[1]) > Self.luma(sdr32[1]) + 0.03)
+        #expect(Self.luma(sdr80[4]) > 1.40 && Self.luma(sdr80[4]) < 1.85)
+        // High-key full-field protection backs off smoothly.
+        #expect(Self.luma(sdr80HiKey[4]) < Self.luma(sdr80[4]) - 0.10)
+        #expect(Self.luma(sdr80HiKey[4]) > 1.15)
+
+        // 3. Stacked with SDR-to-HDR High: midtones get brighter while top highlights keep clear separation.
+        guard let itmOnly = Self.runLinearP3(pixels: probes, colorMode: .original, isHDR: false, edrHeadroom: 3.2, dynamicRangeBoost: .high, sceneStats: normalKey),
+              let stacked32 = Self.runLinearP3(pixels: probes, colorMode: .bright, isHDR: false, edrHeadroom: 3.2, dynamicRangeBoost: .high, sceneStats: normalKey),
+              let stacked80 = Self.runLinearP3(pixels: probes, colorMode: .bright, isHDR: false, edrHeadroom: 8.0, dynamicRangeBoost: .high, sceneStats: normalKey) else {
+            return
+        }
+        #expect(Self.luma(stacked32[1]) > Self.luma(itmOnly[1]) + 0.06)
+        #expect(Self.luma(stacked32[4]) - Self.luma(stacked32[3]) > 0.45)
+        #expect(Self.luma(stacked32[4]) <= 3.21)
+        #expect(Self.luma(stacked80[4]) - Self.luma(stacked80[3]) > 1.50)
+        #expect(Self.luma(stacked80[4]) <= 8.01)
+
+        // 4. Smooth headroom transition from 1.00 -> 1.35 has no step jump or dip.
+        let headrooms: [Float] = [1.00, 1.06, 1.15, 1.30, 3.20, 8.00]
+        var prevMid: Float = -1
+        var prevWhite: Float = -1
+        for hr in headrooms {
+            guard let out = Self.runLinearP3(pixels: [probes[1], probes[4]], colorMode: .bright, isHDR: false, edrHeadroom: hr, sceneStats: normalKey) else {
+                return
+            }
+            let mid = Self.luma(out[0])
+            let white = Self.luma(out[1])
+            #expect(mid >= prevMid - 0.003)
+            #expect(white >= prevWhite - 0.003)
+            prevMid = mid
+            prevWhite = white
+        }
     }
 
     @Test func vividPresetsKeepSDRWhitesCrispAndAllLuminanceRampsStrictlyMonotonic() {
