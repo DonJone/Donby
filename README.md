@@ -24,7 +24,7 @@
   <a href="https://github.com/DonJone/Donby/actions/workflows/build-dmg.yml"><img src="https://github.com/DonJone/Donby/actions/workflows/build-dmg.yml/badge.svg" alt="Build macOS DMG" /></a>
   <a href="https://github.com/DonJone/Donby/releases"><img src="https://img.shields.io/github/v/release/DonJone/Donby?include_prereleases&style=flat-square&color=000000" alt="Release" /></a>
   <img src="https://img.shields.io/badge/macOS-13%2B%20(arm64%20%7C%20x86__64)-1c1c1e?style=flat-square&logo=apple&logoColor=white" alt="macOS 13+ arm64 and x86_64" />
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0%20%2B%20Commons%20Clause-3a3a3f?style=flat-square" alt="License" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0%20%7C%20Commercial-3a3a3f?style=flat-square" alt="License" /></a>
 </p>
 
 <p align="center">
@@ -87,8 +87,7 @@ cd Donby && ./build_app.sh
 
 ## 致谢
 
-- [FFmpeg](https://ffmpeg.org/)、[libass](https://github.com/libass/libass)、[Silero VAD](https://github.com/snakers4/silero-vad)
-- 视觉与交互参考了 SenPlayer
+- [FFmpeg](https://ffmpeg.org/)、[libass](https://github.com/libass/libass)、[libbluray](https://code.videolan.org/videolan/libbluray)、[dav1d](https://code.videolan.org/videolan/dav1d)、[Silero VAD](https://github.com/snakers4/silero-vad)
 
 ## Trakt 声明
 
@@ -98,6 +97,11 @@ Donby uses Trakt, but is not endorsed or certified by Trakt.（Donby 使用 Trak
 
 详见 [PRIVACY.md](./PRIVACY.md)。
 
-## License
+## License & Commercial Licensing
 
-Copyright (c) 2026 [DonJone](https://github.com/DonJone). [GNU AGPL-3.0 + Commons Clause v1.0](./LICENSE).
+Copyright (c) 2026 [DonJone](https://github.com/DonJone).
+
+- **开源协议**：[GNU AGPL-3.0](./LICENSE)
+- **商业授权**：如需闭源集成、OEM 预装、企业授权或 App Store 分发，请联系 [donnnyjuan@gmail.com](mailto:donnnyjuan@gmail.com) 获取商业授权。
+- **贡献协议**：提交 PR 前请先阅读并同意 [CLA.md](./CLA.md)。
+- **第三方许可**：详见 [THIRD_PARTY_LICENSES.txt](./THIRD_PARTY_LICENSES.txt) 与 [donby-deps](https://github.com/DonJone/donby-deps)。

@@ -1,28 +1,25 @@
 Copyright (c) 2026 DonJone (https://github.com/DonJone)
 
 ========================================================================
-"Commons Clause" License Condition v1.0
+Dual Licensing Notice (GNU AGPL-3.0 / Commercial License)
 ========================================================================
 
-The Software is provided to you by the Licensor under the License, as
-defined below, subject to the following condition.
+Donby is dual-licensed by DonJone under:
 
-Without limiting other conditions in the License, the grant of rights
-under the License will not include, and the License does not grant to
-you, the right to Sell the Software.
+1. GNU Affero General Public License v3.0 (AGPL-3.0)
+   Free and open-source use in full compliance with the GNU AGPL-3.0
+   terms reproduced verbatim below.
 
-For purposes of the foregoing, "Sell" means practicing any or all of
-the rights granted to you under the License to provide to third
-parties, for a fee or other consideration (including without
-limitation fees for hosting or consulting/ support services related to
-the Software), a product or service whose value derives, entirely or
-substantially, from the functionality of the Software. Any license
-notice or attribution required by the License must also include this
-Commons Clause License Condition notice.
+2. Commercial License
+   For proprietary or closed-source integration, OEM redistribution,
+   enterprise licensing, Mac App Store distribution, or any use that
+   cannot comply with GNU AGPL-3.0, a separate Commercial License is
+   available from the copyright holder.
 
-Software: Donby
-License: GNU Affero General Public License v3.0 (AGPL-3.0)
-Licensor: DonJone
+   Commercial licensing inquiries: donnnyjuan@gmail.com
+
+For third-party library licenses (including LGPLv3 FFmpeg builds and
+source/patch links), see THIRD_PARTY_LICENSES.txt.
 
 ========================================================================
 

@@ -9,7 +9,7 @@
 - DMG & App Releases: https://github.com/DonJone/Donby/releases
 - Telegram Channel: https://t.me/donbyplayer
 - Telegram Group: https://t.me/+IOVwvBk_ydsyMWRl
-- License (AGPL-3.0 + Commons Clause v1.0): https://github.com/DonJone/Donby/blob/main/LICENSE
+- License (GNU AGPL-3.0 / Commercial License, donnnyjuan@gmail.com): https://github.com/DonJone/Donby/blob/main/LICENSE
 
 ## Current Release & Platform Support
 - Current Version: 2.2.24 (Pre-release; latest Stable: 2.2.23)

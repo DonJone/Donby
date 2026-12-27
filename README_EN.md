@@ -24,7 +24,7 @@
   <a href="https://github.com/DonJone/Donby/actions/workflows/build-dmg.yml"><img src="https://github.com/DonJone/Donby/actions/workflows/build-dmg.yml/badge.svg" alt="Build macOS DMG" /></a>
   <a href="https://github.com/DonJone/Donby/releases"><img src="https://img.shields.io/github/v/release/DonJone/Donby?include_prereleases&style=flat-square&color=000000" alt="Release" /></a>
   <img src="https://img.shields.io/badge/macOS-13%2B%20(arm64%20%7C%20x86__64)-1c1c1e?style=flat-square&logo=apple&logoColor=white" alt="macOS 13+ arm64 and x86_64" />
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0%20%2B%20Commons%20Clause-3a3a3f?style=flat-square" alt="License" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0%20%7C%20Commercial-3a3a3f?style=flat-square" alt="License" /></a>
 </p>
 
 <p align="center">
@@ -87,8 +87,7 @@ Incremental build and unit tests:
 
 ## Acknowledgements
 
-- [FFmpeg](https://ffmpeg.org/), [libass](https://github.com/libass/libass), and [Silero VAD](https://github.com/snakers4/silero-vad)
-- UI and interaction inspired by SenPlayer
+- [FFmpeg](https://ffmpeg.org/), [libass](https://github.com/libass/libass), [libbluray](https://code.videolan.org/videolan/libbluray), [dav1d](https://code.videolan.org/videolan/dav1d), and [Silero VAD](https://github.com/snakers4/silero-vad)
 
 ## Trakt Notice
 
@@ -98,6 +97,11 @@ Donby uses Trakt, but is not endorsed or certified by Trakt.
 
 See [PRIVACY.md](./PRIVACY.md).
 
-## License
+## License & Commercial Licensing
 
-Copyright (c) 2026 [DonJone](https://github.com/DonJone). [GNU AGPL-3.0 + Commons Clause v1.0](./LICENSE).
+Copyright (c) 2026 [DonJone](https://github.com/DonJone).
+
+- **Open Source**: [GNU AGPL-3.0](./LICENSE)
+- **Commercial License**: For closed-source integration, OEM redistribution, enterprise licensing, or App Store distribution, contact [donnnyjuan@gmail.com](mailto:donnnyjuan@gmail.com).
+- **Contributions**: Pull requests require acceptance of [CLA.md](./CLA.md).
+- **Third-Party Licenses**: See [THIRD_PARTY_LICENSES.txt](./THIRD_PARTY_LICENSES.txt) and [donby-deps](https://github.com/DonJone/donby-deps).
