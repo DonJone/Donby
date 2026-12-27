@@ -1,15 +1,14 @@
 #!/bin/zsh
 set -euo pipefail
 
-# Provision an isolated, macOS 13+-compatible media dependency prefix
-# (FFmpeg, libass, libudfread, libbluray) under ~/donby-deps-<arch> so local
-# arm64/x86_64 release builds on macOS 26+/27+ hosts never pull host-versioned
-# Homebrew dylibs (minos > 15 or /usr/lib/libhvf.dylib).
+# Provision an isolated, macOS 13.0+-compatible, pure-LGPLv3 media dependency
+# prefix (FFmpeg, libass, libudfread, libbluray) under ~/donby-deps-<arch> from
+# prebuilt DonJone/donby-deps GitHub Releases (SHA-256 verified), eliminating
+# GPLv3 conda-forge dependencies and host Homebrew / macOS 26+ libhvf.dylib leaks.
 #
-# Supports zero-Rosetta cross-provisioning (e.g. `--arch x86_64` on Apple Silicon):
-# downloads host-native micromamba + meson/ninja/pkg-config, installs target
-# conda-forge media dylibs, cross-compiles libudfread/libbluray with clang -arch,
-# and installs noarch rust-std-<target> into the host compat Rust toolchain.
+# When --no-rust is omitted on local hosts, also provisions or reuses a compact
+# macOS-13-compatible Rust toolchain under ~/donby-deps-<host_arch>/host-rust
+# (with noarch rust-std-x86_64-apple-darwin for zero-Rosetta cross-arch builds).
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -20,8 +19,11 @@ DEPS_ROOT=""
 REBUILD=0
 CHECK_ONLY=0
 SKIP_RUST=0
-LIBUDFREAD_VER="1.2.0"
-LIBBLURAY_VER="1.5.0"
+
+DONBY_DEPS_REPO="${DONBY_DEPS_REPO:-DonJone/donby-deps}"
+DONBY_DEPS_VERSION="${DONBY_DEPS_VERSION:-2026.12.27-ffmpeg9.1}"
+DONBY_DEPS_SHA256_ARM64="db101f448645b557d86ee8481220eb8c8aec59663bdfe2f54ce4f59d835694ca"
+DONBY_DEPS_SHA256_X86_64="0d217d438aa8df5f8343b012c4518a220aa61dad75db745495b9547a91e105f9"
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -48,13 +50,11 @@ while [ "$#" -gt 0 ]; do
             cat <<EOF
 Usage: $0 [--arch arm64|x86_64] [--prefix <dir>] [--rebuild] [--check-only] [--no-rust]
 
-Creates and verifies an isolated macOS 13+-compatible media dependency prefix
-using conda-forge prebuilt FFmpeg/libass plus macOS-13-targeted libudfread and
-libbluray, exposing only the 8 media libraries under <prefix>/donby-prefix.
-On Apple Silicon, \`--arch x86_64\` cross-provisions with zero Rosetta emulation
-and installs noarch \`rust-std-x86_64-apple-darwin\` into ~/donby-deps-arm64 (or
-<prefix>/host-rust if no host compat prefix exists). Pass \`--no-rust\` (used by
-CI with official rustup) to skip conda-forge Rust and keep build tools ephemeral.
+Downloads and verifies the isolated macOS 13.0+ pure-LGPLv3 media dependency
+prefix from https://github.com/${DONBY_DEPS_REPO}/releases/tag/v${DONBY_DEPS_VERSION},
+exposing the 8 media libraries under <prefix>/donby-prefix (zero GPL, zero
+Homebrew, zero macOS 26+ libhvf.dylib).
+Pass \`--no-rust\` (used by CI with official rustup) to skip local compat Rust setup.
 
 Defaults:
   --arch   \${DONBY_ARCH:-\$(uname -m)} (current: ${ARCH})
@@ -73,13 +73,13 @@ done
 case "$ARCH" in
     arm64|aarch64)
         ARCH="arm64"
-        CONDA_SUBDIR="osx-arm64"
         RUST_TARGET="aarch64-apple-darwin"
+        EXPECTED_SHA256="${DONBY_DEPS_SHA256_ARM64}"
         ;;
     x86_64|x64)
         ARCH="x86_64"
-        CONDA_SUBDIR="osx-64"
         RUST_TARGET="x86_64-apple-darwin"
+        EXPECTED_SHA256="${DONBY_DEPS_SHA256_X86_64}"
         ;;
     *)
         echo "ERROR: Unsupported architecture: ${ARCH} (expected arm64 or x86_64)" >&2
@@ -110,11 +110,12 @@ fi
 DEPS_ROOT="${DEPS_ROOT:-${DONBY_COMPAT_DEPS_ROOT:-${HOME}/donby-deps-${ARCH}}}"
 SWIFT_PREFIX="${DEPS_ROOT}/donby-prefix"
 HOST_COMPAT_ROOT="${DONBY_HOST_COMPAT_DEPS_ROOT:-${HOME}/donby-deps-${HOST_ARCH}}"
+EXPECTED_STAMP="${DONBY_DEPS_VERSION}:${ARCH}:${EXPECTED_SHA256}"
 
 find_rust_root() {
     local root="$1"
     local cand=""
-    for cand in "${root}" "${root}/host-rust" "${HOST_COMPAT_ROOT}"; do
+    for cand in "${root}/host-rust" "${root}" "${HOST_COMPAT_ROOT}/host-rust" "${HOST_COMPAT_ROOT}"; do
         if [ -x "${cand}/bin/cargo" ] && [ -x "${cand}/bin/rustc" ] && \
            [ -d "${cand}/lib/rustlib/${RUST_TARGET}/lib" ]; then
             local rlibs=("${cand}/lib/rustlib/${RUST_TARGET}/lib"/libstd-*.rlib(N))
@@ -131,6 +132,9 @@ verify_prefix() {
     local root="$1"
     local swift_prefix="${root}/donby-prefix"
     local max_minos="${DONBY_MAX_DYLIB_MINOS:-15}"
+
+    [ -f "${root}/.donby-deps-version" ] || return 1
+    [ "$(cat "${root}/.donby-deps-version")" = "${EXPECTED_STAMP}" ] || return 1
 
     for h in \
         libavformat/avformat.h \
@@ -182,15 +186,19 @@ for p in roots:
 
 leaked: list[str] = []
 bad_arch: list[str] = []
+forbidden_gpl: list[str] = []
 while queue:
     cur = queue.popleft()
+    base = os.path.basename(cur)
+    if base.startswith(("libx264", "libx265")):
+        forbidden_gpl.append(base)
     archs = bundle_dylibs.get_binary_archs(cur)
     if arch not in archs:
-        bad_arch.append(f"{os.path.basename(cur)} ({','.join(archs)})")
+        bad_arch.append(f"{base} ({','.join(archs)})")
     rpaths = bundle_dylibs.get_rpaths(cur)
     for dep in bundle_dylibs.get_dependencies(cur, is_dylib=True):
         if dep.startswith(("/opt/homebrew/", "/usr/local/")):
-            leaked.append(f"{os.path.basename(cur)} -> {dep}")
+            leaked.append(f"{base} -> {dep}")
             continue
         if bundle_dylibs.is_system_lib(dep):
             continue
@@ -198,12 +206,15 @@ while queue:
             dep, cur, lib_dir, rpaths, fallback_lib_dirs=(lib_dir,)
         )
         if resolved.startswith(("/opt/homebrew/", "/usr/local/")):
-            leaked.append(f"{os.path.basename(cur)} -> {resolved}")
+            leaked.append(f"{base} -> {resolved}")
             continue
         if resolved not in seen:
             seen.add(resolved)
             queue.append(resolved)
 
+if forbidden_gpl:
+    print("Forbidden GPL libraries detected:\n  " + "\n  ".join(forbidden_gpl), file=sys.stderr)
+    sys.exit(1)
 if bad_arch:
     print("Architecture mismatch:\n  " + "\n  ".join(bad_arch), file=sys.stderr)
     sys.exit(1)
@@ -232,31 +243,71 @@ if rust_root:
         print(f"Compat rust libstd minos={std_minos} exceeds macOS {max_minos}", file=sys.stderr)
         sys.exit(1)
     print(
-        f"==> Verified {len(seen)} transitive {arch} dylibs "
+        f"==> Verified {len(seen)} transitive {arch} LGPLv3 dylibs "
         f"(highest minos={highest}, rust libstd minos={std_minos} via {rust_root}, "
-        f"<= macOS {max_minos}, zero Homebrew/libhvf refs)."
+        f"<= macOS {max_minos}, zero GPL/Homebrew/libhvf refs)."
     )
 else:
     print(
-        f"==> Verified {len(seen)} transitive {arch} dylibs "
-        f"(highest minos={highest}, <= macOS {max_minos}, zero Homebrew/libhvf refs)."
+        f"==> Verified {len(seen)} transitive {arch} LGPLv3 dylibs "
+        f"(highest minos={highest}, <= macOS {max_minos}, zero GPL/Homebrew/libhvf refs)."
     )
 PY
 }
 
-refresh_swift_prefix() {
-    local root="$1"
-    local swift_prefix="${root}/donby-prefix"
-    rm -rf "${swift_prefix}"
-    mkdir -p "${swift_prefix}/include" "${swift_prefix}/lib"
-    for d in libavformat libavcodec libavutil libswresample libswscale ass libbluray udfread; do
-        ln -s "${root}/include/${d}" "${swift_prefix}/include/${d}"
-    done
-    for l in avformat avcodec avutil swresample swscale ass bluray udfread; do
-        for f in "${root}/lib/lib${l}"*.dylib(N); do
-            ln -s "${f}" "${swift_prefix}/lib/$(basename "${f}")"
-        done
-    done
+ensure_local_compat_rust() {
+    local rust_dest="${HOST_COMPAT_ROOT}/host-rust"
+    if [ "${DEPS_ROOT}" != "${HOST_COMPAT_ROOT}" ] && [ ! -d "${HOST_COMPAT_ROOT}" ]; then
+        rust_dest="${DEPS_ROOT}/host-rust"
+    fi
+
+    if find_rust_root "${DEPS_ROOT}" >/dev/null 2>&1; then
+        local found_rust
+        found_rust="$(find_rust_root "${DEPS_ROOT}")"
+        if [ "${found_rust}" != "${DEPS_ROOT}/host-rust" ] && [ "${found_rust}" != "${DEPS_ROOT}" ]; then
+            ln -sfn "${found_rust}" "${DEPS_ROOT}/host-rust"
+        fi
+        echo "==> Reusing verified compat Rust toolchain at ${found_rust} (${RUST_TARGET})."
+        return 0
+    fi
+
+    echo "==> Provisioning isolated macOS-compatible Rust toolchain into ${rust_dest}..."
+    local mamba_work="${WORK_DIR}/mamba"
+    mkdir -p "${mamba_work}/root"
+    export MAMBA_ROOT_PREFIX="${mamba_work}/root"
+    curl -fsSL "https://micro.mamba.pm/api/micromamba/${HOST_CONDA_SUBDIR}/latest" \
+        | tar -xj -C "${mamba_work}" bin/micromamba
+    local mamba_bin="${mamba_work}/bin/micromamba"
+
+    if [ -x "${rust_dest}/bin/rustc" ] && [ -x "${rust_dest}/bin/cargo" ]; then
+        local rustc_ver
+        rustc_ver="$("${rust_dest}/bin/rustc" --version | awk '{print $2}')"
+        echo "==> Adding noarch rust-std-${RUST_TARGET}==${rustc_ver} to ${rust_dest}..."
+        "${mamba_bin}" install -y --no-rc --override-channels --freeze-installed \
+            -p "${rust_dest}" \
+            --platform "${HOST_CONDA_SUBDIR}" \
+            -c conda-forge \
+            "rust-std-${RUST_TARGET}==${rustc_ver}"
+    else
+        mkdir -p "$(dirname "${rust_dest}")"
+        if [ "$IS_CROSS" = "1" ]; then
+            "${mamba_bin}" create -y --no-rc --override-channels \
+                -p "${rust_dest}" \
+                --platform "${HOST_CONDA_SUBDIR}" \
+                -c conda-forge \
+                rust "rust-std-${RUST_TARGET}"
+        else
+            "${mamba_bin}" create -y --no-rc --override-channels \
+                -p "${rust_dest}" \
+                --platform "${HOST_CONDA_SUBDIR}" \
+                -c conda-forge \
+                rust
+        fi
+    fi
+
+    if [ "${rust_dest}" != "${DEPS_ROOT}/host-rust" ]; then
+        ln -sfn "${rust_dest}" "${DEPS_ROOT}/host-rust"
+    fi
 }
 
 if [ "$CHECK_ONLY" = "1" ]; then
@@ -272,139 +323,50 @@ if [ "$REBUILD" != "1" ] && [ -d "${DEPS_ROOT}" ]; then
         echo "==> Compat dependency prefix already valid (zero disk writes): ${SWIFT_PREFIX}"
         exit 0
     fi
-    echo "==> Existing prefix at ${DEPS_ROOT} is incomplete or failed verification; rebuilding cleanly..."
+    echo "==> Existing prefix at ${DEPS_ROOT} is outdated or failed verification; updating cleanly..."
 fi
 
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/donby-compat-deps.XXXXXX")"
 trap 'rm -rf "$WORK_DIR"' EXIT
 
-# Isolate micromamba cache inside WORK_DIR so no package tarballs persist on SSD.
-export MAMBA_ROOT_PREFIX="${WORK_DIR}/mamba-root"
-mkdir -p "${MAMBA_ROOT_PREFIX}"
+ARCHIVE_NAME="donby-deps-${DONBY_DEPS_VERSION}-macos-${ARCH}.tar.xz"
+ARCHIVE_URL="https://github.com/${DONBY_DEPS_REPO}/releases/download/v${DONBY_DEPS_VERSION}/${ARCHIVE_NAME}"
+ARCHIVE_PATH="${WORK_DIR}/${ARCHIVE_NAME}"
 
-rm -rf "${DEPS_ROOT}"
-mkdir -p "$(dirname "${DEPS_ROOT}")"
+echo "==> [1/3] Downloading pure-LGPLv3 ${ARCHIVE_NAME}..."
+curl -fsSL --retry 3 --retry-delay 2 "${ARCHIVE_URL}" -o "${ARCHIVE_PATH}"
 
-echo "==> [1/4] Downloading host-native micromamba (${HOST_CONDA_SUBDIR})..."
-curl -fsSL "https://micro.mamba.pm/api/micromamba/${HOST_CONDA_SUBDIR}/latest" \
-    | tar -xj -C "${WORK_DIR}" bin/micromamba
-MAMBA_BIN="${WORK_DIR}/bin/micromamba"
+ACTUAL_SHA256="$(shasum -a 256 "${ARCHIVE_PATH}" | awk '{print $1}')"
+if [ "${ACTUAL_SHA256}" != "${EXPECTED_SHA256}" ]; then
+    echo "ERROR: SHA-256 mismatch for ${ARCHIVE_NAME}!" >&2
+    echo "  expected: ${EXPECTED_SHA256}" >&2
+    echo "  actual:   ${ACTUAL_SHA256}" >&2
+    exit 1
+fi
+echo "==>       SHA-256 verified (${ACTUAL_SHA256})."
 
-if [ "$IS_CROSS" = "0" ] && [ "$SKIP_RUST" != "1" ]; then
-    echo "==> [2/4] Installing conda-forge ${CONDA_SUBDIR} ffmpeg, libass, pkg-config, meson, ninja, rust..."
-    "${MAMBA_BIN}" create -y --no-rc --override-channels \
-        -p "${DEPS_ROOT}" \
-        --platform "${CONDA_SUBDIR}" \
-        -c conda-forge \
-        ffmpeg libass pkg-config meson ninja rust
-    BUILD_TOOLS_BIN="${DEPS_ROOT}/bin"
-else
-    if [ "$IS_CROSS" = "1" ]; then
-        echo "==> [2/4] Cross-provisioning conda-forge ${CONDA_SUBDIR} ffmpeg & libass (zero Rosetta)..."
-    else
-        echo "==> [2/4] Installing conda-forge ${CONDA_SUBDIR} ffmpeg & libass (skipping conda rust)..."
-    fi
-    "${MAMBA_BIN}" create -y --no-rc --override-channels \
-        -p "${DEPS_ROOT}" \
-        --platform "${CONDA_SUBDIR}" \
-        -c conda-forge \
-        ffmpeg libass
-
-    HOST_TOOLS="${WORK_DIR}/host-tools"
-    echo "==>       Installing ephemeral host-native (${HOST_CONDA_SUBDIR}) meson, ninja, pkg-config..."
-    "${MAMBA_BIN}" create -y --no-rc --override-channels \
-        -p "${HOST_TOOLS}" \
-        --platform "${HOST_CONDA_SUBDIR}" \
-        -c conda-forge \
-        pkg-config meson ninja
-    BUILD_TOOLS_BIN="${HOST_TOOLS}/bin"
-
-    if [ "$SKIP_RUST" = "1" ]; then
-        echo "==>       Skipping conda-forge Rust installation (--no-rust)."
-    elif [ -x "${HOST_COMPAT_ROOT}/bin/rustc" ] && [ -x "${HOST_COMPAT_ROOT}/bin/cargo" ]; then
-        HOST_RUSTC_VER="$("${HOST_COMPAT_ROOT}/bin/rustc" --version | awk '{print $2}')"
-        EXISTING_RLIBS=("${HOST_COMPAT_ROOT}/lib/rustlib/${RUST_TARGET}/lib"/libstd-*.rlib(N))
-        if [ "${#EXISTING_RLIBS[@]}" -eq 0 ]; then
-            echo "==>       Installing noarch rust-std-${RUST_TARGET}==${HOST_RUSTC_VER} into ${HOST_COMPAT_ROOT}..."
-            "${MAMBA_BIN}" install -y --no-rc --override-channels --freeze-installed \
-                -p "${HOST_COMPAT_ROOT}" \
-                --platform "${HOST_CONDA_SUBDIR}" \
-                -c conda-forge \
-                "rust-std-${RUST_TARGET}==${HOST_RUSTC_VER}"
-        else
-            echo "==>       Reusing existing rust-std-${RUST_TARGET} in ${HOST_COMPAT_ROOT} (${HOST_RUSTC_VER})."
-        fi
-    else
-        echo "==>       Installing standalone host-native rust + rust-std-${RUST_TARGET} into ${DEPS_ROOT}/host-rust..."
-        "${MAMBA_BIN}" create -y --no-rc --override-channels \
-            -p "${DEPS_ROOT}/host-rust" \
-            --platform "${HOST_CONDA_SUBDIR}" \
-            -c conda-forge \
-            rust "rust-std-${RUST_TARGET}"
-    fi
+# Preserve an isolated host-rust toolchain if already present inside DEPS_ROOT.
+SAVED_HOST_RUST=""
+if [ -d "${DEPS_ROOT}/host-rust" ] && [ ! -L "${DEPS_ROOT}/host-rust" ]; then
+    SAVED_HOST_RUST="${WORK_DIR}/saved-host-rust"
+    mv "${DEPS_ROOT}/host-rust" "${SAVED_HOST_RUST}"
 fi
 
-echo "==> [3/4] Building macOS 13.0-targeted libudfread ${LIBUDFREAD_VER} & libbluray ${LIBBLURAY_VER} (${ARCH})..."
-SRC_WORK="${WORK_DIR}/videolan-src"
-mkdir -p "${SRC_WORK}"
+rm -rf "${DEPS_ROOT}"
+mkdir -p "${DEPS_ROOT}"
+if [ -n "${SAVED_HOST_RUST}" ]; then
+    mv "${SAVED_HOST_RUST}" "${DEPS_ROOT}/host-rust"
+fi
 
-(
-    # Strictly exclude /opt/homebrew and /usr/local so meson/pkg-config never touch host Homebrew.
-    export PATH="${BUILD_TOOLS_BIN}:/usr/bin:/bin:/usr/sbin:/sbin"
-    export PKG_CONFIG_PATH="${DEPS_ROOT}/lib/pkgconfig"
-    export PKG_CONFIG_LIBDIR="${DEPS_ROOT}/lib/pkgconfig"
-    export MACOSX_DEPLOYMENT_TARGET="13.0"
+echo "==> [2/3] Extracting ${ARCHIVE_NAME} into ${DEPS_ROOT}..."
+tar -xf "${ARCHIVE_PATH}" -C "${DEPS_ROOT}"
+printf '%s\n' "${EXPECTED_STAMP}" > "${DEPS_ROOT}/.donby-deps-version"
 
-    MESON_CROSS_ARGS=()
-    if [ "$IS_CROSS" = "1" ]; then
-        CROSS_FILE="${SRC_WORK}/macos-${ARCH}.cross"
-        cat > "${CROSS_FILE}" <<CROSS
-[binaries]
-c = ['/usr/bin/clang', '-arch', '${ARCH}', '-mmacosx-version-min=13.0']
-cpp = ['/usr/bin/clang++', '-arch', '${ARCH}', '-mmacosx-version-min=13.0']
-ar = '/usr/bin/ar'
-strip = '/usr/bin/strip'
-pkg-config = '${BUILD_TOOLS_BIN}/pkg-config'
+if [ "$SKIP_RUST" != "1" ]; then
+    ensure_local_compat_rust
+fi
 
-[built-in options]
-c_link_args = ['-arch', '${ARCH}', '-mmacosx-version-min=13.0', '-Wl,-headerpad_max_install_names']
-cpp_link_args = ['-arch', '${ARCH}', '-mmacosx-version-min=13.0', '-Wl,-headerpad_max_install_names']
-
-[host_machine]
-system = 'darwin'
-cpu_family = '${ARCH}'
-cpu = '${ARCH}'
-endian = 'little'
-CROSS
-        MESON_CROSS_ARGS=(--cross-file "${CROSS_FILE}")
-    else
-        export CC="/usr/bin/clang"
-        export CXX="/usr/bin/clang++"
-        export CFLAGS="-arch ${ARCH} -mmacosx-version-min=13.0"
-        export LDFLAGS="-arch ${ARCH} -mmacosx-version-min=13.0 -Wl,-headerpad_max_install_names"
-    fi
-
-    curl -fsSL "https://code.videolan.org/videolan/libudfread/-/archive/${LIBUDFREAD_VER}/libudfread-${LIBUDFREAD_VER}.tar.gz" \
-        -o "${SRC_WORK}/libudfread.tar.gz"
-    tar -xzf "${SRC_WORK}/libudfread.tar.gz" -C "${SRC_WORK}"
-    meson setup "${SRC_WORK}/libudfread-${LIBUDFREAD_VER}/build" "${SRC_WORK}/libudfread-${LIBUDFREAD_VER}" \
-        "${MESON_CROSS_ARGS[@]}" --prefix="${DEPS_ROOT}" --libdir=lib --buildtype=release -Ddefault_library=shared
-    meson compile -C "${SRC_WORK}/libudfread-${LIBUDFREAD_VER}/build"
-    meson install -C "${SRC_WORK}/libudfread-${LIBUDFREAD_VER}/build"
-
-    curl -fsSL "https://download.videolan.org/pub/videolan/libbluray/${LIBBLURAY_VER}/libbluray-${LIBBLURAY_VER}.tar.xz" \
-        -o "${SRC_WORK}/libbluray.tar.xz"
-    tar -xf "${SRC_WORK}/libbluray.tar.xz" -C "${SRC_WORK}"
-    meson setup "${SRC_WORK}/libbluray-${LIBBLURAY_VER}/build" "${SRC_WORK}/libbluray-${LIBBLURAY_VER}" \
-        "${MESON_CROSS_ARGS[@]}" --prefix="${DEPS_ROOT}" --libdir=lib --buildtype=release -Ddefault_library=shared \
-        -Denable_tools=false -Denable_examples=false -Denable_docs=false -Dbdj_jar=disabled \
-        -Dembed_udfread=false -Dfreetype=disabled -Dfontconfig=disabled -Dlibxml2=disabled
-    meson compile -C "${SRC_WORK}/libbluray-${LIBBLURAY_VER}/build"
-    meson install -C "${SRC_WORK}/libbluray-${LIBBLURAY_VER}/build"
-)
-
-echo "==> [4/4] Finalizing isolated SwiftPM prefix and running Mach-O compatibility verification..."
-refresh_swift_prefix "${DEPS_ROOT}"
+echo "==> [3/3] Running Mach-O compatibility & LGPLv3 verification..."
 verify_prefix "${DEPS_ROOT}"
 
 echo "==> Compat dependency prefix ready ($(du -sh "${DEPS_ROOT}" | awk '{print $1}')):"

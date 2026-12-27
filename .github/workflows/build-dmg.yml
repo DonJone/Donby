@@ -197,12 +197,12 @@ jobs:
       - name: Verify agent docs & source size gate
         run: python3 ./scripts/check_agent_docs.py
 
-      - name: Cache ${{ matrix.arch }} media dependencies (conda-forge + libbluray/libudfread)
+      - name: Cache ${{ matrix.arch }} media dependencies (donby-deps LGPLv3)
         id: deps-cache
         uses: actions/cache@v4
         with:
           path: ~/donby-deps-${{ matrix.arch }}
-          key: deps-${{ matrix.arch }}-conda-ffmpeg-libass-bluray150-udfread120-v3
+          key: deps-${{ matrix.arch }}-donby-deps-${{ hashFiles('scripts/setup_compat_deps.sh') }}
 
       - name: Provision macOS 13+ compatible media dependencies & Rust toolchain (${{ matrix.arch }})
         run: |

@@ -212,6 +212,12 @@ done
 if [ -f "Resources/silero_vad_16k.safetensors" ]; then
     copy_cow "Resources/silero_vad_16k.safetensors" "$APP_DIR/Contents/Resources/silero_vad_16k.safetensors"
 fi
+if [ -f "LICENSE" ]; then
+    copy_cow "LICENSE" "$APP_DIR/Contents/Resources/LICENSE"
+fi
+if [ -f "THIRD_PARTY_LICENSES.txt" ]; then
+    copy_cow "THIRD_PARTY_LICENSES.txt" "$APP_DIR/Contents/Resources/THIRD_PARTY_LICENSES.txt"
+fi
 
 LOCALIZATIONS_SRC="Sources/DonbyCore/Resources/Localizations"
 if [ -d "$LOCALIZATIONS_SRC" ]; then
@@ -221,7 +227,7 @@ if [ -d "$LOCALIZATIONS_SRC" ]; then
     done
 fi
 
-APP_VERSION="${DONBY_VERSION:-2.3.6}"
+APP_VERSION="${DONBY_VERSION:-2.3.7}"
 BUILD_NUMBER="${DONBY_BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
 MIN_MACOS="${DONBY_MIN_MACOS:-13.0}"
 
