@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#000000" />
   <title>Donby — Native macOS Media Player for Emby, Jellyfin &amp; 4K HDR</title>
-  <meta name="description" content="Donby is a native macOS 13+ media player for Emby, Jellyfin, IPTV, Blu-ray ISO, and local libraries. Custom Rust/C11 kernel, Metal EDR 4K HDR10/Dolby Vision, dual subtitles, GPU danmaku, Trakt sync, and 27 languages." />
+  <meta name="description" content="Donby is a native macOS 13+ media player for Emby, Jellyfin, IPTV, Blu-ray ISO, and local libraries. Custom Rust/C11 kernel, Metal EDR 4K HDR10/Dolby Vision, SDR-to-HDR, RIFE AI Super Frame, MetalFX/Anime4K Super Resolution, dual subtitles, GPU danmaku, Watch Party, DLNA/AirPlay casting, Trakt sync, and 27 languages." />
   <link rel="canonical" href="https://donjone.github.io/Donby/en/" />
   <link rel="alternate" hreflang="zh-CN" href="https://donjone.github.io/Donby/" />
   <link rel="alternate" hreflang="en" href="https://donjone.github.io/Donby/en/" />
@@ -16,7 +16,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Donby" />
   <meta property="og:title" content="Donby — Native macOS 4K HDR Media Player" />
-  <meta property="og:description" content="100% vibe-coded with zero human-written code — native macOS Emby player." />
+  <meta property="og:description" content="100% vibe-coded native macOS media player for Emby, Jellyfin, and Blu-ray ISO with Metal EDR 4K HDR, AI Super Frame &amp; Super Resolution, and Watch Party" />
   <meta property="og:url" content="https://donjone.github.io/Donby/en/" />
   <meta property="og:image" content="https://donjone.github.io/Donby/assets/og-cover-en.png?v=3" />
   <meta property="og:image:type" content="image/png" />
@@ -28,7 +28,7 @@
 
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Donby — Native macOS 4K HDR Media Player" />
-  <meta name="twitter:description" content="100% vibe-coded with zero human-written code — native macOS Emby player." />
+  <meta name="twitter:description" content="100% vibe-coded native macOS media player for Emby, Jellyfin, and Blu-ray ISO with Metal EDR 4K HDR, AI Super Frame &amp; Super Resolution, and Watch Party" />
   <meta name="twitter:image" content="https://donjone.github.io/Donby/assets/og-cover-en.png?v=3" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -52,11 +52,11 @@
         "@id": "https://donjone.github.io/Donby/#software",
         "name": "Donby",
         "alternateName": ["Donby Player", "Donby macOS", "Donby 播放器"],
-        "description": "Donby is a native macOS 13+ media player client for Emby, Jellyfin, UHDNow API, IPTV, Blu-ray ISO/BDMV, and local libraries, with a custom Rust/C11 kernel, Metal EDR 4K HDR10/Dolby Vision output, dual subtitles, GPU danmaku, Trakt sync, and 27 native languages.",
+        "description": "Donby is a native macOS 13+ media player client for Emby, Jellyfin, UHDNow API, IPTV, Blu-ray ISO/BDMV, and local libraries, with a custom Rust/C11 kernel, Metal EDR 4K HDR10/Dolby Vision and SDR-to-HDR output, RIFE AI Super Frame and MetalFX/Anime4K Super Resolution, dual subtitles, GPU danmaku, Watch Party, DLNA/AirPlay casting, Trakt sync, and 27 native languages.",
         "operatingSystem": "macOS 13.0 or later (Apple Silicon & Intel x64)",
         "applicationCategory": "MultimediaApplication",
         "applicationSubCategory": "Video Player",
-        "softwareVersion": "2.2.24",
+        "softwareVersion": "2.3.9",
         "license": "https://github.com/DonJone/Donby/blob/main/LICENSE",
         "url": "https://donjone.github.io/Donby/en/",
         "downloadUrl": "https://github.com/DonJone/Donby/releases",
@@ -108,10 +108,10 @@
           },
           {
             "@type": "Question",
-            "name": "What HDR, subtitle, and playback features are built in?",
+            "name": "What HDR, video enhancement, and subtitle features are built in?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Metal EDR and VideoToolbox (with automatic software fallback) output 4K HDR10 and Dolby Vision. Built-in playback features include libass embedded fonts, ASS/SRT/PGS bilingual compositing, on-device Silero VAD sync, CoreText GPU danmaku, scrubber frame previews, and 0.5x-2.0x live speed control."
+              "text": "Metal EDR and VideoToolbox (with automatic software fallback) output 4K HDR10 and Dolby Vision, alongside XDR-calibrated SDR-to-HDR ITM v3, vivid color filters, RIFE v4.26 MPSGraph / MCFI 60/120fps AI Super Frame, and MetalFX / Anime4K Super Resolution. Built-in playback features also include libass embedded fonts, ASS/SRT/PGS bilingual compositing, on-device Silero VAD sync, CoreText GPU danmaku, Watch Party, DLNA/AirPlay casting, scrubber frame previews, and 0.5x-2.0x live speed control."
             }
           },
           {
@@ -184,10 +184,10 @@
       </div>
       <div class="container hero-content">
         <div class="hero-stack">
-          <p class="micro-cap hero-eyebrow">DONBY <span data-latest-version data-version-prefix="V">V2.2.24</span> &middot; MACOS 13+</p>
+          <p class="micro-cap hero-eyebrow">DONBY <span data-latest-version data-version-prefix="V">V2.3.9</span> &middot; MACOS 13+</p>
           <h1 class="display-xxl hero-title">NATIVE MACOS 4K HDR PLAYER</h1>
           <p class="body-lg hero-lead">
-            For Emby, Jellyfin, IPTV, Blu-ray ISO, and local libraries. Custom Rust kernel with Metal EDR 4K HDR10, Dolby Vision, and 27 native languages.
+            For Emby, Jellyfin, IPTV, Blu-ray ISO, and local libraries. Custom Rust kernel with Metal EDR 4K HDR10, Dolby Vision, RIFE AI Super Frame, MetalFX / Anime4K Super Resolution, Watch Party, and 27 native languages.
           </p>
           <div class="hero-action">
             <a class="btn-ghost" href="https://github.com/DonJone/Donby/releases" rel="noopener">
@@ -220,7 +220,7 @@
             <h2 class="display-xl">NATIVE 120HZ LIBRARY</h2>
           </div>
           <p class="body-lg band-head-copy">
-            Native SwiftUI and AppKit interface with series collections, multi-platform ratings, and Trakt sync.
+            Native SwiftUI and AppKit interface with 5 frosted and dark themes, series collections, segmented long-series playlists, multi-platform ratings, and Trakt sync.
           </p>
         </div>
       </div>
@@ -261,7 +261,7 @@
             <h2 class="display-xl">METAL EDR &amp; DUAL SUBTITLES</h2>
           </div>
           <p class="body-lg band-head-copy">
-            4K HDR10 and Dolby Vision output, libass/PGS bilingual compositing, Silero VAD sync, and GPU danmaku.
+            4K HDR10, Dolby Vision, and XDR-calibrated SDR-to-HDR with RIFE AI Super Frame (60/120fps), MetalFX / Anime4K Super Resolution, libass/PGS dual subtitles, and GPU danmaku.
           </p>
         </div>
       </div>
@@ -283,12 +283,12 @@
             <p class="telemetry-label">DUAL SUBTITLES</p>
           </div>
           <div class="telemetry-cell">
-            <p class="telemetry-value">SILERO VAD</p>
-            <p class="telemetry-label">AUTO TIMELINE SYNC</p>
+            <p class="telemetry-value">RIFE &middot; 120FPS</p>
+            <p class="telemetry-label">AI SUPER FRAME</p>
           </div>
           <div class="telemetry-cell">
-            <p class="telemetry-value">GPU DANMAKU</p>
-            <p class="telemetry-label">CORETEXT &middot; 0.5&ndash;2X</p>
+            <p class="telemetry-value">METALFX &middot; A4K</p>
+            <p class="telemetry-label">SUPER RESOLUTION</p>
           </div>
         </div>
       </div>
@@ -302,7 +302,7 @@
             <h2 class="display-xl">ZERO-DEPENDENCY KERNEL</h2>
           </div>
           <p class="body-lg band-head-copy">
-            FFmpeg and libbluray ISO playback with VideoToolbox decode over HTTP/2 Range and APFS cache for 4K Remux.
+            FFmpeg and libbluray ISO playback with VideoToolbox decode over HTTP/2 Range and APFS cache for 4K Remux, plus Watch Party and DLNA / AirPlay casting.
           </p>
         </div>
       </div>
@@ -361,19 +361,19 @@
               </tr>
               <tr>
                 <th scope="row">Rendering</th>
-                <td>CVDisplayLink &middot; Metal EDR (4K HDR10 / Dolby Vision) &middot; VideoToolbox scrubber frame previews</td>
+                <td>CVDisplayLink &middot; Metal EDR (4K HDR10 / Dolby Vision) &middot; XDR-calibrated SDR-to-HDR ITM v3 &amp; color filters &middot; RIFE v4.26 AI Super Frame (60/120fps) &middot; MetalFX / Anime4K Super Resolution &middot; VideoToolbox scrubber previews</td>
               </tr>
               <tr>
                 <th scope="row">Subtitles &amp; Audio</th>
-                <td>libass (embedded fonts) &middot; ASS / SRT / PGS dual compositing &middot; Silero VAD &middot; CoreText GPU danmaku &middot; AudioToolbox (0.5x&ndash;2.0x TimePitch)</td>
+                <td>libass (embedded fonts) &middot; ASS / SRT / PGS dual compositing &middot; Silero VAD &middot; CoreText GPU danmaku &middot; AudioToolbox (0.5x&ndash;2.0x TimePitch) &middot; AirPods routing arbitration</td>
               </tr>
               <tr>
                 <th scope="row">Ecosystem</th>
-                <td>Trakt PKCE OAuth real-time Scrobble &amp; two-way sync &middot; Zero-config multi-platform ratings (IMDb / TMDB / Douban / RT / MC / Letterboxd) &middot; Series collections</td>
+                <td>Watch Party v2 synced rooms &middot; DLNA / AirPlay casting (with libass subtitle burn-in) &middot; Trakt PKCE OAuth real-time Scrobble &amp; two-way sync &middot; Zero-config multi-platform ratings (IMDb / TMDB / Douban / RT / MC / Letterboxd) &middot; Series collections</td>
               </tr>
               <tr>
                 <th scope="row">Localization</th>
-                <td>27 native languages (16 global + 11 CIS locales, Arabic RTL, live hot-switch) &middot; Light, Dark &amp; Monochrome themes</td>
+                <td>27 native languages (16 global + 11 CIS locales, Arabic RTL, live hot-switch) &middot; 5 frosted &amp; slate-dark themes &middot; 50-episode long-series segmentation &middot; macOS media keys &amp; Now Playing</td>
               </tr>
               <tr>
                 <th scope="row">License</th>
@@ -396,7 +396,7 @@
 
         <div class="deploy-cta-row" data-reveal>
           <a class="btn-ghost" href="https://github.com/DonJone/Donby/releases" rel="noopener" data-latest-release-link>
-            <span>GITHUB RELEASES (<span data-latest-version data-version-prefix="V">V2.2.24</span>)</span>
+            <span>GITHUB RELEASES (<span data-latest-version data-version-prefix="V">V2.3.9</span>)</span>
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
               <path d="M3 8h10M9 4l4 4-4 4" />
             </svg>
@@ -495,11 +495,11 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
           <details class="faq-item">
             <summary>
               <span class="faq-num">03</span>
-              <span>What HDR, subtitle, and playback features are built in?</span>
+              <span>What HDR, video enhancement, and subtitle features are built in?</span>
               <span class="faq-toggle" aria-hidden="true"></span>
             </summary>
             <div class="faq-answer">
-              <p>Metal EDR and VideoToolbox (with automatic software fallback) output 4K HDR10 and Dolby Vision. Built-in playback features include libass embedded fonts, ASS/SRT/PGS bilingual compositing, on-device Silero VAD sync, CoreText GPU danmaku, scrubber frame previews, and 0.5x-2.0x live speed control.</p>
+              <p>Metal EDR and VideoToolbox (with automatic software fallback) output 4K HDR10 and Dolby Vision, alongside XDR-calibrated SDR-to-HDR ITM v3, vivid color filters, RIFE v4.26 MPSGraph / MCFI 60/120fps AI Super Frame, and MetalFX / Anime4K Super Resolution. Built-in playback features also include libass embedded fonts, ASS/SRT/PGS bilingual compositing, on-device Silero VAD sync, CoreText GPU danmaku, Watch Party, DLNA/AirPlay casting, scrubber frame previews, and 0.5x-2.0x live speed control.</p>
             </div>
           </details>
 

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#000000" />
   <title>Donby — macOS 原生 Emby / Jellyfin 4K HDR 媒体播放器</title>
-  <meta name="description" content="Donby 是专为 macOS 13+（Apple Silicon 与 Intel x64）打造的原生媒体播放器，支持 Emby、Jellyfin、UHDNow API、IPTV、蓝光 ISO / BDMV 与本地影库，自研 Rust/C11 内核与 Metal EDR 渲染，支持 4K HDR10、杜比视界、双语字幕、GPU 弹幕、Trakt 同步与 27 种原生语言。" />
+  <meta name="description" content="Donby 是专为 macOS 13+（Apple Silicon 与 Intel x64）打造的原生媒体播放器，支持 Emby、Jellyfin、UHDNow API、IPTV、蓝光 ISO / BDMV 与本地影库。自研 Rust/C11 内核与 Metal EDR 渲染，支持 4K HDR10、杜比视界、SDR-to-HDR、RIFE AI 插帧与 MetalFX/Anime4K 超分、双语字幕、GPU 弹幕、Watch Party、DLNA/AirPlay 投屏、Trakt 同步与 27 种原生语言。" />
   <link rel="canonical" href="https://donjone.github.io/Donby/" />
   <link rel="alternate" hreflang="zh-CN" href="https://donjone.github.io/Donby/" />
   <link rel="alternate" hreflang="en" href="https://donjone.github.io/Donby/en/" />
@@ -16,7 +16,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Donby" />
   <meta property="og:title" content="Donby — macOS 原生 4K HDR 媒体播放器" />
-  <meta property="og:description" content="纯 Vibe Coding、零手写代码的 macOS 原生 Emby 播放器。" />
+  <meta property="og:description" content="纯 Vibe Coding、零手写代码的 macOS 原生媒体播放器，支持 Emby / Jellyfin / 蓝光 ISO、Metal EDR 4K HDR、AI 插帧超分与 Watch Party" />
   <meta property="og:url" content="https://donjone.github.io/Donby/" />
   <meta property="og:image" content="https://donjone.github.io/Donby/assets/og-cover.png?v=3" />
   <meta property="og:image:type" content="image/png" />
@@ -28,7 +28,7 @@
 
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Donby — macOS 原生 4K HDR 媒体播放器" />
-  <meta name="twitter:description" content="纯 Vibe Coding、零手写代码的 macOS 原生 Emby 播放器。" />
+  <meta name="twitter:description" content="纯 Vibe Coding、零手写代码的 macOS 原生媒体播放器，支持 Emby / Jellyfin / 蓝光 ISO、Metal EDR 4K HDR、AI 插帧超分与 Watch Party" />
   <meta name="twitter:image" content="https://donjone.github.io/Donby/assets/og-cover.png?v=3" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -52,11 +52,11 @@
         "@id": "https://donjone.github.io/Donby/#software",
         "name": "Donby",
         "alternateName": ["Donby Player", "Donby macOS", "Donby 播放器"],
-        "description": "Donby 是一款面向 macOS 13+ 的原生媒体播放器客户端，支持 Emby、Jellyfin、UHDNow API、IPTV、蓝光 ISO/BDMV 与本地影库，内置自研 Rust/C11 播放内核、Metal EDR 4K HDR10/杜比视界渲染、双语字幕对齐、CoreText GPU 弹幕、Trakt 同步与 27 种原生语言界面。",
+        "description": "Donby 是一款面向 macOS 13+ 的原生媒体播放器客户端，支持 Emby、Jellyfin、UHDNow API、IPTV、蓝光 ISO/BDMV 与本地影库，内置自研 Rust/C11 播放内核、Metal EDR 4K HDR10/杜比视界与 SDR-to-HDR 渲染、RIFE AI 插帧与 MetalFX/Anime4K 超分、双语字幕对齐、CoreText GPU 弹幕、Watch Party、DLNA/AirPlay 投屏、Trakt 同步与 27 种原生语言界面。",
         "operatingSystem": "macOS 13.0 or later (Apple Silicon & Intel x64)",
         "applicationCategory": "MultimediaApplication",
         "applicationSubCategory": "Video Player",
-        "softwareVersion": "2.2.24",
+        "softwareVersion": "2.3.9",
         "license": "https://github.com/DonJone/Donby/blob/main/LICENSE",
         "url": "https://donjone.github.io/Donby/",
         "downloadUrl": "https://github.com/DonJone/Donby/releases",
@@ -108,10 +108,10 @@
           },
           {
             "@type": "Question",
-            "name": "支持哪些 HDR、字幕与弹幕能力？",
+            "name": "支持哪些 HDR、画质增强与字幕能力？",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "通过 Metal EDR 与 VideoToolbox 硬解（自动回退多线程软解）直出 4K HDR10 与杜比视界；支持 libass 内嵌字体与 ASS/SRT/PGS 双语字幕合成、本地 Silero VAD 自动对齐、CoreText GPU 弹幕、进度条帧预览及 0.5x–2.0x 实时变速。"
+              "text": "通过 Metal EDR 与 VideoToolbox 硬解（自动回退多线程软解）直出 4K HDR10 与杜比视界，内置 XDR 校准 SDR-to-HDR ITM v3 与色彩滤镜、RIFE v4.26 MPSGraph / MCFI 60/120fps AI 插帧以及 MetalFX / Anime4K 超分辨率；支持 libass 内嵌字体与 ASS/SRT/PGS 双语字幕合成、本地 Silero VAD 自动对齐、CoreText GPU 弹幕、Watch Party 同步观影、DLNA/AirPlay 投屏、进度条帧预览及 0.5x–2.0x 实时变速。"
             }
           },
           {
@@ -184,10 +184,10 @@
       </div>
       <div class="container hero-content">
         <div class="hero-stack">
-          <p class="micro-cap hero-eyebrow">DONBY <span data-latest-version data-version-prefix="V">V2.2.24</span> &middot; MACOS 13+</p>
+          <p class="micro-cap hero-eyebrow">DONBY <span data-latest-version data-version-prefix="V">V2.3.9</span> &middot; MACOS 13+</p>
           <h1 class="display-xxl hero-title">MACOS 原生 4K HDR 播放器</h1>
           <p class="body-lg hero-lead">
-            支持 Emby、Jellyfin、IPTV、蓝光 ISO 与本地影库。自研 Rust 内核，Metal EDR 直出 4K HDR10 与杜比视界，原生 27 种语言界面。
+            支持 Emby、Jellyfin、IPTV、蓝光 ISO 与本地影库。自研 Rust 内核，Metal EDR 直出 4K HDR10 与杜比视界，内置 RIFE AI 插帧、MetalFX / Anime4K 超分、Watch Party 与 27 种原生语言。
           </p>
           <div class="hero-action">
             <a class="btn-ghost" href="https://github.com/DonJone/Donby/releases" rel="noopener">
@@ -220,7 +220,7 @@
             <h2 class="display-xl">原生 120HZ 影库</h2>
           </div>
           <p class="body-lg band-head-copy">
-            SwiftUI 与 AppKit 原生构建，支持系列合集、零配置多平台评分、Trakt 双向同步与侧栏自定义排序。
+            SwiftUI 与 AppKit 原生构建，提供 5 种毛玻璃与暗色主题、系列合集、长剧分集导航、零配置多平台评分与 Trakt 双向同步。
           </p>
         </div>
       </div>
@@ -261,7 +261,7 @@
             <h2 class="display-xl">METAL EDR 与双语字幕</h2>
           </div>
           <p class="body-lg band-head-copy">
-            4K HDR10 / 杜比视界直出，libass 内嵌字体与 PGS 双语合成，内置 Silero VAD 对齐与 GPU 弹幕。
+            4K HDR10 / 杜比视界直出与 XDR 校准 SDR-to-HDR，内置 RIFE AI 插帧（60/120fps）、MetalFX / Anime4K 超分、libass / PGS 双语字幕与 GPU 弹幕。
           </p>
         </div>
       </div>
@@ -283,12 +283,12 @@
             <p class="telemetry-label">DUAL SUBTITLES</p>
           </div>
           <div class="telemetry-cell">
-            <p class="telemetry-value">SILERO VAD</p>
-            <p class="telemetry-label">AUTO TIMELINE SYNC</p>
+            <p class="telemetry-value">RIFE &middot; 120FPS</p>
+            <p class="telemetry-label">AI SUPER FRAME</p>
           </div>
           <div class="telemetry-cell">
-            <p class="telemetry-value">GPU DANMAKU</p>
-            <p class="telemetry-label">CORETEXT &middot; 0.5&ndash;2X</p>
+            <p class="telemetry-value">METALFX &middot; A4K</p>
+            <p class="telemetry-label">SUPER RESOLUTION</p>
           </div>
         </div>
       </div>
@@ -302,7 +302,7 @@
             <h2 class="display-xl">零依赖 RUST / C11 内核</h2>
           </div>
           <p class="body-lg band-head-copy">
-            FFmpeg 与 libbluray 原盘直读，VideoToolbox 硬解，HTTP/2 多路调度与 APFS 缓存实现 4K 秒开。
+            FFmpeg 与 libbluray 原盘直读，VideoToolbox 硬解，HTTP/2 多路调度与 APFS 缓存实现 4K 秒开，支持 Watch Party 同步观影与 DLNA / AirPlay 投屏。
           </p>
         </div>
       </div>
@@ -360,20 +360,20 @@
                 <td>KernelRust + DonbyKernelC (C11) &middot; FFmpeg &middot; libbluray / libudfread &middot; HTTP/2 多路 Range &middot; APFS 稀疏缓存</td>
               </tr>
               <tr>
-                <th scope="row">渲染与预览</th>
-                <td>CVDisplayLink &middot; Metal EDR (4K HDR10 / Dolby Vision) &middot; VideoToolbox 进度条帧预览</td>
+                <th scope="row">画质与渲染</th>
+                <td>CVDisplayLink &middot; Metal EDR (4K HDR10 / Dolby Vision) &middot; XDR 校准 SDR-to-HDR ITM v3 &amp; 色彩滤镜 &middot; RIFE v4.26 AI 插帧 (60/120fps) &middot; MetalFX / Anime4K 超分 &middot; VideoToolbox 进度条帧预览</td>
               </tr>
               <tr>
                 <th scope="row">字幕弹幕音频</th>
-                <td>libass（内嵌字体）&middot; ASS / SRT / PGS 双语合成 &middot; Silero VAD &middot; CoreText GPU 弹幕 &middot; AudioToolbox (0.5x&ndash;2.0x TimePitch)</td>
+                <td>libass（内嵌字体）&middot; ASS / SRT / PGS 双语合成 &middot; Silero VAD &middot; CoreText GPU 弹幕 &middot; AudioToolbox (0.5x&ndash;2.0x TimePitch) &middot; AirPods 音频路由仲裁</td>
               </tr>
               <tr>
                 <th scope="row">生态与同步</th>
-                <td>Trakt PKCE OAuth 实时 Scrobble 与双向同步 &middot; 零配置多平台评分（IMDb / TMDB / 豆瓣 / RT / MC / Letterboxd）&middot; 系列合集</td>
+                <td>Watch Party v2 实时同步观影 &middot; DLNA / AirPlay 投屏（支持 libass 字幕烧录）&middot; Trakt PKCE OAuth 实时 Scrobble 与双向同步 &middot; 零配置多平台评分（IMDb / TMDB / 豆瓣 / RT / MC / Letterboxd）&middot; 系列合集</td>
               </tr>
               <tr>
                 <th scope="row">语言与界面</th>
-                <td>27 种原生本地化语言（含 16 种全球语言与 11 种独联体语言，支持阿拉伯语 RTL 实时切换）&middot; 浅色 / 深色 / 极简黑白主题</td>
+                <td>27 种原生本地化语言（含 16 种全球语言与 11 种独联体语言，支持阿拉伯语 RTL 实时切换）&middot; 5 种毛玻璃与暗色主题 &middot; 长剧 50 集分组 &middot; macOS 媒体键与 Now Playing</td>
               </tr>
               <tr>
                 <th scope="row">协议</th>
@@ -396,7 +396,7 @@
 
         <div class="deploy-cta-row" data-reveal>
           <a class="btn-ghost" href="https://github.com/DonJone/Donby/releases" rel="noopener" data-latest-release-link>
-            <span>GITHUB RELEASES (<span data-latest-version data-version-prefix="V">V2.2.24</span>)</span>
+            <span>GITHUB RELEASES (<span data-latest-version data-version-prefix="V">V2.3.9</span>)</span>
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
               <path d="M3 8h10M9 4l4 4-4 4" />
             </svg>
@@ -495,11 +495,11 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
           <details class="faq-item">
             <summary>
               <span class="faq-num">03</span>
-              <span>支持哪些 HDR、字幕与弹幕能力？</span>
+              <span>支持哪些 HDR、画质增强与字幕能力？</span>
               <span class="faq-toggle" aria-hidden="true"></span>
             </summary>
             <div class="faq-answer">
-              <p>通过 Metal EDR 与 VideoToolbox 硬解（自动回退多线程软解）直出 4K HDR10 与杜比视界；支持 libass 内嵌字体与 ASS/SRT/PGS 双语字幕合成、本地 Silero VAD 自动对齐、CoreText GPU 弹幕、进度条帧预览及 0.5x–2.0x 实时变速。</p>
+              <p>通过 Metal EDR 与 VideoToolbox 硬解（自动回退多线程软解）直出 4K HDR10 与杜比视界，内置 XDR 校准 SDR-to-HDR ITM v3 与色彩滤镜、RIFE v4.26 MPSGraph / MCFI 60/120fps AI 插帧以及 MetalFX / Anime4K 超分辨率；支持 libass 内嵌字体与 ASS/SRT/PGS 双语字幕合成、本地 Silero VAD 自动对齐、CoreText GPU 弹幕、Watch Party 同步观影、DLNA/AirPlay 投屏、进度条帧预览及 0.5x–2.0x 实时变速。</p>
             </div>
           </details>
 

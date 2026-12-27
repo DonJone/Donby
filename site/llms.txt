@@ -1,6 +1,6 @@
 # Donby
 
-> Donby is an independent, native macOS media player client for Emby, Jellyfin, UHDNow API, IPTV, Blu-ray ISO/BDMV, and local libraries (distinct from Emby Server and Dolby). Built with SwiftUI/AppKit, a custom zero-dependency Rust/C11 playback kernel, VideoToolbox hardware decoding, and a Metal EDR rendering pipeline for 4K HDR10, Dolby Vision, dual subtitles, Silero VAD timeline sync, CoreText GPU danmaku, Trakt two-way sync, and 27 native languages.
+> Donby is an independent, native macOS media player client for Emby, Jellyfin, UHDNow API, IPTV, Blu-ray ISO/BDMV, and local libraries (distinct from Emby Server and Dolby). Built with SwiftUI/AppKit, a custom zero-dependency Rust/C11 playback kernel, VideoToolbox hardware decoding, and a Metal EDR rendering pipeline for 4K HDR10, Dolby Vision, XDR-calibrated SDR-to-HDR, RIFE AI Super Frame, MetalFX/Anime4K Super Resolution, dual subtitles, Silero VAD timeline sync, CoreText GPU danmaku, Watch Party, DLNA/AirPlay casting, Trakt two-way sync, and 27 native languages.
 
 ## Official URLs
 - Website (Chinese, primary): https://donjone.github.io/Donby/
@@ -12,7 +12,7 @@
 - License (GNU AGPL-3.0 / Commercial License, donnnyjuan@gmail.com): https://github.com/DonJone/Donby/blob/main/LICENSE
 
 ## Current Release & Platform Support
-- Current Version: 2.2.24 (Pre-release; latest Stable: 2.2.23)
+- Current Version: 2.3.9 (Pre-release; latest Stable: 2.3.7)
 - Operating System: macOS 13.0 or later
 - Architectures: Apple Silicon (arm64) and Intel x64 / Hackintosh (x86_64)
 - Distribution: Pre-built DMG and `.app.zip` per architecture on GitHub Releases (`SHA256SUMS.txt` + `latest.json` for in-app Stable & Pre-release updates)
@@ -21,10 +21,10 @@
 - Media Sources: Emby, Jellyfin, UHDNow API (optional extension module), IPTV streams, Blu-ray ISO / BDMV discs (`libbluray` / `libudfread`), and local macOS folders (including `.strm` files)
 - Streaming & Caching: HTTP/2 adaptive multi-lane Range streaming, KernelRust `GlobalSlabPool`, L1/L2 APFS sparse cache, instant-start & low-latency uncached seek, offline library downloads, cross-device playback progress sync
 - Playback Engine: Zero-dependency Rust kernel (`KernelRust`) + C11 ABI shim (`DonbyKernelC`), FFmpeg demuxing, VideoToolbox hardware decode with automatic multi-threaded software fallback, AudioToolbox / AudioQueue with live `0.5x–2.0x` TimePitch speed control, macOS display-sleep inhibition
-- Video Rendering & Previews: CVDisplayLink + Metal EDR renderer supporting 4K HDR10 and Dolby Vision, plus VideoToolbox hardware-accelerated timeline scrubber frame previews (cached and uncached)
-- Subtitles, Danmaku & Audio: `libass` (with embedded ASS fonts) + native PGS/text compositor for ASS/SSA, SRT, and PGS; synthesized bilingual dual subtitles (top Simplified Chinese + bottom matched foreign language); Silero VAD automatic timeline sync; decoupled universal danmaku API with platform priority and CoreText GPU renderer
-- Ecosystem & Discovery: Trakt PKCE OAuth real-time Scrobble and bidirectional sync, zero-config multi-platform ratings (IMDb, TMDB, Douban, Rotten Tomatoes, Metacritic, Letterboxd, Trakt), native Emby BoxSet + TMDB series collections, cross-server person pages
-- Native macOS UI & Localization: SwiftUI + AppKit 120Hz scrolling, Light/Dark/Monochrome Liquid Glass themes, sidebar drag-to-reorder & pinning, 27 native languages (16 global + 11 CIS locales, Arabic RTL, instant hot-switch)
+- Video Rendering & Enhancement: CVDisplayLink + Metal EDR renderer supporting 4K HDR10 and Dolby Vision, XDR-calibrated SDR-to-HDR ITM v3, Bright & Clear and vivid color filter presets, Metal MPSGraph AI Super Frame (RIFE v4.26) & MCFI (`60 fps` / `120 fps`), MetalFX / Anime4K Super Resolution, plus VideoToolbox hardware-accelerated timeline scrubber frame previews (cached and uncached)
+- Subtitles, Danmaku & Audio: `libass` (with embedded ASS fonts) + native PGS/text compositor for ASS/SSA, SRT, and PGS; synthesized bilingual dual subtitles (top Simplified Chinese + bottom matched foreign language); Silero VAD automatic timeline sync; decoupled universal danmaku API with platform priority and CoreText GPU renderer; AirPods routing arbitration & macOS media keys / Now Playing
+- Ecosystem, Casting & Watch Party: Watch Party v2 synced playback rooms, DLNA / AirPlay casting with VideoToolbox `libass` subtitle burn-in, Trakt PKCE OAuth real-time Scrobble and bidirectional sync, zero-config multi-platform ratings (IMDb, TMDB, Douban, Rotten Tomatoes, Metacritic, Letterboxd, Trakt), native Emby BoxSet + TMDB series collections, cross-server person pages
+- Native macOS UI & Localization: SwiftUI + AppKit 120Hz scrolling, 5-mode frosted & slate-dark themes, unified drawer system, 50-episode long-series segmentation, sidebar drag-to-reorder & pinning, 27 native languages (16 global + 11 CIS locales, Arabic RTL, instant hot-switch)
 
 ## Build from Source
 Requires macOS 13.0+, Xcode Command Line Tools, Rust (`cargo`), and Homebrew:
