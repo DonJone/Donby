@@ -18,6 +18,7 @@ public struct DetailView: View {
     @State var seasons: [EmbyItem] = []
     @State var selectedSeasonIndex: Int = 1
     @State var episodes: [EmbyItem] = []
+    @State var selectedEpisodeSegmentIndex: Int? = nil
     @State var similarItems: [EmbyItem] = []
     @State var isLoadingDetails: Bool = false
     @State var isLoadingSeasonEpisodes: Bool = false

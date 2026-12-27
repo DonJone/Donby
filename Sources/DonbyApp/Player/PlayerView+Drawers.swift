@@ -72,6 +72,27 @@ extension PlayerView {
                     switch tab {
                     case .playlist:
                         let currentIndex = episodesQueue.firstIndex(where: { $0.id == currentItem.id })
+                        let playlistSegments = EpisodeSegmenter.segments(for: episodesQueue)
+                        let currentSegIdx = EpisodeSegmenter.segmentIndex(
+                            containingEpisodeId: currentItem.id,
+                            in: episodesQueue,
+                            segments: playlistSegments
+                        )
+                        let activeSegIdx: Int? = {
+                            guard !playlistSegments.isEmpty else { return nil }
+                            if let selected = selectedPlaylistSegmentIndex, playlistSegments.indices.contains(selected) {
+                                return selected
+                            }
+                            return currentSegIdx ?? 0
+                        }()
+                        let displayedRange: Range<Int> = {
+                            if let idx = activeSegIdx, playlistSegments.indices.contains(idx) {
+                                return playlistSegments[idx].range
+                            }
+                            return 0..<episodesQueue.count
+                        }()
+                        let displayedEntries: [(Int, EmbyItem)] = displayedRange.map { ($0, episodesQueue[$0]) }
+
                         VStack(alignment: .leading, spacing: 10) {
                             if episodesQueue.count > 1, let idx = currentIndex {
                                 DonbyPanelSectionHeader(
@@ -82,6 +103,14 @@ extension PlayerView {
                                 }
                             }
 
+                            if !playlistSegments.isEmpty, let activeSegIdx {
+                                playlistSegmentStrip(
+                                    segments: playlistSegments,
+                                    activeIndex: activeSegIdx,
+                                    playingIndex: currentSegIdx
+                                )
+                            }
+
                             if episodesQueue.isEmpty {
                                 Text(L10n.t("player.drawer.playlist_empty", "当前播放队列为空"))
                                     .font(.system(size: 12))
@@ -90,7 +119,7 @@ extension PlayerView {
                                     .padding(.vertical, 20)
                             } else {
                                 LazyVStack(alignment: .leading, spacing: 6) {
-                                    ForEach(Array(episodesQueue.enumerated()), id: \.offset) { idx, ep in
+                                    ForEach(displayedEntries, id: \.1.id) { idx, ep in
                                         let isCurrent = ep.id == currentItem.id
                                         let badgeLabel = ep.episodeCodeString ?? String(format: "%02d", ep.indexNumber ?? (idx + 1))
                                         DonbyPanelOptionRow(
@@ -134,8 +163,28 @@ extension PlayerView {
                                     }
                                 }
                                 .donbyOnChange(of: currentItem.id) { newId in
-                                    withAnimation(.easeOut(duration: 0.2)) {
-                                        scrollProxy.scrollTo(newId, anchor: .center)
+                                    if let nextSeg = EpisodeSegmenter.segmentIndex(
+                                        containingEpisodeId: newId,
+                                        in: episodesQueue,
+                                        segments: EpisodeSegmenter.segments(for: episodesQueue)
+                                    ) {
+                                        selectedPlaylistSegmentIndex = nextSeg
+                                    }
+                                    DispatchQueue.main.async {
+                                        withAnimation(.easeOut(duration: 0.2)) {
+                                            scrollProxy.scrollTo(newId, anchor: .center)
+                                        }
+                                    }
+                                }
+                                .donbyOnChange(of: activeSegIdx) { newSegIdx in
+                                    let segs = EpisodeSegmenter.segments(for: episodesQueue)
+                                    guard let newSegIdx, segs.indices.contains(newSegIdx) else { return }
+                                    let slice = segs[newSegIdx].slice(from: episodesQueue)
+                                    let targetId = slice.contains(where: { $0.id == currentItem.id }) ? currentItem.id : slice.first?.id
+                                    if let targetId {
+                                        DispatchQueue.main.async {
+                                            scrollProxy.scrollTo(targetId, anchor: targetId == currentItem.id ? .center : .top)
+                                        }
                                     }
                                 }
                             }
@@ -326,6 +375,64 @@ extension PlayerView {
         .padding(.top, showControls ? 68 : 14)
         .padding(.bottom, (showControls && bottomControlBarHeight > 0) ? (bottomControlBarHeight + 8) : 14)
         .padding(.trailing, 14)
+    }
+
+    @ViewBuilder
+    private func playlistSegmentStrip(
+        segments: [EpisodeSegment],
+        activeIndex: Int,
+        playingIndex: Int?
+    ) -> some View {
+        let activeFill = DonbyPanelTokens.activePillFill(
+            accentTint: drawerSelectedAccentTint(),
+            isMonochrome: appState.isMonochromeTheme
+        )
+        let activeFg = DonbyPanelTokens.activePillForeground(isMonochrome: appState.isMonochromeTheme)
+
+        ScrollViewReader { segProxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(segments) { seg in
+                        let isActive = seg.id == activeIndex
+                        let containsPlaying = (playingIndex == seg.id) && !isActive
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.16)) {
+                                selectedPlaylistSegmentIndex = seg.id
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                if containsPlaying {
+                                    Circle()
+                                        .fill(Color.white.opacity(0.85))
+                                        .frame(width: 4, height: 4)
+                                }
+                                Text(seg.label)
+                                    .font(.system(size: 11, weight: isActive ? .semibold : .medium, design: .monospaced))
+                                    .foregroundStyle(isActive ? activeFg : Color.white.opacity(0.72))
+                            }
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
+                            .background(isActive ? activeFill : Color.white.opacity(0.08))
+                            .clipShape(Capsule())
+                            .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .id(seg.id)
+                    }
+                }
+                .padding(.vertical, 1)
+            }
+            .onAppear {
+                DispatchQueue.main.async {
+                    segProxy.scrollTo(activeIndex, anchor: .center)
+                }
+            }
+            .donbyOnChange(of: activeIndex) { newIdx in
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    segProxy.scrollTo(newIdx, anchor: .center)
+                }
+            }
+        }
     }
 
     func osdInfoRow(_ key: String, _ val: String) -> some View {

@@ -29,6 +29,7 @@ public struct PlayerView: View {
     @State var openingErrorMessage: String? = nil
     @State var showLogSheet: Bool = false
     @State var activeDrawer: PlayerDrawerTab? = nil
+    @State var selectedPlaylistSegmentIndex: Int? = nil
     @State var selectedAudioIdx: Int?
     @State var selectedSubIdx: Int?
     @State var activeAudioAVIndex: Int? = nil

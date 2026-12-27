@@ -673,6 +673,7 @@ extension DetailView {
     func triggerSeasonLoad(_ season: EmbyItem, seasonNumber: Int) {
         activeSeasonLoadTask?.cancel()
         selectedSeasonIndex = seasonNumber
+        selectedEpisodeSegmentIndex = nil
         activeSeasonLoadTask = Task {
             await loadEpisodesForSeason(season, seasonNumber: seasonNumber)
         }

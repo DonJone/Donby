@@ -4,10 +4,34 @@ import DonbyCore
 import DonbyNetwork
 
 extension DetailView {
+    private var episodeSegments: [EpisodeSegment] {
+        EpisodeSegmenter.segments(for: episodes)
+    }
+
+    private var focusedEpisodeSegmentIndex: Int? {
+        EpisodeSegmenter.segmentIndex(
+            containingEpisodeId: focusedEpisodeId ?? episodes.first?.id,
+            in: episodes,
+            segments: episodeSegments
+        )
+    }
+
+    private var activeEpisodeSegmentIndex: Int? {
+        let segs = episodeSegments
+        guard !segs.isEmpty else { return nil }
+        if let selected = selectedEpisodeSegmentIndex, segs.indices.contains(selected) { return selected }
+        return focusedEpisodeSegmentIndex ?? 0
+    }
+
     var episodesSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // Episodes Section Header: [ Season Picker ]  ...  [ <- -> More ]
-            HStack {
+        let segs = episodeSegments
+        let activeSegIdx = activeEpisodeSegmentIndex
+        let focusedSegIdx = focusedEpisodeSegmentIndex
+        let displayedEpisodes: [EmbyItem] = (activeSegIdx.flatMap { segs.indices.contains($0) ? Array(segs[$0].slice(from: episodes)) : nil }) ?? episodes
+
+        return VStack(alignment: .leading, spacing: 10) {
+            // Episodes Section Header: [ Season Picker ] [ Segment Picker ] ... [ <- -> ]
+            HStack(spacing: 12) {
                 Menu {
                     if seasons.count > 1 {
                         ForEach(Array(seasons.enumerated()), id: \.element.id) { idx, season in
@@ -42,6 +66,46 @@ extension DetailView {
                 .buttonStyle(.plain)
                 .menuIndicator(.hidden)
 
+                if !segs.isEmpty, let activeSegIdx, segs.indices.contains(activeSegIdx) {
+                    Menu {
+                        ForEach(segs) { seg in
+                            Button {
+                                selectedEpisodeSegmentIndex = seg.id
+                            } label: {
+                                if seg.id == activeSegIdx {
+                                    Label(seg.label, systemImage: "checkmark")
+                                } else {
+                                    Text(seg.label)
+                                }
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(segs[activeSegIdx].label)
+                                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
+                            Text("/ \(episodes.count)")
+                                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                                .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 9.5, weight: .bold))
+                                .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(DonbyGlassPalette.cardBorder(for: appState.surfaceStyle), lineWidth: 0.5)
+                        )
+                        .clipShape(Capsule())
+                        .contentShape(Capsule())
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.plain)
+                    .menuIndicator(.hidden)
+                }
+
                 Spacer()
 
                 HStack(spacing: 10) {
@@ -69,6 +133,14 @@ extension DetailView {
                 }
             }
             .padding(.horizontal, 28)
+
+            if !segs.isEmpty, let activeSegIdx {
+                episodeSegmentStrip(
+                    segments: segs,
+                    activeIndex: activeSegIdx,
+                    focusedIndex: focusedSegIdx
+                )
+            }
 
             if episodes.isEmpty {
                 if isLoadingDetails || isLoadingSeasonEpisodes {
@@ -120,12 +192,12 @@ extension DetailView {
                     .frame(height: 214, alignment: .leading)
                 }
             } else {
-                let statusMap = buildEpisodeStatusMap(for: episodes)
+                let statusMap = buildEpisodeStatusMap(for: displayedEpisodes)
                 ScrollViewReader { proxy in
                     ZStack(alignment: .leading) {
                     ScrollView(.horizontal, showsIndicators: false) {
                         LazyHStack(alignment: .top, spacing: 16) {
-                            ForEach(episodes) { ep in
+                            ForEach(displayedEpisodes) { ep in
                                 let isSelected = (ep.id == (focusedEpisodeId ?? episodes.first?.id))
                                 episodeCardItem(ep, isSelected: isSelected, status: statusMap[ep.id])
                                     .id(ep.id)
@@ -175,23 +247,46 @@ extension DetailView {
                     }
                     }
                     .onAppear {
-                        if let target = focusedEpisodeId ?? episodes.first?.id {
+                        let target = (focusedEpisodeId ?? episodes.first?.id)
+                        let scrollId = displayedEpisodes.contains(where: { $0.id == target }) ? target : displayedEpisodes.first?.id
+                        if let scrollId {
                             DispatchQueue.main.async {
-                                proxy.scrollTo(target, anchor: .center)
+                                proxy.scrollTo(scrollId, anchor: .center)
                             }
                         }
                     }
                     .donbyOnChange(of: focusedEpisodeId) { newId in
                         if let newId {
-                            withAnimation(.easeInOut(duration: 0.25)) {
-                                proxy.scrollTo(newId, anchor: .center)
+                            if let segIdx = EpisodeSegmenter.segmentIndex(
+                                containingEpisodeId: newId,
+                                in: episodes,
+                                segments: episodeSegments
+                            ), selectedEpisodeSegmentIndex != nil, selectedEpisodeSegmentIndex != segIdx {
+                                selectedEpisodeSegmentIndex = segIdx
+                            }
+                            DispatchQueue.main.async {
+                                withAnimation(.easeInOut(duration: 0.25)) {
+                                    proxy.scrollTo(newId, anchor: .center)
+                                }
                             }
                             if let focusedEp = episodes.first(where: { $0.id == newId }) {
                                 stageHoveredOrFocusedEpisode(focusedEp)
                             }
                         }
                     }
+                    .donbyOnChange(of: activeSegIdx) { newSegIdx in
+                        let currentSlice: [EmbyItem] = (newSegIdx.flatMap { episodeSegments.indices.contains($0) ? Array(episodeSegments[$0].slice(from: episodes)) : nil }) ?? episodes
+                        let targetId = focusedEpisodeId ?? episodes.first?.id
+                        if let targetId, currentSlice.contains(where: { $0.id == targetId }) {
+                            DispatchQueue.main.async {
+                                withAnimation(.easeInOut(duration: 0.22)) { proxy.scrollTo(targetId, anchor: .center) }
+                            }
+                        } else if let firstId = currentSlice.first?.id {
+                            DispatchQueue.main.async { proxy.scrollTo(firstId, anchor: .leading) }
+                        }
+                    }
                     .donbyOnChange(of: episodes.map(\.id)) { _ in
+                        selectedEpisodeSegmentIndex = nil
                         if let target = focusedEpisodeId ?? episodes.first?.id {
                             DispatchQueue.main.async {
                                 withAnimation(.easeInOut(duration: 0.25)) {
@@ -200,6 +295,70 @@ extension DetailView {
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func episodeSegmentStrip(
+        segments: [EpisodeSegment],
+        activeIndex: Int,
+        focusedIndex: Int?
+    ) -> some View {
+        let isLight = appState.isLightMode
+        let activeFill = isLight ? Color(red: 0.12, green: 0.12, blue: 0.14) : Color.white
+        let activeText = isLight ? Color.white : Color(red: 0.08, green: 0.08, blue: 0.10)
+        let inactiveFill = DonbyGlassPalette.cardBackground(for: appState.surfaceStyle)
+        let inactiveBorder = DonbyGlassPalette.cardBorder(for: appState.surfaceStyle)
+        let inactiveText = DonbyGlassPalette.secondaryText(isLight: isLight)
+
+        ScrollViewReader { segProxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(segments) { seg in
+                        let isActive = seg.id == activeIndex
+                        let containsFocus = (focusedIndex == seg.id) && !isActive
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.18)) {
+                                selectedEpisodeSegmentIndex = seg.id
+                            }
+                        } label: {
+                            HStack(spacing: 5) {
+                                if containsFocus {
+                                    Circle()
+                                        .fill(DonbyGlassPalette.primaryText(isLight: isLight))
+                                        .frame(width: 4.5, height: 4.5)
+                                }
+                                Text(seg.label)
+                                    .font(.system(size: 11.5, weight: isActive ? .semibold : .medium, design: .monospaced))
+                                    .foregroundStyle(isActive ? activeText : inactiveText)
+                            }
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 5)
+                            .background(isActive ? activeFill : inactiveFill)
+                            .overlay(
+                                Capsule()
+                                    .strokeBorder(isActive ? Color.clear : inactiveBorder, lineWidth: 0.5)
+                            )
+                            .clipShape(Capsule())
+                            .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .id(seg.id)
+                    }
+                }
+                .padding(.horizontal, 28)
+                .padding(.vertical, 2)
+            }
+            .onAppear {
+                DispatchQueue.main.async {
+                    segProxy.scrollTo(activeIndex, anchor: .center)
+                }
+            }
+            .donbyOnChange(of: activeIndex) { newIdx in
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    segProxy.scrollTo(newIdx, anchor: .center)
                 }
             }
         }
@@ -217,6 +376,13 @@ extension DetailView {
         let nextEp = episodes[nextIdx]
         userDidPickEpisodeLocally = true
         focusedEpisodeId = nextEp.id
+        if let segIdx = EpisodeSegmenter.segmentIndex(
+            containingEpisodeId: nextEp.id,
+            in: episodes,
+            segments: episodeSegments
+        ) {
+            selectedEpisodeSegmentIndex = segIdx
+        }
         appState.rememberDetailFocusedEpisode(
             seriesKey: detailSeriesKey,
             seasonNumber: nextEp.parentIndexNumber ?? selectedSeasonIndex,
