@@ -140,8 +140,13 @@ public struct EmbyMainView: View {
                 while !Task.isCancelled {
                     try? await Task.sleep(nanoseconds: 60_000_000_000)
                     guard !Task.isCancelled else { break }
+                    guard NSApp.isActive else { continue }
                     appState.rotateHomeCarouselIfNeededForCurrentHour()
                 }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                guard appState.activeServer != nil else { return }
+                appState.rotateHomeCarouselIfNeededForCurrentHour()
             }
 
             if let library = appState.selectedLibrary {

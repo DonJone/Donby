@@ -85,6 +85,7 @@ internal final class DKRIFEEngine: @unchecked Sendable {
     private var cachedWeightsURL: URL?
     private var cachedWeights: DKRIFEWeights?
     private var _lastInferenceMs: Double = 0
+    private var inFlightCommandBuffer: MTLCommandBuffer?
 
     // Render-thread working buffers (allocated lazily for current `(padW, padH)`).
     private var bufPadWidth: Int = 0
@@ -463,7 +464,16 @@ internal final class DKRIFEEngine: @unchecked Sendable {
         synthEnc.endEncoding()
 
         let submitHostTime = ProcessInfo.processInfo.systemUptime
+        let retainedCompiled = compiled
+        let retainedBuffers: [MTLBuffer] = [
+            activePrevIn, activeCurrIn, activePrevFeat, activeCurrFeat,
+            flowBuf, maskBuf, sceneCutBuf, tsBuf
+        ]
+        stateLock.lock()
+        inFlightCommandBuffer = finalCB
+        stateLock.unlock()
         finalCB.addCompletedHandler { [weak self] completedCB in
+            _ = (retainedCompiled, retainedBuffers)
             guard let self else { return }
             let gpuMs: Double
             let startGPU = firstCB.gpuStartTime
@@ -477,6 +487,7 @@ internal final class DKRIFEEngine: @unchecked Sendable {
             }
             self.stateLock.lock()
             self._lastInferenceMs = gpuMs
+            if self.inFlightCommandBuffer === completedCB { self.inFlightCommandBuffer = nil }
             self.stateLock.unlock()
         }
 
@@ -499,6 +510,16 @@ internal final class DKRIFEEngine: @unchecked Sendable {
 
     func teardown() {
         reset()
+        stateLock.lock()
+        compileGeneration &+= 1
+        let pendingCB = inFlightCommandBuffer
+        inFlightCommandBuffer = nil
+        stateLock.unlock()
+
+        if let pendingCB, pendingCB.status == .committed || pendingCB.status == .scheduled {
+            pendingCB.waitUntilCompleted()
+        }
+
         prevInputBuf = nil
         currInputBuf = nil
         prevFeatBuf = nil
@@ -511,7 +532,6 @@ internal final class DKRIFEEngine: @unchecked Sendable {
         bufPadHeight = 0
 
         stateLock.lock()
-        compileGeneration &+= 1
         compiledKey = nil
         compilingKey = nil
         failedKey = nil

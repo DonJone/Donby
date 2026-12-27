@@ -167,8 +167,9 @@ extension DKMetalLayerView {
             DispatchQueue.main.async { shrinkLayer() }
         }
 
+        let capturedRifeState = self.rifeState
         metalWorkQueue.async { [weak self] in
-            guard let self else { return }
+            guard let self else { capturedRifeState.teardown(); return }
             self.renderLock.lock()
             self.lastPixelBuffer = nil
             self.hasActiveSubtitle = false

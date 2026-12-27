@@ -555,8 +555,8 @@ struct RIFEMPSGraphTests {
                 prevPts: 10.0, currPts: 10.041667, alpha: 0.75, mode: .fps120, cutSnapAlpha: 0.6
             )
             #expect(ok == true)
-            let r = cb.rootCommandBuffer; cb.commit(); r.waitUntilCompleted()
-            #expect(r.error == nil)
+            let r = cb.rootCommandBuffer; cb.commit(); engine.teardown()
+            #expect(r.status == .completed && r.error == nil)
         }
         let afterRGB = readCenterRGB(cutOutAfter)
         #expect(abs(afterRGB.0 - 1.8) < 0.02, "Scene cut alpha >= cutSnapAlpha should snap to curr (1.8), got \(afterRGB.0)")
