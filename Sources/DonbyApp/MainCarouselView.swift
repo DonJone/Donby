@@ -457,6 +457,11 @@ public struct MainCarouselView: View {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 6_000_000_000)
                 guard !Task.isCancelled else { break }
+                guard NSApp.isActive,
+                      !NSApp.isHidden,
+                      NSApp.windows.contains(where: { $0.isVisible && !$0.isMiniaturized && $0.occlusionState.contains(.visible) }) else {
+                    continue
+                }
                 if let pending = pendingReorderedItems,
                    Date().timeIntervalSince(lastManualInteraction) > 5.0 {
                     syncDisplayedItems(pending, forceImmediate: true)

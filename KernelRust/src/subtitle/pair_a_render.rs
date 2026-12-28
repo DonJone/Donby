@@ -524,9 +524,7 @@ impl SubtitleEngine {
                     return ((canvas_h - anchor_margin) - block_h).clamp(8, (canvas_h - block_h - 14).max(8));
                 }
             }
-            let anchor_bottom =
-                (((pos_pct as f64) * 0.01 * (canvas_h as f64)).round() as i32).clamp(block_h + 8, canvas_h - 8);
-            (anchor_bottom - block_h).max(8)
+            safe_bottom_block_top(canvas_h, pos_pct as f64, block_h)
         };
 
         if layout_mode == 1 {
@@ -619,4 +617,27 @@ fn hash_str(h: &mut u64, s: &str) {
         *h = (*h ^ (b as u64)).wrapping_mul(1099511628211);
     }
     hash_mix(h, s.len() as u64);
+}
+
+#[inline]
+pub(super) fn safe_bottom_block_top(canvas_h: i32, pos_pct: f64, block_h: i32) -> i32 {
+    let h = canvas_h.max(1);
+    let pad = 8.min(h / 2);
+    let visible_h = block_h.max(0).min(h.saturating_sub(pad.saturating_mul(2)));
+    let raw_anchor = ((pos_pct.clamp(50.0, 100.0) * 0.01 * (h as f64)).round()) as i32;
+    let min_anchor = visible_h.saturating_add(pad);
+    let max_anchor = h.saturating_sub(pad).max(min_anchor);
+    (raw_anchor.clamp(min_anchor, max_anchor) - visible_h).max(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn safe_bottom_block_top_handles_oversized_block_without_panic() {
+        assert_eq!(safe_bottom_block_top(100, 95.0, 200), 8);
+        assert_eq!(safe_bottom_block_top(10, 95.0, 50), 5);
+        assert_eq!(safe_bottom_block_top(0, 95.0, 50), 0);
+    }
 }

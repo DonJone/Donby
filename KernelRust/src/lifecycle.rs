@@ -653,20 +653,25 @@ impl DKPlayer {
         self.startup_timing
             .workers_start_ns
             .store(steady_now_ns(), Ordering::Release);
-        if let Ok(mut workers) = self.workers_mtx.lock() {
-            workers.demux = Some(thread::spawn(move || {
-                (*(p_addr as *const DKPlayer)).demux_worker();
-            }));
-            if has_video {
-                workers.video = Some(thread::spawn(move || {
-                    (*(p_addr as *const DKPlayer)).video_decode_worker();
-                }));
-            }
-            if has_audio {
-                workers.audio = Some(thread::spawn(move || {
-                    (*(p_addr as *const DKPlayer)).audio_decode_worker();
-                }));
-            }
+        let spawn_result = (|| -> Result<(), ()> {
+            let mut workers = self.workers_mtx.lock().map_err(|_| ())?;
+            let spawn = |name, f: fn(&DKPlayer)| {
+                thread::Builder::new().name(name).spawn(move || f(&*(p_addr as *const DKPlayer))).map_err(|_| ())
+            };
+            workers.demux = Some(spawn("donby-demux".into(), DKPlayer::demux_worker)?);
+            if has_video { workers.video = Some(spawn("donby-video".into(), DKPlayer::video_decode_worker)?); }
+            if has_audio { workers.audio = Some(spawn("donby-audio".into(), DKPlayer::audio_decode_worker)?); }
+            Ok(())
+        })();
+        if spawn_result.is_err() {
+            self.abort_requested.store(true, Ordering::Release);
+            self.demux_cv.notify_all();
+            self.video_decode_cv.notify_all();
+            self.audio_decode_cv.notify_all();
+            self.video_frame_cv.notify_all();
+            self.close_session();
+            self.state.store(DKPlayerState::Error as i32, Ordering::Release);
+            return -1;
         }
 
         self.state.store(DKPlayerState::Playing as i32, Ordering::Release);

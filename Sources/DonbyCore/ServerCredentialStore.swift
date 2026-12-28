@@ -59,9 +59,6 @@ public final class EncryptedFileVaultBackend: ServerCredentialVaultBackend {
     public var vaultFileURL: URL { fileURL }
 
     public func readVaultData() -> VaultReadResult {
-        guard FileManager.default.fileExists(atPath: fileURL.path) else {
-            return .notFound
-        }
         do {
             let raw = try Data(contentsOf: fileURL)
             guard raw.starts(with: Self.magicHeader) else {
@@ -71,8 +68,14 @@ public final class EncryptedFileVaultBackend: ServerCredentialVaultBackend {
             let box = try AES.GCM.SealedBox(combined: combined)
             let plaintext = try AES.GCM.open(box, using: key)
             return .found(plaintext)
-        } catch {
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return .notFound
+        } catch let error as NSError where error.domain == NSPOSIXErrorDomain && error.code == Int(ENOENT) {
+            return .notFound
+        } catch is CryptoKitError {
             return .failure(errSecDecode)
+        } catch {
+            return .failure(errSecIO)
         }
     }
 
@@ -137,9 +140,12 @@ public final class EncryptedFileVaultBackend: ServerCredentialVaultBackend {
     }
 
     public func deleteVaultData() -> Int32 {
-        guard FileManager.default.fileExists(atPath: fileURL.path) else { return errSecSuccess }
         do {
             try FileManager.default.removeItem(at: fileURL)
+            return errSecSuccess
+        } catch let error as CocoaError where error.code == .fileNoSuchFile {
+            return errSecSuccess
+        } catch let error as NSError where error.domain == NSPOSIXErrorDomain && error.code == Int(ENOENT) {
             return errSecSuccess
         } catch {
             return errSecIO
@@ -179,6 +185,7 @@ public final class ServerCredentialStore {
     private let lock = NSLock()
     private var vaultReadBlocked: Bool = false
     private var lastPersistedSecrets: [String: ServerCredentialSecret] = [:]
+    private var preservedVaultSecrets: [String: ServerCredentialSecret] = [:]
 
     public init(backend: ServerCredentialVaultBackend? = nil, allowLegacyKeychainRescue: Bool? = nil) {
         self.backend = backend ?? EncryptedFileVaultBackend()
@@ -199,6 +206,7 @@ public final class ServerCredentialStore {
             do {
                 let decoded = try JSONDecoder().decode([String: ServerCredentialSecret].self, from: data)
                 vaultReadBlocked = false
+                preservedVaultSecrets = [:]
                 vault = decoded
                 lastPersistedSecrets = decoded
             } catch {
@@ -212,12 +220,13 @@ public final class ServerCredentialStore {
             }
         case .notFound:
             vaultReadBlocked = false
+            preservedVaultSecrets = [:]
             lastPersistedSecrets = [:]
             let hasAnyPlaintext = servers.contains { !$0.password.isEmpty || !$0.accessToken.isEmpty }
             if allowLegacyKeychainRescue && !servers.isEmpty && !hasAnyPlaintext,
-               let legacySecrets = Self.rescueAndRemoveLegacyKeychainOnce() {
+               let legacySecrets = Self.readLegacyKeychainSecrets(), !legacySecrets.isEmpty {
                 vault = legacySecrets
-                rescuedFromLegacyKeychain = !legacySecrets.isEmpty
+                rescuedFromLegacyKeychain = true
             }
         case .failure(let status):
             vaultReadBlocked = true
@@ -229,6 +238,30 @@ public final class ServerCredentialStore {
             return (servers, false)
         }
 
+        if rescuedFromLegacyKeychain {
+            var toPersist: [String: ServerCredentialSecret] = [:]
+            for server in servers where server.keepSignedIn {
+                if let secret = vault[server.id.uuidString], !secret.isEmpty {
+                    toPersist[server.id.uuidString] = secret
+                }
+            }
+            if toPersist.isEmpty {
+                Self.finalizeLegacyKeychainMigration()
+                rescuedFromLegacyKeychain = false
+            } else if let encoded = try? JSONEncoder().encode(toPersist),
+                      backend.writeVaultData(encoded) == errSecSuccess {
+                lastPersistedSecrets = toPersist
+                Self.finalizeLegacyKeychainMigration()
+                rescuedFromLegacyKeychain = false
+            } else {
+                DonbyLogger.shared.log(
+                    "写入迁移后的本地加密凭证库失败，已保留旧 Keychain 条目待下次重试",
+                    level: .warning,
+                    subsystem: "Credentials"
+                )
+            }
+        }
+
         var needsMigration = rescuedFromLegacyKeychain
         var hydrated = servers
         for idx in hydrated.indices {
@@ -236,11 +269,11 @@ public final class ServerCredentialStore {
             let hasPlaintext = !hydrated[idx].password.isEmpty || !hydrated[idx].accessToken.isEmpty
             if hasPlaintext {
                 needsMigration = true
-                if let saved = vault[key] {
+                if hydrated[idx].keepSignedIn, let saved = vault[key] {
                     if hydrated[idx].password.isEmpty { hydrated[idx].password = saved.password }
                     if hydrated[idx].accessToken.isEmpty { hydrated[idx].accessToken = saved.accessToken }
                 }
-            } else if let saved = vault[key] {
+            } else if hydrated[idx].keepSignedIn, let saved = vault[key] {
                 hydrated[idx].password = saved.password
                 hydrated[idx].accessToken = saved.accessToken
             }
@@ -248,18 +281,23 @@ public final class ServerCredentialStore {
         return (hydrated, needsMigration)
     }
 
-    /// Persists all server secrets into the encrypted local vault and returns sanitized copies (`password`/`accessToken` cleared)
-    /// for `UserDefaults`. If writing fails, returns unstripped copies so credentials are never silently lost.
+    /// Persists all server secrets into the encrypted local vault and always returns sanitized copies
+    /// (`password`/`accessToken` cleared) for `UserDefaults` so credentials never fall back to plaintext on disk.
     public func persistSecretsAndSanitizeForDefaults(_ servers: [EmbyServerConfig]) -> [EmbyServerConfig] {
         lock.lock()
         defer { lock.unlock() }
 
         var desired: [String: ServerCredentialSecret] = [:]
+        var ephemeralIds: Set<String> = []
         for server in servers {
-            guard server.keepSignedIn else { continue }
+            let key = server.id.uuidString
+            guard server.keepSignedIn else {
+                ephemeralIds.insert(key)
+                continue
+            }
             let secret = ServerCredentialSecret(password: server.password, accessToken: server.accessToken)
             if !secret.isEmpty {
-                desired[server.id.uuidString] = secret
+                desired[key] = secret
             }
         }
 
@@ -272,27 +310,43 @@ public final class ServerCredentialStore {
                 do {
                     var merged = try JSONDecoder().decode([String: ServerCredentialSecret].self, from: data)
                     vaultReadBlocked = false
+                    for id in ephemeralIds { merged.removeValue(forKey: id) }
+                    preservedVaultSecrets = [:]
+                    for (k, v) in merged where desired[k] == nil {
+                        preservedVaultSecrets[k] = v
+                    }
                     for (k, v) in desired { merged[k] = v }
                     desired = merged
                     lastPersistedSecrets = [:]
                 } catch {
                     DonbyLogger.shared.log(
-                        "本地加密凭证库仍无法解码，暂跳过剥离本地凭证以防丢失",
+                        "本地加密凭证库仍无法解码，已阻止写入并拒绝明文回退至 UserDefaults",
                         level: .warning,
                         subsystem: "Credentials"
                     )
-                    return servers
+                    return sanitize(servers)
                 }
             case .notFound:
                 vaultReadBlocked = false
+                preservedVaultSecrets = [:]
                 lastPersistedSecrets = [:]
             case .failure(let status):
                 DonbyLogger.shared.log(
-                    "本地加密凭证库仍不可读 (code: \(status))，暂跳过剥离本地凭证以防丢失",
+                    "本地加密凭证库仍不可读 (code: \(status))，已阻止写入并拒绝明文回退至 UserDefaults",
                     level: .warning,
                     subsystem: "Credentials"
                 )
-                return servers
+                return sanitize(servers)
+            }
+        } else if !preservedVaultSecrets.isEmpty {
+            for id in ephemeralIds {
+                preservedVaultSecrets.removeValue(forKey: id)
+            }
+            for k in desired.keys {
+                preservedVaultSecrets.removeValue(forKey: k)
+            }
+            for (k, v) in preservedVaultSecrets where desired[k] == nil {
+                desired[k] = v
             }
         }
 
@@ -305,18 +359,23 @@ public final class ServerCredentialStore {
             status = backend.deleteVaultData()
         } else {
             guard let encoded = try? JSONEncoder().encode(desired) else {
-                return servers
+                DonbyLogger.shared.log(
+                    "编码本地加密凭证库失败，已拒绝明文回退至 UserDefaults",
+                    level: .error,
+                    subsystem: "Credentials"
+                )
+                return sanitize(servers)
             }
             status = backend.writeVaultData(encoded)
         }
 
         guard status == errSecSuccess else {
             DonbyLogger.shared.log(
-                "写入本地加密凭证库失败 (code: \(status))，已回退保留当前凭证以防丢失",
+                "写入本地加密凭证库失败 (code: \(status))，仅保留内存凭证并拒绝明文回退至 UserDefaults",
                 level: .error,
                 subsystem: "Credentials"
             )
-            return servers
+            return sanitize(servers)
         }
 
         lastPersistedSecrets = desired
@@ -332,32 +391,55 @@ public final class ServerCredentialStore {
         }
     }
 
-    /// One-time escape hatch for `v1.4.13–v1.4.15` users whose secrets were placed in macOS Login Keychain.
-    /// Runs at most once per machine, then deletes the legacy Keychain entry so macOS never prompts again.
-    private static func rescueAndRemoveLegacyKeychainOnce() -> [String: ServerCredentialSecret]? {
+    private static let legacyKeychainQuery: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: "com.don.Donby.credentials",
+        kSecAttrAccount as String: "server-credentials.v1"
+    ]
+
+    /// Reads legacy Keychain credentials without setting the migration flag or deleting the entry.
+    /// Marks migration complete immediately only when the legacy item definitely does not exist (`errSecItemNotFound`).
+    private static func readLegacyKeychainSecrets() -> [String: ServerCredentialSecret]? {
         guard !UserDefaults.standard.bool(forKey: legacyKeychainMigratedFlagKey) else {
             return nil
         }
-        UserDefaults.standard.set(true, forKey: legacyKeychainMigratedFlagKey)
 
-        let baseQuery: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "com.don.Donby.credentials",
-            kSecAttrAccount as String: "server-credentials.v1"
-        ]
-        var readQuery = baseQuery
+        var readQuery = legacyKeychainQuery
         readQuery[kSecReturnData as String] = true
         readQuery[kSecMatchLimit as String] = kSecMatchLimitOne
 
         var result: AnyObject?
         let status = SecItemCopyMatching(readQuery as CFDictionary, &result)
+        if status == errSecItemNotFound {
+            UserDefaults.standard.set(true, forKey: legacyKeychainMigratedFlagKey)
+            return nil
+        }
         guard status == errSecSuccess,
               let data = result as? Data,
               let decoded = try? JSONDecoder().decode([String: ServerCredentialSecret].self, from: data) else {
+            DonbyLogger.shared.log(
+                "读取旧 Keychain 凭证失败 (code: \(status))，保留旧条目待下次重试",
+                level: .warning,
+                subsystem: "Credentials"
+            )
             return nil
         }
-        SecItemDelete(baseQuery as CFDictionary)
         return decoded
+    }
+
+    /// Deletes the legacy Keychain entry after the new encrypted vault write has succeeded,
+    /// then marks the one-time migration complete.
+    private static func finalizeLegacyKeychainMigration() {
+        let deleteStatus = SecItemDelete(legacyKeychainQuery as CFDictionary)
+        if deleteStatus == errSecSuccess || deleteStatus == errSecItemNotFound {
+            UserDefaults.standard.set(true, forKey: legacyKeychainMigratedFlagKey)
+        } else {
+            DonbyLogger.shared.log(
+                "删除旧 Keychain 凭证失败 (code: \(deleteStatus))，将在下次启动时重试清理",
+                level: .warning,
+                subsystem: "Credentials"
+            )
+        }
     }
 }
 
@@ -454,7 +536,10 @@ public final class MDBListCredentialStore: @unchecked Sendable {
             return cached
         }
 
-        let vaultKey = readVaultKeyLocked() ?? ""
+        guard let vaultKey = readVaultKeyLocked() else {
+            // Do not cache read/decode failures as empty so subsequent loads can retry.
+            return ""
+        }
         if vaultKey.isEmpty && defaults.object(forKey: Self.legacyUserDefaultsKey) != nil {
             defaults.removeObject(forKey: Self.legacyUserDefaultsKey)
         }
@@ -468,16 +553,17 @@ public final class MDBListCredentialStore: @unchecked Sendable {
         defer { lock.unlock() }
 
         let trimmed = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        defaults.removeObject(forKey: Self.legacyUserDefaultsKey)
         if trimmed.isEmpty {
             let status = backend.deleteVaultData()
             if status == errSecSuccess {
+                defaults.removeObject(forKey: Self.legacyUserDefaultsKey)
                 cached = ""
                 return true
             }
             return false
         }
         if writeVaultKeyLocked(trimmed) {
+            defaults.removeObject(forKey: Self.legacyUserDefaultsKey)
             cached = trimmed
             return true
         }

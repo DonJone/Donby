@@ -454,17 +454,35 @@ impl DKPlayer {
                 if let Ok(mut st) = self.stats_mtx.lock() {
                     st.audio_codec = dec_name;
                 }
+                let mut spawn_failed = false;
                 let was_no_worker = self.workers_mtx.lock().map(|w| w.audio.is_none()).unwrap_or(false);
                 if was_no_worker {
                     let p_addr = self as *const Self as usize;
-                    if let Ok(mut w) = self.workers_mtx.lock() {
-                        w.audio = Some(thread::spawn(move || {
-                            (*(p_addr as *const DKPlayer)).audio_decode_worker();
-                        }));
+                    match self.workers_mtx.lock() {
+                        Ok(mut w) if w.audio.is_none() => {
+                            match thread::Builder::new().name("donby-audio".into()).spawn(move || {
+                                (*(p_addr as *const DKPlayer)).audio_decode_worker();
+                            }) {
+                                Ok(handle) => w.audio = Some(handle),
+                                Err(_) => spawn_failed = true,
+                            }
+                        }
+                        Err(_) => spawn_failed = true,
+                        _ => {}
                     }
                 }
-                if can_seamless_switch {
+                if can_seamless_switch && !spawn_failed {
                     store_f64(&self.audio_seek_drop_bits, next_aq_pts);
+                }
+                if spawn_failed {
+                    drop(ac);
+                    self.abort_requested.store(true, Ordering::Release);
+                    self.audio_decode_cv.notify_all();
+                    self.demux_cv.notify_all();
+                    self.video_decode_cv.notify_all();
+                    self.video_frame_cv.notify_all();
+                    self.close_session();
+                    return;
                 }
             } else {
                 self.audio_stream_idx.store(-1, Ordering::Release);

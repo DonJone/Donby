@@ -108,6 +108,77 @@ if [ "$ARCH" != "$HOST_ARCH" ]; then
 fi
 
 DEPS_ROOT="${DEPS_ROOT:-${DONBY_COMPAT_DEPS_ROOT:-${HOME}/donby-deps-${ARCH}}}"
+validate_deps_root_path() {
+    local raw_root="$1"
+    if [ -z "$raw_root" ]; then
+        echo "ERROR: Dependency root path must not be empty." >&2
+        exit 1
+    fi
+    if [ -L "$raw_root" ]; then
+        echo "ERROR: Dependency root path must not be a symlink: ${raw_root}" >&2
+        exit 1
+    fi
+    local resolved=""
+    resolved="$(python3 -B - "$raw_root" "$REPO_ROOT" "${HOME:-}" <<'PY'
+import os
+import sys
+
+raw_root, repo_root, home = sys.argv[1:4]
+norm_root = os.path.realpath(os.path.abspath(raw_root))
+norm_repo = os.path.realpath(os.path.abspath(repo_root))
+norm_home = os.path.realpath(os.path.abspath(home)) if home else ""
+
+forbidden = {
+    "/",
+    "/Applications",
+    "/System",
+    "/Library",
+    "/Users",
+    "/bin",
+    "/sbin",
+    "/usr",
+    "/etc",
+    "/var",
+    "/tmp",
+    "/private",
+    "/private/tmp",
+    "/private/var",
+    "/opt",
+}
+if norm_root in forbidden:
+    print(f"ERROR: Refusing unsafe dependency root directory: {norm_root}", file=sys.stderr)
+    sys.exit(1)
+if norm_home and norm_root == norm_home:
+    print(f"ERROR: Refusing home directory as dependency root: {norm_root}", file=sys.stderr)
+    sys.exit(1)
+if norm_root == norm_repo or norm_repo.startswith(norm_root.rstrip("/") + "/"):
+    print(f"ERROR: Refusing repository root or ancestor as dependency root: {norm_root}", file=sys.stderr)
+    sys.exit(1)
+print(norm_root)
+PY
+)" || exit 1
+    DEPS_ROOT="$resolved"
+}
+
+validate_existing_deps_root_ownership() {
+    local root="$1"
+    [ -e "$root" ] || return 0
+    if [ -L "$root" ] || [ ! -d "$root" ]; then
+        echo "ERROR: Dependency root exists and is not a regular directory: ${root}" >&2
+        exit 1
+    fi
+    local entries=("${root}"/*(ND))
+    if [ "${#entries[@]}" -eq 0 ]; then
+        return 0
+    fi
+    local marker="${root}/.donby-deps-version"
+    if [ ! -f "$marker" ] || [ -L "$marker" ]; then
+        echo "ERROR: Refusing to modify non-empty unowned directory (missing regular .donby-deps-version marker): ${root}" >&2
+        exit 1
+    fi
+}
+
+validate_deps_root_path "$DEPS_ROOT"
 SWIFT_PREFIX="${DEPS_ROOT}/donby-prefix"
 HOST_COMPAT_ROOT="${DONBY_HOST_COMPAT_DEPS_ROOT:-${HOME}/donby-deps-${HOST_ARCH}}"
 EXPECTED_STAMP="${DONBY_DEPS_VERSION}:${ARCH}:${EXPECTED_SHA256}"
@@ -326,6 +397,9 @@ if [ "$REBUILD" != "1" ] && [ -d "${DEPS_ROOT}" ]; then
     echo "==> Existing prefix at ${DEPS_ROOT} is outdated or failed verification; updating cleanly..."
 fi
 
+# Enforce directory ownership before downloading or modifying DEPS_ROOT (even on --rebuild).
+validate_existing_deps_root_ownership "${DEPS_ROOT}"
+
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/donby-compat-deps.XXXXXX")"
 trap 'rm -rf "$WORK_DIR"' EXIT
 
@@ -345,21 +419,31 @@ if [ "${ACTUAL_SHA256}" != "${EXPECTED_SHA256}" ]; then
 fi
 echo "==>       SHA-256 verified (${ACTUAL_SHA256})."
 
-# Preserve an isolated host-rust toolchain if already present inside DEPS_ROOT.
-SAVED_HOST_RUST=""
-if [ -d "${DEPS_ROOT}/host-rust" ] && [ ! -L "${DEPS_ROOT}/host-rust" ]; then
-    SAVED_HOST_RUST="${WORK_DIR}/saved-host-rust"
-    mv "${DEPS_ROOT}/host-rust" "${SAVED_HOST_RUST}"
-fi
-
-rm -rf "${DEPS_ROOT}"
+# Re-check ownership immediately before mutating DEPS_ROOT, and never rm -rf DEPS_ROOT itself.
+validate_existing_deps_root_ownership "${DEPS_ROOT}"
 mkdir -p "${DEPS_ROOT}"
-if [ -n "${SAVED_HOST_RUST}" ]; then
-    mv "${SAVED_HOST_RUST}" "${DEPS_ROOT}/host-rust"
-fi
 
-echo "==> [2/3] Extracting ${ARCHIVE_NAME} into ${DEPS_ROOT}..."
-tar -xf "${ARCHIVE_PATH}" -C "${DEPS_ROOT}"
+EXTRACT_DIR="${WORK_DIR}/extracted"
+mkdir -p "${EXTRACT_DIR}"
+echo "==> [2/3] Extracting ${ARCHIVE_NAME} into staging directory..."
+tar -xf "${ARCHIVE_PATH}" -C "${EXTRACT_DIR}"
+
+# Replace only managed entries inside DEPS_ROOT while preserving host-rust in place.
+for existing_entry in "${DEPS_ROOT}"/*(ND); do
+    base_name="$(basename "$existing_entry")"
+    if [ "$base_name" = "host-rust" ]; then
+        continue
+    fi
+    rm -rf "$existing_entry"
+done
+
+for staged_entry in "${EXTRACT_DIR}"/*(ND); do
+    base_name="$(basename "$staged_entry")"
+    if [ "$base_name" = "host-rust" ] && [ -e "${DEPS_ROOT}/host-rust" ]; then
+        continue
+    fi
+    mv "$staged_entry" "${DEPS_ROOT}/${base_name}"
+done
 printf '%s\n' "${EXPECTED_STAMP}" > "${DEPS_ROOT}/.donby-deps-version"
 
 if [ "$SKIP_RUST" != "1" ]; then

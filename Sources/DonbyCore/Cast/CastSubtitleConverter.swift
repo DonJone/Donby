@@ -219,22 +219,22 @@ public enum CastSubtitleConverter {
 
     private static func parseASSTimestamp(_ raw: String) -> Int64? {
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
-        let parts = trimmed.split(separator: ":")
+        let parts = trimmed.split(separator: ":", omittingEmptySubsequences: false)
         guard parts.count == 3,
               let hours = Int64(parts[0]),
               let minutes = Int64(parts[1]) else {
             return nil
         }
 
-        let secParts = parts[2].split(whereSeparator: { $0 == "." || $0 == "," })
-        guard let seconds = Int64(secParts[0]) else { return nil }
+        let secParts = parts[2].split(omittingEmptySubsequences: false, whereSeparator: { $0 == "." || $0 == "," })
+        guard let first = secParts.first, !first.isEmpty, let seconds = Int64(first) else { return nil }
         let millis: Int64
         if secParts.count >= 2 {
             millis = parseFractionToMillis(String(secParts[1]))
         } else {
             millis = 0
         }
-        return ((hours * 3600) + (minutes * 60) + seconds) * 1000 + millis
+        return checkedMillis(hours, minutes, seconds, millis)
     }
 
     private static func cleanASSText(_ raw: String) -> String {
@@ -409,7 +409,7 @@ public enum CastSubtitleConverter {
     }
 
     private static func parseFlexibleTimestamp(_ token: String) -> Int64? {
-        let parts = token.split(separator: ":")
+        let parts = token.split(separator: ":", omittingEmptySubsequences: false)
         let hours: Int64
         let minutes: Int64
         let secSub: Substring
@@ -428,10 +428,23 @@ public enum CastSubtitleConverter {
             return nil
         }
 
-        let secParts = secSub.split(whereSeparator: { $0 == "," || $0 == "." })
-        guard let seconds = Int64(secParts[0]) else { return nil }
+        let secParts = secSub.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "," || $0 == "." })
+        guard let first = secParts.first, !first.isEmpty, let seconds = Int64(first) else { return nil }
         let millis: Int64 = secParts.count >= 2 ? parseFractionToMillis(String(secParts[1])) : 0
-        return ((hours * 3600) + (minutes * 60) + seconds) * 1000 + millis
+        return checkedMillis(hours, minutes, seconds, millis)
+    }
+
+    private static func checkedMillis(_ h: Int64, _ m: Int64, _ s: Int64, _ ms: Int64) -> Int64? {
+        guard h >= 0, m >= 0, s >= 0, (0...999).contains(ms) else { return nil }
+        func step(_ x: Int64, _ base: Int64, _ y: Int64) -> Int64? {
+            let (p, mulOverflow) = x.multipliedReportingOverflow(by: base)
+            guard !mulOverflow else { return nil }
+            let (v, addOverflow) = p.addingReportingOverflow(y)
+            return addOverflow ? nil : v
+        }
+        guard let minutes = step(h, 60, m),
+              let seconds = step(minutes, 60, s) else { return nil }
+        return step(seconds, 1000, ms)
     }
 
     private static func parseFractionToMillis(_ fraction: String) -> Int64 {

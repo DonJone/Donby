@@ -12,6 +12,7 @@ import subprocess
 import sys
 
 REPO_URL = "https://github.com/DonJone/Donby"
+OUTPUT_MARKER = ".donby-site-output"
 INITIAL_VISIBLE = 6
 TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 CI_TAG_RE = re.compile(r"(?:\s*\[(?:local-release|skip ci|ci skip)\])+\s*$", re.IGNORECASE)
@@ -203,11 +204,33 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     repo_root = args.repo_root.resolve()
-    src_dir = repo_root / "site"
-    out_dir = (args.out_dir or (repo_root / "_site")).resolve()
-    if out_dir == src_dir:
-        print("error: --out-dir must not overwrite source site/ directory", file=sys.stderr)
+    src_dir = (repo_root / "site").resolve()
+    raw_out = args.out_dir if args.out_dir is not None else (repo_root / "_site")
+    if raw_out.is_symlink():
+        print(f"error: --out-dir must not be a symlink: {raw_out}", file=sys.stderr)
         return 1
+    out_dir = raw_out.resolve()
+
+    if out_dir == pathlib.Path(out_dir.anchor):
+        print(f"error: --out-dir must not be filesystem root: {out_dir}", file=sys.stderr)
+        return 1
+    if out_dir == repo_root or out_dir in repo_root.parents:
+        print(f"error: --out-dir must not be repository root or its ancestor: {out_dir}", file=sys.stderr)
+        return 1
+    if out_dir == src_dir or out_dir in src_dir.parents or src_dir in out_dir.parents:
+        print("error: --out-dir must not overlap with source site/ directory", file=sys.stderr)
+        return 1
+    if out_dir.exists():
+        if not out_dir.is_dir():
+            print(f"error: --out-dir exists and is not a directory: {out_dir}", file=sys.stderr)
+            return 1
+        marker = out_dir / OUTPUT_MARKER
+        if any(out_dir.iterdir()) and (not marker.is_file() or marker.is_symlink()):
+            print(
+                f"error: --out-dir is non-empty and missing regular ownership marker {OUTPUT_MARKER}: {out_dir}",
+                file=sys.stderr,
+            )
+            return 1
 
     releases = collect_releases(repo_root, args.limit)
     if not releases:
@@ -221,6 +244,7 @@ def main(argv: list[str] | None = None) -> int:
     inject_html(out_dir / "index.html", releases, is_zh=True)
     inject_html(out_dir / "en" / "index.html", releases, is_zh=False)
     sync_llms_txt(out_dir / "llms.txt", releases[0]["version"])
+    (out_dir / OUTPUT_MARKER).write_text("donby-site-output\n", encoding="utf-8")
 
     print(f"built {out_dir} ({len(releases)} releases, latest: {releases[0]['tag']})")
     return 0

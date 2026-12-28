@@ -186,8 +186,12 @@ impl DKChunkStore {
                     }
                 }
             }
-            if !wrote_ok && !st.removed_tombstone {
-                st.clear_bit(chunk_index);
+            if !st.removed_tombstone {
+                if wrote_ok {
+                    st.set_bit(chunk_index);
+                } else {
+                    st.clear_bit(chunk_index);
+                }
                 st.bitmap_dirty = true;
             }
             if !st.removed_tombstone && st.pending_disk.is_empty() && st.bitmap_dirty {
@@ -207,6 +211,7 @@ impl DKChunkStore {
             Err(_) => return,
         };
         let chunks_dir = self.asset_dir.join("chunks");
+        let mut migrated_chunks: Vec<(i32, std::path::PathBuf)> = Vec::new();
         if chunks_dir.is_dir() {
             let mut folded_any = false;
             if let Ok(entries) = fs::read_dir(&chunks_dir) {
@@ -245,6 +250,7 @@ impl DKChunkStore {
                                 let off = (idx as u64) * (st.chunk_size as u64);
                                 if wf.write_all_at(&bytes, off).is_ok() {
                                     st.set_bit(idx);
+                                    migrated_chunks.push((idx, path));
                                     folded_any = true;
                                 }
                             }
@@ -252,7 +258,6 @@ impl DKChunkStore {
                     }
                 }
             }
-            let _ = fs::remove_dir_all(&chunks_dir);
             if folded_any {
                 st.bitmap_dirty = true;
             }
@@ -330,14 +335,50 @@ impl DKChunkStore {
         }
         let snap = if st.bitmap_dirty && (st.persist_disk || st.pinned) && st.completed_count > 0
         {
-            st.bitmap_dirty = false;
             Some(self.snapshot_bitmap_locked(&st))
         } else {
             None
         };
+        let verified_migrated: Vec<std::path::PathBuf> = migrated_chunks
+            .into_iter()
+            .filter_map(|(idx, path)| if st.get_bit(idx) { Some(path) } else { None })
+            .collect();
+        let data_synced = if !verified_migrated.is_empty() {
+            if let Some(ref wf) = st.write_file {
+                wf.sync_data().is_ok()
+            } else {
+                File::open(&self.media_bin_path)
+                    .and_then(|f| f.sync_data())
+                    .is_ok()
+            }
+        } else {
+            true
+        };
+        if snap.is_some() && data_synced {
+            st.bitmap_dirty = false;
+        }
         drop(st);
-        if let Some(bytes) = snap {
-            self.write_bitmap_file(&bytes);
+        let bitmap_committed = if let Some(bytes) = snap {
+            if data_synced {
+                self.write_bitmap_file_checked(&bytes).is_ok()
+            } else {
+                false
+            }
+        } else {
+            false
+        };
+        if data_synced && bitmap_committed {
+            for path in verified_migrated {
+                let _ = fs::remove_file(path);
+            }
+            if chunks_dir.is_dir() {
+                // Non-recursive: fails safely if any unmigrated or unknown file remains.
+                let _ = fs::remove_dir(&chunks_dir);
+            }
+        } else if !verified_migrated.is_empty() {
+            if let Ok(mut st) = self.meta_mtx.lock() {
+                st.bitmap_dirty = true;
+            }
         }
     }
 
@@ -417,18 +458,29 @@ impl DKChunkStore {
     }
 
     pub(crate) fn write_bitmap_file(&self, bytes: &[u8]) {
+        let _ = self.write_bitmap_file_checked(bytes);
+    }
+
+    pub(crate) fn write_bitmap_file_checked(&self, bytes: &[u8]) -> std::io::Result<()> {
         if self.removed_flag.load(Ordering::Acquire) {
-            return;
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                "store removed",
+            ));
         }
-        let _ = fs::create_dir_all(&self.asset_dir);
+        fs::create_dir_all(&self.asset_dir)?;
         let tmp = self.asset_dir.join("chunks.bitmap.tmp");
-        if let Ok(mut f) = File::create(&tmp) {
-            if f.write_all(bytes).is_ok() {
-                let _ = fs::rename(&tmp, &self.bitmap_path);
-            } else {
-                let _ = fs::remove_file(&tmp);
-            }
+        let write_res = (|| -> std::io::Result<()> {
+            let mut f = File::create(&tmp)?;
+            f.write_all(bytes)?;
+            f.sync_all()?;
+            fs::rename(&tmp, &self.bitmap_path)?;
+            Ok(())
+        })();
+        if write_res.is_err() {
+            let _ = fs::remove_file(&tmp);
         }
+        write_res
     }
 }
 

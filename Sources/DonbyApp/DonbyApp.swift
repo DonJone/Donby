@@ -95,18 +95,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 process.waitUntilExit()
             }
 
-            let parentDir = (bundlePath as NSString).deletingLastPathComponent
-            for extraName in ["Donby 2.app", "Donby 3.app"] {
-                let extra = (parentDir as NSString).appendingPathComponent(extraName)
-                if fileMgr.fileExists(atPath: extra) {
-                    let extraVer = Bundle(path: extra)?.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
-                    if !AppVersionComparator.isVersion(extraVer, newerThan: currentVersion) {
-                        runLsregister(["-u", extra])
-                        try? fileMgr.removeItem(atPath: extra)
-                    }
-                }
-            }
-
             @Sendable func detachVolume(_ mountPath: String) {
                 for args in [["detach", mountPath, "-quiet"], ["detach", mountPath, "-force", "-quiet"]] {
                     let proc = Process()
@@ -143,9 +131,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             let registeredPaths = NSWorkspace.shared.urlsForApplications(withBundleIdentifier: bundleID).map(\.path)
             for candidate in registeredPaths where candidate != bundlePath {
                 runLsregister(["-u", candidate])
-                if candidate.hasSuffix("/git/Donby/Donby.app") {
-                    try? fileMgr.removeItem(atPath: candidate)
-                }
             }
 
             runLsregister(["-f", bundlePath])

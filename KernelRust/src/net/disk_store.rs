@@ -479,7 +479,6 @@ impl DKChunkStore {
                 raw_persist && !st.pinned && st.pending_disk.len() >= MAX_PENDING_DISK_CHUNKS;
             let persist = raw_persist && !skip_unpinned_spill && !cap_unpinned_disk;
             if persist {
-                st.set_bit(index);
                 st.pending_disk.insert(index, Arc::clone(&pending));
                 st.bitmap_dirty = true;
             } else if !raw_persist {

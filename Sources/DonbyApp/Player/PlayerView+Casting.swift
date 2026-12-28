@@ -4,7 +4,67 @@ import DonbyCore
 import DonbyNetwork
 import DonbyKernelC
 
+@MainActor
+private enum CastProgressState: Equatable {
+    case local
+    case pending(UUID, String)
+    case ready(UUID, String)
+    case closed
+}
+
+@MainActor
+private final class CastProgressTracker {
+    var state: CastProgressState = .local
+    private static let table = NSMapTable<AnyObject, CastProgressTracker>.weakToStrongObjects()
+
+    static func forOwner(_ owner: AnyObject) -> CastProgressTracker {
+        if let existing = table.object(forKey: owner) { return existing }
+        let created = CastProgressTracker()
+        table.setObject(created, forKey: owner)
+        return created
+    }
+}
+
 extension PlayerView {
+    private var castProgressTracker: CastProgressTracker {
+        CastProgressTracker.forOwner(autoHideBox)
+    }
+
+    var ownsCurrentCastProgress: Bool {
+        guard case let .ready(_, itemID) = castProgressTracker.state else { return false }
+        return castController.isCastingActive
+            && castController.activeItemId == itemID
+            && currentItem.id == itemID
+    }
+
+    var canPersistCurrentWatchProgress: Bool {
+        switch castProgressTracker.state {
+        case .local: return true
+        case .pending, .closed: return false
+        case .ready: return ownsCurrentCastProgress
+        }
+    }
+
+    func beginPendingCastProgress(for itemId: String) -> UUID {
+        let requestID = UUID()
+        castProgressTracker.state = .pending(requestID, itemId)
+        return requestID
+    }
+
+    func resetCastProgressToLocal() {
+        castProgressTracker.state = .local
+    }
+
+    func resolveOwnDurationSeconds(item: EmbyItem, resource: ResolvedPlaybackResource) -> Double {
+        if item.durationSeconds.isFinite && item.durationSeconds > 1.0 {
+            return item.durationSeconds
+        }
+        if let ticks = resource.mediaSource.runTimeTicks, ticks > 0 {
+            return Double(ticks) / 10_000_000.0
+        }
+        return 0
+    }
+
     var isCastingActive: Bool {
         castController.isCastingActive
     }
@@ -76,10 +136,12 @@ extension PlayerView {
         }
         telemetryBox.updateCurrentTime(startSec, force: true, syncLegacy: false)
 
-        wireCastPlaybackEndedCallback(expectedItemId: descriptor.itemId)
+        let requestID = beginPendingCastProgress(for: descriptor.itemId)
+        wireCastPlaybackEndedCallback(expectedItemId: descriptor.itemId, requestID: requestID)
 
         let mode = castController.deliveryMode
         let controller = castController
+        let tracker = castProgressTracker
         Task { @MainActor in
             let subtitleAsset = await Self.loadCastSubtitleAsset(
                 selection: selectedSubtitle,
@@ -87,6 +149,9 @@ extension PlayerView {
                 localSubtitleName: localSubName,
                 resource: resourceSnapshot
             )
+            guard !Task.isCancelled,
+                  tracker.state == .pending(requestID, descriptor.itemId),
+                  currentItem.id == descriptor.itemId else { return }
             await controller.startCasting(
                 device: device,
                 media: descriptor,
@@ -94,6 +159,12 @@ extension PlayerView {
                 subtitle: subtitleAsset,
                 deliveryMode: mode
             )
+            guard !Task.isCancelled,
+                  tracker.state == .pending(requestID, descriptor.itemId),
+                  controller.isCastingActive,
+                  controller.activeItemId == descriptor.itemId,
+                  currentItem.id == descriptor.itemId else { return }
+            tracker.state = .ready(requestID, descriptor.itemId)
         }
     }
 
@@ -102,15 +173,17 @@ extension PlayerView {
             castController.deliveryMode = mode
             return
         }
-        let remotePos = castController.remoteStatus.positionSeconds
+        let remotePos = ownsCurrentCastProgress ? castController.remoteStatus.positionSeconds : 0
         let currentPos = max(0, remotePos > 0.5 ? remotePos : autoHideBox.liveCurrentTime)
-        let descriptor = buildCastMediaDescriptor(startSeconds: currentPos)
+        let descriptor = buildCastMediaDescriptor(startSeconds: currentPos, preferItemDuration: true)
         let source = prepareCastMediaSource(startSeconds: currentPos)
         let selectedSubtitle = activeSubtitleSelection
         let selectedEmbySub = selectedSubIdx
         let localSubName = localExternalSubtitleName
         let resourceSnapshot = currentResource
         let controller = castController
+        let requestID = beginPendingCastProgress(for: descriptor.itemId)
+        let tracker = castProgressTracker
 
         isWaitingForSeekOrBuffer = true
         Task { @MainActor in
@@ -120,27 +193,41 @@ extension PlayerView {
                 localSubtitleName: localSubName,
                 resource: resourceSnapshot
             )
+            guard !Task.isCancelled,
+                  tracker.state == .pending(requestID, descriptor.itemId),
+                  currentItem.id == descriptor.itemId else { return }
             await controller.switchDeliveryMode(
                 mode,
                 media: descriptor,
                 source: source,
                 subtitle: subtitleAsset
             )
+            guard !Task.isCancelled,
+                  tracker.state == .pending(requestID, descriptor.itemId),
+                  controller.isCastingActive,
+                  controller.activeItemId == descriptor.itemId,
+                  currentItem.id == descriptor.itemId else { return }
+            tracker.state = .ready(requestID, descriptor.itemId)
         }
     }
 
     func stopCastingAndResumeLocally() {
+        let hadOwnership = ownsCurrentCastProgress
         saveCurrentWatchProgress(isFinal: false)
         let fallbackPos = max(0, autoHideBox.liveCurrentTime)
         let controller = castController
+        let tracker = castProgressTracker
+        tracker.state = .closed
         controller.onPlaybackEnded = nil
 
         Task { @MainActor in
             let stoppedPos = await controller.stopCasting()
-            let resumePos = stoppedPos > 0.5 ? stoppedPos : fallbackPos
+            guard tracker.state == .closed else { return }
+            let resumePos = (hadOwnership && stoppedPos > 0.5) ? stoppedPos : fallbackPos
             autoHideBox.liveCurrentTime = resumePos
             autoHideBox.lastRecordedPosition = resumePos
             telemetryBox.updateCurrentTime(resumePos, force: true, syncLegacy: false)
+            tracker.state = .local
             startNativeKernelPlayback(startSeconds: resumePos)
         }
     }
@@ -148,16 +235,20 @@ extension PlayerView {
     func stopCastingWithoutResume() {
         saveCurrentWatchProgress(isFinal: true)
         let controller = castController
+        let tracker = castProgressTracker
+        tracker.state = .closed
         controller.onPlaybackEnded = nil
 
         Task { @MainActor in
             _ = await controller.stopCasting()
+            guard tracker.state == .closed else { return }
             isPlaying = false
             isWaitingForSeekOrBuffer = false
         }
     }
 
     func handleCastProgressTimerTick() {
+        guard ownsCurrentCastProgress else { return }
         let status = castController.remoteStatus
         let hudVisible = showControls || activeDrawer != nil
         let needsLegacyMediaInfo = (activeDrawer == .mediaInfo)
@@ -175,10 +266,7 @@ extension PlayerView {
             if status.durationSeconds.isFinite && status.durationSeconds > 1.0 {
                 return status.durationSeconds
             }
-            if currentItem.durationSeconds > 1.0 {
-                return currentItem.durationSeconds
-            }
-            return telemetryBox.duration
+            return resolveOwnDurationSeconds(item: currentItem, resource: currentResource)
         }()
         if effectiveDuration > 0 {
             telemetryBox.updateDuration(effectiveDuration, syncLegacy: needsLegacyMediaInfo)
@@ -218,7 +306,7 @@ extension PlayerView {
         }
     }
 
-    func castCurrentEpisodeIfActive(startSeconds: Double) {
+    func castCurrentEpisodeIfActive(startSeconds: Double, requestID: UUID? = nil) {
         guard castController.isCastingActive,
               let activeDevice = castController.activeDevice else {
             return
@@ -227,12 +315,18 @@ extension PlayerView {
         let startSec = max(0, startSeconds)
         stopNativeKernel()
 
-        let descriptor = buildCastMediaDescriptor(startSeconds: startSec)
+        let descriptor = buildCastMediaDescriptor(startSeconds: startSec, preferItemDuration: true)
         let source = prepareCastMediaSource(startSeconds: startSec)
         let selectedSubtitle = activeSubtitleSelection
         let selectedEmbySub = selectedSubIdx
         let localSubName = localExternalSubtitleName
         let resourceSnapshot = currentResource
+
+        let reqID = requestID ?? beginPendingCastProgress(for: descriptor.itemId)
+        let tracker = castProgressTracker
+        if tracker.state != .pending(reqID, descriptor.itemId) {
+            tracker.state = .pending(reqID, descriptor.itemId)
+        }
 
         isOpeningMedia = false
         openingErrorMessage = nil
@@ -241,12 +335,10 @@ extension PlayerView {
         isPlaying = true
         autoHideBox.liveCurrentTime = startSec
         autoHideBox.lastRecordedPosition = startSec
-        if descriptor.durationSeconds > 1 {
-            telemetryBox.updateDuration(descriptor.durationSeconds, syncLegacy: false)
-        }
+        telemetryBox.updateDuration(descriptor.durationSeconds > 1 ? descriptor.durationSeconds : 0, syncLegacy: false)
         telemetryBox.updateCurrentTime(startSec, force: true, syncLegacy: false)
 
-        wireCastPlaybackEndedCallback(expectedItemId: descriptor.itemId)
+        wireCastPlaybackEndedCallback(expectedItemId: descriptor.itemId, requestID: reqID)
 
         let mode = castController.deliveryMode
         let controller = castController
@@ -257,6 +349,9 @@ extension PlayerView {
                 localSubtitleName: localSubName,
                 resource: resourceSnapshot
             )
+            guard !Task.isCancelled,
+                  tracker.state == .pending(reqID, descriptor.itemId),
+                  currentItem.id == descriptor.itemId else { return }
             await controller.startCasting(
                 device: activeDevice,
                 media: descriptor,
@@ -264,12 +359,18 @@ extension PlayerView {
                 subtitle: subtitleAsset,
                 deliveryMode: mode
             )
+            guard !Task.isCancelled,
+                  tracker.state == .pending(reqID, descriptor.itemId),
+                  controller.isCastingActive,
+                  controller.activeItemId == descriptor.itemId,
+                  currentItem.id == descriptor.itemId else { return }
+            tracker.state = .ready(reqID, descriptor.itemId)
         }
     }
 
     // MARK: - Cast Descriptor, Source, and Subtitle Helpers
 
-    func buildCastMediaDescriptor(startSeconds: Double) -> CastMediaDescriptor {
+    func buildCastMediaDescriptor(startSeconds: Double, preferItemDuration: Bool = false) -> CastMediaDescriptor {
         let meta = appState.formattedWatchRecordMetadata(for: currentItem)
         let displayTitle = meta.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ? currentItem.name
@@ -281,16 +382,10 @@ extension PlayerView {
             : EmbyClient.shared.imageURL(server: server, item: currentItem, kind: .primary, maxWidth: 640)
 
         let durationSeconds: Double = {
-            if telemetryBox.duration.isFinite && telemetryBox.duration > 1.0 {
+            if !preferItemDuration, telemetryBox.duration.isFinite && telemetryBox.duration > 1.0 {
                 return telemetryBox.duration
             }
-            if currentItem.durationSeconds > 1.0 {
-                return currentItem.durationSeconds
-            }
-            if let ticks = currentResource.mediaSource.runTimeTicks, ticks > 0 {
-                return Double(ticks) / 10_000_000.0
-            }
-            return 0
+            return resolveOwnDurationSeconds(item: currentItem, resource: currentResource)
         }()
 
         let rawContainer: String = {
@@ -363,12 +458,12 @@ extension PlayerView {
         return .remotePassthrough(url: currentResource.streamURL, headers: currentResource.headers)
     }
 
-    private func wireCastPlaybackEndedCallback(expectedItemId: String) {
+    private func wireCastPlaybackEndedCallback(expectedItemId: String, requestID: UUID) {
+        let tracker = castProgressTracker
         castController.onPlaybackEnded = {
-            guard !didHandlePlaybackEnded else { return }
-            if let activeId = castController.activeItemId, activeId != expectedItemId {
-                return
-            }
+            guard !didHandlePlaybackEnded,
+                  tracker.state == .ready(requestID, expectedItemId),
+                  ownsCurrentCastProgress else { return }
             didHandlePlaybackEnded = true
             isPlaying = false
             isWaitingForSeekOrBuffer = false

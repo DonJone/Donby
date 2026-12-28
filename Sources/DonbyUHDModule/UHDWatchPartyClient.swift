@@ -198,7 +198,8 @@ public final class UHDWatchPartySession: ObservableObject {
 
     public var estimatedServerNowMs: Int64 {
         let localNow = Date().timeIntervalSince1970 * 1000.0
-        return Int64((localNow + serverClockOffsetMs).rounded())
+        let fallbackNow = DonbySafeNumeric.int64(from: localNow.rounded())
+        return DonbySafeNumeric.int64(from: (localNow + serverClockOffsetMs).rounded(), fallback: fallbackNow)
     }
 
     private var wsSession: URLSession?
@@ -373,10 +374,12 @@ public final class UHDWatchPartySession: ObservableObject {
                 let nowMs = Date().timeIntervalSince1970 * 1000.0
                 let rtt = max(0.0, nowMs - Double(clientMs))
                 let estimatedOffset = Double(serverMs) - (Double(clientMs) + rtt * 0.5)
-                if serverClockOffsetMs == 0 {
-                    serverClockOffsetMs = estimatedOffset
-                } else {
-                    serverClockOffsetMs = serverClockOffsetMs * 0.7 + estimatedOffset * 0.3
+                if estimatedOffset.isFinite {
+                    if serverClockOffsetMs == 0 {
+                        serverClockOffsetMs = estimatedOffset
+                    } else {
+                        serverClockOffsetMs = serverClockOffsetMs * 0.7 + estimatedOffset * 0.3
+                    }
                 }
             }
         case "error":
@@ -427,7 +430,7 @@ public final class UHDWatchPartySession: ObservableObject {
 
     public func sendPlayback(state: String, positionSeconds: Double, rate: Double = 1.0, playing: Bool? = nil) {
         guard let rev = snapshot?.revision else { return }
-        let clampedPos = max(0, min(604_800_000, Int64((positionSeconds * 1000.0).rounded())))
+        let clampedPos = DonbySafeNumeric.int64(from: (positionSeconds * 1000.0).rounded(), fallback: 0, min: 0, max: 604_800_000)
         let clampedRate = max(0.25, min(3.0, rate))
         var msg: [String: Any] = [
             "type": "playback",
@@ -444,7 +447,7 @@ public final class UHDWatchPartySession: ObservableObject {
 
     public func sendSwitch(assetId: String, positionSeconds: Double = 0, rate: Double = 1.0, playing: Bool = true) {
         guard let rev = snapshot?.revision, !assetId.isEmpty else { return }
-        let clampedPos = max(0, min(604_800_000, Int64((positionSeconds * 1000.0).rounded())))
+        let clampedPos = DonbySafeNumeric.int64(from: (positionSeconds * 1000.0).rounded(), fallback: 0, min: 0, max: 604_800_000)
         sendJSON([
             "type": "switch",
             "revision": rev,

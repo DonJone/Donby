@@ -1,6 +1,6 @@
 # Module Map: Metal EDR Video Renderer (`DonbyMetalRenderer`)
 
-> Last synced: `v2.3.6`. Load this doc for CVDisplayLink presentation, Metal shaders, HDR10/Dolby Vision EDR tone mapping, XDR-calibrated adaptive SDR-to-HDR ITM v3, Super Frame optical-flow & Metal MPSGraph AI (RIFE v4.26) MCFI interpolation (with content-level duplicate frame detection and zero-lag lookahead cross-frame interpolation), Super Resolution (Apple MetalFX spatial scaling & official Anime4K v4.0.1 Metal compute engine), vivid/XDR-adaptive color filter presets, discrete/dual-GPU display routing, GPU snapshots, first-frame callbacks, and subtitle overlay rendering.
+> Last synced: `v2.3.10`. Load this doc for CVDisplayLink presentation, Metal shaders, HDR10/Dolby Vision EDR tone mapping, XDR-calibrated adaptive SDR-to-HDR ITM v3, Super Frame optical-flow & Metal MPSGraph AI (RIFE v4.26) MCFI interpolation (with content-level duplicate frame detection and zero-lag lookahead cross-frame interpolation), Super Resolution (Apple MetalFX spatial scaling & official Anime4K v4.0.1 Metal compute engine), vivid/XDR-adaptive color filter presets, discrete/dual-GPU display routing, GPU snapshots, first-frame callbacks, and subtitle overlay rendering.
 
 ## 1. File Inventory & Core Symbols
 - `Sources/DonbyMetalRenderer/DKVideoColorOverride.swift`

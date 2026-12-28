@@ -153,7 +153,7 @@ struct ChristmasSnowfallCanvas: View {
     let nowDate: Date
 
     var body: some View {
-        Canvas(opaque: false, colorMode: .linear, rendersAsynchronously: true) { context, size in
+        Canvas(opaque: false, colorMode: .linear) { context, size in
             guard size.width > 10, size.height > 10 else { return }
 
             if showSteadySnow {

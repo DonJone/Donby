@@ -13,7 +13,7 @@ struct ChristmasSantaSleighOverlay: View {
     var body: some View {
         let elapsed = nowDate.timeIntervalSince(startDate)
         if elapsed >= 0 && elapsed <= duration {
-            Canvas(opaque: false, colorMode: .linear, rendersAsynchronously: true) { context, size in
+            Canvas(opaque: false, colorMode: .linear) { context, size in
                 guard size.width > 200, size.height > 140 else { return }
                 let progress = elapsed / duration
                 drawFlyby(context: &context, size: size, progress: progress, elapsed: elapsed)

@@ -442,7 +442,11 @@ extension UHDStreamClient {
         }
 
         if fetchAllPages && clampedPage == 1 && firstPage.total > allItems.count {
-            let totalPages = min(20, (firstPage.total + clampedPageSize - 1) / clampedPageSize)
+            let total = max(0, firstPage.total)
+            let quotient = total / clampedPageSize
+            let remainder = total % clampedPageSize
+            let pageCount = quotient + (remainder == 0 ? 0 : 1)
+            let totalPages = min(20, pageCount)
             if totalPages >= 2 {
                 var seenIds = Set(allItems.map(\.id))
                 for nextPage in 2...totalPages {

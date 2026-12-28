@@ -36,10 +36,15 @@ extension PlayerView {
     }
 
     private var availableDrawerTabs: [PlayerDrawerTab] {
-        if companionBox.companion?.showsCompanionDrawerTab == true {
-            return PlayerDrawerTab.allCases
+        var tabs: [PlayerDrawerTab] = [.playlist]
+        if companionBox.companion?.showsSetlistDrawerTab == true {
+            tabs.append(.setlist)
         }
-        return [.playlist, .tracks, .danmaku, .mediaInfo]
+        tabs.append(contentsOf: [.tracks, .danmaku, .mediaInfo])
+        if companionBox.companion?.showsCompanionDrawerTab == true {
+            tabs.append(.watchParty)
+        }
+        return tabs
     }
 
     func rightDrawerPanel(tab: PlayerDrawerTab) -> some View {
@@ -362,6 +367,11 @@ extension PlayerView {
                         currentMediaSource: currentResource.mediaSource,
                         accentTint: drawerSelectedAccentTint()
                     )
+
+                case .setlist:
+                    if let companion = companionBox.companion {
+                        companion.makeSetlistDrawerContent(accentTint: drawerSelectedAccentTint())
+                    }
 
                 case .watchParty:
                     watchPartyDrawerContent

@@ -5,6 +5,20 @@ import DonbyNetwork
 extension UHDStreamClient {
     // MARK: - DTO Mapping
 
+    private func checkedMultiply(_ value: Int64, by factor: Int64) -> Int64? {
+        guard value >= 0 else { return nil }
+        let result = value.multipliedReportingOverflow(by: factor)
+        return result.overflow ? nil : result.partialValue
+    }
+
+    private func safePositionTicks(_ milliseconds: Int64) -> Int64 {
+        checkedMultiply(milliseconds, by: 10_000) ?? 0
+    }
+
+    private func safeDurationTicks(_ seconds: Int64) -> Int64? {
+        checkedMultiply(seconds, by: 10_000_000)
+    }
+
     func resolveItemType(_ item: EmbyItem) -> String {
         if let explicit = item.uhdMediaType?.lowercased(), !explicit.isEmpty {
             return explicit
@@ -25,8 +39,8 @@ extension UHDStreamClient {
     func mapSummary(_ dto: UHDMediaSummaryDTO, server: EmbyServerConfig) -> EmbyItem {
         let apiBase = apiBase(for: server)
         let embyType = dto.type.lowercased() == "tv" ? "Series" : "Movie"
-        let runtimeTicks = dto.duration.map { $0 * 10_000_000 }
-        let posTicks = (dto.userState?.positionMs ?? 0) * 10_000
+        let runtimeTicks = dto.duration.flatMap { safeDurationTicks($0) }
+        let posTicks = safePositionTicks(dto.userState?.positionMs ?? 0)
         let userData = dto.userState.map {
             EmbyUserData(
                 playbackPositionTicks: posTicks,
@@ -61,8 +75,8 @@ extension UHDStreamClient {
     func mapDetail(_ dto: UHDMediaDetailDTO, server: EmbyServerConfig) -> EmbyItem {
         let apiBase = apiBase(for: server)
         let embyType = dto.type.lowercased() == "tv" ? "Series" : "Movie"
-        let runtimeTicks = dto.duration.map { $0 * 10_000_000 }
-        let posTicks = (dto.userState?.positionMs ?? 0) * 10_000
+        let runtimeTicks = dto.duration.flatMap { safeDurationTicks($0) }
+        let posTicks = safePositionTicks(dto.userState?.positionMs ?? 0)
         let userData = dto.userState.map {
             EmbyUserData(
                 playbackPositionTicks: posTicks,
@@ -113,8 +127,8 @@ extension UHDStreamClient {
         server: EmbyServerConfig
     ) -> EmbyItem {
         let apiBase = apiBase(for: server)
-        let runtimeTicks = ep.duration > 0 ? ep.duration * 10_000_000 : nil
-        let posTicks = (ep.userState.positionMs ?? 0) * 10_000
+        let runtimeTicks = ep.duration > 0 ? safeDurationTicks(ep.duration) : nil
+        let posTicks = safePositionTicks(ep.userState.positionMs ?? 0)
         let userData = EmbyUserData(
             playbackPositionTicks: posTicks,
             isFavorite: ep.userState.favorite,
@@ -149,8 +163,8 @@ extension UHDStreamClient {
         let apiBase = apiBase(for: server)
         let isEpisode = item.itemType.lowercased() == "episode"
         let embyType = isEpisode ? "Episode" : "Movie"
-        let runtimeTicks = item.duration > 0 ? item.duration * 10_000_000 : nil
-        let posTicks = item.positionMs * 10_000
+        let runtimeTicks = item.duration > 0 ? safeDurationTicks(item.duration) : nil
+        let posTicks = safePositionTicks(item.positionMs)
         return EmbyItem(
             id: item.itemId,
             name: item.title,
@@ -250,7 +264,7 @@ extension UHDStreamClient {
             container: video.container,
             size: video.fileSize,
             bitrate: Int(video.bitRate),
-            runTimeTicks: video.duration * 10_000_000,
+            runTimeTicks: safeDurationTicks(video.duration) ?? 0,
             supportsDirectPlay: true,
             supportsDirectStream: true,
             supportsTranscoding: false,

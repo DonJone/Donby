@@ -367,6 +367,7 @@ static int dk_cast_encode_fifo(
     DKCastRemuxer* r, AVFormatContext* out_fmt, AVStream* out_ast,
     AVPacket* enc_pkt, DKCastTrackClock* aclock, bool flush_partial
 ) {
+    if (!r->audio_enc) return AVERROR(EINVAL);
     int frame_size = r->audio_enc->frame_size > 0 ? r->audio_enc->frame_size : 1024;
     while (av_audio_fifo_size(r->audio_fifo) >= frame_size ||
            (flush_partial && av_audio_fifo_size(r->audio_fifo) > 0)) {
@@ -484,17 +485,16 @@ static int dk_cast_write_video_packet(
 
 static bool dk_cast_reopen_audio_encoder(DKCastRemuxer* r) {
     if (!r || !r->transcode_audio) return true;
-    if (r->audio_enc) avcodec_free_context(&r->audio_enc);
     const AVCodec* enc = avcodec_find_encoder(AV_CODEC_ID_AAC);
-    if (!enc || !(r->audio_enc = avcodec_alloc_context3(enc))) return false;
-    r->audio_enc->bit_rate = DK_CAST_AAC_BITRATE;
-    r->audio_enc->sample_rate = DK_CAST_AAC_RATE;
-    r->audio_enc->sample_fmt = AV_SAMPLE_FMT_FLTP;
-    r->audio_enc->profile = AV_PROFILE_AAC_LOW;
-    r->audio_enc->time_base = (AVRational){1, DK_CAST_AAC_RATE};
-    r->audio_enc->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
-    av_channel_layout_default(&r->audio_enc->ch_layout, DK_CAST_AAC_CHANNELS);
-    return avcodec_open2(r->audio_enc, enc, NULL) == 0;
+    AVCodecContext* cand = enc ? avcodec_alloc_context3(enc) : NULL;
+    if (!cand) { avcodec_free_context(&r->audio_enc); return false; }
+    cand->bit_rate = DK_CAST_AAC_BITRATE; cand->sample_rate = DK_CAST_AAC_RATE;
+    cand->sample_fmt = AV_SAMPLE_FMT_FLTP; cand->profile = AV_PROFILE_AAC_LOW;
+    cand->time_base = (AVRational){1, DK_CAST_AAC_RATE}; cand->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
+    av_channel_layout_default(&cand->ch_layout, DK_CAST_AAC_CHANNELS);
+    if (avcodec_open2(cand, enc, NULL) != 0) { avcodec_free_context(&cand); avcodec_free_context(&r->audio_enc); return false; }
+    avcodec_free_context(&r->audio_enc); r->audio_enc = cand;
+    return true;
 }
 
 void dk_cast_reset_after_seek(DKCastRemuxer* r) {
@@ -525,7 +525,8 @@ static int dk_cast_setup_output_muxer(DKCastRemuxer* r, AVFormatContext** out_fm
     AVStream* out_ast = NULL;
     if (r->audio_idx >= 0) {
         if (!(out_ast = avformat_new_stream(out_fmt, NULL))) { ret = AVERROR(ENOMEM); goto fail; }
-        ret = (r->transcode_audio && r->audio_enc)
+        if (r->transcode_audio && !r->audio_enc) { ret = AVERROR(ENOMEM); goto fail; }
+        ret = r->transcode_audio
             ? avcodec_parameters_from_context(out_ast->codecpar, r->audio_enc)
             : avcodec_parameters_copy(out_ast->codecpar, r->in_fmt->streams[r->audio_idx]->codecpar);
         if (ret < 0) goto fail;
@@ -567,6 +568,7 @@ int32_t dk_cast_remux_produce_ts_segment(
 
     if (need_seek) {
         dk_cast_reset_after_seek(remuxer);
+        if (remuxer->transcode_audio && !remuxer->audio_enc) { pthread_mutex_unlock(&remuxer->lock); return AVERROR(ENOMEM); }
         int64_t target_us = remuxer->base_time_us + (int64_t)(start_sec * (double)AV_TIME_BASE);
         int sret = av_seek_frame(remuxer->in_fmt, -1, target_us, AVSEEK_FLAG_BACKWARD);
         if (sret < 0 && start_sec > 0.01) sret = avformat_seek_file(remuxer->in_fmt, -1, INT64_MIN, target_us, target_us, 0);

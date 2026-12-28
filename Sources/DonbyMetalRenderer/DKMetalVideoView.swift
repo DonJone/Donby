@@ -166,6 +166,7 @@ public struct DKMetalVideoView: NSViewRepresentable {
 
     public final class Coordinator {
         private let playerLock = NSLock()
+        private let tickGate = NSLock()
         private var _player: OpaquePointer?
         public var player: OpaquePointer? {
             get {
@@ -468,6 +469,8 @@ public struct DKMetalVideoView: NSViewRepresentable {
         }
 
         private func tick() {
+            guard tickGate.try() else { return }
+            defer { tickGate.unlock() }
             playerLock.lock()
             let p = _player
             let v = self.view

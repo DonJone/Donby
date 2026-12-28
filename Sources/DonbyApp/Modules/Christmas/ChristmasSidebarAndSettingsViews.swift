@@ -13,60 +13,73 @@ public struct ChristmasWindowOverlayView: View {
 
     public var body: some View {
         if manager.isEnabled {
-            let hasLiveAnimation = manager.snowfallEnabled
-                || manager.lightsAndGarlandEnabled
+            let isLight = appState.isLightMode
+            let hasFastMotion = manager.snowfallEnabled
                 || manager.sleighFlybyStartDate != nil
                 || manager.lastSnowSweepDate != nil
                 || manager.lastMagicBurstDate != nil
-            let shouldPause = manager.isAppHidden || !hasLiveAnimation
+            let hasLiveAnimation = hasFastMotion || manager.lightsAndGarlandEnabled
+            let shouldPause = manager.shouldPauseAnimations || !hasLiveAnimation
+            let isSnowFullyBuilt = Date().timeIntervalSince(manager.snowAccumulationStartDate) > 30.0
+            let interval: TimeInterval = reduceMotion ? 0.25 : (hasFastMotion ? (1.0 / 60.0) : (1.0 / 20.0))
 
-            TimelineView(.animation(minimumInterval: reduceMotion ? 0.25 : (1.0 / 60.0), paused: shouldPause)) { timeline in
-                let now = timeline.date
-                let time = now.timeIntervalSinceReferenceDate
-                let buildup = manager.snowBuildupFraction(at: now)
-                let isLight = appState.isLightMode
-
-                ZStack {
-                    if manager.snowAccumulationEnabled {
+            ZStack {
+                if manager.snowAccumulationEnabled {
+                    TimelineView(.animation(minimumInterval: 0.25, paused: manager.shouldPauseAnimations || isSnowFullyBuilt)) { snowTimeline in
+                        let buildup = manager.snowBuildupFraction(at: snowTimeline.date)
                         ChristmasSnowAccumulationView(
-                            time: time,
                             buildup: buildup,
-                            isLightMode: isLight,
-                            showTopGarland: manager.lightsAndGarlandEnabled
-                        )
-                    }
-
-                    if manager.lightsAndGarlandEnabled {
-                        ChristmasTopGarlandAndLightsView(
-                            time: time,
-                            palette: manager.lightPalette,
-                            isLightMode: isLight,
-                            snowBuildup: manager.snowAccumulationEnabled ? buildup : 0
-                        )
-                    }
-
-                    if let sleighStart = manager.sleighFlybyStartDate, manager.easterEggsEnabled {
-                        ChristmasSantaSleighOverlay(
-                            nowDate: now,
-                            startDate: sleighStart,
                             isLightMode: isLight
                         )
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 28)
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                }
 
-                    if manager.snowfallEnabled || manager.lastSnowSweepDate != nil || manager.lastMagicBurstDate != nil {
-                        ChristmasSnowfallCanvas(
-                            time: time,
-                            intensity: manager.snowIntensity,
-                            isLightMode: isLight,
-                            showSteadySnow: manager.snowfallEnabled,
-                            lastSnowSweepDate: manager.lastSnowSweepDate,
-                            lastMagicBurstDate: manager.lastMagicBurstDate,
-                            nowDate: now
-                        )
+                if hasLiveAnimation {
+                    TimelineView(.animation(minimumInterval: interval, paused: shouldPause)) { timeline in
+                        let now = timeline.date
+                        let time = now.timeIntervalSinceReferenceDate
+                        let buildup = manager.snowBuildupFraction(at: now)
+
+                        ZStack {
+                            if manager.lightsAndGarlandEnabled {
+                                ChristmasTopGarlandAndLightsView(
+                                    time: time,
+                                    palette: manager.lightPalette,
+                                    isLightMode: isLight,
+                                    snowBuildup: manager.snowAccumulationEnabled ? buildup : 0
+                                )
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 56)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                            }
+
+                            if let sleighStart = manager.sleighFlybyStartDate, manager.easterEggsEnabled {
+                                ChristmasSantaSleighOverlay(
+                                    nowDate: now,
+                                    startDate: sleighStart,
+                                    isLightMode: isLight
+                                )
+                            }
+
+                            if manager.snowfallEnabled || manager.lastSnowSweepDate != nil || manager.lastMagicBurstDate != nil {
+                                ChristmasSnowfallCanvas(
+                                    time: time,
+                                    intensity: manager.snowIntensity,
+                                    isLightMode: isLight,
+                                    showSteadySnow: manager.snowfallEnabled,
+                                    lastSnowSweepDate: manager.lastSnowSweepDate,
+                                    lastMagicBurstDate: manager.lastMagicBurstDate,
+                                    nowDate: now
+                                )
+                            }
+                        }
                     }
                 }
-                .allowsHitTesting(false)
             }
+            .allowsHitTesting(false)
         }
     }
 }
@@ -309,7 +322,7 @@ struct ChristmasSidebarCardView: View {
             Button {
                 manager.triggerSantaSleigh(showToast: true, appState: appState)
             } label: {
-                TimelineView(.animation(minimumInterval: 0.12, paused: manager.isAppHidden)) { tl in
+                TimelineView(.animation(minimumInterval: 0.12, paused: manager.shouldPauseAnimations)) { tl in
                     let t = tl.date.timeIntervalSinceReferenceDate
                     ChristmasTreeVectorView(
                         time: t,

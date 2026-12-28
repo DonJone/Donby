@@ -67,12 +67,15 @@ public enum HomeHeroCurator {
             explicitAnimeMode: explicitAnimeMode
         )
 
-        let viewNameById: [String: String] = Dictionary(
-            uniqueKeysWithValues: libraryViews.map { ($0.id, $0.name) }
-        )
-
-        var orderedLibraryIds: [String] = libraryViews.map(\.id)
-        let knownIds = Set(orderedLibraryIds)
+        var viewNameById: [String: String] = [:]
+        var orderedLibraryIds: [String] = []
+        var seenLibraryIds = Set<String>()
+        for view in libraryViews {
+            guard seenLibraryIds.insert(view.id).inserted else { continue }
+            viewNameById[view.id] = view.name
+            orderedLibraryIds.append(view.id)
+        }
+        let knownIds = seenLibraryIds
         for extraId in latestByLibrary.keys.sorted() where !knownIds.contains(extraId) {
             orderedLibraryIds.append(extraId)
         }

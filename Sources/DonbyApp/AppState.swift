@@ -178,6 +178,8 @@ public final class AppState: ObservableObject {
             }
         }
     }
+    private enum ServerLoadState { case missing, loaded, failed }
+    private var serverLoadState: ServerLoadState = .missing
     var isLoadingFromDisk: Bool = false
     var didMutateURLMediaBeforeHydration: Bool = false
     var didMutateIPTVChannelsBeforeHydration: Bool = false
@@ -577,14 +579,18 @@ public final class AppState: ObservableObject {
         }
         DonbyLogger.shared.log("Donby App 初始化完成，日志系统已就绪", level: .info, subsystem: "App")
 
-        if servers.isEmpty {
-            let uhdDefault = DemoServerData.makeDefaultUHDServer()
-            servers = [uhdDefault]
-            activeServerId = uhdDefault.id
-        } else if activeServerId == nil {
-            activeServerId = (servers.first(where: \.isDefaultHome) ?? servers.first)?.id
+        if serverLoadState == .failed {
+            DonbyLogger.shared.log("服务器配置解析失败，已保留原始数据并阻止默认配置覆盖", level: .error, subsystem: "App")
+        } else {
+            if servers.isEmpty {
+                let uhdDefault = DemoServerData.makeDefaultUHDServer()
+                servers = [uhdDefault]
+                activeServerId = uhdDefault.id
+            } else if activeServerId == nil {
+                activeServerId = (servers.first(where: \.isDefaultHome) ?? servers.first)?.id
+            }
+            syncSingleServerDefaultStartupIfNeeded()
         }
-        syncSingleServerDefaultStartupIfNeeded()
 
         // Apply default startup navigation preference
         var startupServerToOpen: EmbyServerConfig? = nil
@@ -636,34 +642,25 @@ public final class AppState: ObservableObject {
            let uuid = UUID(uuidString: savedIdStr) {
             self.activeServerId = uuid
         }
-        guard let data = UserDefaults.standard.data(forKey: serversStorageKey),
-              let decoded = try? jsonDecoder.decode([EmbyServerConfig].self, from: data) else {
-            return
-        }
-        let filtered = decoded.filter { !$0.isDemoServer }
-        let (hydrated, needsMigration) = ServerCredentialStore.shared.hydrate(filtered)
-        var migrated = hydrated
-        var didMigratePlaceholder = false
-        let uhdRegistered = DonbyMediaServiceRegistry.shared.isRegistered(.uhdNative)
-        for i in migrated.indices {
-            if migrated[i].host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                if migrated[i].note == "待配置服务器地址与账号" {
-                    migrated[i].note = ""
-                    didMigratePlaceholder = true
+        if let raw = UserDefaults.standard.object(forKey: serversStorageKey) {
+            if let data = raw as? Data, let decoded = try? jsonDecoder.decode([EmbyServerConfig].self, from: data) {
+                serverLoadState = .loaded
+                let filtered = decoded.filter { !$0.isDemoServer }
+                let (hydrated, needsMigration) = ServerCredentialStore.shared.hydrate(filtered)
+                var migrated = hydrated
+                var didMigratePlaceholder = false
+                let uhdRegistered = DonbyMediaServiceRegistry.shared.isRegistered(.uhdNative)
+                for i in migrated.indices where migrated[i].host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    if migrated[i].note == "待配置服务器地址与账号" { migrated[i].note = ""; didMigratePlaceholder = true }
+                    if uhdRegistered && migrated[i].type == .emby && migrated[i].usesUHDLogo { migrated[i].type = .uhdNative; didMigratePlaceholder = true }
                 }
-                if uhdRegistered && migrated[i].type == .emby && migrated[i].usesUHDLogo {
-                    migrated[i].type = .uhdNative
-                    didMigratePlaceholder = true
+                self.servers = SidebarOrderingPolicy.normalizedServers(migrated)
+                if needsMigration || didMigratePlaceholder {
+                    flushServersToDiskSync()
+                    if needsMigration { DonbyLogger.shared.log("已完成服务器凭证向本地 AES-256-GCM 加密凭证库的自动迁移", level: .info, subsystem: "Credentials") }
                 }
-            }
-        }
-        self.servers = SidebarOrderingPolicy.normalizedServers(migrated)
-        if needsMigration || didMigratePlaceholder {
-            flushServersToDiskSync()
-            if needsMigration {
-                DonbyLogger.shared.log("已完成服务器凭证向本地 AES-256-GCM 加密凭证库的自动迁移", level: .info, subsystem: "Credentials")
-            }
-        }
+            } else { serverLoadState = .failed }
+        } else { serverLoadState = .missing }
     }
 
     private func saveServersToDisk() {
@@ -682,6 +679,7 @@ public final class AppState: ObservableObject {
     }
 
     private func scheduleSaveServersToDisk() {
+        guard serverLoadState != .failed else { return }
         saveServersDebounceTask?.cancel()
         saveServersDebounceTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 350_000_000)
@@ -692,6 +690,7 @@ public final class AppState: ObservableObject {
     }
 
     private func dispatchServersWriteOffMainActor() {
+        guard serverLoadState != .failed else { return }
         let snapshot = servers
         let key = serversStorageKey
         let gate = serversSaveGate
@@ -704,6 +703,7 @@ public final class AppState: ObservableObject {
     }
 
     private func flushServersToDiskSync() {
+        guard serverLoadState != .failed else { return }
         saveServersDebounceTask?.cancel()
         saveServersDebounceTask = nil
         let generation = serversSaveGate.nextGeneration()
@@ -764,26 +764,11 @@ public final class AppState: ObservableObject {
         }
     }
 
-    private func saveLocalFoldersToDisk() {
-        if let data = try? jsonEncoder.encode(localFolders) {
-            UserDefaults.standard.set(data, forKey: localFoldersStorageKey)
-        }
-    }
-
+    private func saveLocalFoldersToDisk() { if let data = try? jsonEncoder.encode(localFolders) { UserDefaults.standard.set(data, forKey: localFoldersStorageKey) } }
     private func loadIPTVChannelsFromDisk() {
-        if let data = UserDefaults.standard.data(forKey: iptvChannelsStorageKey),
-           let decoded = try? jsonDecoder.decode([IPTVChannelItem].self, from: data) {
-            self.iptvChannels = decoded
-        } else {
-            self.iptvChannels = []
-        }
+        if let data = UserDefaults.standard.data(forKey: iptvChannelsStorageKey), let decoded = try? jsonDecoder.decode([IPTVChannelItem].self, from: data) { self.iptvChannels = decoded } else { self.iptvChannels = [] }
     }
-
-    private func saveIPTVChannelsToDisk() {
-        if let data = try? jsonEncoder.encode(iptvChannels) {
-            UserDefaults.standard.set(data, forKey: iptvChannelsStorageKey)
-        }
-    }
+    private func saveIPTVChannelsToDisk() { if let data = try? jsonEncoder.encode(iptvChannels) { UserDefaults.standard.set(data, forKey: iptvChannelsStorageKey) } }
 
     public func showToast(_ text: String, icon: String = "checkmark.circle.fill", isError: Bool = false) {
         withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {

@@ -151,10 +151,13 @@ extension DonbyDownloadManager {
         expectedSize: Int64
     ) -> (success: Bool, keptCacheForActiveReader: Bool) {
         let fm = FileManager.default
+        guard expectedSize > 0, store.verifyDiskCoverageForMaterialization(expectedSize: expectedSize) else {
+            return (false, false)
+        }
         store.prepareContiguousMediaBinForMaterialization()
         let src = store.dataFileURL
         guard fm.fileExists(atPath: src.path) else {
-            return (fm.fileExists(atPath: destinationURL.path), false)
+            return (false, false)
         }
         let hasActiveReaders = store.activeReaderCount > 0
         if !hasActiveReaders { store.closeFileHandles() } else { store.flushMeta() }
@@ -523,39 +526,45 @@ extension DonbyDownloadManager {
     }
 
     public func removeOfflineGroup(_ group: OfflineLibraryGroup) {
-        let groupFolderPath = group.folderURL.standardizedFileURL.path
-        let rootPath = DonbyOfflineLibraryStorage.moviesDonbyRootURL.standardizedFileURL.path
-        let episodeIds = Set(group.episodesBySeason.values.flatMap { $0 }.map(\.id))
+        guard let serverId = group.serverId else { return }
+        let episodes = group.episodesBySeason.values.flatMap { $0 }
+        let epKeys = Set(episodes.compactMap { ep -> String? in
+            guard let srcId = ep.mediaSources?.first?.id, !srcId.isEmpty else { return nil }
+            return "\(ep.id)|\(srcId)"
+        })
+        let epPaths = Set(episodes.compactMap { $0.mediaSources?.first?.path.map { URL(fileURLWithPath: $0).standardizedFileURL.path } })
+        let groupSrcId = group.displayItem.mediaSources?.first?.id
         let matched = entries.filter { entry in
-            if let sp = entry.localSeriesFolderPath, URL(fileURLWithPath: sp).standardizedFileURL.path == groupFolderPath { return true }
-            if let fp = entry.localFolderPath, URL(fileURLWithPath: fp).standardizedFileURL.path == groupFolderPath { return true }
-            if let vp = entry.localVideoFilePath, URL(fileURLWithPath: vp).standardizedFileURL.path.hasPrefix(groupFolderPath + "/") { return true }
-            guard group.serverId == nil || entry.serverId == group.serverId else { return false }
-            return episodeIds.contains(entry.itemId) || entry.itemId == group.displayItem.id || (group.isSeries && entry.itemSnapshot.seriesId == group.displayItem.id)
+            guard entry.serverId == serverId else { return false }
+            if let vp = entry.localVideoFilePath, epPaths.contains(URL(fileURLWithPath: vp).standardizedFileURL.path) { return true }
+            if epKeys.contains("\(entry.itemId)|\(entry.mediaSourceId)") { return true }
+            if !group.isSeries, entry.itemId == group.displayItem.id, groupSrcId == nil || entry.mediaSourceId == groupSrcId { return true }
+            return group.isSeries && entry.itemSnapshot.seriesId == group.displayItem.id
         }
         purgeEntries(matched, deleteFiles: true)
-        if groupFolderPath != rootPath && FileManager.default.fileExists(atPath: group.folderURL.path) {
-            try? FileManager.default.removeItem(at: group.folderURL)
-        }
+        DonbyOfflineLibraryStorage.pruneEmptyFolderArtworkAndDirs(startingAt: group.folderURL, seriesFolder: nil)
         saveToDisk()
         scheduleQueue()
     }
 
     public func removeOfflineEpisode(_ episode: EmbyItem, in group: OfflineLibraryGroup) {
+        guard let serverId = group.serverId else { return }
+        let epSourceId = episode.mediaSources?.first?.id
         let epVideoPath = episode.mediaSources?.first?.path.map { URL(fileURLWithPath: $0).standardizedFileURL.path }
         let matched = entries.filter { entry in
-            if let epVideoPath, let ep = entry.localVideoFilePath, URL(fileURLWithPath: ep).standardizedFileURL.path == epVideoPath {
-                return true
-            }
-            return (group.serverId == nil || entry.serverId == group.serverId) && entry.itemId == episode.id
+            guard entry.serverId == serverId, entry.itemId == episode.id else { return false }
+            if let epSourceId, !epSourceId.isEmpty, entry.mediaSourceId != epSourceId { return false }
+            if let epVideoPath, let vp = entry.localVideoFilePath, URL(fileURLWithPath: vp).standardizedFileURL.path != epVideoPath { return false }
+            return true
         }
         purgeEntries(matched, deleteFiles: true)
-        if let rawPath = episode.mediaSources?.first?.path, FileManager.default.fileExists(atPath: rawPath) {
-            DonbyOfflineLibraryStorage.cleanupDiskFilesForVideo(
-                videoURL: URL(fileURLWithPath: rawPath),
-                explicitSubtitles: [],
-                seriesFolder: group.folderURL
-            )
+        if matched.isEmpty, let rawPath = episode.mediaSources?.first?.path, FileManager.default.fileExists(atPath: rawPath) {
+            let vURL = URL(fileURLWithPath: rawPath), stem = vURL.deletingPathExtension().lastPathComponent
+            let metaURL = vURL.deletingLastPathComponent().appendingPathComponent("\(stem).meta.json")
+            if let d = try? Data(contentsOf: metaURL), let sc = try? JSONDecoder().decode(OfflineEpisodeOrMovieSidecar.self, from: d),
+               sc.serverId == serverId, sc.item.id == episode.id, (epSourceId == nil || sc.mediaSource.id == epSourceId) {
+                DonbyOfflineLibraryStorage.cleanupDiskFilesForVideo(videoURL: vURL, explicitSubtitles: [], seriesFolder: group.folderURL)
+            }
         }
         saveToDisk()
         scheduleQueue()
@@ -665,10 +674,9 @@ extension DonbyDownloadManager {
             if !hasVideoOnDisk,
                let store = DonbyTurboCacheEngine.shared.existingStoreIfPresent(for: entry.assetKey) {
                 let meta = store.currentMeta()
-                let isCompleteInStore = meta.isFullyCached ||
-                    (entry.totalBytes > 0 && entry.downloadedBytes >= entry.totalBytes && fm.fileExists(atPath: store.dataFileURL.path))
-                if isCompleteInStore && fm.fileExists(atPath: store.dataFileURL.path) {
-                    let expectedSize = max(meta.totalSize, entry.totalBytes)
+                let expectedSize = max(meta.totalSize, entry.totalBytes)
+                if expectedSize > 0, meta.totalSize == expectedSize,
+                   store.verifyDiskCoverageForMaterialization(expectedSize: expectedSize) {
                     try? fm.createDirectory(at: layout.itemFolderURL, withIntermediateDirectories: true)
                     if let seriesDir = layout.seriesFolderURL {
                         try? fm.createDirectory(at: seriesDir, withIntermediateDirectories: true)
@@ -758,10 +766,10 @@ extension DonbyDownloadManager {
     }
 
     func resolveCollisionFreeLayoutPaths(
-        assetKey: String, item: EmbyItem, seriesItem: EmbyItem?, mediaSource: MediaSourceInfo, streamURL: URL
+        assetKey: String, serverId: UUID, item: EmbyItem, seriesItem: EmbyItem?, mediaSource: MediaSourceInfo, streamURL: URL
     ) -> OfflineLibraryPaths {
         let base = DonbyOfflineLibraryStorage.makeLayoutPaths(item: item, seriesItem: seriesItem, mediaSource: mediaSource, streamURL: streamURL)
-        guard isVideoPathClaimedByDifferentAsset(layout: base, assetKey: assetKey, itemId: item.id, mediaSourceId: mediaSource.id) else { return base }
+        guard isVideoPathClaimedByDifferentAsset(layout: base, assetKey: assetKey, serverId: serverId, itemId: item.id, mediaSourceId: mediaSource.id) else { return base }
         let alnum = CharacterSet.alphanumerics
         let cleanId = String(DonbyTurboCacheEngine.canonicalAssetIdComponent(item.id).unicodeScalars.filter { alnum.contains($0) }.suffix(8))
         let cleanSrc = String(DonbyTurboCacheEngine.canonicalAssetIdComponent(mediaSource.id).unicodeScalars.filter { alnum.contains($0) }.suffix(6))
@@ -770,18 +778,23 @@ extension DonbyDownloadManager {
         for attempt in 0..<16 {
             let token = attempt == 0 ? primaryToken : "\(primaryToken)-\(attempt + 1)"
             let candidate = DonbyOfflineLibraryStorage.makeLayoutPaths(item: item, seriesItem: seriesItem, mediaSource: mediaSource, streamURL: streamURL, disambiguator: token)
-            if !isVideoPathClaimedByDifferentAsset(layout: candidate, assetKey: assetKey, itemId: item.id, mediaSourceId: mediaSource.id) { return candidate }
+            if !isVideoPathClaimedByDifferentAsset(layout: candidate, assetKey: assetKey, serverId: serverId, itemId: item.id, mediaSourceId: mediaSource.id) { return candidate }
         }
-        return base
+        return DonbyOfflineLibraryStorage.makeLayoutPaths(item: item, seriesItem: seriesItem, mediaSource: mediaSource, streamURL: streamURL, disambiguator: "\(primaryToken)-\(UUID().uuidString.prefix(8))")
     }
 
-    private func isVideoPathClaimedByDifferentAsset(layout: OfflineLibraryPaths, assetKey: String, itemId: String, mediaSourceId: String) -> Bool {
+    func isOwnedVideoFile(at videoURL: URL, metadataURL: URL, assetKey: String, serverId: UUID, itemId: String, mediaSourceId: String) -> Bool {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: videoURL.path),
+              let data = try? Data(contentsOf: metadataURL),
+              let sc = try? JSONDecoder().decode(OfflineEpisodeOrMovieSidecar.self, from: data) else { return false }
+        return sc.assetKey == assetKey && sc.serverId == serverId && sc.item.id == itemId && sc.mediaSource.id == mediaSourceId && sc.videoFileName == videoURL.lastPathComponent
+    }
+
+    private func isVideoPathClaimedByDifferentAsset(layout: OfflineLibraryPaths, assetKey: String, serverId: UUID, itemId: String, mediaSourceId: String) -> Bool {
         let targetPath = layout.videoFileURL.standardizedFileURL.path
         if entries.contains(where: { $0.assetKey != assetKey && ($0.localVideoFilePath.map { URL(fileURLWithPath: $0).standardizedFileURL.path } == targetPath) }) { return true }
-        let fm = FileManager.default
-        guard fm.fileExists(atPath: targetPath), fm.fileExists(atPath: layout.metadataFileURL.path),
-              let data = try? Data(contentsOf: layout.metadataFileURL),
-              let sidecar = try? JSONDecoder().decode(OfflineEpisodeOrMovieSidecar.self, from: data) else { return false }
-        return sidecar.assetKey != assetKey && (sidecar.item.id != itemId || sidecar.mediaSource.id != mediaSourceId)
+        guard FileManager.default.fileExists(atPath: targetPath) else { return false }
+        return !isOwnedVideoFile(at: layout.videoFileURL, metadataURL: layout.metadataFileURL, assetKey: assetKey, serverId: serverId, itemId: itemId, mediaSourceId: mediaSourceId)
     }
 }

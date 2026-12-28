@@ -265,7 +265,11 @@ pub(crate) fn record_ffmpeg_log_for_open(level: c_int, raw_msg: &str) {
         if prio > 0 && prio >= capture.best_priority {
             let mut sanitized = redact_embedded_urls(trimmed);
             if sanitized.len() > 240 {
-                sanitized.truncate(237);
+                let mut end = 237;
+                while end > 0 && !sanitized.is_char_boundary(end) {
+                    end -= 1;
+                }
+                sanitized.truncate(end);
                 sanitized.push_str("...");
             }
             capture.best_priority = prio;
@@ -476,5 +480,17 @@ mod tests {
             redact_embedded_urls(msg),
             "Failed opening https://<HOST>/path/a.mp4?<REDACTED>: HTTP 403"
         );
+    }
+
+    #[test]
+    fn open_log_capture_truncates_multibyte_utf8_without_panic() {
+        let fatal = AtomicBool::new(false);
+        let guard = OpenLogCaptureGuard::arm(&fatal);
+        // 80 CJK characters = 240 bytes, plus ASCII prefix so byte 237 lands inside a 3-byte char.
+        let msg = format!("error: {}", "中".repeat(90));
+        record_ffmpeg_log_for_open(2, &msg);
+        let captured = guard.finish().expect("expected truncated log message");
+        assert!(captured.ends_with("..."));
+        assert!(captured.len() <= 240);
     }
 }

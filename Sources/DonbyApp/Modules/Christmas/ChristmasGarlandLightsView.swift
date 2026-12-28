@@ -15,8 +15,8 @@ struct ChristmasTopGarlandAndLightsView: View {
     let snowBuildup: Double
 
     var body: some View {
-        Canvas(opaque: false, colorMode: .linear, rendersAsynchronously: true) { context, size in
-            guard size.width > 200, size.height > 80 else { return }
+        Canvas(opaque: false, colorMode: .linear) { context, size in
+            guard size.width > 200, size.height >= 40 else { return }
 
             let startX: Double = 80.0
             let endX: Double = size.width - 10.0

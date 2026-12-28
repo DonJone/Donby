@@ -592,6 +592,10 @@ where
                     i = close + 1;
                     continue;
                 }
+                // Unclosed ASS override brace: preserve literally and advance cursor.
+                out.push('{');
+                i += 1;
+                continue;
             }
             if lb[i] == b'\\' && i + 1 < lb.len() && lb[i + 1] == b'h' {
                 out.push_str(&line[i..i + 2]);
@@ -756,4 +760,15 @@ pub(super) fn sanitize_srt_vtt_tags(raw: &str) -> String {
 pub(super) fn ass_text_is_vector_drawing(text: &str) -> bool {
     let b = text.as_bytes();
     b.windows(3).any(|w| w[0] == b'\\' && w[1] == b'p' && (b'1'..=b'9').contains(&w[2]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unclosed_ass_brace_terminates_and_preserves_literal() {
+        let out = transform_ass_payload_with("a{b", 1, true, false, |s, _| s.to_owned());
+        assert_eq!(out, "a{b");
+    }
 }

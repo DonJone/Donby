@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 import DonbyCore
 
 /// Standardized local offline library layout inside `~/Movies/Donby`,
@@ -766,21 +767,29 @@ public enum DonbyOfflineLibraryStorage {
 
     public static func pruneEmptyFolderArtworkAndDirs(startingAt folder: URL, seriesFolder: URL?) {
         let fm = FileManager.default
-        let rootPath = moviesDonbyRootURL.standardizedFileURL.path
-        let videoExts: Set<String> = ["mkv", "mp4", "mov", "m4v", "webm", "avi", "ts", "m2ts", "flv"]
-        func directoryHasVideos(_ dir: URL) -> Bool {
-            guard let enumerator = fm.enumerator(at: dir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) else { return false }
-            for case let file as URL in enumerator where videoExts.contains(file.pathExtension.lowercased()) { return true }
-            return false
+        let rootPath = moviesDonbyRootURL.resolvingSymlinksInPath().standardizedFileURL.path
+        let rootPrefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
+        let managedNames: Set<String> = ["poster.jpg", "backdrop.jpg", "clearlogo.png", "donby.series.json"]
+        func removeManagedArtworkAndDirIfEmpty(_ dir: URL) {
+            let parentResolved = dir.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL
+            let candidate = parentResolved.appendingPathComponent(dir.lastPathComponent).standardizedFileURL
+            let stdPath = candidate.path
+            guard stdPath.hasPrefix(rootPrefix) else { return }
+            var st = stat()
+            guard lstat(stdPath, &st) == 0, (st.st_mode & S_IFMT) == S_IFDIR else { return }
+            guard let children = try? fm.contentsOfDirectory(at: candidate, includingPropertiesForKeys: nil, options: []) else { return }
+            for child in children {
+                var cst = stat()
+                guard managedNames.contains(child.lastPathComponent),
+                      lstat(child.path, &cst) == 0, (cst.st_mode & S_IFMT) == S_IFREG else { return }
+            }
+            for child in children { _ = Darwin.unlink(child.path) }
+            // POSIX rmdir atomically fails on non-empty directories (including hidden or unknown files).
+            _ = Darwin.rmdir(stdPath)
         }
-        if folder.standardizedFileURL.path != rootPath && !directoryHasVideos(folder) {
-            try? fm.removeItem(at: folder)
-        }
-        if let seriesFolder,
-           seriesFolder != folder,
-           seriesFolder.standardizedFileURL.path != rootPath,
-           !directoryHasVideos(seriesFolder) {
-            try? fm.removeItem(at: seriesFolder)
+        removeManagedArtworkAndDirIfEmpty(folder)
+        if let seriesFolder, seriesFolder.standardizedFileURL.path != folder.standardizedFileURL.path {
+            removeManagedArtworkAndDirIfEmpty(seriesFolder)
         }
     }
 }

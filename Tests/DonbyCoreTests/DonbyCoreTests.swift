@@ -8,7 +8,7 @@ import Testing
 struct DonbyCoreTests {
     @Test func appVersionFallbackNonEmpty() {
         #expect(!DonbyAppInfo.version.isEmpty)
-        #expect(DonbyAppInfo.fallbackVersion == "2.3.9")
+        #expect(DonbyAppInfo.fallbackVersion == "2.3.10")
     }
 
     @Test func resolvedPlaybackResourceLocalOrOfflineDetection() {
@@ -216,12 +216,12 @@ struct DonbyCoreTests {
         let (reloaded, needsMigration2) = store2.hydrate(sanitized)
         #expect(!needsMigration2 && reloaded[0].password == "p@ssword" && reloaded[0].accessToken == "tok_abc")
 
-        // 4. Write failure keeps UserDefaults fallback unstripped (zero data loss)
+        // 4. Write failure still strips UserDefaults copy (never falls back to plaintext)
         backend.writeError = errSecAuthFailed
         var changedPass = reloaded
         changedPass[0].password = "new_secret"
-        #expect(store2.persistSecretsAndSanitizeForDefaults(changedPass)[0].password == "new_secret")
-        backend.writeError = nil
+        let failedWrite = store2.persistSecretsAndSanitizeForDefaults(changedPass)
+        #expect(failedWrite[0].password.isEmpty && failedWrite[0].accessToken.isEmpty); backend.writeError = nil
 
         // 5. Read-blocked launch never wipes vault during unrelated metadata save
         backend.readError = errSecAuthFailed
@@ -239,8 +239,8 @@ struct DonbyCoreTests {
         let (corruptLoad, corruptNeedsMig) = corruptStore.hydrate(sanitized)
         let writesBefore = backend.writeCount
         _ = corruptStore.persistSecretsAndSanitizeForDefaults(corruptLoad)
-        let unstripped = corruptStore.persistSecretsAndSanitizeForDefaults([legacyServer])
-        #expect(!corruptNeedsMig && corruptLoad[0].password.isEmpty && backend.writeCount == writesBefore && backend.deleteCount == 0 && backend.storedData == corruptPayload && unstripped[0].password == "p@ssword")
+        let sanitizedOnCorrupt = corruptStore.persistSecretsAndSanitizeForDefaults([legacyServer])
+        #expect(!corruptNeedsMig && corruptLoad[0].password.isEmpty && backend.writeCount == writesBefore && backend.deleteCount == 0 && backend.storedData == corruptPayload && sanitizedOnCorrupt[0].password.isEmpty && sanitizedOnCorrupt[0].accessToken.isEmpty)
 
         // 6. Deleting all servers clears vault cleanly
         backend.storedData = try? JSONEncoder().encode([serverId.uuidString: ServerCredentialSecret(password: "p@ssword", accessToken: "tok_abc")])

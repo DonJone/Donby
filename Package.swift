@@ -29,6 +29,7 @@ let homebrewPrefix: String = {
 }()
 let isPureBuild = ProcessInfo.processInfo.environment["DONBY_PURE"] == "1"
 let disableChristmasModule = ProcessInfo.processInfo.environment["DONBY_NO_CHRISTMAS"] == "1"
+let disableMTVModule = ProcessInfo.processInfo.environment["DONBY_NO_MTV"] == "1"
 
 var packageProducts: [Product] = [
     .library(name: "DonbyCore", targets: ["DonbyCore"]),
@@ -40,17 +41,27 @@ var packageProducts: [Product] = [
 if !isPureBuild {
     packageProducts.insert(.library(name: "DonbyUHDModule", targets: ["DonbyUHDModule"]), at: 2)
 }
+if !disableMTVModule {
+    packageProducts.insert(.library(name: "DonbyMTVModule", targets: ["DonbyMTVModule"]), at: isPureBuild ? 2 : 3)
+}
 
 var appDependencies: [Target.Dependency] = ["DonbyCore", "DonbyNetwork", "DonbyKernelC", "DonbyMetalRenderer"]
 var appExcludes: [String] = []
 var pureSwiftSettings: [SwiftSetting] = isPureBuild ? [.define("DONBY_PURE_BUILD")] : []
-var appSwiftSettings: [SwiftSetting] = pureSwiftSettings
+var mtvSwiftSettings: [SwiftSetting] = disableMTVModule ? [.define("DONBY_NO_MTV_BUILD")] : [.define("DONBY_MTV_MODULE")]
+var appSwiftSettings: [SwiftSetting] = pureSwiftSettings + mtvSwiftSettings
 var testDependencies: [Target.Dependency] = ["DonbyCore", "DonbyNetwork", "DonbyMetalRenderer", "DonbyKernelC"]
 if !isPureBuild {
     appDependencies.insert("DonbyUHDModule", at: 2)
     testDependencies.append("DonbyUHDModule")
 } else {
     appExcludes.append("Modules/UHD")
+}
+if !disableMTVModule {
+    appDependencies.insert("DonbyMTVModule", at: isPureBuild ? 2 : 3)
+    testDependencies.append("DonbyMTVModule")
+} else {
+    appExcludes.append("Modules/MTV")
 }
 if disableChristmasModule {
     appExcludes.append("Modules/Christmas")
@@ -148,7 +159,7 @@ var packageTargets: [Target] = [
         name: "DonbyCoreTests",
         dependencies: testDependencies,
         path: "Tests/DonbyCoreTests",
-        swiftSettings: pureSwiftSettings + [.unsafeFlags(["-Xfrontend", "-disable-target-os-checking"])]
+        swiftSettings: pureSwiftSettings + mtvSwiftSettings + [.unsafeFlags(["-Xfrontend", "-disable-target-os-checking"])]
     )
 ]
 
@@ -163,6 +174,20 @@ if !isPureBuild {
             path: "Sources/DonbyUHDModule"
         ),
         at: 2
+    )
+}
+
+if !disableMTVModule {
+    // Optional, cleanly removable MTV / Concert / Music extension module.
+    // Pass DONBY_NO_MTV=1 (orthogonal to DONBY_PURE=1) to physically exclude
+    // Sources/DonbyMTVModule and Sources/DonbyApp/Modules/MTV.
+    packageTargets.insert(
+        .target(
+            name: "DonbyMTVModule",
+            dependencies: ["DonbyCore", "DonbyNetwork"],
+            path: "Sources/DonbyMTVModule"
+        ),
+        at: isPureBuild ? 2 : 3
     )
 }
 

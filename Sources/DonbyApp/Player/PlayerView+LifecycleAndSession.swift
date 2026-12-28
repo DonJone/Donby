@@ -358,18 +358,27 @@ extension PlayerView {
             autoHideBox.pendingEpisodeSwitchItemId = nil
             explicitSubtitleOff = false
             selectedSubIdx = nil
+            let switchingWhileCasting = isCastingActive
+            let castRequestID = switchingWhileCasting ? beginPendingCastProgress(for: nextEp.id) : nil
             currentItem = nextEp
             currentResource = res
             resetStartupFallbackContext(for: res)
             currentItemStartPositionSeconds = nextEp.resumePositionSeconds
+            if switchingWhileCasting {
+                autoHideBox.liveCurrentTime = nextEp.resumePositionSeconds
+                autoHideBox.lastRecordedPosition = nextEp.resumePositionSeconds
+                telemetryBox.updateDuration(resolveOwnDurationSeconds(item: nextEp, resource: res), syncLegacy: false)
+            } else {
+                resetCastProgressToLocal()
+            }
             appState.updateDetailFocusedEpisodeIfActive(forItem: nextEp)
             companionBox.companion?.onLocalEpisodeSwitched(
                 assetId: res.mediaSource.id,
                 positionSeconds: nextEp.resumePositionSeconds,
                 playbackSpeed: playbackSpeed
             )
-            if isCastingActive {
-                castCurrentEpisodeIfActive(startSeconds: nextEp.resumePositionSeconds)
+            if switchingWhileCasting {
+                castCurrentEpisodeIfActive(startSeconds: nextEp.resumePositionSeconds, requestID: castRequestID)
             } else {
                 startNativeKernelPlayback(startSeconds: nextEp.resumePositionSeconds)
             }
@@ -684,6 +693,7 @@ extension PlayerView {
     }
 
     func saveCurrentWatchProgress(isFinal: Bool = false) {
+        guard canPersistCurrentWatchProgress else { return }
         let livePos = autoHideBox.liveCurrentTime
         let dur = telemetryBox.duration
         guard dur > 0 || livePos > 0 else { return }

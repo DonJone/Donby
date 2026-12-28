@@ -163,6 +163,7 @@ struct OfflineDownloadAndLibraryTests {
         )
         try FileManager.default.createDirectory(at: preLayout.itemFolderURL, withIntermediateDirectories: true)
         try Data("preexisting".utf8).write(to: preLayout.videoFileURL, options: .atomic)
+        DonbyOfflineLibraryStorage.writeEpisodeOrMovieSidecar(assetKey: preKey, server: server, item: preCachedMovie, mediaSource: preRes.mediaSource, layout: preLayout, subtitles: [])
         let preOutcome = DonbyDownloadManager.shared.enqueueDownload(
             server: server,
             item: preCachedMovie,
@@ -266,6 +267,8 @@ struct OfflineDownloadAndLibraryTests {
         )
         try FileManager.default.createDirectory(at: validLayout.itemFolderURL, withIntermediateDirectories: true)
         try Data("valid-video".utf8).write(to: validLayout.videoFileURL, options: .atomic)
+        let validKey = DonbyTurboCacheEngine.makeAssetKey(serverId: server.id, itemId: validMovie.id, mediaSourceId: validRes.mediaSource.id)
+        DonbyOfflineLibraryStorage.writeEpisodeOrMovieSidecar(assetKey: validKey, server: server, item: validMovie, mediaSource: validRes.mediaSource, layout: validLayout, subtitles: [])
 
         let missingMovie = makeMovieItem(id: "mv-missing", name: "Missing Movie")
         let missingRes = makeResource(itemId: missingMovie.id, sourceId: "src-missing")
@@ -277,6 +280,8 @@ struct OfflineDownloadAndLibraryTests {
         )
         try FileManager.default.createDirectory(at: missingLayout.itemFolderURL, withIntermediateDirectories: true)
         try Data("temp-video".utf8).write(to: missingLayout.videoFileURL, options: .atomic)
+        let missingKey = DonbyTurboCacheEngine.makeAssetKey(serverId: server.id, itemId: missingMovie.id, mediaSourceId: missingRes.mediaSource.id)
+        DonbyOfflineLibraryStorage.writeEpisodeOrMovieSidecar(assetKey: missingKey, server: server, item: missingMovie, mediaSource: missingRes.mediaSource, layout: missingLayout, subtitles: [])
 
         _ = DonbyDownloadManager.shared.enqueueDownload(
             server: server,
@@ -615,6 +620,7 @@ struct OfflineDownloadAndLibraryTests {
         let l1 = DonbyOfflineLibraryStorage.makeLayoutPaths(item: e1, seriesItem: nil, mediaSource: r1.mediaSource, streamURL: r1.streamURL)
         try FileManager.default.createDirectory(at: l1.itemFolderURL, withIntermediateDirectories: true)
         try Data("e1-bytes".utf8).write(to: l1.videoFileURL, options: .atomic)
+        DonbyOfflineLibraryStorage.writeEpisodeOrMovieSidecar(assetKey: DonbyTurboCacheEngine.makeAssetKey(serverId: server.id, itemId: e1.id, mediaSourceId: r1.mediaSource.id), server: server, item: e1, mediaSource: r1.mediaSource, layout: l1, subtitles: [])
         let o1 = DonbyDownloadManager.shared.enqueueDownload(
             server: server, item: e1, resource: r1, title: seriesName, subtitle: "S01E01", posterURLString: nil
         )
@@ -656,6 +662,7 @@ struct OfflineDownloadAndLibraryTests {
         let l3 = DonbyOfflineLibraryStorage.makeLayoutPaths(item: e3, seriesItem: nil, mediaSource: r3.mediaSource, streamURL: r3.streamURL)
         try FileManager.default.createDirectory(at: l3.itemFolderURL, withIntermediateDirectories: true)
         try Data("e3-bytes".utf8).write(to: l3.videoFileURL, options: .atomic)
+        DonbyOfflineLibraryStorage.writeEpisodeOrMovieSidecar(assetKey: DonbyTurboCacheEngine.makeAssetKey(serverId: server.id, itemId: e3.id, mediaSourceId: r3.mediaSource.id), server: server, item: e3, mediaSource: r3.mediaSource, layout: l3, subtitles: [])
         _ = DonbyDownloadManager.shared.enqueueDownload(
             server: server, item: e3, resource: r3, title: seriesName, subtitle: "S01E03", posterURLString: nil
         )
@@ -695,35 +702,22 @@ struct OfflineDownloadAndLibraryTests {
         // Enqueue E1 as completed on disk, then E2 MUST enqueue cleanly instead of falsely returning .alreadyCompleted
         try FileManager.default.createDirectory(at: layout1.itemFolderURL, withIntermediateDirectories: true)
         try Data("ep1".utf8).write(to: layout1.videoFileURL, options: .atomic)
-        #expect(DonbyDownloadManager.shared.enqueueDownload(
-            server: server, item: longEp1, seriesItem: longSeries, resource: res1, title: longTitle, subtitle: "S01E01", posterURLString: nil
-        ) == .alreadyCompleted)
-        #expect(DonbyDownloadManager.shared.enqueueDownload(
-            server: server, item: longEp2, seriesItem: longSeries, resource: res2, title: longTitle, subtitle: "S01E02", posterURLString: nil
-        ) == .queued)
+        DonbyOfflineLibraryStorage.writeEpisodeOrMovieSidecar(assetKey: DonbyTurboCacheEngine.makeAssetKey(serverId: server.id, itemId: longEp1.id, mediaSourceId: res1.mediaSource.id), server: server, item: longEp1, mediaSource: res1.mediaSource, layout: layout1, subtitles: [])
+        #expect(DonbyDownloadManager.shared.enqueueDownload(server: server, item: longEp1, seriesItem: longSeries, resource: res1, title: longTitle, subtitle: "S01E01", posterURLString: nil) == .alreadyCompleted)
+        #expect(DonbyDownloadManager.shared.enqueueDownload(server: server, item: longEp2, seriesItem: longSeries, resource: res2, title: longTitle, subtitle: "S01E02", posterURLString: nil) == .queued)
         DonbyDownloadManager.shared.pauseAllDownloads()
 
         // Missing indexNumber (nil) + identical episode title: E1 and E2 share base path -> E2 must disambiguate
         let unnumberedSeries = EmbyItem(id: "series-unnum-1", name: "Unnumbered Drama", type: "Series", productionYear: 2025)
         let uEp1 = EmbyItem(id: "unnum-ep-aaa111", name: "Episode", type: "Episode", container: "mkv", seriesId: unnumberedSeries.id, seriesName: unnumberedSeries.name, indexNumber: nil, parentIndexNumber: 1)
         let uEp2 = EmbyItem(id: "unnum-ep-bbb222", name: "Episode", type: "Episode", container: "mkv", seriesId: unnumberedSeries.id, seriesName: unnumberedSeries.name, indexNumber: nil, parentIndexNumber: 1)
-        let uRes1 = makeResource(itemId: uEp1.id, sourceId: "src-u1")
-        let uRes2 = makeResource(itemId: uEp2.id, sourceId: "src-u2")
+        let uRes1 = makeResource(itemId: uEp1.id, sourceId: "src-u1"), uRes2 = makeResource(itemId: uEp2.id, sourceId: "src-u2")
         let uLayout1 = DonbyOfflineLibraryStorage.makeLayoutPaths(item: uEp1, seriesItem: unnumberedSeries, mediaSource: uRes1.mediaSource, streamURL: uRes1.streamURL)
         try FileManager.default.createDirectory(at: uLayout1.itemFolderURL, withIntermediateDirectories: true)
         try Data("u-ep1".utf8).write(to: uLayout1.videoFileURL, options: .atomic)
-        DonbyOfflineLibraryStorage.writeEpisodeOrMovieSidecar(
-            assetKey: DonbyTurboCacheEngine.makeAssetKey(serverId: server.id, itemId: uEp1.id, mediaSourceId: uRes1.mediaSource.id),
-            server: server, item: uEp1, mediaSource: uRes1.mediaSource, layout: uLayout1, subtitles: []
-        )
-
-        #expect(DonbyDownloadManager.shared.enqueueDownload(
-            server: server, item: uEp1, seriesItem: unnumberedSeries, resource: uRes1, title: unnumberedSeries.name, subtitle: nil, posterURLString: nil
-        ) == .alreadyCompleted)
-        let uOut2 = DonbyDownloadManager.shared.enqueueDownload(
-            server: server, item: uEp2, seriesItem: unnumberedSeries, resource: uRes2, title: unnumberedSeries.name, subtitle: nil, posterURLString: nil
-        )
-        #expect(uOut2 == .queued)
+        DonbyOfflineLibraryStorage.writeEpisodeOrMovieSidecar(assetKey: DonbyTurboCacheEngine.makeAssetKey(serverId: server.id, itemId: uEp1.id, mediaSourceId: uRes1.mediaSource.id), server: server, item: uEp1, mediaSource: uRes1.mediaSource, layout: uLayout1, subtitles: [])
+        #expect(DonbyDownloadManager.shared.enqueueDownload(server: server, item: uEp1, seriesItem: unnumberedSeries, resource: uRes1, title: unnumberedSeries.name, subtitle: nil, posterURLString: nil) == .alreadyCompleted)
+        #expect(DonbyDownloadManager.shared.enqueueDownload(server: server, item: uEp2, seriesItem: unnumberedSeries, resource: uRes2, title: unnumberedSeries.name, subtitle: nil, posterURLString: nil) == .queued)
         DonbyDownloadManager.shared.pauseAllDownloads()
 
         let entry1 = try #require(DonbyDownloadManager.shared.entry(forItemId: uEp1.id, serverId: server.id))
@@ -734,10 +728,18 @@ struct OfflineDownloadAndLibraryTests {
         let path2 = try #require(entry2.localVideoFilePath)
         try Data("u-ep2".utf8).write(to: URL(fileURLWithPath: path2), options: .atomic)
         DonbyDownloadManager.shared.markCompleted(assetKey: entry2.assetKey, totalBytes: 5)
-        let uOut2Again = DonbyDownloadManager.shared.enqueueDownload(
-            server: server, item: uEp2, seriesItem: unnumberedSeries, resource: uRes2, title: unnumberedSeries.name, subtitle: nil, posterURLString: nil
-        )
-        #expect(uOut2Again == .alreadyCompleted)
+        #expect(DonbyDownloadManager.shared.enqueueDownload(server: server, item: uEp2, seriesItem: unnumberedSeries, resource: uRes2, title: unnumberedSeries.name, subtitle: nil, posterURLString: nil) == .alreadyCompleted)
+
+        // Pre-existing unmanaged video without .meta.json sidecar must NOT be claimed as .alreadyCompleted
+        let um = makeMovieItem(id: "mv-unmanaged", name: "Unmanaged Movie")
+        let ur = makeResource(itemId: um.id, sourceId: "src-um")
+        let ul = DonbyOfflineLibraryStorage.makeLayoutPaths(item: um, seriesItem: nil, mediaSource: ur.mediaSource, streamURL: ur.streamURL)
+        try FileManager.default.createDirectory(at: ul.itemFolderURL, withIntermediateDirectories: true)
+        try Data("user-video".utf8).write(to: ul.videoFileURL, options: .atomic)
+        #expect(DonbyDownloadManager.shared.enqueueDownload(server: server, item: um, resource: ur, title: um.name, subtitle: nil, posterURLString: nil) == .queued)
+        DonbyDownloadManager.shared.pauseAllDownloads()
+        let umEntry = try #require(DonbyDownloadManager.shared.entry(forItemId: um.id, serverId: server.id))
+        #expect(umEntry.localVideoFilePath != ul.videoFileURL.path && FileManager.default.fileExists(atPath: ul.videoFileURL.path))
     }
 
     @Test func materializeAtomicallyRejectsShortFileAndPreservesExistingDestination() throws {

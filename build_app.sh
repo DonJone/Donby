@@ -22,6 +22,80 @@ while [ "$#" -gt 0 ]; do
     shift
 done
 
+APP_DIR="${DONBY_APP_DIR:-/Applications/Donby.app}"
+
+validate_app_bundle_target() {
+    local target="$1"
+    if [ -z "$target" ]; then
+        echo "ERROR: Application output path must not be empty." >&2
+        return 1
+    fi
+    if [ -L "$target" ]; then
+        echo "ERROR: Application output path must not be a symlink: ${target}" >&2
+        return 1
+    fi
+    local norm_target=""
+    norm_target="$(python3 -B - "$target" "$(pwd)" "${HOME:-}" <<'PY'
+import os
+import sys
+
+raw_target, cwd, home = sys.argv[1:4]
+norm_target = os.path.realpath(os.path.abspath(raw_target))
+norm_cwd = os.path.realpath(os.path.abspath(cwd))
+norm_home = os.path.realpath(os.path.abspath(home)) if home else ""
+
+forbidden = {"/", "/Applications", "/System", "/Library", "/Users", "/tmp", "/private", "/private/tmp", "/var", "/usr", "/opt"}
+if norm_target in forbidden or norm_target == norm_cwd or (norm_home and norm_target == norm_home):
+    print(f"ERROR: Refusing unsafe application output path: {norm_target}", file=sys.stderr)
+    sys.exit(1)
+print(norm_target)
+PY
+)" || return 1
+
+    if [ ! -e "$norm_target" ]; then
+        return 0
+    fi
+    if [ ! -d "$norm_target" ]; then
+        echo "ERROR: Application output path exists and is not a directory: ${norm_target}" >&2
+        return 1
+    fi
+    local entries=("${norm_target}"/*(ND))
+    if [ "${#entries[@]}" -eq 0 ]; then
+        return 0
+    fi
+    local plist="${norm_target}/Contents/Info.plist"
+    if [ ! -f "$plist" ] || [ -L "$plist" ]; then
+        echo "ERROR: Refusing to overwrite non-empty directory without regular Contents/Info.plist: ${norm_target}" >&2
+        return 1
+    fi
+    local bundle_id=""
+    bundle_id="$(python3 -B - "$plist" <<'PY'
+import plistlib
+import sys
+
+try:
+    with open(sys.argv[1], "rb") as f:
+        data = plistlib.load(f)
+    bid = data.get("CFBundleIdentifier")
+    if isinstance(bid, str):
+        print(bid)
+except Exception:
+    sys.exit(1)
+PY
+)" || {
+        echo "ERROR: Failed to parse CFBundleIdentifier from ${plist}" >&2
+        return 1
+    }
+    if [ "$bundle_id" != "com.don.Donby" ]; then
+        echo "ERROR: Refusing to overwrite foreign app bundle (CFBundleIdentifier='${bundle_id}' != 'com.don.Donby'): ${norm_target}" >&2
+        return 1
+    fi
+    return 0
+}
+
+# Fail fast before building if DONBY_APP_DIR points at an unsafe or foreign bundle.
+validate_app_bundle_target "$APP_DIR" || exit 1
+
 if [ "$FAST_INSTALL" = "1" ]; then
     if [ -n "${CI:-}" ] || [ "${DONBY_STRICT_DYLIB_COMPAT:-0}" = "1" ]; then
         echo "ERROR: --fast (debug Swift hot-install) cannot be used in CI or strict release packaging." >&2
@@ -164,14 +238,22 @@ fi
 BIN_PATH="${BIN_DIR}/Donby"
 APP_DIR="${DONBY_APP_DIR:-/Applications/Donby.app}"
 
-# Always remove any stray workspace ./Donby.app so LaunchServices & Dock never see two Donby.app bundles
+# Always remove any stray workspace ./Donby.app (only if verified as com.don.Donby)
+# so LaunchServices & Dock never see two Donby.app bundles.
 if [ "$APP_DIR" != "Donby.app" ] && [ "$APP_DIR" != "$(pwd)/Donby.app" ] && [ -e "Donby.app" ]; then
-    LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
-    if [ -x "$LSREGISTER" ]; then
-        "$LSREGISTER" -u "$(pwd)/Donby.app" >/dev/null 2>&1 || true
+    if validate_app_bundle_target "$(pwd)/Donby.app" 2>/dev/null; then
+        LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+        if [ -x "$LSREGISTER" ]; then
+            "$LSREGISTER" -u "$(pwd)/Donby.app" >/dev/null 2>&1 || true
+        fi
+        rm -rf "Donby.app"
+    else
+        echo "WARNING: Refusing to delete unverified workspace Donby.app" >&2
     fi
-    rm -rf "Donby.app"
 fi
+
+# Re-verify APP_DIR identity immediately before mutating Contents/.
+validate_app_bundle_target "$APP_DIR" || exit 1
 
 # Update Contents/ in-place to preserve top-level /Applications/Donby.app inode (Dock) and cached Frameworks/
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
@@ -227,7 +309,7 @@ if [ -d "$LOCALIZATIONS_SRC" ]; then
     done
 fi
 
-APP_VERSION="${DONBY_VERSION:-2.3.9}"
+APP_VERSION="${DONBY_VERSION:-2.3.10}"
 BUILD_NUMBER="${DONBY_BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
 MIN_MACOS="${DONBY_MIN_MACOS:-13.0}"
 

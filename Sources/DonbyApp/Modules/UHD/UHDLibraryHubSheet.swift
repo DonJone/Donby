@@ -575,7 +575,7 @@ public struct UHDLibraryHubSheet: View {
         let candidates = current.candidateCollections(for: mode)
         let savedIds = current.preferences.collectionIds(for: mode)
         if let savedIds {
-            let byId = Dictionary(uniqueKeysWithValues: candidates.map { ($0.id, $0) })
+            let byId = Dictionary(candidates.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             var ordered: [UHDLibraryCollectionOption] = []
             var seen: Set<String> = []
             for id in savedIds {

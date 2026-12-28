@@ -6,6 +6,7 @@ import DonbyKernelC
 
 public enum PlayerDrawerTab: String, CaseIterable, Identifiable {
     case playlist = "播放列表"
+    case setlist = "曲目表"
     case tracks = "音轨与字幕"
     case danmaku = "弹幕"
     case mediaInfo = "流媒体信息"
@@ -15,6 +16,7 @@ public enum PlayerDrawerTab: String, CaseIterable, Identifiable {
     var displayTitle: String {
         switch self {
         case .playlist: return L10n.t("player.drawer.tab.playlist", "播放列表")
+        case .setlist: return L10n.t("player.drawer.tab.setlist", "曲目表")
         case .tracks: return L10n.t("player.drawer.tab.tracks", "音轨与字幕")
         case .danmaku: return L10n.t("player.drawer.tab.danmaku", "弹幕")
         case .mediaInfo: return L10n.t("player.drawer.tab.media_info", "流媒体信息")
@@ -25,6 +27,7 @@ public enum PlayerDrawerTab: String, CaseIterable, Identifiable {
     var shortTitle: String {
         switch self {
         case .playlist: return L10n.t("player.drawer.tab.playlist.short", "列表")
+        case .setlist: return L10n.t("player.drawer.tab.setlist.short", "曲目")
         case .tracks: return L10n.t("player.drawer.tab.tracks.short", "轨道")
         case .danmaku: return L10n.t("player.drawer.tab.danmaku.short", "弹幕")
         case .mediaInfo: return L10n.t("player.drawer.tab.media_info.short", "信息")
@@ -35,6 +38,7 @@ public enum PlayerDrawerTab: String, CaseIterable, Identifiable {
     var systemImage: String {
         switch self {
         case .playlist: return "list.bullet"
+        case .setlist: return "music.note.list"
         case .tracks: return "slider.horizontal.3"
         case .danmaku: return "text.bubble"
         case .mediaInfo: return "info.circle"
@@ -45,6 +49,7 @@ public enum PlayerDrawerTab: String, CaseIterable, Identifiable {
     var activeSystemImage: String {
         switch self {
         case .playlist: return "list.bullet"
+        case .setlist: return "music.note.list"
         case .tracks: return "slider.horizontal.3"
         case .danmaku: return "text.bubble.fill"
         case .mediaInfo: return "info.circle.fill"

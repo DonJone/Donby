@@ -7,9 +7,15 @@ import Security
 public final class TraktCredentialStore: @unchecked Sendable {
     public static let shared = TraktCredentialStore()
 
+    private enum CacheState {
+        case unloaded
+        case empty
+        case loaded(TraktAuthCredentials)
+    }
+
     private let backend: ServerCredentialVaultBackend
     private let lock = NSLock()
-    private var cached: TraktAuthCredentials?
+    private var cacheState: CacheState = .unloaded
 
     public init(backend: ServerCredentialVaultBackend? = nil) {
         if let backend {
@@ -35,21 +41,28 @@ public final class TraktCredentialStore: @unchecked Sendable {
     public func loadResult() -> TraktCredentialLoadResult {
         lock.lock()
         defer { lock.unlock() }
+        return loadResultLocked()
+    }
 
-        if let cached {
+    private func loadResultLocked() -> TraktCredentialLoadResult {
+        switch cacheState {
+        case .loaded(let cached):
             return .loaded(cached)
+        case .empty:
+            return .empty
+        case .unloaded:
+            break
         }
         switch backend.readVaultData() {
         case .found(let data):
             if let decoded = try? JSONDecoder().decode(TraktAuthCredentials.self, from: data) {
-                cached = decoded
+                cacheState = .loaded(decoded)
                 return .loaded(decoded)
             }
             DonbyLogger.shared.log("Trakt 凭证保险库解码失败，保留原文件，本次读取视为瞬时失败", level: .warning, subsystem: "Trakt")
             return .failure("decode_failed")
         case .notFound:
-            let empty = TraktAuthCredentials()
-            cached = empty
+            cacheState = .empty
             return .empty
         case .failure(let status):
             DonbyLogger.shared.log("读取 Trakt 凭证保险库失败 (OSStatus=\(status))", level: .warning, subsystem: "Trakt")
@@ -58,18 +71,21 @@ public final class TraktCredentialStore: @unchecked Sendable {
     }
 
     /// Backward-compatible accessor. On a transient failure this returns the last known-good
-    /// in-memory `cached` value rather than a fresh empty credentials struct, so it never
+    /// in-memory `cacheState` value rather than a fresh empty credentials struct, so it never
     /// clobbers a valid connected state with an empty one.
     public func load() -> TraktAuthCredentials {
-        switch loadResult() {
+        lock.lock()
+        defer { lock.unlock() }
+        switch loadResultLocked() {
         case .loaded(let creds):
             return creds
         case .empty:
             return TraktAuthCredentials()
         case .failure:
-            lock.lock()
-            defer { lock.unlock() }
-            return cached ?? TraktAuthCredentials()
+            if case .loaded(let cached) = cacheState {
+                return cached
+            }
+            return TraktAuthCredentials()
         }
     }
 
@@ -77,13 +93,16 @@ public final class TraktCredentialStore: @unchecked Sendable {
     public func save(_ credentials: TraktAuthCredentials) -> Bool {
         lock.lock()
         defer { lock.unlock() }
+        return saveLocked(credentials)
+    }
 
+    private func saveLocked(_ credentials: TraktAuthCredentials) -> Bool {
         guard let encoded = try? JSONEncoder().encode(credentials) else {
             return false
         }
         let status = backend.writeVaultData(encoded)
         if status == errSecSuccess {
-            cached = credentials
+            cacheState = .loaded(credentials)
             return true
         }
         DonbyLogger.shared.log("写入 Trakt 凭证保险库失败 (OSStatus=\(status))", level: .error, subsystem: "Trakt")
@@ -92,10 +111,25 @@ public final class TraktCredentialStore: @unchecked Sendable {
 
     @discardableResult
     public func clearTokensKeepingAppCredentials() -> TraktAuthCredentials {
-        let current = load()
-        let next = current.clearedTokens()
-        _ = save(next)
-        return next
+        lock.lock()
+        defer { lock.unlock() }
+
+        switch loadResultLocked() {
+        case .loaded(let current):
+            let next = current.clearedTokens()
+            if saveLocked(next) {
+                return next
+            }
+            return current
+        case .empty:
+            return TraktAuthCredentials()
+        case .failure:
+            DonbyLogger.shared.log("读取 Trakt 凭证保险库失败，已中止清除令牌操作以防止覆盖现有保险库", level: .warning, subsystem: "Trakt")
+            if case .loaded(let cached) = cacheState {
+                return cached
+            }
+            return TraktAuthCredentials()
+        }
     }
 
     @discardableResult
@@ -105,7 +139,7 @@ public final class TraktCredentialStore: @unchecked Sendable {
 
         let status = backend.deleteVaultData()
         if status == errSecSuccess {
-            cached = TraktAuthCredentials()
+            cacheState = .empty
             return true
         }
         return false

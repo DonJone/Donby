@@ -397,6 +397,9 @@ public final class TieredAssetChunkStore: @unchecked Sendable {
 
         if let snapshot {
             if persistDisk || snapshot.pinned {
+                if snapshot.totalSize > 0, !verifyDiskCoverageForMaterialization(expectedSize: snapshot.totalSize) {
+                    return
+                }
                 metaWriteQueue.async { [weak self] in
                     self?.writeMetaSnapshotToDisk(snapshot)
                 }
@@ -461,17 +464,76 @@ public final class TieredAssetChunkStore: @unchecked Sendable {
     }
 
     public func flushMeta() {
+        var reconciledIndices: Set<Int>? = nil
         if let rawStore {
             dk_net_store_flush(rawStore)
+            reconciledIndices = Self.fetchCompletedIndices(from: rawStore)
         }
         metaWriteQueue.sync {}
         lock.lock()
+        if let reconciledIndices, !isRemovedFromDisk {
+            meta.completedChunks = reconciledIndices
+            didNotifyFullyCached = meta.isFullyCached
+        }
         let snapshot = meta
         let shouldPersist = (persistDisk || meta.pinned) && !isClosedForDisk && !isRemovedFromDisk
         lock.unlock()
         if shouldPersist {
             writeMetaSnapshotToDisk(snapshot)
         }
+    }
+
+    /// Flushes async disk writes, resyncs Swift's completed chunk set from Rust's bitmap,
+    /// and verifies every chunk in `0..<totalChunks` plus physical extents of `media.bin`
+    /// covering `[0, expectedSize)` with zero sparse holes.
+    public func verifyDiskCoverageForMaterialization(expectedSize: Int64) -> Bool {
+        guard expectedSize > 0, let rawStore else { return false }
+        dk_net_store_flush(rawStore)
+        let indices = Self.fetchCompletedIndices(from: rawStore)
+        metaWriteQueue.sync {}
+
+        lock.lock()
+        if isRemovedFromDisk {
+            lock.unlock()
+            return false
+        }
+        let changed = meta.completedChunks != indices
+        meta.completedChunks = indices
+        didNotifyFullyCached = meta.isFullyCached
+        let totalSize = meta.totalSize
+        let chunkSize = meta.chunkSize
+        let shouldPersist = changed && (persistDisk || meta.pinned) && !isClosedForDisk && !isRemovedFromDisk
+        let snapshot = meta
+        lock.unlock()
+
+        if shouldPersist {
+            writeMetaSnapshotToDisk(snapshot)
+        }
+        guard totalSize == expectedSize || totalSize == 0 else { return false }
+        let totalChunks = Int((expectedSize + Int64(chunkSize) - 1) / Int64(chunkSize))
+        guard totalChunks > 0, indices.count >= totalChunks else { return false }
+        for idx in 0..<totalChunks where !indices.contains(idx) {
+            return false
+        }
+        return Self.isFileRangePhysicallyAllocated(url: dataFileURL, expectedSize: expectedSize)
+    }
+
+    private static func isFileRangePhysicallyAllocated(url: URL, expectedSize: Int64) -> Bool {
+        guard expectedSize > 0 else { return false }
+        let fd = Darwin.open(url.path, O_RDONLY)
+        guard fd >= 0 else { return false }
+        defer { Darwin.close(fd) }
+        var st = stat()
+        guard fstat(fd, &st) == 0, st.st_size >= expectedSize else { return false }
+        var pos: off_t = 0
+        while pos < expectedSize {
+            let dataStart = Darwin.lseek(fd, pos, SEEK_DATA)
+            if dataStart < 0 || dataStart > pos { return false }
+            let holeStart = Darwin.lseek(fd, dataStart, SEEK_HOLE)
+            if holeStart <= dataStart { return false }
+            pos = holeStart
+        }
+        return true
     }
 
     public func trimIdleMemoryKeepingPinned() {

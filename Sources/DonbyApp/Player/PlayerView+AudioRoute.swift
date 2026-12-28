@@ -18,7 +18,12 @@ extension PlayerView {
             if telemetryBox.duration > 1 { return telemetryBox.duration }
             return max(0, currentItem.durationSeconds)
         }()
+        let companionOverride = companionBox.companion?.makeNowPlayingTitleOverride()
+        let title = companionOverride?.title ?? topBarTitleString
         let subtitle: String? = {
+            if let companionSub = companionOverride?.subtitle, !companionSub.isEmpty {
+                return companionSub
+            }
             if let sName = currentItem.seriesName, !sName.isEmpty {
                 return sName
             }
@@ -26,10 +31,11 @@ extension PlayerView {
         }()
         let activeQueueId = autoHideBox.pendingEpisodeSwitchItemId ?? currentItem.id
         let epIdx = episodesQueue.firstIndex(where: { $0.id == activeQueueId })
-        let canPrev = epIdx.map { $0 > 0 } ?? false
-        let canNext = epIdx.map { $0 + 1 < episodesQueue.count } ?? false
+        let hasCompanionSetlist = (companionBox.companion?.showsSetlistDrawerTab == true) && (companionOverride != nil)
+        let canPrev = hasCompanionSetlist || (epIdx.map { $0 > 0 } ?? false)
+        let canNext = hasCompanionSetlist || (epIdx.map { $0 + 1 < episodesQueue.count } ?? false)
         return NowPlayingTrackMetadata(
-            title: topBarTitleString,
+            title: title,
             subtitle: subtitle,
             durationSeconds: dur,
             elapsedSeconds: elapsed,
@@ -78,15 +84,23 @@ extension PlayerView {
                     togglePlayPause()
                 },
                 onPreviousTrack: {
-                    DonbyLogger.shared.log("收到系统媒体键命令: PreviousTrack (上一集)", level: .info, subsystem: "Player")
+                    DonbyLogger.shared.log("收到系统媒体键命令: PreviousTrack (上一曲/上一集)", level: .info, subsystem: "Player")
                     guard guardLocalPlaybackControlAllowed() else { return }
                     showControlsAndResetTimer()
+                    if companionBox.companion?.handleRemoteTrackCommand(-1) == true {
+                        syncNowPlayingState(isPlaying: isPlaying)
+                        return
+                    }
                     playAdjacentEpisode(offset: -1)
                 },
                 onNextTrack: {
-                    DonbyLogger.shared.log("收到系统媒体键命令: NextTrack (下一集)", level: .info, subsystem: "Player")
+                    DonbyLogger.shared.log("收到系统媒体键命令: NextTrack (下一曲/下一集)", level: .info, subsystem: "Player")
                     guard guardLocalPlaybackControlAllowed() else { return }
                     showControlsAndResetTimer()
+                    if companionBox.companion?.handleRemoteTrackCommand(+1) == true {
+                        syncNowPlayingState(isPlaying: isPlaying)
+                        return
+                    }
                     playAdjacentEpisode(offset: +1)
                 },
                 onSeekToPosition: { targetSeconds in
@@ -121,6 +135,34 @@ extension PlayerView {
         guard effectiveDuration.isFinite, effectiveDuration > 1 else { return }
         let prev = autoHideBox.lastPublishedNowPlayingDuration
         if prev <= 1 || abs(effectiveDuration - prev) > 1.5 {
+            syncNowPlayingState(isPlaying: isPlaying, elapsedOverride: livePos, durationOverride: effectiveDuration)
+        }
+    }
+
+    func notifyCompanionChaptersUpdated(_ chapters: [PlaybackChapterItem], durationSeconds: Double) {
+        let effectiveDur = durationSeconds > 1 ? durationSeconds : telemetryBox.duration
+        companionBox.companion?.onChaptersUpdated(chapters, durationSeconds: effectiveDur)
+        syncNowPlayingState(isPlaying: isPlaying, durationOverride: effectiveDur > 1 ? effectiveDur : nil)
+    }
+
+    func syncCompanionProgressTick(
+        nowUptime: TimeInterval,
+        livePos: Double,
+        effectiveDuration: Double
+    ) {
+        let prevOverride = companionBox.companion?.makeNowPlayingTitleOverride()
+        companionBox.companion?.onProgressTick(
+            nowUptime: nowUptime,
+            livePos: livePos,
+            isPlaying: isPlaying,
+            hasRenderedFirstFrame: hasRenderedFirstFrame,
+            isOpeningMedia: isOpeningMedia,
+            isWaitingForSeekOrBuffer: isWaitingForSeekOrBuffer,
+            didHandlePlaybackEnded: didHandlePlaybackEnded,
+            playbackSpeed: playbackSpeed
+        )
+        let nextOverride = companionBox.companion?.makeNowPlayingTitleOverride()
+        if prevOverride?.title != nextOverride?.title || prevOverride?.subtitle != nextOverride?.subtitle {
             syncNowPlayingState(isPlaying: isPlaying, elapsedOverride: livePos, durationOverride: effectiveDuration)
         }
     }

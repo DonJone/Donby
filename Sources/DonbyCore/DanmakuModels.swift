@@ -412,11 +412,11 @@ public enum DanmakuCommentParser {
               !text.isEmpty,
               let p else { return nil }
         let parts = p.split(separator: ",")
-        guard let time = parts.first.flatMap({ Double($0) }), time >= 0 else { return nil }
+        guard let time = parts.first.flatMap({ Double($0) }), time.isFinite, time >= 0 else { return nil }
         let rawMode = parts.count > 1 ? (Int(parts[1]) ?? 1) : 1
         let normalizedMode: Int = (rawMode == 4 || rawMode == 5) ? rawMode : 1
         let rawColor = parts.count > 2 ? (UInt32(parts[2]) ?? 0xFFFFFF) : 0xFFFFFF
-        let id = cid.map(String.init) ?? "\(fallbackIndex)-\(Int(time * 100))"
+        let id = cid.map(String.init) ?? "fallback-\(fallbackIndex)"
         return DanmakuComment(
             id: id,
             timeSeconds: time,
@@ -453,7 +453,7 @@ public enum DanmakuCommentParser {
             guard !decodedText.isEmpty else { continue }
 
             let parts = pAttr.split(separator: ",")
-            guard let time = parts.first.flatMap({ Double($0) }), time >= 0 else { continue }
+            guard let time = parts.first.flatMap({ Double($0) }), time.isFinite, time >= 0 else { continue }
             let rawMode = parts.count > 1 ? (Int(parts[1]) ?? 1) : 1
             let normalizedMode: Int = (rawMode == 4 || rawMode == 5) ? rawMode : 1
             // Bilibili XML format: p = "time,mode,fontSize,color,timestamp,pool,userHash,rowId"
@@ -467,7 +467,7 @@ public enum DanmakuCommentParser {
             }
             comments.append(
                 DanmakuComment(
-                    id: "xml-\(idx)-\(Int(time * 100))",
+                    id: "xml-\(idx)",
                     timeSeconds: time,
                     mode: normalizedMode,
                     colorRGB: rawColor & 0xFFFFFF,

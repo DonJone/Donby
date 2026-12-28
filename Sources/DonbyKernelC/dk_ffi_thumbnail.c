@@ -584,17 +584,17 @@ CGImageRef dk_shim_thumbnailer_extract(
 
                 CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
                 CFDataRef cf_data = CFDataCreate(kCFAllocatorDefault, rgba_data, (CFIndex)byte_len);
-                CGDataProviderRef provider = CGDataProviderCreateWithCFData(cf_data);
-
-                result_cg = CGImageCreate(
-                    (size_t)dst_w, (size_t)dst_h, 8, 32, (size_t)(dst_w * 4), cs,
-                    (CGBitmapInfo)kCGImageAlphaNoneSkipLast | kCGBitmapByteOrderDefault,
-                    provider, NULL, true, kCGRenderingIntentDefault
-                );
-
-                CGDataProviderRelease(provider);
-                CFRelease(cf_data);
-                CGColorSpaceRelease(cs);
+                CGDataProviderRef provider = cf_data ? CGDataProviderCreateWithCFData(cf_data) : NULL;
+                if (cs && provider) {
+                    result_cg = CGImageCreate(
+                        (size_t)dst_w, (size_t)dst_h, 8, 32, (size_t)(dst_w * 4), cs,
+                        (CGBitmapInfo)kCGImageAlphaNoneSkipLast | kCGBitmapByteOrderDefault,
+                        provider, NULL, true, kCGRenderingIntentDefault
+                    );
+                }
+                if (provider) CGDataProviderRelease(provider);
+                if (cf_data) CFRelease(cf_data);
+                if (cs) CGColorSpaceRelease(cs);
                 free(rgba_data);
             }
         }

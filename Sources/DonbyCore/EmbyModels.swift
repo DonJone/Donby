@@ -255,7 +255,7 @@ public struct EmbyItem: Codable, Identifiable, Hashable, Sendable {
     }
 
     public var resumePositionString: String {
-        let total = Int(resumePositionSeconds)
+        let total = DonbySafeNumeric.int(from: resumePositionSeconds, fallback: 0, min: 0)
         let h = total / 3600
         let m = (total % 3600) / 60
         let s = total % 60

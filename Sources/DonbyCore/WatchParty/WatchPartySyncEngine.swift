@@ -116,8 +116,15 @@ public struct WatchPartyClockOffsetEstimator: Sendable, Equatable {
     /// Rejects negative RTT, and (once >=3 samples exist) RTT outliers beyond
     /// `max(2x median, median + 120ms)`.
     public mutating func recordSample(clientSendMs: Int64, serverNowMs: Int64, clientReceiveMs: Int64) {
-        let rtt = Double(clientReceiveMs - clientSendMs)
-        guard rtt >= 0 else { return }
+        let (rttTicks, rttOverflow) = clientReceiveMs.subtractingReportingOverflow(clientSendMs)
+        guard !rttOverflow, rttTicks >= 0 else { return }
+
+        let (midpointTicks, midpointOverflow) = clientSendMs.addingReportingOverflow(clientReceiveMs)
+        guard !midpointOverflow else { return }
+
+        let rtt = Double(rttTicks)
+        let offset = Double(serverNowMs) - (Double(midpointTicks) / 2.0)
+        guard rtt.isFinite, offset.isFinite else { return }
 
         if rttSamples.count >= 3 {
             let sortedRtt = rttSamples.sorted()
@@ -125,8 +132,6 @@ public struct WatchPartyClockOffsetEstimator: Sendable, Equatable {
             let ceiling = max(2.0 * median, median + 120.0)
             guard rtt <= ceiling else { return }
         }
-
-        let offset = Double(serverNowMs) - (Double(clientSendMs + clientReceiveMs) / 2.0)
 
         rttSamples.append(rtt)
         if rttSamples.count > maxSamples {

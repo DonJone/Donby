@@ -432,7 +432,9 @@ public final class ChristmasModuleManager: ObservableObject {
 
     private let defaults = UserDefaults.standard
     private var appLifecycleObservers: [NSObjectProtocol] = []
+    private var workspaceObservers: [NSObjectProtocol] = []
     private var christmasDayTask: Task<Void, Never>?
+    private var effectCleanupTask: Task<Void, Never>?
     private var didTriggerChristmasDaySleighInSession: Bool = false
 
     /// Returns true on December 25 (Christmas Day, local time).
@@ -490,12 +492,28 @@ public final class ChristmasModuleManager: ObservableObject {
 
     // Transient animation & Easter-egg state
     @Published public private(set) var isAppHidden: Bool = false
+    @Published public private(set) var isAppActive: Bool = true
+    @Published public private(set) var hasVisibleWindow: Bool = true
+    @Published public private(set) var isSystemAsleep: Bool = false
     @Published public private(set) var snowAccumulationStartDate: Date = Date().addingTimeInterval(-40)
     @Published public private(set) var lastSnowSweepDate: Date? = nil
     @Published public private(set) var lastMagicBurstDate: Date? = nil
     @Published public private(set) var sleighFlybyStartDate: Date? = nil
 
+    /// True whenever decorative animations must stop completely (app inactive, hidden, occluded, or sleeping)
+    /// so background RenderBox/SwiftUI transactions never churn while Donby is in the background.
+    public var shouldPauseAnimations: Bool {
+        isAppHidden || !isAppActive || isSystemAsleep || !hasVisibleWindow
+    }
+
     public static let sleighFlybyDuration: TimeInterval = 6.4
+
+    private static func computeHasVisibleWindow() -> Bool {
+        guard let app = NSApp else { return true }
+        let windows = app.windows
+        guard !windows.isEmpty else { return true }
+        return windows.contains { $0.isVisible && !$0.isMiniaturized && $0.occlusionState.contains(.visible) }
+    }
 
     private init() {
         self.isEnabled = defaults.object(forKey: Keys.enabled) as? Bool ?? true
@@ -509,6 +527,9 @@ public final class ChristmasModuleManager: ObservableObject {
         self.lightPalette = ChristmasLightPalette(
             rawValue: defaults.string(forKey: Keys.lightPalette) ?? ""
         ) ?? .classic
+        self.isAppHidden = NSApp?.isHidden ?? false
+        self.isAppActive = NSApp?.isActive ?? true
+        self.hasVisibleWindow = Self.computeHasVisibleWindow()
 
         installAppLifecycleObservers()
         scheduleChristmasDayWelcomeIfNeeded(delaySeconds: 2.4)
@@ -532,6 +553,7 @@ public final class ChristmasModuleManager: ObservableObject {
             let now = Date()
             self.sleighFlybyStartDate = now
             self.lastMagicBurstDate = now
+            self.scheduleOneShotEffectCleanup()
 
             let currentYear = Calendar.current.component(.year, from: now)
             let lastWelcomedYear = self.defaults.integer(forKey: Keys.welcomedYear)
@@ -559,6 +581,7 @@ public final class ChristmasModuleManager: ObservableObject {
         let now = Date()
         sleighFlybyStartDate = now
         lastMagicBurstDate = now
+        scheduleOneShotEffectCleanup()
         if showToast {
             appState?.showToast(ChristmasStrings.t(.toastSleighArrived), icon: "sparkles")
         }
@@ -569,8 +592,34 @@ public final class ChristmasModuleManager: ObservableObject {
         let now = Date()
         lastSnowSweepDate = now
         snowAccumulationStartDate = now
+        scheduleOneShotEffectCleanup()
         if showToast {
             appState?.showToast(ChristmasStrings.t(.toastSnowSwept), icon: "wind")
+        }
+    }
+
+    private func scheduleOneShotEffectCleanup() {
+        effectCleanupTask?.cancel()
+        effectCleanupTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64((Self.sleighFlybyDuration + 0.6) * 1_000_000_000))
+            guard !Task.isCancelled, let self else { return }
+            let now = Date()
+            if let s = self.sleighFlybyStartDate, now.timeIntervalSince(s) > Self.sleighFlybyDuration + 0.2 {
+                self.sleighFlybyStartDate = nil
+            }
+            if let sw = self.lastSnowSweepDate, now.timeIntervalSince(sw) > 2.2 {
+                self.lastSnowSweepDate = nil
+            }
+            if let mb = self.lastMagicBurstDate, now.timeIntervalSince(mb) > 2.1 {
+                self.lastMagicBurstDate = nil
+            }
+        }
+    }
+
+    private func refreshWindowVisibility() {
+        let visible = Self.computeHasVisibleWindow()
+        if hasVisibleWindow != visible {
+            hasVisibleWindow = visible
         }
     }
 
@@ -596,7 +645,17 @@ public final class ChristmasModuleManager: ObservableObject {
         ) { [weak self] _ in
             Task { @MainActor in
                 self?.isAppHidden = false
+                self?.refreshWindowVisibility()
                 self?.scheduleChristmasDayWelcomeIfNeeded(delaySeconds: 1.6)
+            }
+        }
+        let resignObs = nc.addObserver(
+            forName: NSApplication.didResignActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.isAppActive = false
             }
         }
         let activeObs = nc.addObserver(
@@ -605,7 +664,37 @@ public final class ChristmasModuleManager: ObservableObject {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor in
+                self?.isAppActive = true
+                self?.isSystemAsleep = false
+                self?.refreshWindowVisibility()
                 self?.scheduleChristmasDayWelcomeIfNeeded(delaySeconds: 1.6)
+            }
+        }
+        let occlusionObs = nc.addObserver(
+            forName: NSWindow.didChangeOcclusionStateNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.refreshWindowVisibility()
+            }
+        }
+        let miniObs = nc.addObserver(
+            forName: NSWindow.didMiniaturizeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.refreshWindowVisibility()
+            }
+        }
+        let deminiObs = nc.addObserver(
+            forName: NSWindow.didDeminiaturizeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.refreshWindowVisibility()
             }
         }
         let dayChangedObs = nc.addObserver(
@@ -622,16 +711,49 @@ public final class ChristmasModuleManager: ObservableObject {
                 }
             }
         }
-        let wakeObs = NSWorkspace.shared.notificationCenter.addObserver(
+        appLifecycleObservers = [hideObs, unhideObs, resignObs, activeObs, occlusionObs, miniObs, deminiObs, dayChangedObs]
+
+        let wsnc = NSWorkspace.shared.notificationCenter
+        let willSleepObs = wsnc.addObserver(
+            forName: NSWorkspace.willSleepNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.isSystemAsleep = true
+            }
+        }
+        let screensSleepObs = wsnc.addObserver(
+            forName: NSWorkspace.screensDidSleepNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.isSystemAsleep = true
+            }
+        }
+        let screensWakeObs = wsnc.addObserver(
+            forName: NSWorkspace.screensDidWakeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.isSystemAsleep = false
+                self?.refreshWindowVisibility()
+            }
+        }
+        let wakeObs = wsnc.addObserver(
             forName: NSWorkspace.didWakeNotification,
             object: nil,
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor in
+                self?.isSystemAsleep = false
+                self?.refreshWindowVisibility()
                 self?.scheduleChristmasDayWelcomeIfNeeded(delaySeconds: 2.0)
             }
         }
-        appLifecycleObservers = [hideObs, unhideObs, activeObs, dayChangedObs, wakeObs]
+        workspaceObservers = [willSleepObs, screensSleepObs, screensWakeObs, wakeObs]
     }
 }
 

@@ -127,16 +127,7 @@ extension PlayerView {
             }
 
             let pState = dk_player_get_state(handle)
-            companionBox.companion?.onProgressTick(
-                nowUptime: nowUptime,
-                livePos: livePos,
-                isPlaying: isPlaying,
-                hasRenderedFirstFrame: hasRenderedFirstFrame,
-                isOpeningMedia: isOpeningMedia,
-                isWaitingForSeekOrBuffer: isWaitingForSeekOrBuffer,
-                didHandlePlaybackEnded: didHandlePlaybackEnded,
-                playbackSpeed: playbackSpeed
-            )
+            syncCompanionProgressTick(nowUptime: nowUptime, livePos: livePos, effectiveDuration: effectiveDuration)
             if pState == DK_STATE_ENDED && !didHandlePlaybackEnded {
                 didHandlePlaybackEnded = true
                 isPlaying = false
@@ -325,6 +316,7 @@ extension PlayerView {
             appState.subtitleStyle.secondaryDelaySeconds = 0
         }
         kernelChapters = []
+        companionBox.companion?.onChaptersUpdated([], durationSeconds: 0)
         skipBannerLabel = nil
         didAutoSkipIntroForCurrentItem = false
         didAutoSkipOutroForCurrentItem = false
@@ -502,6 +494,7 @@ extension PlayerView {
                 self.kernelAudioTracks = discovered.audio
                 self.kernelSubtitleTracks = discovered.subtitles
                 self.kernelChapters = Self.queryKernelChapters(handle: validHandle)
+                self.notifyCompanionChaptersUpdated(self.kernelChapters, durationSeconds: max(dk_player_get_duration(validHandle), self.currentItem.durationSeconds))
 
                 // Resolve initial audio track (mapping Emby MediaStream.index -> FFmpeg AVStream index via ordinal)
                 let audioOpts = self.cachedAudioOptions

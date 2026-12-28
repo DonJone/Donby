@@ -399,13 +399,14 @@ extension DetailView {
     private func buildEpisodeStatusMap(for eps: [EmbyItem]) -> [String: EpisodeCardStatus] {
         let serverId = effectiveDetailServer?.id
         var downloadByItemId: [String: DownloadEntry] = [:]
-        for entry in DonbyDownloadManager.shared.entries {
-            if let serverId, entry.serverId != serverId { continue }
-            if entry.status == .completed && !DonbyDownloadManager.shared.isBackingFileMissing(for: entry) {
-                downloadByItemId[entry.itemId] = entry
-            } else if (entry.status == .downloading || entry.status == .queued),
-                      downloadByItemId[entry.itemId] == nil {
-                downloadByItemId[entry.itemId] = entry
+        if let serverId {
+            for entry in DonbyDownloadManager.shared.entries where entry.serverId == serverId {
+                if entry.status == .completed && !DonbyDownloadManager.shared.isBackingFileMissing(for: entry) {
+                    downloadByItemId[entry.itemId] = entry
+                } else if (entry.status == .downloading || entry.status == .queued),
+                          downloadByItemId[entry.itemId] == nil {
+                    downloadByItemId[entry.itemId] = entry
+                }
             }
         }
 
@@ -424,9 +425,11 @@ extension DetailView {
         }
 
         var cachedByItemId: [String: CachedMediaSummary] = [:]
-        for summary in cachedUnpinnedAssets where serverId == nil || summary.serverId == serverId {
-            if let itemId = summary.itemId, cachedByItemId[itemId] == nil {
-                cachedByItemId[itemId] = summary
+        if let serverId {
+            for summary in cachedUnpinnedAssets where summary.serverId == serverId {
+                if let itemId = summary.itemId, cachedByItemId[itemId] == nil {
+                    cachedByItemId[itemId] = summary
+                }
             }
         }
 
@@ -614,6 +617,7 @@ extension DetailView {
                         }
                     }
                     Button(role: .destructive) {
+                        guard let srvId = effectiveDetailServer?.id, doneEntry.serverId == srvId else { return }
                         DonbyDownloadManager.shared.removeDownload(assetKey: doneEntry.assetKey)
                     } label: {
                         Label(L10n.t("detail.episodes.label.010", "删除本地离线文件"), systemImage: "trash")

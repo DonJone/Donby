@@ -144,10 +144,11 @@ public struct UHDLibrarySettings: Codable, Equatable, Sendable {
         case .anime:
             base = collections.filter(\.isAnimeEligible)
         }
+        var seen = Set<String>()
         return base.sorted { lhs, rhs in
             if lhs.ord != rhs.ord { return lhs.ord < rhs.ord }
             return lhs.name < rhs.name
-        }
+        }.filter { seen.insert($0.id).inserted }
     }
 }
 
@@ -692,7 +693,7 @@ extension UHDStreamClient {
             )
             let data = try await performRequest(UHDFavoritesCursorDTO<UHDMediaSummaryDTO>.self, request: req, priority: .normal)
             let items = data.items.map { mapSummary($0, server: server) }
-            return (items, data.total ?? items.count, data.nextCursor)
+            return (items, max(0, data.total ?? items.count), data.nextCursor)
         }
 
         // Combined movie + tv favorites when caller did not specify a single category
@@ -701,7 +702,10 @@ extension UHDStreamClient {
         async let tvTask = try? fetchFavorites(server: server, type: "tv", limit: halfLimit)
         let (moviesRes, tvRes) = await (moviesTask, tvTask)
         let combined = (moviesRes?.items ?? []) + (tvRes?.items ?? [])
-        let total = (moviesRes?.total ?? 0) + (tvRes?.total ?? 0)
+        let movieTotal = max(0, moviesRes?.total ?? 0)
+        let tvTotal = max(0, tvRes?.total ?? 0)
+        let (sum, overflow) = movieTotal.addingReportingOverflow(tvTotal)
+        let total = overflow ? Int.max : sum
         return (combined, total, nil)
     }
 

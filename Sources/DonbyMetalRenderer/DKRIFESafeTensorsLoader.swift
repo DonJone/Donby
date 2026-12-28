@@ -206,9 +206,9 @@ public enum DKRIFESafeTensorsLoader {
             guard relStart >= 0, relEnd >= relStart else {
                 throw DKRIFESafeTensorsError.offsetOutOfBounds(name: key)
             }
-            let absStart = Int64(dataBase) + relStart
-            let absEnd = Int64(dataBase) + relEnd
-            guard absEnd <= Int64(data.count) else {
+            let (absStart, startOverflow) = Int64(dataBase).addingReportingOverflow(relStart)
+            let (absEnd, endOverflow) = Int64(dataBase).addingReportingOverflow(relEnd)
+            guard !startOverflow, !endOverflow, absEnd <= Int64(data.count) else {
                 throw DKRIFESafeTensorsError.offsetOutOfBounds(name: key)
             }
 

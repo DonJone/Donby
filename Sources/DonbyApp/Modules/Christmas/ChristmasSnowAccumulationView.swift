@@ -7,14 +7,12 @@ import DonbyCore
 /// Clean, solid pure-white (`#FFFFFF`, zero translucency layering) undulating snow ridge along the
 /// bottom edge of the window, keeping sidebar settings and bottom content 100% unobstructed.
 struct ChristmasSnowAccumulationView: View {
-    let time: TimeInterval
     let buildup: Double
     let isLightMode: Bool
-    let showTopGarland: Bool
 
     var body: some View {
-        Canvas(opaque: false, colorMode: .linear, rendersAsynchronously: true) { context, size in
-            guard size.width > 120, size.height > 120, buildup > 0.05 else { return }
+        Canvas(opaque: false, colorMode: .linear) { context, size in
+            guard size.width > 120, size.height >= 16, buildup > 0.05 else { return }
             drawPureWhiteBottomSnowRidge(context: &context, size: size)
         }
         .allowsHitTesting(false)
@@ -79,7 +77,7 @@ struct ChristmasHeroSnowCapView: View {
 
     var body: some View {
         if manager.isEnabled && manager.snowAccumulationEnabled {
-            TimelineView(.animation(minimumInterval: 0.25, paused: manager.isAppHidden || isFullyBuilt)) { timeline in
+            TimelineView(.animation(minimumInterval: 0.25, paused: manager.shouldPauseAnimations || isFullyBuilt)) { timeline in
                 let buildup = manager.snowBuildupFraction(at: timeline.date)
                 Canvas(opaque: false, colorMode: .linear) { context, size in
                     guard size.width > 120, buildup > 0.05 else { return }

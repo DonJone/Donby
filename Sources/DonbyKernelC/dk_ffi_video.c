@@ -704,8 +704,10 @@ CGImageRef dk_shim_extract_thumbnail(const char* path, double target_sec) {
         avcodec_flush_buffers(codec_ctx);
     }
 
+    CGImageRef result_cg = NULL;
     AVPacket* pkt = av_packet_alloc();
     AVFrame* frame = av_frame_alloc();
+    if (!pkt || !frame) goto cleanup;
     bool got_frame = false;
 
     int max_total_pkts = 1500;
@@ -730,7 +732,6 @@ CGImageRef dk_shim_extract_thumbnail(const char* path, double target_sec) {
         }
     }
 
-    CGImageRef result_cg = NULL;
     if (got_frame && frame->width > 0 && frame->height > 0) {
         int src_w = frame->width;
         int src_h = frame->height;
@@ -760,23 +761,24 @@ CGImageRef dk_shim_extract_thumbnail(const char* path, double target_sec) {
 
                 CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
                 CFDataRef cf_data = CFDataCreate(kCFAllocatorDefault, rgba_data, (CFIndex)byte_len);
-                CGDataProviderRef provider = CGDataProviderCreateWithCFData(cf_data);
-
-                result_cg = CGImageCreate(
-                    (size_t)dst_w, (size_t)dst_h, 8, 32, (size_t)(dst_w * 4), cs,
-                    (CGBitmapInfo)kCGImageAlphaNoneSkipLast | kCGBitmapByteOrderDefault,
-                    provider, NULL, true, kCGRenderingIntentDefault
-                );
-
-                CGDataProviderRelease(provider);
-                CFRelease(cf_data);
-                CGColorSpaceRelease(cs);
+                CGDataProviderRef provider = cf_data ? CGDataProviderCreateWithCFData(cf_data) : NULL;
+                if (cs && provider) {
+                    result_cg = CGImageCreate(
+                        (size_t)dst_w, (size_t)dst_h, 8, 32, (size_t)(dst_w * 4), cs,
+                        (CGBitmapInfo)kCGImageAlphaNoneSkipLast | kCGBitmapByteOrderDefault,
+                        provider, NULL, true, kCGRenderingIntentDefault
+                    );
+                }
+                if (provider) CGDataProviderRelease(provider);
+                if (cf_data) CFRelease(cf_data);
+                if (cs) CGColorSpaceRelease(cs);
                 free(rgba_data);
             }
             sws_freeContext(sws);
         }
     }
 
+cleanup:
     av_frame_free(&frame);
     av_packet_free(&pkt);
     avcodec_free_context(&codec_ctx);

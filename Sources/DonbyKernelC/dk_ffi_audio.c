@@ -460,14 +460,10 @@ void dk_shim_aq_stop_dispose(void** aq_ptr, void** trampoline_ptr) {
         *aq_ptr = NULL;
     }
     if (trampoline_ptr && *trampoline_ptr) {
-        int spins = 0;
-        while (atomic_load_explicit(&tr->active_callbacks, memory_order_acquire) > 0 && spins < 500) {
+        while (atomic_load_explicit(&tr->active_callbacks, memory_order_acquire) > 0) {
             usleep(100);
-            spins++;
         }
-        if (atomic_load_explicit(&tr->active_callbacks, memory_order_acquire) == 0) {
-            free(tr);
-        }
+        free(tr);
         *trampoline_ptr = NULL;
     }
 }

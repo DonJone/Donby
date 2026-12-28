@@ -25,6 +25,7 @@ public final class DonbyDownloadManager: ObservableObject {
     var yieldedForPlaybackAssetKeys: Set<String> = []
     private var downloadActivityToken: NSObjectProtocol? = nil
     private let storageFileURL: URL
+    public private(set) var manifestLoadFailed: Bool = false
     private var statusRevision: Int = 0
     private var lastProgressStatusSync: TimeInterval = 0
     private var lastDeferredSaveTime: TimeInterval = 0
@@ -75,6 +76,10 @@ public final class DonbyDownloadManager: ObservableObject {
     /// active/paused/failed downloads for resume, plus completed entries not yet materialized to `~/Movies/Donby`.
     public func activePinnedCacheAssetKeys() -> Set<String> {
         var valid = Set<String>()
+        if manifestLoadFailed {
+            let dirs = (try? FileManager.default.contentsOfDirectory(at: DonbyTurboCacheEngine.shared.cacheRootDirectory, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
+            valid.formUnion(dirs.map(\.lastPathComponent))
+        }
         for entry in entries {
             switch entry.status {
             case .queued, .downloading, .paused, .failed:
@@ -304,6 +309,7 @@ public final class DonbyDownloadManager: ObservableObject {
 
         let layout = resolveCollisionFreeLayoutPaths(
             assetKey: assetKey,
+            serverId: server.id,
             item: item,
             seriesItem: seriesItem,
             mediaSource: resource.mediaSource,
@@ -317,7 +323,7 @@ public final class DonbyDownloadManager: ObservableObject {
         let preferredDownloadURL = resource.downloadURL ?? DownloadEntry.derivePreferredDownloadURL(from: resource.streamURL)
         let existingIdx = entries.firstIndex(where: { $0.assetKey == assetKey })
         let existingEntry = existingIdx.map { entries[$0] }
-        let alreadyOnDisk = FileManager.default.fileExists(atPath: layout.videoFileURL.path)
+        let alreadyOnDisk = isOwnedVideoFile(at: layout.videoFileURL, metadataURL: layout.metadataFileURL, assetKey: assetKey, serverId: server.id, itemId: item.id, mediaSourceId: resource.mediaSource.id)
             || (existingEntry?.localVideoFilePath.map { FileManager.default.fileExists(atPath: $0) } ?? false)
         let hasCacheBacking = DonbyTurboCacheEngine.shared.hasPlayableCacheBacking(assetKey: assetKey)
 
@@ -765,22 +771,23 @@ public final class DonbyDownloadManager: ObservableObject {
 
     private func loadFromDisk() {
         defer { rebuildStatusIndex() }
-        guard let data = try? Data(contentsOf: storageFileURL),
-              let decoded = try? JSONDecoder().decode([DownloadEntry].self, from: data) else {
-            return
-        }
-        self.entries = decoded.map { item in
-            var copy = item
-            if copy.status == .downloading {
-                copy.status = .paused
-                copy.speedMBs = 0.0
-            }
-            return copy
+        guard FileManager.default.fileExists(atPath: storageFileURL.path) else { manifestLoadFailed = false; return }
+        do {
+            let data = try Data(contentsOf: storageFileURL)
+            let decoded = try JSONDecoder().decode([DownloadEntry].self, from: data)
+            manifestLoadFailed = false
+            self.entries = decoded.map { var c = $0; if c.status == .downloading { c.status = .paused; c.speedMBs = 0.0 }; return c }
+        } catch {
+            manifestLoadFailed = true
+            let bak = storageFileURL.appendingPathExtension("corrupt")
+            if !FileManager.default.fileExists(atPath: bak.path) { try? FileManager.default.copyItem(at: storageFileURL, to: bak) }
+            DonbyLogger.shared.log("[Download] Manifest load failed, preserving pinned caches: \(error.localizedDescription)", level: .error, subsystem: "Download")
         }
     }
 
     func saveToDisk() {
         rebuildStatusIndex()
+        guard !manifestLoadFailed else { return }
         if let data = try? JSONEncoder().encode(entries) {
             try? data.write(to: storageFileURL, options: .atomic)
         }

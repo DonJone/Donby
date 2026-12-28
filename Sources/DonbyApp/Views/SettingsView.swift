@@ -245,6 +245,8 @@ public struct SettingsView: View {
 
             DonbySeasonalSettingsCard()
 
+            DonbyMTVSettingsCardSlot()
+
             DonbyExtensionSettingsCard()
         }
     }

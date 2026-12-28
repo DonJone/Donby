@@ -189,8 +189,8 @@ public struct UHDTrafficSummary: Sendable, Codable, Equatable {
     }
 
     public var remainingBytes: Int64 {
-        guard !displayUnlimitedTraffic, limitBytes > 0 else { return 0 }
-        return max(0, limitBytes - usedBytes)
+        guard !displayUnlimitedTraffic, limitBytes > 0, usedBytes >= 0, usedBytes < limitBytes else { return 0 }
+        return limitBytes - usedBytes
     }
 
     public var usageFraction: Double {
@@ -776,11 +776,12 @@ public struct UHDWatchPartyRoomSnapshot: Codable, Equatable, Sendable {
     /// Extrapolates current playback position in seconds using the official spec formula:
     /// Only in `playing` phase: `position_ms + max(0, serverNowMs - server_ms) * rate`.
     public func extrapolatedPositionSeconds(estimatedServerNowMs: Int64) -> Double {
-        if phase == "playing" {
-            let deltaMs = max(0.0, Double(estimatedServerNowMs - serverMs))
-            return max(0.0, (Double(positionMs) + deltaMs * max(0.25, rate)) / 1000.0)
-        }
-        return max(0.0, Double(positionMs) / 1000.0)
+        guard phase == "playing" else { return max(0.0, Double(positionMs) / 1000.0) }
+        let rawDelta = Double(estimatedServerNowMs) - Double(serverMs)
+        let deltaMs = rawDelta.isFinite ? max(0.0, rawDelta) : 0.0
+        let safeRate = rate.isFinite ? min(3.0, max(0.25, rate)) : 1.0
+        let pos = (max(0.0, Double(positionMs)) + deltaMs * safeRate) / 1000.0
+        return pos.isFinite ? max(0.0, pos) : 0.0
     }
 
     public var localizedPhase: String {

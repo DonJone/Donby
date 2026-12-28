@@ -67,6 +67,12 @@ DOMAINS: tuple[DomainSpec, ...] = (
         prefixes=("Sources/DonbyUHDModule/", "Sources/DonbyApp/Modules/UHD/"),
     ),
     DomainSpec(
+        name="mtv-module",
+        index_doc=None,
+        leaf_docs=("docs/agent/modules/mtv-module.md",),
+        prefixes=("Sources/DonbyMTVModule/", "Sources/DonbyApp/Modules/MTV/"),
+    ),
+    DomainSpec(
         name="player",
         index_doc="docs/agent/modules/player/INDEX.md",
         leaf_docs=(
@@ -146,6 +152,8 @@ def classify_path(rel: str) -> str:
         return "turbo-network"
     if rel.startswith(("Sources/DonbyUHDModule/", "Sources/DonbyApp/Modules/UHD/")):
         return "uhd-module"
+    if rel.startswith(("Sources/DonbyMTVModule/", "Sources/DonbyApp/Modules/MTV/")):
+        return "mtv-module"
     if rel.startswith("Sources/DonbyApp/Player/"):
         return "player"
     if rel.startswith("Sources/DonbyApp/"):

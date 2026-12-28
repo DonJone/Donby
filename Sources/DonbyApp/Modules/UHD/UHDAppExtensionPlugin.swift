@@ -375,6 +375,7 @@ public final class UHDAppExtensionPlugin: DonbyAppUIExtensionPlugin {
     public static func registerIfNeeded() {
         _ = UHDModuleManager.shared
         DonbyAppExtensionCenter.shared.register(shared)
+        UHDMTVHostBridge.registerIfNeeded()
         DonbyAppExtensionCenter.shared.onBeforeStartUniversalWatchParty = {
             UHDModuleManager.shared.leaveOrEndActiveWatchParty(endRoom: false, notifyServer: true)
         }
