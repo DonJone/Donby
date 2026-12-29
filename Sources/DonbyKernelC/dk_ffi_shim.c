@@ -5,6 +5,7 @@
 #include <malloc/malloc.h>
 #include <math.h>
 #include <stdarg.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,6 +26,7 @@ _Static_assert(sizeof(DKTrackInfo) == 204, "DKTrackInfo size drift");
 _Static_assert(sizeof(DKChapterInfo) == 152, "DKChapterInfo size drift");
 _Static_assert(sizeof(DKSubtitleInterval) == 16, "DKSubtitleInterval size drift");
 _Static_assert(sizeof(DKSubtitleStyleConfig) == 64, "DKSubtitleStyleConfig size drift");
+_Static_assert(offsetof(DKSubtitleStyleConfig, pgs_super_resolution) == 60, "DKSubtitleStyleConfig.pgs_super_resolution offset drift");
 _Static_assert(sizeof(DKGpuColorUniforms) == 3088, "DKGpuColorUniforms size drift");
 
 // -----------------------------------------------------------------------------

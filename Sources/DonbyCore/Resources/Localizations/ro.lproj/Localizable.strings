@@ -1219,6 +1219,7 @@
 "subtitle.menu.auto_align_dual" = "Aliniere automată dublă%@";
 "subtitle.menu.current" = "Subtitrare curentă";
 "subtitle.menu.load_local_file" = "Încărcați subtitrare locală (.srt / .ass)…";
+"subtitle.menu.more_tracks" = "Mai multe subtitrări (%d)";
 "subtitle.menu.secondary_delay_suffix" = " (sec. %@)";
 "subtitle.menu.smart_align" = "Aliniere inteligentă";
 "subtitle.menu.style" = "Stil și reglaje subtitrare…";
@@ -1844,3 +1845,11 @@
 "player.statsHud.srOutput" = "Rez. de ieșire";
 "player.statsHud.srGpuMs" = "Timp GPU SR";
 "player.statsHud.srMemory" = "Mem. textură SR";
+"subtitle.pgsSR.title" = "Upscaling subtitrări PGS";
+"subtitle.pgsSR.off" = "Oprit";
+"subtitle.pgsSR.standard" = "Standard (Reconstrucție margini)";
+"subtitle.pgsSR.enhanced" = "Avansat (Claritate maximă)";
+"subtitle.pgsSR.short.off" = "Oprit";
+"subtitle.pgsSR.short.standard" = "Standard";
+"subtitle.pgsSR.short.enhanced" = "Avansat";
+"subtitle.menu.pgs_sr" = "Upscaling subtitrări PGS (%@)";

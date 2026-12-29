@@ -1219,6 +1219,7 @@
 "subtitle.menu.auto_align_dual" = "İkili altyazını avtomatik uyğunlaşdır%@";
 "subtitle.menu.current" = "Cari altyazı";
 "subtitle.menu.load_local_file" = "Lokal altyazı faylı yüklə (.srt / .ass)…";
+"subtitle.menu.more_tracks" = "Daha çox altyazı (%d)";
 "subtitle.menu.secondary_delay_suffix" = " (ikinci %@)";
 "subtitle.menu.smart_align" = "Ağıllı uyğunlaşdırma";
 "subtitle.menu.style" = "Altyazı üslubu və tənzimləmə…";
@@ -1844,3 +1845,11 @@
 "player.statsHud.srOutput" = "Çıxış həllolması";
 "player.statsHud.srGpuMs" = "SR GPU vaxtı";
 "player.statsHud.srMemory" = "SR tekstura yaddaşı";
+"subtitle.pgsSR.title" = "PGS altyazı miqyaslama";
+"subtitle.pgsSR.off" = "Sönülü";
+"subtitle.pgsSR.standard" = "Standart (Kənar bərpası)";
+"subtitle.pgsSR.enhanced" = "Gücləndirilmiş (Ultra kəskin)";
+"subtitle.pgsSR.short.off" = "Sönülü";
+"subtitle.pgsSR.short.standard" = "Standart";
+"subtitle.pgsSR.short.enhanced" = "Güclü";
+"subtitle.menu.pgs_sr" = "PGS altyazı miqyaslama (%@)";

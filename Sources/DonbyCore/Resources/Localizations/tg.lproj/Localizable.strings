@@ -1219,6 +1219,7 @@
 "subtitle.menu.auto_align_dual" = "Мувофиқсозии худкори дугона%@";
 "subtitle.menu.current" = "Зернависи ҷорӣ";
 "subtitle.menu.load_local_file" = "Боргирии зернависи маҳаллӣ (.srt / .ass)…";
+"subtitle.menu.more_tracks" = "Субтитрҳои бештар (%d)";
 "subtitle.menu.secondary_delay_suffix" = " (дуюм %@)";
 "subtitle.menu.smart_align" = "Мувофиқсозии зирак";
 "subtitle.menu.style" = "Услуб ва танзими зернавис…";
@@ -1844,3 +1845,11 @@
 "player.statsHud.srOutput" = "Возеҳии баромад";
 "player.statsHud.srGpuMs" = "Вақти GPU SR";
 "player.statsHud.srMemory" = "Хотираи текстураи SR";
+"subtitle.pgsSR.title" = "Баландбардории сифати зернависҳои PGS";
+"subtitle.pgsSR.off" = "Хомӯш";
+"subtitle.pgsSR.standard" = "Стандартӣ (барқарорсозии канорҳо)";
+"subtitle.pgsSR.enhanced" = "Пуриқтидор (возеҳии баланд)";
+"subtitle.pgsSR.short.off" = "Хомӯш";
+"subtitle.pgsSR.short.standard" = "Стандарт";
+"subtitle.pgsSR.short.enhanced" = "Пуриқтидор";
+"subtitle.menu.pgs_sr" = "Баландбардории сифати PGS (%@)";

@@ -712,3 +712,48 @@ struct SubtitleAlignUndoState {
     let wasSecondaryAligned: Bool
     let label: String
 }
+
+/// Renders up to 5 high-priority subtitle tracks inline and folds remaining tracks into a "More Subtitles" submenu.
+struct PlayerSubtitleTrackMenuItems: View {
+    let options: [PlayerSubtitleTrackOption]
+    let selected: PlayerSubtitleSelection
+    let includeBadge: Bool
+    let onSelect: (PlayerSubtitleTrackOption) -> Void
+
+    private var partition: SubtitleMenuPartition {
+        SubtitleMenuPartitioner.partition(
+            candidates: options.map(\.trackCandidate),
+            selectedIndex: options.firstIndex(where: { $0.selection == selected })
+        )
+    }
+
+    var body: some View {
+        let part = partition
+        ForEach(part.expandedIndices, id: \.self) { idx in
+            trackToggle(options[idx])
+        }
+        if !part.overflowIndices.isEmpty {
+            Menu(L10n.f("subtitle.menu.more_tracks", "更多字幕 (%d)", part.overflowIndices.count)) {
+                ForEach(part.overflowIndices, id: \.self) { idx in
+                    trackToggle(options[idx])
+                }
+            }
+        }
+    }
+
+    private func trackToggle(_ option: PlayerSubtitleTrackOption) -> some View {
+        let title: String
+        if includeBadge, let badge = option.badge, !badge.isEmpty {
+            title = "\(option.label) [\(badge)]"
+        } else {
+            title = option.label
+        }
+        return Toggle(
+            title,
+            isOn: Binding(
+                get: { selected == option.selection },
+                set: { _ in onSelect(option) }
+            )
+        )
+    }
+}

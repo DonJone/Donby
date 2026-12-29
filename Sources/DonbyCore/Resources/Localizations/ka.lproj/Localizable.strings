@@ -1219,6 +1219,7 @@
 "subtitle.menu.auto_align_dual" = "ორმაგი სუბტიტრების სინქრონი%@";
 "subtitle.menu.current" = "მიმდინარე სუბტიტრები";
 "subtitle.menu.load_local_file" = "ლოკალური სუბტიტრების ჩატვირთვა (.srt / .ass)…";
+"subtitle.menu.more_tracks" = "მეტი სუბტიტრი (%d)";
 "subtitle.menu.secondary_delay_suffix" = " (დამ. %@)";
 "subtitle.menu.smart_align" = "ჭკვიანი სინქრონი";
 "subtitle.menu.style" = "სუბტიტრების სტილი და დაზუსტება…";
@@ -1844,3 +1845,11 @@
 "player.statsHud.srOutput" = "გამომავალი გარჩევადობა";
 "player.statsHud.srGpuMs" = "SR GPU დრო";
 "player.statsHud.srMemory" = "SR ტექსტურის მეხს.";
+"subtitle.pgsSR.title" = "PGS სუბტიტრების სუპერ-გარჩევადობა";
+"subtitle.pgsSR.off" = "გამორთული";
+"subtitle.pgsSR.standard" = "სტანდარტული (კიდეების აღდგენა)";
+"subtitle.pgsSR.enhanced" = "გაძლიერებული (მაქსიმალური სიმკვეთრე)";
+"subtitle.pgsSR.short.off" = "გამორთ";
+"subtitle.pgsSR.short.standard" = "სტანდარტი";
+"subtitle.pgsSR.short.enhanced" = "ძლიერი";
+"subtitle.menu.pgs_sr" = "PGS სუბტიტრების სუპერ-გარჩევადობა (%@)";

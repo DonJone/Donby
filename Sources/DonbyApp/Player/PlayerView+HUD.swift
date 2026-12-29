@@ -260,16 +260,12 @@ extension PlayerView {
             )
         )
         Divider()
-        ForEach(subOpts) { option in
-            let title = option.badge != nil ? "\(option.label) [\(option.badge!)]" : option.label
-            Toggle(
-                title,
-                isOn: Binding(
-                    get: { activeSubtitleSelection == option.selection },
-                    set: { _ in selectSubtitleOption(option) }
-                )
-            )
-        }
+        PlayerSubtitleTrackMenuItems(
+            options: subOpts,
+            selected: activeSubtitleSelection,
+            includeBadge: true,
+            onSelect: selectSubtitleOption
+        )
         Divider()
         Section(L10n.t("subtitle.menu.smart_align", "智能对齐")) {
             Button {
@@ -324,31 +320,18 @@ extension PlayerView {
                 )
             )
             Divider()
-            ForEach(subOpts) { option in
-                Toggle(
-                    option.label,
-                    isOn: Binding(
-                        get: { activeSecondarySubtitleSelection == option.selection },
-                        set: { _ in selectSecondarySubtitleOption(option) }
-                    )
-                )
-            }
+            PlayerSubtitleTrackMenuItems(
+                options: subOpts,
+                selected: activeSecondarySubtitleSelection,
+                includeBadge: false,
+                onSelect: selectSecondarySubtitleOption
+            )
             Divider()
             Button(L10n.t("subtitle.secondary.load_local_file", "加载本地副字幕文件...")) {
                 promptLocalExternalSubtitleFile(asSecondary: true)
             }
         }
-        Menu(L10n.f("subtitle.menu.transform", "实时简繁转换 (%@)", String(describing: appState.subtitleStyle.transform.shortTitle))) {
-            ForEach(SubtitleTextTransform.allCases) { tf in
-                Toggle(
-                    tf.title,
-                    isOn: Binding(
-                        get: { appState.subtitleStyle.transform == tf },
-                        set: { _ in appState.subtitleStyle.transform = tf }
-                    )
-                )
-            }
-        }
+        PlayerSubtitleQuickEnhancementMenus(subtitleStyle: $appState.subtitleStyle)
         Divider()
         Button(L10n.t("subtitle.menu.load_local_file", "加载本地字幕文件 (.srt / .ass)...")) {
             promptLocalExternalSubtitleFile(asSecondary: false)

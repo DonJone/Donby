@@ -1219,6 +1219,7 @@
 "subtitle.menu.auto_align_dual" = "Çift Altyazıyı Otomatik Hizala%@";
 "subtitle.menu.current" = "Geçerli Altyazı";
 "subtitle.menu.load_local_file" = "Yerel Altyazı Dosyası Yükle (.srt / .ass)…";
+"subtitle.menu.more_tracks" = "Daha fazla altyazı (%d)";
 "subtitle.menu.secondary_delay_suffix" = " (İkincil %@)";
 "subtitle.menu.smart_align" = "Akıllı Hizalama";
 "subtitle.menu.style" = "Altyazı Stili ve İnce Ayar…";
@@ -1844,3 +1845,11 @@
 "player.statsHud.srOutput" = "Çıkış Çözünürlüğü";
 "player.statsHud.srGpuMs" = "SR GPU Süresi";
 "player.statsHud.srMemory" = "SR Doku Belleği";
+"subtitle.pgsSR.title" = "PGS Altyazı Ölçekleme";
+"subtitle.pgsSR.off" = "Kapalı";
+"subtitle.pgsSR.standard" = "Standart (Kenar Yenileme)";
+"subtitle.pgsSR.enhanced" = "Gelişmiş (Ultra Keskin)";
+"subtitle.pgsSR.short.off" = "Kapalı";
+"subtitle.pgsSR.short.standard" = "Standart";
+"subtitle.pgsSR.short.enhanced" = "Gelişmiş";
+"subtitle.menu.pgs_sr" = "PGS Altyazı Ölçekleme (%@)";

@@ -152,7 +152,8 @@ extension PlayerView {
             dual_gap_px: Float(s.dualSubtitleGapPx),
             primary_on_top: s.primaryOnTop,
             dual_layout_mode: Int32(s.dualLayoutMode),
-            dual_anchor_mode: anchorMode
+            dual_anchor_mode: anchorMode,
+            pgs_super_resolution: Int32(s.pgsSuperResolution.rawValue)
         )
     }
 

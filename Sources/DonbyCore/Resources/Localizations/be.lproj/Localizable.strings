@@ -1219,6 +1219,7 @@
 "subtitle.menu.auto_align_dual" = "Аўтавыраўноўванне падвойных%@";
 "subtitle.menu.current" = "Бягучыя субтытры";
 "subtitle.menu.load_local_file" = "Загрузіць лакальныя субтытры (.srt / .ass)…";
+"subtitle.menu.more_tracks" = "Яшчэ субтытры (%d)";
 "subtitle.menu.secondary_delay_suffix" = " (дад. %@)";
 "subtitle.menu.smart_align" = "Разумнае выраўноўванне";
 "subtitle.menu.style" = "Стыль і падладка субтытраў…";
@@ -1844,3 +1845,11 @@
 "player.statsHud.srOutput" = "Выхадное раздз.";
 "player.statsHud.srGpuMs" = "Час GPU SR";
 "player.statsHud.srMemory" = "Памяць тэкстур SR";
+"subtitle.pgsSR.title" = "Апскейлінг субцітраў PGS";
+"subtitle.pgsSR.off" = "Выкл";
+"subtitle.pgsSR.standard" = "Стандартны (рэканструкцыя краёў)";
+"subtitle.pgsSR.enhanced" = "Узмоцнены (максімальная выразнасць)";
+"subtitle.pgsSR.short.off" = "Выкл";
+"subtitle.pgsSR.short.standard" = "Стандарт";
+"subtitle.pgsSR.short.enhanced" = "Узмоцнены";
+"subtitle.menu.pgs_sr" = "Апскейлінг субцітраў PGS (%@)";

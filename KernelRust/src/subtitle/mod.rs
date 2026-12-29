@@ -10,6 +10,7 @@ mod compositor;
 mod pair_a_parse;
 mod pair_a_render;
 mod pgs;
+mod pgs_upscale;
 
 use ass_style::{extract_sfnt_font_names, register_embedded_font_filename};
 

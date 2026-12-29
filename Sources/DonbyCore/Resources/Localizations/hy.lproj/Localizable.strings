@@ -1219,6 +1219,7 @@
 "subtitle.menu.auto_align_dual" = "Կրկնակի ենթագրերի ավտոմատ համաձայնեցում%@";
 "subtitle.menu.current" = "Ընթացիկ ենթագրեր";
 "subtitle.menu.load_local_file" = "Բեռնել տեղային ենթագրեր (.srt / .ass)…";
+"subtitle.menu.more_tracks" = "Ավելի շատ ենթագրեր (%d)";
 "subtitle.menu.secondary_delay_suffix" = " (լրաց. %@)";
 "subtitle.menu.smart_align" = "Խելացի համաձայնեցում";
 "subtitle.menu.style" = "Ենթագրերի ոճ և ճշգրտում…";
@@ -1844,3 +1845,11 @@
 "player.statsHud.srOutput" = "Ելքային լուծաչափ";
 "player.statsHud.srGpuMs" = "SR GPU ժամանակ";
 "player.statsHud.srMemory" = "SR տեքստուրայի հիշող.";
+"subtitle.pgsSR.title" = "PGS ենթագրերի գերբարձր լուծաչափ";
+"subtitle.pgsSR.off" = "Անջատված";
+"subtitle.pgsSR.standard" = "Ստանդարտ (եզրերի վերականգնում)";
+"subtitle.pgsSR.enhanced" = "Ուժեղացված (գերհստակ)";
+"subtitle.pgsSR.short.off" = "Անջատ";
+"subtitle.pgsSR.short.standard" = "Ստանդարտ";
+"subtitle.pgsSR.short.enhanced" = "Ուժեղ";
+"subtitle.menu.pgs_sr" = "PGS ենթագրերի գերբարձր լուծաչափ (%@)";

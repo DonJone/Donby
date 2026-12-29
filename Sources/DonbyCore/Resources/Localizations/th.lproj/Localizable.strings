@@ -1219,6 +1219,7 @@
 "subtitle.menu.auto_align_dual" = "ปรับคำบรรยายคู่อัตโนมัติ%@";
 "subtitle.menu.current" = "คำบรรยายปัจจุบัน";
 "subtitle.menu.load_local_file" = "โหลดไฟล์คำบรรยายในเครื่อง (.srt / .ass)…";
+"subtitle.menu.more_tracks" = "คำบรรยายเพิ่มเติม (%d)";
 "subtitle.menu.secondary_delay_suffix" = " (รอง %@)";
 "subtitle.menu.smart_align" = "ปรับอัจฉริยะ";
 "subtitle.menu.style" = "รูปแบบและการปรับคำบรรยาย…";
@@ -1844,3 +1845,11 @@
 "player.statsHud.srOutput" = "ความละเอียดเอาต์พุต";
 "player.statsHud.srGpuMs" = "เวลา GPU SR";
 "player.statsHud.srMemory" = "หน่วยความจำเท็กซ์เจอร์ SR";
+"subtitle.pgsSR.title" = "อัปสเกลซับไตเติล PGS";
+"subtitle.pgsSR.off" = "ปิด";
+"subtitle.pgsSR.standard" = "มาตรฐาน (สร้างขอบคมชัด)";
+"subtitle.pgsSR.enhanced" = "ขั้นสูง (คมชัดพิเศษ)";
+"subtitle.pgsSR.short.off" = "ปิด";
+"subtitle.pgsSR.short.standard" = "มาตรฐาน";
+"subtitle.pgsSR.short.enhanced" = "ขั้นสูง";
+"subtitle.menu.pgs_sr" = "อัปสเกลซับไตเติล PGS (%@)";

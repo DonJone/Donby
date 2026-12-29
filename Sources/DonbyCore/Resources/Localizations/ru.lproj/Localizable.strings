@@ -1219,6 +1219,7 @@
 "subtitle.menu.auto_align_dual" = "Автовыравнивание двойных%@";
 "subtitle.menu.current" = "Текущие субтитры";
 "subtitle.menu.load_local_file" = "Загрузить файл субтитров (.srt / .ass)…";
+"subtitle.menu.more_tracks" = "Другие субтитры (%d)";
 "subtitle.menu.secondary_delay_suffix" = " (доп. %@)";
 "subtitle.menu.smart_align" = "Умная синхронизация";
 "subtitle.menu.style" = "Стиль и настройка субтитров…";
@@ -1844,3 +1845,11 @@
 "player.statsHud.srOutput" = "Выходное разр.";
 "player.statsHud.srGpuMs" = "Время GPU SR";
 "player.statsHud.srMemory" = "Память текстур SR";
+"subtitle.pgsSR.title" = "Апскейлинг субтитров PGS";
+"subtitle.pgsSR.off" = "Выкл";
+"subtitle.pgsSR.standard" = "Стандартный (реконструкция краёв)";
+"subtitle.pgsSR.enhanced" = "Усиленный (максимальная чёткость)";
+"subtitle.pgsSR.short.off" = "Выкл";
+"subtitle.pgsSR.short.standard" = "Стандарт";
+"subtitle.pgsSR.short.enhanced" = "Усиленный";
+"subtitle.menu.pgs_sr" = "Апскейлинг субтитров PGS (%@)";

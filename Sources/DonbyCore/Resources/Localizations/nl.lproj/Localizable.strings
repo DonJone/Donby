@@ -1219,6 +1219,7 @@
 "subtitle.menu.auto_align_dual" = "Dubbele ondertitels automatisch uitlijnen%@";
 "subtitle.menu.current" = "Huidige ondertitels";
 "subtitle.menu.load_local_file" = "Laad lokaal ondertitelbestand (.srt / .ass)…";
+"subtitle.menu.more_tracks" = "Meer ondertitels (%d)";
 "subtitle.menu.secondary_delay_suffix" = " (secundair %@)";
 "subtitle.menu.smart_align" = "Slim uitlijnen";
 "subtitle.menu.style" = "Ondertitelstijl en fijnafstelling…";
@@ -1844,3 +1845,11 @@
 "player.statsHud.srOutput" = "Uitvoerresolutie";
 "player.statsHud.srGpuMs" = "SR GPU-tijd";
 "player.statsHud.srMemory" = "SR-textuurgeheugen";
+"subtitle.pgsSR.title" = "PGS-ondertitel-upscaling";
+"subtitle.pgsSR.off" = "Uit";
+"subtitle.pgsSR.standard" = "Standaard (Randreconstructie)";
+"subtitle.pgsSR.enhanced" = "Verbeterd (Extra scherp)";
+"subtitle.pgsSR.short.off" = "Uit";
+"subtitle.pgsSR.short.standard" = "Standaard";
+"subtitle.pgsSR.short.enhanced" = "Verbeterd";
+"subtitle.menu.pgs_sr" = "PGS-ondertitel-upscaling (%@)";

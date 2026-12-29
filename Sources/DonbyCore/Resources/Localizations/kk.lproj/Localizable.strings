@@ -1219,6 +1219,7 @@
 "subtitle.menu.auto_align_dual" = "Қос субтитрді автоматты туралау%@";
 "subtitle.menu.current" = "Ағымдағы субтитр";
 "subtitle.menu.load_local_file" = "Жергілікті субтитр файлын жүктеу (.srt / .ass)…";
+"subtitle.menu.more_tracks" = "Тағы субтитрлер (%d)";
 "subtitle.menu.secondary_delay_suffix" = " (қосымша %@)";
 "subtitle.menu.smart_align" = "Ақылды туралау";
 "subtitle.menu.style" = "Субтитр стилі мен дәл баптау…";
@@ -1844,3 +1845,11 @@
 "player.statsHud.srOutput" = "Шығыс ажыратымдылығы";
 "player.statsHud.srGpuMs" = "SR GPU уақыты";
 "player.statsHud.srMemory" = "SR текстура жады";
+"subtitle.pgsSR.title" = "PGS субтитрлерін апскейлингтеу";
+"subtitle.pgsSR.off" = "Өшірулі";
+"subtitle.pgsSR.standard" = "Стандартты (жиекті қалпына келтіру)";
+"subtitle.pgsSR.enhanced" = "Күшейтілген (жоғары анықтық)";
+"subtitle.pgsSR.short.off" = "Өшірулі";
+"subtitle.pgsSR.short.standard" = "Стандарт";
+"subtitle.pgsSR.short.enhanced" = "Күшейтілген";
+"subtitle.menu.pgs_sr" = "PGS субтитрлерін апскейлингтеу (%@)";

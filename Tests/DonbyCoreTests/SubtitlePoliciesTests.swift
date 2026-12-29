@@ -200,4 +200,74 @@ struct SubtitlePoliciesTests {
         #expect(secOnly.modeBadgeText == "仅副字幕")
         #expect(secOnly.menuStatusLines == ["仅副字幕: English [外挂]"])
     }
+
+    @Test("SubtitleMenuPartitioner keeps <= 5 tracks expanded in original order")
+    func subtitleMenuPartitionerShortList() {
+        let candidates = [
+            SubtitleTrackCandidate(id: "0", language: "eng", title: "English", codec: "srt", isExternal: false, embyIndex: 0, avStreamIndex: 0),
+            SubtitleTrackCandidate(id: "1", language: "chi", title: "中文 (简体)", codec: "srt", isExternal: false, embyIndex: 1, avStreamIndex: 1),
+            SubtitleTrackCandidate(id: "2", language: "jpn", title: "日本語", codec: "srt", isExternal: false, embyIndex: 2, avStreamIndex: 2)
+        ]
+        let part = SubtitleMenuPartitioner.partition(candidates: candidates, selectedIndex: 2)
+        #expect(part.expandedIndices == [0, 1, 2])
+        #expect(part.overflowIndices.isEmpty)
+    }
+
+    @Test("SubtitleMenuPartitioner prioritizes selected, external, Chinese, English, Japanese/Korean and folds the rest")
+    func subtitleMenuPartitionerLongList() {
+        let candidates = [
+            SubtitleTrackCandidate(id: "0", language: "eng", title: "English [SDH]", codec: "srt", isExternal: false, embyIndex: 0, avStreamIndex: 0),
+            SubtitleTrackCandidate(id: "1", language: "chi", title: "中文 (简体)", codec: "srt", isExternal: false, embyIndex: 1, avStreamIndex: 1),
+            SubtitleTrackCandidate(id: "2", language: "chi", title: "中文 (繁體)", codec: "srt", isExternal: false, embyIndex: 2, avStreamIndex: 2),
+            SubtitleTrackCandidate(id: "3", language: "ara", title: "العربية", codec: "srt", isExternal: false, embyIndex: 3, avStreamIndex: 3),
+            SubtitleTrackCandidate(id: "4", language: "deu", title: "Deutsch", codec: "srt", isExternal: false, embyIndex: 4, avStreamIndex: 4),
+            SubtitleTrackCandidate(id: "5", language: "ita", title: "Italiano", codec: "srt", isExternal: false, embyIndex: 5, avStreamIndex: 5),
+            SubtitleTrackCandidate(id: "6", language: "jpn", title: "日本語", codec: "srt", isExternal: false, embyIndex: 6, avStreamIndex: 6),
+            SubtitleTrackCandidate(id: "7", language: "kor", title: "한국어", codec: "srt", isExternal: false, embyIndex: 7, avStreamIndex: 7),
+            SubtitleTrackCandidate(id: "8", language: "vie", title: "Tiếng Việt", codec: "srt", isExternal: false, embyIndex: 8, avStreamIndex: 8)
+        ]
+
+        // Default selection on Simplified Chinese (index 1)
+        let part1 = SubtitleMenuPartitioner.partition(candidates: candidates, selectedIndex: 1)
+        #expect(part1.expandedIndices == [1, 2, 0, 6, 7])
+        #expect(part1.overflowIndices == [3, 4, 5, 8])
+
+        // Selecting Italian (index 5) pins it to the top of expanded
+        let part2 = SubtitleMenuPartitioner.partition(candidates: candidates, selectedIndex: 5)
+        #expect(part2.expandedIndices == [5, 1, 2, 0, 6])
+        #expect(part2.overflowIndices == [3, 4, 7, 8])
+
+        // External track is prioritized above embedded tracks (except currently selected)
+        var withExternal = candidates
+        withExternal.append(SubtitleTrackCandidate(id: "9", language: "fra", title: "Français", codec: "srt", isExternal: true, embyIndex: nil, avStreamIndex: nil))
+        let part3 = SubtitleMenuPartitioner.partition(candidates: withExternal, selectedIndex: 1)
+        #expect(part3.expandedIndices == [1, 9, 2, 0, 6])
+        #expect(part3.overflowIndices == [3, 4, 5, 7, 8])
+    }
+
+    @Test("SubtitlePGSSuperResolution defaults, Codable round-trip, and legacy JSON compatibility")
+    func pgsSuperResolutionDefaultsAndBackwardCompatDecoding() throws {
+        let fresh = SubtitleStyleConfiguration()
+        #expect(fresh.pgsSuperResolution == .off)
+        #expect(SubtitlePGSSuperResolution.allCases == [.off, .standard, .enhanced])
+        #expect(SubtitlePGSSuperResolution.off.rawValue == 0)
+        #expect(SubtitlePGSSuperResolution.standard.rawValue == 1)
+        #expect(SubtitlePGSSuperResolution.enhanced.rawValue == 2)
+
+        for mode in SubtitlePGSSuperResolution.allCases {
+            var style = SubtitleStyleConfiguration()
+            style.pgsSuperResolution = mode
+            let data = try JSONEncoder().encode(style)
+            let decoded = try JSONDecoder().decode(SubtitleStyleConfiguration.self, from: data)
+            #expect(decoded.pgsSuperResolution == mode)
+            #expect(!mode.title.isEmpty)
+            #expect(!mode.shortTitle.isEmpty)
+        }
+
+        // Legacy v2 JSON without pgsSuperResolution must decode cleanly to .off.
+        let legacyJSON = #"{"schemaVersion":2,"scale":1.25,"verticalPositionPercent":88.0}"#.data(using: .utf8)!
+        let decodedLegacy = try JSONDecoder().decode(SubtitleStyleConfiguration.self, from: legacyJSON)
+        #expect(decodedLegacy.pgsSuperResolution == .off)
+        #expect(decodedLegacy.scale == 1.25)
+    }
 }

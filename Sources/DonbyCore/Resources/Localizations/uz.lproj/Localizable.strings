@@ -1219,6 +1219,7 @@
 "subtitle.menu.auto_align_dual" = "Ikki subtitrni avto moslash%@";
 "subtitle.menu.current" = "Joriy subtitr";
 "subtitle.menu.load_local_file" = "Mahalliy subtitr faylini yuklash (.srt / .ass)…";
+"subtitle.menu.more_tracks" = "Ko‘proq subtitrlar (%d)";
 "subtitle.menu.secondary_delay_suffix" = " (ikkinchi %@)";
 "subtitle.menu.smart_align" = "Aqlli moslash";
 "subtitle.menu.style" = "Subtitr uslubi va sozlash…";
@@ -1844,3 +1845,11 @@
 "player.statsHud.srOutput" = "Chiqish o'lchami";
 "player.statsHud.srGpuMs" = "SR GPU vaqti";
 "player.statsHud.srMemory" = "SR tekstura xotirasi";
+"subtitle.pgsSR.title" = "PGS subtitrlarini masshtablash";
+"subtitle.pgsSR.off" = "O'chiq";
+"subtitle.pgsSR.standard" = "Standart (Qirralarni tiklash)";
+"subtitle.pgsSR.enhanced" = "Kuchaytirilgan (Yuqori aniqlik)";
+"subtitle.pgsSR.short.off" = "O'chiq";
+"subtitle.pgsSR.short.standard" = "Standart";
+"subtitle.pgsSR.short.enhanced" = "Kuchli";
+"subtitle.menu.pgs_sr" = "PGS subtitrlarini masshtablash (%@)";

@@ -1,6 +1,6 @@
 # Module Map: Playback Kernel (`KernelRust` + `DonbyKernelC` ABI)
 
-> Last synced: `v2.3.10` (C++20 baseline archived on `legacy/cpp-kernel`). Read [../../decisions/003-rust-kernel-migration.md](../../decisions/003-rust-kernel-migration.md), [../../decisions/004-zero-serial-rtt-instant-play-v3.md](../../decisions/004-zero-serial-rtt-instant-play-v3.md), [../../decisions/005-zero-crate-rust-media-data-plane-2a.md](../../decisions/005-zero-crate-rust-media-data-plane-2a.md), [../../decisions/006-intel-x64-and-hackintosh-support.md](../../decisions/006-intel-x64-and-hackintosh-support.md), and [../../decisions/007-libbluray-udfread-and-strm-playback.md](../../decisions/007-libbluray-udfread-and-strm-playback.md) for architecture rationale.
+> Last synced: `v2.3.11` (C++20 baseline archived on `legacy/cpp-kernel`). Read [../../decisions/003-rust-kernel-migration.md](../../decisions/003-rust-kernel-migration.md), [../../decisions/004-zero-serial-rtt-instant-play-v3.md](../../decisions/004-zero-serial-rtt-instant-play-v3.md), [../../decisions/005-zero-crate-rust-media-data-plane-2a.md](../../decisions/005-zero-crate-rust-media-data-plane-2a.md), [../../decisions/006-intel-x64-and-hackintosh-support.md](../../decisions/006-intel-x64-and-hackintosh-support.md), and [../../decisions/007-libbluray-udfread-and-strm-playback.md](../../decisions/007-libbluray-udfread-and-strm-playback.md) for architecture rationale.
 
 ## 1. Sub-Document Routing
 
@@ -51,9 +51,10 @@
   - `clock.rs` — Monotonic ns clock helpers, `ClockState`, `SpeedTracker`.
   - `dovi.rs` — `check_dovi_rpu_or_el` (`check_dovi_fel` & `pq_norm_to_nits` are `#[cfg(test)]`).
   - `vad.rs` — `VadAudioRing` (60s @ 16kHz mono 3:1 decimator).
-  - `subtitle/` (8 submodules; see [subtitles.md](subtitles.md) for task routing):
+  - `subtitle/` (9 submodules; see [subtitles.md](subtitles.md) for task routing):
     - `subtitle/mod.rs` — `SubtitleEngine` struct/lifecycle/`Drop`/`mark_replayed` + unit tests.
     - `subtitle/pgs.rs` — FFmpeg packet decode (`DecodeCtx` callbacks) & PGS bitmap cue/pixel overrides.
+    - `subtitle/pgs_upscale.rs` — Edge-directed PGS bitmap super-resolution (`PgsSuperResolutionMode::Standard`/`Enhanced`, joint Luma+Alpha structure tensor anisotropic EWA-Lanczos2 with 2x2 anti-ringing, tight non-transparent cropping, optional 2x cascade, and zero-ringing alpha/luma edge refinement).
     - `subtitle/ass_text.rs` — External SRT/VTT/ASS ingestion, `CFStringTransform`, ASS payload/tag sanitization.
     - `subtitle/ass_style.rs` — Style/viewport/affine time scale setters, header/style override application.
     - `subtitle/compositor.rs` — `prewarm_cjk_font`, `update_subtitle_rgba`, `raster_paired_line`, dual-layer RGBA blitting.

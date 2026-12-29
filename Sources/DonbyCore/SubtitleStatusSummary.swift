@@ -130,3 +130,62 @@ public enum ActiveSubtitleStatus: Equatable, Sendable {
         }
     }
 }
+
+/// Partitioned indices for a subtitle track menu (expanded top items + overflow submenu items).
+public struct SubtitleMenuPartition: Equatable, Sendable {
+    public let expandedIndices: [Int]
+    public let overflowIndices: [Int]
+
+    public init(expandedIndices: [Int], overflowIndices: [Int]) {
+        self.expandedIndices = expandedIndices
+        self.overflowIndices = overflowIndices
+    }
+}
+
+/// Partitions subtitle tracks so long menus keep 3-5 relevant tracks expanded and fold the rest into a submenu.
+public enum SubtitleMenuPartitioner {
+    public static let defaultMaxExpanded = 5
+
+    public static func partition(
+        candidates: [SubtitleTrackCandidate],
+        selectedIndex: Int?,
+        maxExpanded: Int = defaultMaxExpanded
+    ) -> SubtitleMenuPartition {
+        let limit = max(1, maxExpanded)
+        guard candidates.count > limit else {
+            return SubtitleMenuPartition(
+                expandedIndices: Array(candidates.indices),
+                overflowIndices: []
+            )
+        }
+
+        let ranked = candidates.indices.sorted { lhs, rhs in
+            let lp = priorityScore(for: candidates[lhs], isSelected: lhs == selectedIndex)
+            let rp = priorityScore(for: candidates[rhs], isSelected: rhs == selectedIndex)
+            if lp != rp { return lp > rp }
+            return lhs < rhs
+        }
+
+        let expanded = Array(ranked.prefix(limit))
+        let expandedSet = Set(expanded)
+        let overflow = candidates.indices.filter { !expandedSet.contains($0) }
+        return SubtitleMenuPartition(expandedIndices: expanded, overflowIndices: overflow)
+    }
+
+    private static func priorityScore(for candidate: SubtitleTrackCandidate, isSelected: Bool) -> Int {
+        if isSelected { return 1_000 }
+        var score = 0
+        if candidate.isExternal { score += 200 }
+        switch SubtitleLanguageBucket.detect(language: candidate.language, title: candidate.title) {
+        case .simplifiedChinese: score += 100
+        case .traditionalChinese: score += 90
+        case .chineseGeneral: score += 80
+        case .english: score += 70
+        case .japanese: score += 50
+        case .korean: score += 45
+        default: break
+        }
+        if candidate.isDefault { score += 10 }
+        return score
+    }
+}

@@ -1,6 +1,6 @@
 # Player Sub-Map: Track Selection, Subtitles & AI Auto-Alignment
 
-> Last synced: `v2.2.0`
+> Last synced: `v2.3.11`
 > Parent: [player/INDEX.md](INDEX.md). Covers `PlayerView+TrackSelection.swift` and `PlayerView+SubtitlesAndAlignment.swift`.
 
 ## 1. Deterministic Track Mapping (`PlayerView+TrackSelection.swift`)
@@ -21,7 +21,7 @@
   - `promptLocalExternalSubtitleFile(...)` / `loadLocalExternalSubtitleURL(...)`: Sheet-modal `NSOpenPanel.beginSheetModal` picker (non-blocking) for `.srt`/`.ass`/`.ssa`/`.vtt` files with async background `Data` read/decode and generation/selection race checks.
 - **Kernel Style Bridge**:
   - `resolvedDualAnchorMode()` resolves dual-subtitle anchor mode based on active primary/secondary state and `SubtitleStyleConfiguration`.
-  - `nonisolated static func makeKernelSubtitleStyleConfig(_:anchorMode:)` builds `DKSubtitleStyleConfig` (font, size, vertical position, dual layout, border width, HDR peak nits, ASS override, forced-only, anti-occlusion). MUST remain `nonisolated static` because `startNativeKernelPlayback` calls it from `Task.detached`.
+  - `nonisolated static func makeKernelSubtitleStyleConfig(_:anchorMode:)` builds `DKSubtitleStyleConfig` (font, size, vertical position, dual layout, border width, HDR peak nits, ASS override, forced-only, anti-occlusion, `pgs_super_resolution`). MUST remain `nonisolated static` because `startNativeKernelPlayback` calls it from `Task.detached`.
   - `applyKernelSubtitleStyle()` pushes live updates to `dk_player_set_subtitle_style` and posts `Notification.Name("DonbyMetalRequestPausedSubtitleRedraw")` with `["handle": UInt(bitPattern: handle)]` (avoiding `subtitleStyleRevision` `@State` full `PlayerView` re-renders).
 - **AI Auto-Alignment & Undo**:
   - `SubtitleAlignmentMode` (`.none`, `.audioToSubtitle`, `.dualSubtitles`) & `SubtitleAlignmentCoordinator` manage cancellable `alignmentTask` execution, mode-specific drawer spinners, and user cancellation (`cancelActiveSubtitleAlignment(showToast:)`).

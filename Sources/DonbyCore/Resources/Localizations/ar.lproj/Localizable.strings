@@ -1219,6 +1219,7 @@
 "subtitle.menu.auto_align_dual" = "مزامنة الترجمتين تلقائيًا%@";
 "subtitle.menu.current" = "الترجمة الحالية";
 "subtitle.menu.load_local_file" = "تحميل ملف ترجمة محلي (.srt / .ass)…";
+"subtitle.menu.more_tracks" = "المزيد من الترجمات (%d)";
 "subtitle.menu.secondary_delay_suffix" = " (الثانوية %@)";
 "subtitle.menu.smart_align" = "مزامنة ذكية";
 "subtitle.menu.style" = "نمط الترجمة والضبط الدقيق…";
@@ -1844,3 +1845,11 @@
 "player.statsHud.srOutput" = "دقة الإخراج";
 "player.statsHud.srGpuMs" = "زمن GPU للدقة الفائقة";
 "player.statsHud.srMemory" = "ذاكرة نسيج SR";
+"subtitle.pgsSR.title" = "رفع دقة ترجمة PGS";
+"subtitle.pgsSR.off" = "إيقاف";
+"subtitle.pgsSR.standard" = "قياسي (إعادة بناء الحواف)";
+"subtitle.pgsSR.enhanced" = "محسّن (حدة فائقة)";
+"subtitle.pgsSR.short.off" = "إيقاف";
+"subtitle.pgsSR.short.standard" = "قياسي";
+"subtitle.pgsSR.short.enhanced" = "محسّن";
+"subtitle.menu.pgs_sr" = "رفع دقة ترجمة PGS (%@)";

@@ -1219,6 +1219,7 @@
 "subtitle.menu.auto_align_dual" = "이중 자막 자동 정렬%@";
 "subtitle.menu.current" = "현재 자막";
 "subtitle.menu.load_local_file" = "로컬 자막 파일 불러오기 (.srt / .ass)…";
+"subtitle.menu.more_tracks" = "더 많은 자막 (%d)";
 "subtitle.menu.secondary_delay_suffix" = " (보조 %@)";
 "subtitle.menu.smart_align" = "스마트 정렬";
 "subtitle.menu.style" = "자막 스타일 및 미세 조정…";
@@ -1844,3 +1845,11 @@
 "player.statsHud.srOutput" = "출력 해상도";
 "player.statsHud.srGpuMs" = "SR GPU 시간";
 "player.statsHud.srMemory" = "SR 텍스처 메모리";
+"subtitle.pgsSR.title" = "PGS 자막 초해상도";
+"subtitle.pgsSR.off" = "끔";
+"subtitle.pgsSR.standard" = "표준 (윤곽 복원)";
+"subtitle.pgsSR.enhanced" = "강화 (선명도 극대화)";
+"subtitle.pgsSR.short.off" = "끔";
+"subtitle.pgsSR.short.standard" = "표준";
+"subtitle.pgsSR.short.enhanced" = "강화";
+"subtitle.menu.pgs_sr" = "PGS 자막 초해상도 (%@)";

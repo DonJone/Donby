@@ -393,6 +393,18 @@ struct PlayerSubtitleStyleDrawerView: View {
                     onSelect: { appState.subtitleStyle.transform = $0 }
                 )
             }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L10n.t("subtitle.pgsSR.title", "PGS 字幕超分"))
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.86))
+                DonbyPanelSegmentedControl(
+                    options: SubtitlePGSSuperResolution.allCases,
+                    selection: appState.subtitleStyle.pgsSuperResolution,
+                    title: { $0.shortTitle },
+                    onSelect: { appState.subtitleStyle.pgsSuperResolution = $0 }
+                )
+            }
         }
 
         DonbyPanelCard {
@@ -525,6 +537,35 @@ struct PlayerSubtitleStyleDrawerView: View {
         }
         .onDisappear {
             commitPendingDrafts()
+        }
+    }
+}
+
+struct PlayerSubtitleQuickEnhancementMenus: View {
+    @Binding var subtitleStyle: SubtitleStyleConfiguration
+
+    var body: some View {
+        Menu(L10n.f("subtitle.menu.transform", "实时简繁转换 (%@)", String(describing: subtitleStyle.transform.shortTitle))) {
+            ForEach(SubtitleTextTransform.allCases) { tf in
+                Toggle(
+                    tf.title,
+                    isOn: Binding(
+                        get: { subtitleStyle.transform == tf },
+                        set: { _ in subtitleStyle.transform = tf }
+                    )
+                )
+            }
+        }
+        Menu(L10n.f("subtitle.menu.pgs_sr", "PGS 字幕超分 (%@)", String(describing: subtitleStyle.pgsSuperResolution.shortTitle))) {
+            ForEach(SubtitlePGSSuperResolution.allCases) { mode in
+                Toggle(
+                    mode.title,
+                    isOn: Binding(
+                        get: { subtitleStyle.pgsSuperResolution == mode },
+                        set: { _ in subtitleStyle.pgsSuperResolution = mode }
+                    )
+                )
+            }
         }
     }
 }

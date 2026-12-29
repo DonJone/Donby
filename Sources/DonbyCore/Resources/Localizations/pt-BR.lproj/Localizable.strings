@@ -1219,6 +1219,7 @@
 "subtitle.menu.auto_align_dual" = "Alinhar Legendas Duplas Automaticamente%@";
 "subtitle.menu.current" = "Legenda Atual";
 "subtitle.menu.load_local_file" = "Carregar Legenda Local (.srt / .ass)…";
+"subtitle.menu.more_tracks" = "Mais legendas (%d)";
 "subtitle.menu.secondary_delay_suffix" = " (sec. %@)";
 "subtitle.menu.smart_align" = "Alinhamento Inteligente";
 "subtitle.menu.style" = "Estilo e Ajuste Fino das Legendas…";
@@ -1844,3 +1845,11 @@
 "player.statsHud.srOutput" = "Res. de saída";
 "player.statsHud.srGpuMs" = "Tempo GPU SR";
 "player.statsHud.srMemory" = "Mem. textura SR";
+"subtitle.pgsSR.title" = "Super-resolução de legendas PGS";
+"subtitle.pgsSR.off" = "Desativado";
+"subtitle.pgsSR.standard" = "Padrão (Reconstrução de bordas)";
+"subtitle.pgsSR.enhanced" = "Aprimorado (Nitidez máxima)";
+"subtitle.pgsSR.short.off" = "Não";
+"subtitle.pgsSR.short.standard" = "Padrão";
+"subtitle.pgsSR.short.enhanced" = "Aprimorado";
+"subtitle.menu.pgs_sr" = "Super-resolução PGS (%@)";

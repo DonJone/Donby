@@ -312,9 +312,12 @@ extension PlayerView {
                                 ) {
                                     Button(L10n.t("subtitle.secondary.off", "关闭副字幕")) { disableSecondarySubtitle() }
                                     Divider()
-                                    ForEach(subOptions) { opt in
-                                        Button(opt.label) { selectSecondarySubtitleOption(opt) }
-                                    }
+                                    PlayerSubtitleTrackMenuItems(
+                                        options: subOptions,
+                                        selected: activeSecondarySubtitleSelection,
+                                        includeBadge: false,
+                                        onSelect: selectSecondarySubtitleOption
+                                    )
                                     Divider()
                                     Button(L10n.t("subtitle.secondary.load_local_file", "加载本地副字幕文件...")) { promptLocalExternalSubtitleFile(asSecondary: true) }
                                 }

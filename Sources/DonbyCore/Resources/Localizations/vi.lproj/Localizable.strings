@@ -1219,6 +1219,7 @@
 "subtitle.menu.auto_align_dual" = "Tự động khớp hai phụ đề%@";
 "subtitle.menu.current" = "Phụ đề hiện tại";
 "subtitle.menu.load_local_file" = "Tải tệp phụ đề cục bộ (.srt / .ass)…";
+"subtitle.menu.more_tracks" = "Thêm phụ đề (%d)";
 "subtitle.menu.secondary_delay_suffix" = " (phụ %@)";
 "subtitle.menu.smart_align" = "Căn chỉnh thông minh";
 "subtitle.menu.style" = "Kiểu phụ đề và tinh chỉnh…";
@@ -1844,3 +1845,11 @@
 "player.statsHud.srOutput" = "Độ phân giải đầu ra";
 "player.statsHud.srGpuMs" = "Thời gian GPU SR";
 "player.statsHud.srMemory" = "Bộ nhớ kết cấu SR";
+"subtitle.pgsSR.title" = "Siêu phân giải phụ đề PGS";
+"subtitle.pgsSR.off" = "Tắt";
+"subtitle.pgsSR.standard" = "Tiêu chuẩn (Tái tạo cạnh)";
+"subtitle.pgsSR.enhanced" = "Nâng cao (Siêu sắc nét)";
+"subtitle.pgsSR.short.off" = "Tắt";
+"subtitle.pgsSR.short.standard" = "Tiêu chuẩn";
+"subtitle.pgsSR.short.enhanced" = "Nâng cao";
+"subtitle.menu.pgs_sr" = "Siêu phân giải phụ đề PGS (%@)";

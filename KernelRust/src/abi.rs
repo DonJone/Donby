@@ -88,6 +88,7 @@ pub struct DKSubtitleStyleConfig {
     pub primary_on_top: bool,
     pub dual_layout_mode: i32,
     pub dual_anchor_mode: i32,
+    pub pgs_super_resolution: i32,
 }
 
 impl Default for DKSubtitleStyleConfig {
@@ -108,6 +109,7 @@ impl Default for DKSubtitleStyleConfig {
             primary_on_top: true,
             dual_layout_mode: 0,
             dual_anchor_mode: 0,
+            pgs_super_resolution: 0,
         }
     }
 }
@@ -234,6 +236,7 @@ mod tests {
         assert_eq!(offset_of!(DKSubtitleStyleConfig, text_transform), 32);
         assert_eq!(offset_of!(DKSubtitleStyleConfig, secondary_scale), 40);
         assert_eq!(offset_of!(DKSubtitleStyleConfig, dual_anchor_mode), 56);
+        assert_eq!(offset_of!(DKSubtitleStyleConfig, pgs_super_resolution), 60);
 
         assert_eq!(offset_of!(DKGpuColorUniforms, use_dovi_chain), 16);
         assert_eq!(offset_of!(DKGpuColorUniforms, ycc_offset), 32);

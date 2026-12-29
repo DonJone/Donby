@@ -76,6 +76,7 @@ typedef struct {
     bool    primary_on_top;       // true = primary above secondary (classic CN-top / EN-bottom)
     int32_t dual_layout_mode;     // 0 = bottom stacked, 1 = split (primary bottom, secondary top)
     int32_t dual_anchor_mode;     // 0 = auto (prefer English/Latin), 1 = primary anchor, 2 = secondary anchor
+    int32_t pgs_super_resolution; // 0 = off, 1 = standard edge-directed SR, 2 = enhanced crisp SR
 } DKSubtitleStyleConfig;
 
 typedef int     (*DKCustomIOReadCallback)(void* opaque, uint8_t* buf, int buf_size);

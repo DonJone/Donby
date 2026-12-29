@@ -1,5 +1,6 @@
 use super::*;
 use super::ass_text::is_pale_yellow_rgb;
+use super::pgs_upscale::{upscale_pgs_rect_to_layer, PgsSuperResolutionMode};
 
 impl SubtitleEngine {
     pub fn decode_packet_for_slot(
@@ -230,7 +231,7 @@ impl SubtitleEngine {
     }
 }
 
-fn apply_pgs_pixel_overrides(
+pub(super) fn apply_pgs_pixel_overrides(
     sr: &mut u8,
     sg: &mut u8,
     sb: &mut u8,
@@ -333,6 +334,7 @@ pub(super) fn render_pgs_cue_to_layer(
         .max(scaled_union_h + 8.0)
         .min((dst_h - 4) as f32);
 
+    let pgs_sr_mode = PgsSuperResolutionMode::from_raw(sub_style.pgs_super_resolution);
     let mut new_y0 = dst_h;
     let mut new_y1 = 0;
     for r in &cue.rects {
@@ -345,6 +347,27 @@ pub(super) fn render_pgs_cue_to_layer(
         let rel_bottom = ((union_y1 - (r.y + r.h)) as f32) * total_scale;
         let base_x = ((union_cx_dst + rel_x).round() as i32).clamp(0, (dst_w - sw).max(0));
         let base_y = ((target_bottom - rel_bottom - (sh as f32)).round() as i32).clamp(4, (dst_h - sh - 4).max(4));
+
+        if pgs_sr_mode != PgsSuperResolutionMode::Off {
+            upscale_pgs_rect_to_layer(
+                pgs_sr_mode,
+                r,
+                total_scale,
+                sw,
+                sh,
+                base_x,
+                base_y,
+                dst_w,
+                dst_h,
+                is_secondary,
+                sub_style.enhance_secondary_yellow,
+                sub_style.border_width,
+                layer_buf,
+                &mut new_y0,
+                &mut new_y1,
+            );
+            continue;
+        }
 
         for y in 0..sh {
             let dy = base_y + y;

@@ -1219,6 +1219,7 @@
 "subtitle.menu.auto_align_dual" = "Iki subtitri awtomatik deňleşdirmek%@";
 "subtitle.menu.current" = "Häzirki subtitr";
 "subtitle.menu.load_local_file" = "Ýerli subtitr faýlyny ýüklemek (.srt / .ass)…";
+"subtitle.menu.more_tracks" = "Has köp subtitrler (%d)";
 "subtitle.menu.secondary_delay_suffix" = " (goşmaça %@)";
 "subtitle.menu.smart_align" = "Akylly deňleşdirme";
 "subtitle.menu.style" = "Subtitr stili we sazlamasy…";
@@ -1844,3 +1845,11 @@
 "player.statsHud.srOutput" = "Çykyş çözümliligi";
 "player.statsHud.srGpuMs" = "SR GPU wagty";
 "player.statsHud.srMemory" = "SR tekstura ýady";
+"subtitle.pgsSR.title" = "PGS subtitr super-durulygy";
+"subtitle.pgsSR.off" = "Öçük";
+"subtitle.pgsSR.standard" = "Standart (Gyralary dikeltmek)";
+"subtitle.pgsSR.enhanced" = "Güýçlendirilen (Ýokary dury)";
+"subtitle.pgsSR.short.off" = "Öçük";
+"subtitle.pgsSR.short.standard" = "Standart";
+"subtitle.pgsSR.short.enhanced" = "Güýçli";
+"subtitle.menu.pgs_sr" = "PGS subtitr super-durulygy (%@)";

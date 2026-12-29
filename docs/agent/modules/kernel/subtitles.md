@@ -1,14 +1,15 @@
 # Kernel Sub-Module: Subtitles (`subtitle/`)
 
-> Last synced: `v2.2.31`
+> Last synced: `v2.3.11`
 
 ## 1. Overview & Task-to-File Routing
-- `KernelRust/src/subtitle/` (8 focused submodules): Single-track and dual-track subtitle decoding, normalization, semantic pairing, and async RGBA rasterization.
+- `KernelRust/src/subtitle/` (9 focused submodules): Single-track and dual-track subtitle decoding, normalization, semantic pairing, PGS bitmap super-resolution, and async RGBA rasterization.
 
 | If your task involves... | Open |
 | :--- | :--- |
 | `SubtitleEngine` struct/fields, `new`, `load_embedded_fonts`, `close_stream_state`, `flush_for_seek`, `open_stream_decoder`, `Drop`, `mark_replayed` | `subtitle/mod.rs` |
 | `decode_packet_for_slot`, `DecodeCtx` C callbacks, PGS bitmap cues, HDR/orange-gold pixel overrides | `subtitle/pgs.rs` |
+| `PgsSuperResolutionMode`, tight non-transparent rect crop, joint Luma+Alpha structure tensor anisotropic EWA-Lanczos2 + anti-ringing, 2x cascade, alpha/luma edge refinement | `subtitle/pgs_upscale.rs` |
 | External SRT/VTT/ASS loading, `CFStringTransform`, ASS tag filtering (preserving embedded/icon/positioned `\fn`), `feed_and_store_ass_event`, `rebuild_embedded_ass_track` | `subtitle/ass_text.rs` |
 | `set_style`, `set_viewport`, `set_secondary_time_scale`, `get_vertical_bounds`, `get_intervals`, `apply_style_to_ass_track` (uniform bottom `MarginV` shift + HDR-dimmed grey normalization + SFNT font alias parsing) | `subtitle/ass_style.rs` |
 | `prewarm_cjk_font`, `update_subtitle_rgba` (empty fast-path + direct single-layer ASS compositing), `clear_subtitle_canvas`, `raster_paired_line`, dual-layer RGBA blitting & dirty-rect tracking | `subtitle/compositor.rs` |
@@ -24,6 +25,6 @@
   - Recognizes Latin/European (including short accented lines), Cyrillic, Japanese (Kana), and Korean (Hangul) foreign lines before CJK checks for single-track bilingual splitting, supports Chinese speaker-dash punctuation (`？-`/`！-`/`。-`), and aligns `score_auto_subtitle_stream` in `tracks.rs` with word-boundary token matching and forced/commentary/signs gating.
   - Anchors to `1200px` reference viewport height (`PingFang SC` Bold / `PingFangSC-Medium`, primary `58px` `#FFFFFF`, secondary `35px` (`0.60x`) `#FFB22E`), without shrinking font size on 4-line cues.
   - Enforces `±450ms` cluster entry/overhang snap, `<=900ms` intra-cluster split gap bridging, and `<=1800ms` bidirectional safe tail-hold.
-- **PGS Overrides & Dual Compositing**: Dark-outline-preserving HDR highlight normalization, pale-yellow enrichment to `#FFB22E`, automatic orange-gold tinting for secondary PGS tracks (`0.60x` default scale), clamped `target_bottom` for tall cues, native Retina/4K subtitle canvas up to `3840px` long edge, and resolution-scaled non-overlapping full-height dual-layer compositing.
+- **PGS Overrides, Super Resolution & Dual Compositing**: Dark-outline-preserving HDR highlight normalization, pale-yellow enrichment to `#FFB22E`, automatic orange-gold tinting for secondary PGS tracks (`0.60x` default scale), optional 2-tier PGS bitmap super-resolution (`pgs_super_resolution`: `1 = Standard`, `2 = Enhanced`, edge-directed anisotropic EWA-Lanczos2 + anti-ringing + zero-ringing alpha/luma contour refinement with tight non-transparent sub-rect cropping), clamped `target_bottom` for tall cues, native Retina/4K subtitle canvas up to `3840px` long edge, and resolution-scaled non-overlapping full-height dual-layer compositing.
 - **Non-Destructive Secondary Timing**: Evaluates `sec_pts = (pts - secondary_delay_sec) / secondary_time_scale` for `23.976 <-> 25fps` drift correction.
 - **Local Test Matrix**: See git-ignored `docs/agent/local/SUBTITLE_TEST_MEDIA.md`.

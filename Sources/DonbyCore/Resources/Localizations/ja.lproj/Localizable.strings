@@ -1219,6 +1219,7 @@
 "subtitle.menu.auto_align_dual" = "二重字幕を自動同期%@";
 "subtitle.menu.current" = "現在の字幕";
 "subtitle.menu.load_local_file" = "ローカル字幕ファイルを読み込む（.srt / .ass）…";
+"subtitle.menu.more_tracks" = "その他の字幕 (%d)";
 "subtitle.menu.secondary_delay_suffix" = "（サブ %@）";
 "subtitle.menu.smart_align" = "スマート同期";
 "subtitle.menu.style" = "字幕スタイルと微調整…";
@@ -1844,3 +1845,11 @@
 "player.statsHud.srOutput" = "出力解像度";
 "player.statsHud.srGpuMs" = "SR GPU 時間";
 "player.statsHud.srMemory" = "SR テクスチャメモリ";
+"subtitle.pgsSR.title" = "PGS 字幕超解像";
+"subtitle.pgsSR.off" = "オフ";
+"subtitle.pgsSR.standard" = "標準 (エッジ再構成)";
+"subtitle.pgsSR.enhanced" = "強化 (高精細シャープ)";
+"subtitle.pgsSR.short.off" = "オフ";
+"subtitle.pgsSR.short.standard" = "標準";
+"subtitle.pgsSR.short.enhanced" = "強化";
+"subtitle.menu.pgs_sr" = "PGS 字幕超解像 (%@)";

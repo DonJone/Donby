@@ -378,6 +378,24 @@ public struct SettingsView: View {
                 }
 
                 HStack {
+                    Text(L10n.t("subtitle.pgsSR.title", "PGS 字幕超分"))
+                        .font(.system(size: 13))
+                        .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
+                    Spacer()
+                    DonbySegmentedControl(
+                        options: SubtitlePGSSuperResolution.allCases,
+                        selection: $appState.subtitleStyle.pgsSuperResolution,
+                        isLightMode: appState.isLightMode,
+                        accentColor: appState.accentColor,
+                        accentTextColor: appState.accentTextColor,
+                        fontSize: 11.5,
+                        horizontalPadding: 11,
+                        verticalPadding: 5,
+                        title: { $0.shortTitle }
+                    )
+                }
+
+                HStack {
                     Text(L10n.t("settings.label.041", "HDR 字幕亮度"))
                         .font(.system(size: 13))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))

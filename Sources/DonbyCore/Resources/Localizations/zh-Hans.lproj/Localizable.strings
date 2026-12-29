@@ -1219,6 +1219,7 @@
 "subtitle.menu.auto_align_dual" = "双字幕自动对齐%@";
 "subtitle.menu.current" = "当前字幕";
 "subtitle.menu.load_local_file" = "加载本地字幕文件 (.srt / .ass)…";
+"subtitle.menu.more_tracks" = "更多字幕 (%d)";
 "subtitle.menu.secondary_delay_suffix" = " (副 %@)";
 "subtitle.menu.smart_align" = "智能对齐";
 "subtitle.menu.style" = "字幕样式与微调…";
@@ -1844,3 +1845,11 @@
 "player.statsHud.srOutput" = "输出分辨率";
 "player.statsHud.srGpuMs" = "超分耗时";
 "player.statsHud.srMemory" = "超分显存";
+"subtitle.pgsSR.title" = "PGS 字幕超分";
+"subtitle.pgsSR.off" = "关闭";
+"subtitle.pgsSR.standard" = "标准 (边缘重建)";
+"subtitle.pgsSR.enhanced" = "增强 (极致锐利)";
+"subtitle.pgsSR.short.off" = "关闭";
+"subtitle.pgsSR.short.standard" = "标准";
+"subtitle.pgsSR.short.enhanced" = "增强";
+"subtitle.menu.pgs_sr" = "PGS 字幕超分 (%@)";

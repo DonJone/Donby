@@ -1219,6 +1219,7 @@
 "subtitle.menu.auto_align_dual" = "Allineamento automatico sottotitoli doppi%@";
 "subtitle.menu.current" = "Sottotitoli attuali";
 "subtitle.menu.load_local_file" = "Carica sottotitoli locali (.srt / .ass)…";
+"subtitle.menu.more_tracks" = "Altri sottotitoli (%d)";
 "subtitle.menu.secondary_delay_suffix" = " (sec. %@)";
 "subtitle.menu.smart_align" = "Allineamento intelligente";
 "subtitle.menu.style" = "Stile e regolazione sottotitoli…";
@@ -1844,3 +1845,11 @@
 "player.statsHud.srOutput" = "Ris. di uscita";
 "player.statsHud.srGpuMs" = "Tempo GPU SR";
 "player.statsHud.srMemory" = "Mem. texture SR";
+"subtitle.pgsSR.title" = "Upscaling sottotitoli PGS";
+"subtitle.pgsSR.off" = "Disattivato";
+"subtitle.pgsSR.standard" = "Standard (Ricostruzione bordi)";
+"subtitle.pgsSR.enhanced" = "Avanzato (Nitidezza massima)";
+"subtitle.pgsSR.short.off" = "Off";
+"subtitle.pgsSR.short.standard" = "Standard";
+"subtitle.pgsSR.short.enhanced" = "Avanzato";
+"subtitle.menu.pgs_sr" = "Upscaling sottotitoli PGS (%@)";
