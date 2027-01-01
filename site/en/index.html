@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#000000" />
   <title>Donby — Native macOS Media Player for Emby, Jellyfin &amp; 4K HDR</title>
-  <meta name="description" content="Donby is a native macOS 13+ media player for Emby, Jellyfin, IPTV, Blu-ray ISO, and local libraries. Custom Rust/C11 kernel, Metal EDR 4K HDR10/Dolby Vision, SDR-to-HDR, RIFE AI Super Frame, MetalFX/Anime4K Super Resolution, dual subtitles, GPU danmaku, Watch Party, DLNA/AirPlay casting, Trakt sync, and 27 languages." />
+  <meta name="description" content="Donby is a native macOS 13+ media player for Emby, Jellyfin, WebDAV, OpenSubsonic, IPTV, Blu-ray ISO, and local libraries. Custom Rust/C11 kernel, Metal EDR 4K HDR10/Dolby Vision, SDR-to-HDR, RIFE AI Super Frame, MetalFX/Anime4K Super Resolution, dual subtitles, GPU danmaku, Watch Party, DLNA/AirPlay casting, Trakt sync, and 27 languages." />
   <link rel="canonical" href="https://donjone.github.io/Donby/en/" />
   <link rel="alternate" hreflang="zh-CN" href="https://donjone.github.io/Donby/" />
   <link rel="alternate" hreflang="en" href="https://donjone.github.io/Donby/en/" />
@@ -52,7 +52,7 @@
         "@id": "https://donjone.github.io/Donby/#software",
         "name": "Donby",
         "alternateName": ["Donby Player", "Donby macOS", "Donby 播放器"],
-        "description": "Donby is a native macOS 13+ media player client for Emby, Jellyfin, UHDNow API, IPTV, Blu-ray ISO/BDMV, and local libraries, with a custom Rust/C11 kernel, Metal EDR 4K HDR10/Dolby Vision and SDR-to-HDR output, RIFE AI Super Frame and MetalFX/Anime4K Super Resolution, dual subtitles, GPU danmaku, Watch Party, DLNA/AirPlay casting, Trakt sync, and 27 native languages.",
+        "description": "Donby is a native macOS 13+ media player client for Emby, Jellyfin, WebDAV, OpenSubsonic, IPTV, Blu-ray ISO/BDMV, and local libraries, with a custom Rust/C11 kernel, Metal EDR 4K HDR10/Dolby Vision and SDR-to-HDR output, RIFE AI Super Frame and MetalFX/Anime4K Super Resolution, dual subtitles, GPU danmaku, Watch Party, DLNA/AirPlay casting, Trakt sync, and 27 native languages.",
         "operatingSystem": "macOS 13.0 or later (Apple Silicon & Intel x64)",
         "applicationCategory": "MultimediaApplication",
         "applicationSubCategory": "Video Player",
@@ -95,7 +95,7 @@
             "name": "Which media sources are supported?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Emby, Jellyfin, UHDNow API (optional module), IPTV streams, Blu-ray ISO / BDMV discs, and local macOS folders (including .strm), with multi-server switching, offline cache, zero-config multi-platform ratings, and Trakt two-way sync."
+              "text": "Emby, Jellyfin, WebDAV, OpenSubsonic, IPTV streams, Blu-ray ISO / BDMV discs, and local macOS folders (including .strm), with multi-server switching, offline cache, zero-config multi-platform ratings, and Trakt two-way sync."
             }
           },
           {
@@ -128,6 +128,14 @@
             "acceptedAnswer": {
               "@type": "Answer",
               "text": "Donby includes 27 native localizations covering Simplified and Traditional Chinese, English, Japanese, Korean, major European languages, Arabic (with RTL layout), and 11 CIS and regional languages, with instant hot switching in Settings."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does Donby provide media content or third-party streams?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Donby is a general-purpose local and standard-protocol media player. It does not host, provide, index, or endorse any media content or third-party content services. Users are responsible for ensuring that their local files and self-hosted servers comply with applicable copyright and local laws."
             }
           }
         ]
@@ -353,7 +361,7 @@
               </tr>
               <tr>
                 <th scope="row">Sources</th>
-                <td>Emby &middot; Jellyfin &middot; UHDNow API (optional) &middot; IPTV &middot; Blu-ray ISO / BDMV &middot; Local folders &amp; .strm</td>
+                <td>Emby &middot; Jellyfin &middot; WebDAV &middot; OpenSubsonic &middot; IPTV &middot; Blu-ray ISO / BDMV &middot; Local folders &amp; .strm</td>
               </tr>
               <tr>
                 <th scope="row">Kernel</th>
@@ -477,7 +485,7 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
               <span class="faq-toggle" aria-hidden="true"></span>
             </summary>
             <div class="faq-answer">
-              <p>Emby, Jellyfin, UHDNow API (optional module), IPTV streams, Blu-ray ISO / BDMV discs, and local macOS folders (including .strm), with multi-server switching, offline cache, zero-config multi-platform ratings, and Trakt two-way sync.</p>
+              <p>Emby, Jellyfin, WebDAV, OpenSubsonic, IPTV streams, Blu-ray ISO / BDMV discs, and local macOS folders (including .strm), with multi-server switching, offline cache, zero-config multi-platform ratings, and Trakt two-way sync.</p>
             </div>
           </details>
 
@@ -524,6 +532,17 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
               <p>Donby includes 27 native localizations covering Simplified and Traditional Chinese, English, Japanese, Korean, major European languages, Arabic (with RTL layout), and 11 CIS and regional languages, with instant hot switching in Settings.</p>
             </div>
           </details>
+
+          <details class="faq-item">
+            <summary>
+              <span class="faq-num">06</span>
+              <span>Does Donby provide media content or third-party streams?</span>
+              <span class="faq-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="faq-answer">
+              <p>No. Donby is a general-purpose local and standard-protocol media player. It does not host, provide, index, or endorse any media content or third-party content services. Users are responsible for ensuring that their local files and self-hosted servers comply with applicable copyright and local laws.</p>
+            </div>
+          </details>
         </div>
       </div>
     </section>
@@ -543,6 +562,9 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
       </nav>
       <p class="footer-meta">
         DONBY &copy; 2026 <a class="link-on-dark" href="https://github.com/DonJone" rel="noopener">DonJone</a> &middot; <a class="link-on-dark" href="https://github.com/DonJone/Donby/blob/main/LICENSE" rel="noopener">AGPL-3.0 / Commercial</a>
+      </p>
+      <p class="footer-meta">
+        Donby is a general-purpose media player and does not provide, store, or endorse any media content or third-party content services.
       </p>
     </div>
   </footer>

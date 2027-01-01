@@ -35,7 +35,7 @@
 
 | 维度 | 说明 |
 | :--- | :--- |
-| **媒体源** | Emby、Jellyfin、UHDNow API（可选）、IPTV、本地文件夹，支持离线缓存与进度同步 |
+| **媒体源** | Emby、Jellyfin、WebDAV、OpenSubsonic、IPTV、蓝光 ISO / BDMV、本地文件夹（含 `.strm`），支持离线缓存与进度同步 |
 | **内核与流媒体** | 零依赖 Rust/C11 内核（`KernelRust` + `DonbyKernelC`）、HTTP/2 多路 Range 调度、APFS 稀疏缓存 |
 | **解码与渲染** | FFmpeg + VideoToolbox 硬解（自动软解回退），Metal EDR 直出 4K HDR10 与杜比视界 |
 | **字幕与音频** | `libass` + PGS 双语合成、本地 Silero VAD 时间轴自动对齐、AudioToolbox 多音轨切换 |
@@ -88,6 +88,10 @@ cd Donby && ./build_app.sh
 ## 致谢
 
 - [FFmpeg](https://ffmpeg.org/)、[libass](https://github.com/libass/libass)、[libbluray](https://code.videolan.org/videolan/libbluray)、[dav1d](https://code.videolan.org/videolan/dav1d)、[Silero VAD](https://github.com/snakers4/silero-vad)
+
+## 免责声明
+
+Donby 是一款纯本地与通用协议媒体播放工具，不提供、不存储、不推荐任何影视内容或第三方内容源。用户须自行确保所播放的本地文件或接入的自有服务器内容符合所在地法律法规与版权要求。
 
 ## Trakt 声明
 

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#000000" />
   <title>Donby — macOS 原生 Emby / Jellyfin 4K HDR 媒体播放器</title>
-  <meta name="description" content="Donby 是专为 macOS 13+（Apple Silicon 与 Intel x64）打造的原生媒体播放器，支持 Emby、Jellyfin、UHDNow API、IPTV、蓝光 ISO / BDMV 与本地影库。自研 Rust/C11 内核与 Metal EDR 渲染，支持 4K HDR10、杜比视界、SDR-to-HDR、RIFE AI 插帧与 MetalFX/Anime4K 超分、双语字幕、GPU 弹幕、Watch Party、DLNA/AirPlay 投屏、Trakt 同步与 27 种原生语言。" />
+  <meta name="description" content="Donby 是专为 macOS 13+（Apple Silicon 与 Intel x64）打造的原生媒体播放器，支持 Emby、Jellyfin、WebDAV、OpenSubsonic、IPTV、蓝光 ISO / BDMV 与本地影库。自研 Rust/C11 内核与 Metal EDR 渲染，支持 4K HDR10、杜比视界、SDR-to-HDR、RIFE AI 插帧与 MetalFX/Anime4K 超分、双语字幕、GPU 弹幕、Watch Party、DLNA/AirPlay 投屏、Trakt 同步与 27 种原生语言。" />
   <link rel="canonical" href="https://donjone.github.io/Donby/" />
   <link rel="alternate" hreflang="zh-CN" href="https://donjone.github.io/Donby/" />
   <link rel="alternate" hreflang="en" href="https://donjone.github.io/Donby/en/" />
@@ -52,7 +52,7 @@
         "@id": "https://donjone.github.io/Donby/#software",
         "name": "Donby",
         "alternateName": ["Donby Player", "Donby macOS", "Donby 播放器"],
-        "description": "Donby 是一款面向 macOS 13+ 的原生媒体播放器客户端，支持 Emby、Jellyfin、UHDNow API、IPTV、蓝光 ISO/BDMV 与本地影库，内置自研 Rust/C11 播放内核、Metal EDR 4K HDR10/杜比视界与 SDR-to-HDR 渲染、RIFE AI 插帧与 MetalFX/Anime4K 超分、双语字幕对齐、CoreText GPU 弹幕、Watch Party、DLNA/AirPlay 投屏、Trakt 同步与 27 种原生语言界面。",
+        "description": "Donby 是一款面向 macOS 13+ 的原生媒体播放器客户端，支持 Emby、Jellyfin、WebDAV、OpenSubsonic、IPTV、蓝光 ISO/BDMV 与本地影库，内置自研 Rust/C11 播放内核、Metal EDR 4K HDR10/杜比视界与 SDR-to-HDR 渲染、RIFE AI 插帧与 MetalFX/Anime4K 超分、双语字幕对齐、CoreText GPU 弹幕、Watch Party、DLNA/AirPlay 投屏、Trakt 同步与 27 种原生语言界面。",
         "operatingSystem": "macOS 13.0 or later (Apple Silicon & Intel x64)",
         "applicationCategory": "MultimediaApplication",
         "applicationSubCategory": "Video Player",
@@ -95,7 +95,7 @@
             "name": "Donby 支持哪些媒体源？",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "原生支持 Emby、Jellyfin、UHDNow API（可选模块）、IPTV、蓝光 ISO / BDMV 原盘与 macOS 本地文件夹（含 .strm），支持多服务器管理、离线缓存、多平台零配置评分与 Trakt 双向进度同步。"
+              "text": "原生支持 Emby、Jellyfin、WebDAV、OpenSubsonic、IPTV、蓝光 ISO / BDMV 原盘与 macOS 本地文件夹（含 .strm），支持多服务器管理、离线缓存、多平台零配置评分与 Trakt 双向进度同步。"
             }
           },
           {
@@ -128,6 +128,14 @@
             "acceptedAnswer": {
               "@type": "Answer",
               "text": "内置 27 种原生本地化语言，覆盖简体中文、繁体中文、英语、日语、韩语、欧洲主流语言、阿拉伯语（RTL 布局）及 11 种独联体与区域语言，可在设置中即时热切换。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Donby 是否提供影视内容或第三方片源？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "不提供。Donby 是纯本地与通用协议媒体播放工具，不提供、不存储、不推荐任何影视内容或第三方内容服务。用户须自行确保所播放的本地文件或接入的自有服务器内容合法合规。"
             }
           }
         ]
@@ -353,7 +361,7 @@
               </tr>
               <tr>
                 <th scope="row">媒体源</th>
-                <td>Emby &middot; Jellyfin &middot; UHDNow API（可选）&middot; IPTV &middot; 蓝光 ISO / BDMV &middot; 本地文件夹 &amp; .strm</td>
+                <td>Emby &middot; Jellyfin &middot; WebDAV &middot; OpenSubsonic &middot; IPTV &middot; 蓝光 ISO / BDMV &middot; 本地文件夹 &amp; .strm</td>
               </tr>
               <tr>
                 <th scope="row">内核</th>
@@ -477,7 +485,7 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
               <span class="faq-toggle" aria-hidden="true"></span>
             </summary>
             <div class="faq-answer">
-              <p>原生支持 Emby、Jellyfin、UHDNow API（可选模块）、IPTV、蓝光 ISO / BDMV 原盘与 macOS 本地文件夹（含 .strm），支持多服务器管理、离线缓存、多平台零配置评分与 Trakt 双向进度同步。</p>
+              <p>原生支持 Emby、Jellyfin、WebDAV、OpenSubsonic、IPTV、蓝光 ISO / BDMV 原盘与 macOS 本地文件夹（含 .strm），支持多服务器管理、离线缓存、多平台零配置评分与 Trakt 双向进度同步。</p>
             </div>
           </details>
 
@@ -524,6 +532,17 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
               <p>内置 27 种原生本地化语言，覆盖简体中文、繁体中文、英语、日语、韩语、欧洲主流语言、阿拉伯语（RTL 布局）及 11 种独联体与区域语言，可在设置中即时热切换。</p>
             </div>
           </details>
+
+          <details class="faq-item">
+            <summary>
+              <span class="faq-num">06</span>
+              <span>Donby 是否提供影视内容或第三方片源？</span>
+              <span class="faq-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="faq-answer">
+              <p>不提供。Donby 是纯本地与通用协议媒体播放工具，不提供、不存储、不推荐任何影视内容或第三方内容服务。用户须自行确保所播放的本地文件或接入的自有服务器内容合法合规。</p>
+            </div>
+          </details>
         </div>
       </div>
     </section>
@@ -543,6 +562,9 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
       </nav>
       <p class="footer-meta">
         DONBY &copy; 2026 <a class="link-on-dark" href="https://github.com/DonJone" rel="noopener">DonJone</a> &middot; <a class="link-on-dark" href="https://github.com/DonJone/Donby/blob/main/LICENSE" rel="noopener">AGPL-3.0 / Commercial</a>
+      </p>
+      <p class="footer-meta">
+        Donby 为纯本地与通用协议媒体播放工具，不提供、不存储、不推荐任何影视内容或第三方内容源。
       </p>
     </div>
   </footer>

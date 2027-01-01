@@ -49,7 +49,7 @@ All web pages, repository metadata, and external submissions must reinforce one 
 ### 2.2 Canonical GitHub Repository Metadata
 
 - **Description (228 / 350 chars)**:
-  `Native macOS (Apple Silicon & Intel x64) media player for Emby, Jellyfin, UHDNow, IPTV & local libraries — Rust/C11 kernel, Metal EDR 4K HDR10/Dolby Vision, dual subtitles & Silero VAD sync. 专为 macOS 打造的原生 Emby/Jellyfin 4K HDR 播放器。`
+  `Native macOS (Apple Silicon & Intel x64) media player for Emby, Jellyfin, WebDAV, IPTV & local libraries — Rust/C11 kernel, Metal EDR 4K HDR10/Dolby Vision, dual subtitles & Silero VAD sync. 专为 macOS 打造的原生 Emby/Jellyfin 4K HDR 播放器。`
 - **Homepage URL**: `https://donjone.github.io/Donby/`
 - **Topics (20)**:
   `macos`, `media-player`, `video-player`, `emby`, `emby-client`, `jellyfin`, `jellyfin-client`, `iptv`, `swiftui`, `rust`, `metal`, `ffmpeg`, `videotoolbox`, `hdr10`, `dolby-vision`, `4k-hdr`, `apple-silicon`, `subtitles`, `libass`, `streaming-player`
@@ -219,10 +219,10 @@ Avoid drive-by spam links. Share authentic engineering stories (such as why Donb
 #### Ready-to-Use Submission Blurbs
 
 **1. Directory Short Description (English, ~220 chars)**:
-> Donby is a native macOS 13+ media player for Emby, Jellyfin, UHDNow API, IPTV, and local libraries. Built with SwiftUI, Metal EDR (4K HDR10 and Dolby Vision), and a custom Rust/C11 playback kernel with VideoToolbox hardware decoding, dual subtitles, and Silero VAD timeline sync.
+> Donby is a native macOS 13+ media player for Emby, Jellyfin, WebDAV, IPTV, and local libraries. Built with SwiftUI, Metal EDR (4K HDR10 and Dolby Vision), and a custom Rust/C11 playback kernel with VideoToolbox hardware decoding, dual subtitles, and Silero VAD timeline sync.
 
 **2. Directory Short Description (Chinese, ~130 chars)**:
-> Donby 是一款专为 macOS 13+（Apple Silicon 与 Intel x64）打造的原生媒体播放器，支持 Emby、Jellyfin、UHDNow API、IPTV 与本地影库。基于 SwiftUI、自研 Rust/C11 播放内核与 Metal EDR 渲染，流畅支持 4K HDR10、杜比视界、双语字幕与 Silero VAD 自动时间轴对齐。
+> Donby 是一款专为 macOS 13+（Apple Silicon 与 Intel x64）打造的原生媒体播放器，支持 Emby、Jellyfin、WebDAV、IPTV 与本地影库。基于 SwiftUI、自研 Rust/C11 播放内核与 Metal EDR 渲染，流畅支持 4K HDR10、杜比视界、双语字幕与 Silero VAD 自动时间轴对齐。
 
 **3. Chinese Community Post Template (V2EX / Linux.do)**:
 > **标题**：做了一款原生 macOS Emby / Jellyfin 播放器 Donby：自研 Rust/C11 内核 + Metal EDR 4K HDR / 杜比视界 + 双语字幕对齐
@@ -230,7 +230,7 @@ Avoid drive-by spam links. Share authentic engineering stories (such as why Donb
 > **正文要点**：
 > - 为什么做 Donby：在 macOS 上寻找一款界面原生、不依赖重型跨平台框架、且能直接流畅播放 4K HDR10 / Dolby Vision Remux 的 Emby / Jellyfin 客户端。
 > - 核心架构：SwiftUI + AppKit 原生界面、自研零外部 crate 依赖的 Rust/C11 播放内核（封装 FFmpeg / VideoToolbox / AudioToolbox / libass）、Metal EDR 渲染管线。
-> - 实用能力：支持 Emby、Jellyfin、UHDNow API、IPTV 与本地文件夹；多线程分片缓存与离线下载；ASS/SRT/PGS 双语同步字幕与 Silero VAD 音轨自动对齐；同时提供 Apple Silicon (`arm64`) 与 Intel / x64 黑苹果 (`x86_64`) DMG（macOS 13.0+）。
+> - 实用能力：支持 Emby、Jellyfin、WebDAV、IPTV 与本地文件夹；多线程分片缓存与离线下载；ASS/SRT/PGS 双语同步字幕与 Silero VAD 音轨自动对齐；同时提供 Apple Silicon (`arm64`) 与 Intel / x64 黑苹果 (`x86_64`) DMG（macOS 13.0+）。
 > - 官网：`https://donjone.github.io/Donby/`
 > - GitHub & 下载：`https://github.com/DonJone/Donby`（开源协议：AGPL-3.0 + Commons Clause）
 
@@ -240,7 +240,7 @@ Avoid drive-by spam links. Share authentic engineering stories (such as why Donb
 > **Body highlights**:
 > - Built natively for macOS 13.0+ (both Apple Silicon `arm64` and Intel `x86_64` DMG builds) using SwiftUI/AppKit instead of Electron or generic cross-platform wrappers.
 > - Playback stack: custom Rust/C11 playback kernel wrapping FFmpeg, VideoToolbox hardware decoding (with automatic multi-threaded software fallback), Metal EDR rendering for 4K HDR10 and Dolby Vision, and libass/PGS subtitle rendering.
-> - Features: Emby, Jellyfin, UHDNow API, IPTV, and local folder support; multi-lane HTTP/2 range streaming and offline library caching; simultaneous dual subtitles with Silero VAD audio-based timeline alignment.
+> - Features: Emby, Jellyfin, WebDAV, IPTV, and local folder support; multi-lane HTTP/2 range streaming and offline library caching; simultaneous dual subtitles with Silero VAD audio-based timeline alignment.
 > - Website: `https://donjone.github.io/Donby/en/`
 > - Source & Releases: `https://github.com/DonJone/Donby` (AGPL-3.0 + Commons Clause)
 
@@ -257,7 +257,7 @@ Live inspection of `v2.1.12` (Latest), `v2.1.13` (Pre-release), and `scripts/rel
 2. **Use a Bilingual Release Body Header**
    - Prepend a concise 2-line bilingual summary with canonical website links above the install instructions:
      ```markdown
-     **Donby** — Native macOS 13.0+ media player for Emby, Jellyfin, UHDNow API, IPTV, and local 4K HDR10 / Dolby Vision libraries (Apple Silicon `arm64` & Intel `x86_64`).
+     **Donby** — Native macOS 13.0+ media player for Emby, Jellyfin, WebDAV, IPTV, and local 4K HDR10 / Dolby Vision libraries (Apple Silicon `arm64` & Intel `x86_64`).
      Official Website: https://donjone.github.io/Donby/ (中文) | https://donjone.github.io/Donby/en/ (English)
      ```
    - Retain both the Chinese and a concise English DMG install + Gatekeeper `xattr` snippet below the highlights.

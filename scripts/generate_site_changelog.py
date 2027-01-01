@@ -200,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build static site with injected version and vX.Y.Z changelog.")
     parser.add_argument("--repo-root", type=pathlib.Path, default=pathlib.Path(__file__).resolve().parent.parent)
     parser.add_argument("--out-dir", type=pathlib.Path, default=None, help="Output directory (default: <repo>/_site).")
-    parser.add_argument("--limit", type=int, default=30)
+    parser.add_argument("--limit", type=int, default=10)
     args = parser.parse_args(argv)
 
     repo_root = args.repo_root.resolve()

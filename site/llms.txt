@@ -1,6 +1,6 @@
 # Donby
 
-> Donby is an independent, native macOS media player client for Emby, Jellyfin, UHDNow API, IPTV, Blu-ray ISO/BDMV, and local libraries (distinct from Emby Server and Dolby). Built with SwiftUI/AppKit, a custom zero-dependency Rust/C11 playback kernel, VideoToolbox hardware decoding, and a Metal EDR rendering pipeline for 4K HDR10, Dolby Vision, XDR-calibrated SDR-to-HDR, RIFE AI Super Frame, MetalFX/Anime4K Super Resolution, dual subtitles, Silero VAD timeline sync, CoreText GPU danmaku, Watch Party, DLNA/AirPlay casting, Trakt two-way sync, and 27 native languages.
+> Donby is an independent, native macOS media player client for Emby, Jellyfin, WebDAV, OpenSubsonic, IPTV, Blu-ray ISO/BDMV, and local libraries (distinct from Emby Server and Dolby). Built with SwiftUI/AppKit, a custom zero-dependency Rust/C11 playback kernel, VideoToolbox hardware decoding, and a Metal EDR rendering pipeline for 4K HDR10, Dolby Vision, XDR-calibrated SDR-to-HDR, RIFE AI Super Frame, MetalFX/Anime4K Super Resolution, dual subtitles, Silero VAD timeline sync, CoreText GPU danmaku, Watch Party, DLNA/AirPlay casting, Trakt two-way sync, and 27 native languages.
 
 ## Official URLs
 - Website (Chinese, primary): https://donjone.github.io/Donby/
@@ -18,7 +18,7 @@
 - Distribution: Pre-built DMG and `.app.zip` per architecture on GitHub Releases (`SHA256SUMS.txt` + `latest.json` for in-app Stable & Pre-release updates)
 
 ## Core Capabilities
-- Media Sources: Emby, Jellyfin, UHDNow API (optional extension module), IPTV streams, Blu-ray ISO / BDMV discs (`libbluray` / `libudfread`), and local macOS folders (including `.strm` files)
+- Media Sources: Emby, Jellyfin, WebDAV, OpenSubsonic, IPTV streams, Blu-ray ISO / BDMV discs (`libbluray` / `libudfread`), and local macOS folders (including `.strm` files)
 - Streaming & Caching: HTTP/2 adaptive multi-lane Range streaming, KernelRust `GlobalSlabPool`, L1/L2 APFS sparse cache, instant-start & low-latency uncached seek, offline library downloads, cross-device playback progress sync
 - Playback Engine: Zero-dependency Rust kernel (`KernelRust`) + C11 ABI shim (`DonbyKernelC`), FFmpeg demuxing, VideoToolbox hardware decode with automatic multi-threaded software fallback, AudioToolbox / AudioQueue with live `0.5x–2.0x` TimePitch speed control, macOS display-sleep inhibition
 - Video Rendering & Enhancement: CVDisplayLink + Metal EDR renderer supporting 4K HDR10 and Dolby Vision, XDR-calibrated SDR-to-HDR ITM v3, Bright & Clear and vivid color filter presets, Metal MPSGraph AI Super Frame (RIFE v4.26) & MCFI (`60 fps` / `120 fps`), MetalFX / Anime4K Super Resolution, plus VideoToolbox hardware-accelerated timeline scrubber frame previews (cached and uncached)
@@ -33,3 +33,6 @@ Requires macOS 13.0+, Xcode Command Line Tools, Rust (`cargo`), and Homebrew:
 ## Gatekeeper First-Launch Note
 Because open-source releases are not Apple-notarized, clear quarantine after dragging `Donby.app` to `/Applications`:
 `sudo xattr -rd com.apple.quarantine /Applications/Donby.app`
+
+## Legal Notice
+Donby is a general-purpose local and standard-protocol media player. Donby does not host, provide, index, or endorse any media content or third-party content services. Users are responsible for ensuring that their local files and self-hosted media servers comply with applicable copyright and local laws.

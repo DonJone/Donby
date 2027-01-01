@@ -35,7 +35,7 @@
 
 | Layer | Capabilities |
 | :--- | :--- |
-| **Sources** | Emby, Jellyfin, UHDNow API (optional), IPTV, and local folders with offline cache and sync |
+| **Sources** | Emby, Jellyfin, WebDAV, OpenSubsonic, IPTV, Blu-ray ISO / BDMV, and local folders (including `.strm`) with offline cache and sync |
 | **Kernel & Stream** | Zero-dependency Rust/C11 kernel (`KernelRust` + `DonbyKernelC`), HTTP/2 multi-lane Range, APFS sparse cache |
 | **Decode & Render** | FFmpeg + VideoToolbox hardware decode (auto SW fallback), Metal EDR 4K HDR10 and Dolby Vision |
 | **Subtitles & Audio** | `libass` + PGS bilingual compositing, on-device Silero VAD sync, AudioToolbox track switching |
@@ -88,6 +88,10 @@ Incremental build and unit tests:
 ## Acknowledgements
 
 - [FFmpeg](https://ffmpeg.org/), [libass](https://github.com/libass/libass), [libbluray](https://code.videolan.org/videolan/libbluray), [dav1d](https://code.videolan.org/videolan/dav1d), and [Silero VAD](https://github.com/snakers4/silero-vad)
+
+## Legal Notice
+
+Donby is a general-purpose local and standard-protocol media player. Donby does not host, provide, index, or endorse any media content or third-party content services. Users are solely responsible for ensuring that their local files and self-hosted media servers comply with applicable copyright and local laws.
 
 ## Trakt Notice
 
