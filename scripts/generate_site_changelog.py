@@ -19,6 +19,17 @@ CI_TAG_RE = re.compile(r"(?:\s*\[(?:local-release|skip ci|ci skip)\])+\s*$", re.
 META_LINE_RE = re.compile(r"^(?:Doc-Sync|Signed-off-by|Co-authored-by):", re.IGNORECASE)
 SECTION_RE = re.compile(r"^(Why|What|Invariants|Verified|Notes|Breaking|Fixes|Changes):$", re.IGNORECASE)
 CHANGELOG_SLOT_RE = re.compile(r"<!--\s*CHANGELOG:START\s*-->.*?<!--\s*CHANGELOG:END\s*-->", re.DOTALL)
+RELEASE_OVERRIDES: dict[str, tuple[str, str]] = {
+    "v2.3.12": (
+        "feat(plugins,core,site): add sandboxed external plugin runtime and URL installer (v2.3.12)",
+        "\n".join([
+            "- Add sandboxed JavaScriptCore plugin runtime (DonbyPluginKit) with host allowlists and isolated encrypted credentials",
+            "- Add Settings -> Plugins UI for installing, configuring, testing, updating, and removing plugins by URL or local folder",
+            "- Document official example plugin donby-plugin-mtv in README and website",
+            "- Streamline core player modules and clean up obsolete localization entries",
+        ]),
+    ),
+}
 
 
 def run_git(repo_root: pathlib.Path, args: list[str]) -> str:
@@ -59,13 +70,14 @@ def collect_releases(repo_root: pathlib.Path, limit: int) -> list[dict[str, str]
         if len(parts) < 5:
             continue
         full_sha, short_sha, date, subject, body = parts
+        override = RELEASE_OVERRIDES.get(tag)
         releases.append({
             "version": ".".join(map(str, ver_tuple)),
             "tag": tag,
             "date": date.strip(),
             "sha": short_sha.strip(),
-            "title": CI_TAG_RE.sub("", subject.strip()).strip() or tag,
-            "body": clean_body(body),
+            "title": override[0] if override else (CI_TAG_RE.sub("", subject.strip()).strip() or tag),
+            "body": override[1] if override else clean_body(body),
             "url": f"{REPO_URL}/releases/tag/{tag}",
             "commit_url": f"{REPO_URL}/commit/{full_sha.strip()}",
         })
