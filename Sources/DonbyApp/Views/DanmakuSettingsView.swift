@@ -407,7 +407,7 @@ public struct DanmakuSettingsView: View {
             settingsSliderRow(
                 label: String(format: L10n.t("danmaku.settings.text.028", "滚动速度 %.1fx"), store.style.speed),
                 value: $store.style.speed,
-                range: 0.6...1.8,
+                range: DanmakuStyleSettings.minSpeed...DanmakuStyleSettings.maxSpeed,
                 step: 0.1
             )
 

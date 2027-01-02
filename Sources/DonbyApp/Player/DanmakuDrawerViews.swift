@@ -173,7 +173,7 @@ public struct DanmakuPlayerDrawerView: View {
                     title: L10n.t("danmaku.player.drawer.scroll_speed", "滚动速度"),
                     valueText: String(format: "%.1fx", store.style.speed),
                     value: $store.style.speed,
-                    range: 0.6...1.8,
+                    range: DanmakuStyleSettings.minSpeed...DanmakuStyleSettings.maxSpeed,
                     step: 0.1
                 )
 

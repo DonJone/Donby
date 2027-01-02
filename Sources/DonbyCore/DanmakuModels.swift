@@ -259,6 +259,10 @@ public struct DanmakuStyleSettings: Codable, Equatable, Sendable {
     public var showBottom: Bool
     public var showColor: Bool
 
+    public static let minSpeed: Double = 0.2
+    public static let maxSpeed: Double = 1.8
+    public static let baseScrollDuration: Double = 9.4
+
     public static let `default` = DanmakuStyleSettings()
 
     public init(
@@ -301,7 +305,7 @@ public struct DanmakuStyleSettings: Codable, Equatable, Sendable {
         self.fontWeight = try c.decodeIfPresent(DanmakuFontWeight.self, forKey: .fontWeight) ?? .medium
         self.fontSize = min(36, max(14, try c.decodeIfPresent(Double.self, forKey: .fontSize) ?? 21.0))
         self.opacity = min(1.0, max(0.2, try c.decodeIfPresent(Double.self, forKey: .opacity) ?? 0.86))
-        self.speed = min(1.8, max(0.6, try c.decodeIfPresent(Double.self, forKey: .speed) ?? 1.0))
+        self.speed = min(Self.maxSpeed, max(Self.minSpeed, try c.decodeIfPresent(Double.self, forKey: .speed) ?? 1.0))
         self.displayArea = try c.decodeIfPresent(DanmakuDisplayArea.self, forKey: .displayArea) ?? .half
         self.strokeStrength = min(2.0, max(0.0, try c.decodeIfPresent(Double.self, forKey: .strokeStrength) ?? 1.0))
         self.shadowEnabled = try c.decodeIfPresent(Bool.self, forKey: .shadowEnabled) ?? true
@@ -309,6 +313,14 @@ public struct DanmakuStyleSettings: Codable, Equatable, Sendable {
         self.showTop = try c.decodeIfPresent(Bool.self, forKey: .showTop) ?? true
         self.showBottom = try c.decodeIfPresent(Bool.self, forKey: .showBottom) ?? true
         self.showColor = try c.decodeIfPresent(Bool.self, forKey: .showColor) ?? true
+    }
+
+    public var clampedSpeed: Double {
+        min(Self.maxSpeed, max(Self.minSpeed, speed))
+    }
+
+    public var scrollDuration: Double {
+        Self.baseScrollDuration / clampedSpeed
     }
 
     public var isDefault: Bool {

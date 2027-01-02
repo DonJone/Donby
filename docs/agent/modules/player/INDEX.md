@@ -1,6 +1,6 @@
 # Module Map: Player Surface & Playback UI (`Sources/DonbyApp/Player/*`)
 
-> Last synced: `v2.3.11`. Load this index for any task inside `Sources/DonbyApp/Player/`, then load ONLY the relevant sub-doc below.
+> Last synced: `v2.3.13`. Load this index for any task inside `Sources/DonbyApp/Player/`, then load ONLY the relevant sub-doc below.
 
 ## 1. Sub-Doc Routing
 
@@ -10,8 +10,9 @@
 | Native kernel open/stop/seek, Turbo handle setup & C-ABI callbacks, progress/sync timers, health recovery, episode prefetch/switch, Watch Party/Danmu companion, macOS AirPods audio route arbitration & Now Playing | [playback-and-lifecycle.md](playback-and-lifecycle.md) | `PlayerView+PlaybackEngine.swift`, `PlayerView+TurboSetup.swift`, `PlayerView+LifecycleAndSession.swift`, `PlayerView+AudioRoute.swift` |
 | FFmpeg/Emby track mapping, audio/subtitle switching, external subtitles, kernel subtitle style config, AI auto-alignment & undo | [subtitles-and-tracks.md](subtitles-and-tracks.md) | `PlayerView+TrackSelection.swift`, `PlayerView+SubtitlesAndAlignment.swift` |
 
-## 2. File Inventory (`Sources/DonbyApp/Player/`, 24 files)
-- `DanmakuOverlayView.swift` — `DanmakuGlyphRenderer` (explicit CJK PostScript font resolution defaulting to `PingFangSC-Medium`, two-pass CoreText pure outer stroke + crisp fill with subpixel smoothing disabled on transparent layers), `DanmakuLiveOverlayView` (wired with `seekGeneration`), `DanmakuSpriteHostView` (dedicated `spriteContainerLayer` 120Hz WindowServer GPU `CABasicAnimation` with exact `beginTime = parentNow; timeOffset = anchor; speed = targetSpeed` pause/resume/rate math, layer-clock sprite pruning/collision, and monotonic post-resume guard), and `DanmakuStylePreviewCanvas`.
+## 2. File Inventory (`Sources/DonbyApp/Player/`, 25 files)
+- `DanmakuGlyphRenderer.swift` — `DanmakuGlyphRenderer` (cached explicit CJK PostScript font resolution defaulting to `PingFangSC-Medium`, cached sRGB `CGColorSpace`, and thread-safe two-pass CoreText pure outer stroke + crisp fill with subpixel smoothing disabled on transparent layers).
+- `DanmakuOverlayView.swift` — `DanmakuLiveOverlayView` (wired with `seekGeneration`), `DanmakuSpriteHostView` (dedicated `spriteContainerLayer` with `allowsGroupOpacity = false` and per-sprite opacity to avoid full-screen offscreen passes, explicit `CAFrameRateRange` locking ProMotion high-refresh cadence, `.linear` filtering with zero mipmap generation, background serial pre-render cache with bounded sync fallback, `0.06s` cadence with exact per-comment `beginTime` & `DanmakuStyleSettings.scrollDuration` down to `0.2x`, exact pause/resume/rate math, layer-clock sprite pruning/collision, and monotonic post-resume guard), and `DanmakuStylePreviewCanvas`.
 - `DanmakuPlayerController.swift` — `DanmakuSettingsStore` (`donby.danmakuSources.v1` / `donby.danmakuStyle.v1` / `donby.danmakuPriority.v1` persistence, effective source resolution, and the platform priority API), `DanmakuPlayerController` (universal auto-load, manual match memory, local XML import, time offset), and `PlayerTopDanmakuPill`.
 - `DanmakuDrawerViews.swift` — `DanmakuPlayerDrawerView` (`.danmaku` drawer tab with toggle, source status plus episode-level platform label, time offset steppers, and live style controls) and multi-source `DanmakuPickerSheet`.
 - `PlayerWindowController.swift` — `DonbyPlayerWindow` (standalone frameless-look dark `NSWindow` with transparent full-size titlebar, traffic-light auto-hide, always-on-top pinning), `PlayerWindowController` lifecycle manager decoupled from `MainWindowView`, `PlayerDarkCinemaBlurView`, and `PlayerNonDraggableBackdrop`.

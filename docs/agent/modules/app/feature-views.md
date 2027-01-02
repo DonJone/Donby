@@ -1,6 +1,6 @@
 # App Sub-Map: Server, Files, Settings, Downloads & Utility Views
 
-> Last synced: `v2.3.12`. Parent: [app/INDEX.md](INDEX.md). Covers `ServerViews.swift`, `ServerConfigSheet.swift`, `Sources/DonbyApp/Views/*`, and `Sources/DonbyApp/WatchParty/*`.
+> Last synced: `v2.3.13`. Parent: [app/INDEX.md](INDEX.md). Covers `ServerViews.swift`, `ServerConfigSheet.swift`, `Sources/DonbyApp/Views/*`, and `Sources/DonbyApp/WatchParty/*`.
 
 ## 1. File Inventory & Responsibilities
 - **Servers & Line Switching**:
@@ -13,7 +13,7 @@
 - **Settings & Software Updates**:
   - `Views/SettingsView.swift` — `SettingsSectionTab` (including `.danmaku` and `.trakt`), sidebar + `generalSettingsTab` (hosts `DonbyAppearanceModePickerCard`, `showShelfScrollButtons` default-OFF toggle in `界面与显示`, `DonbySeasonalSettingsCard()`, and `DonbyExtensionSettingsCard()` without legacy accent-color or aero-glass toggles), `playerSettingsTab` (including persisted `showRemainingTime` toggle and `PGS 字幕超分` segmented selector), `networkSettingsTab` (unified image+metadata cache size display, budget slider wired to `ImageMetadataCacheCoordinator.shared.updateDiskLimitMB`, `turboDiskCacheMB` picker immediately syncing `DonbyTurboCacheEngine.shared.setDiskBudget`, and unified `clearAllAsync()`), `settingsCard`, `settingsHeader`, `SettingsTabRowButton`.
   - `Views/SettingsView+Appearance.swift` — `DonbyAppearanceModePickerCard` visual 5-mode appearance selector (`浅色` / `浅色磨砂` / `暗色` / `暗色磨砂` / `跟随系统`) with live miniature window previews for each solid, frosted, and split auto mode.
-  - `Views/DanmakuSettingsView.swift` — `DanmakuSettingsView` and `DanmakuSourceEditorSheet` for managing universal DandanPlay v2 danmaku API sources (global or per-server scope, priority reorder, live connectivity test, built-in source detection) and live CoreText style preview/controls.
+  - `Views/DanmakuSettingsView.swift` — `DanmakuSettingsView` and `DanmakuSourceEditorSheet` for managing universal DandanPlay v2 danmaku API sources (global or per-server scope, priority reorder, live connectivity test, built-in source detection) and live CoreText style preview/controls (scroll speed `0.2x–1.8x` via `DanmakuStyleSettings.minSpeed...maxSpeed`).
   - `Views/DanmakuSettingsChrome.swift` — shared danmaku settings chrome: `DanmakuSettingsChrome.subtleFill(isLight:)`, `DanmakuSettingsCardContainer` (glass card, padding 18, radius 12, 0.6pt separator stroke) and `DanmakuIconActionButton` (26pt round icon button using `DonbyOpticalGlassShapeBackground` in frosted modes with tooltip, 0.35 opacity when disabled).
   - `Views/DanmakuPrioritySettingsCard.swift` — `DanmakuPrioritySettingsCard`, hosted by `DanmakuSettingsView` between the sources and style cards: `DanmakuSourcePriorityMode` segmented picker with hint, per-platform enable toggle (last enabled platform cannot be turned off) and up/down reorder, reset to default. Mutates only via `DanmakuSettingsStore.setPriorityMode` / `movePlatform` / `setPlatformEnabled` / `resetPriority`; persistence (`donby.danmakuPriority.v1`) is owned by the store.
   - `Views/SettingsView+About.swift` — `aboutSettingsTab`, `shortcutRow`, `softwareUpdateCard`, `updateStateBanner`, `updateDateFormatter` (`AppUpdateManager.shared`).

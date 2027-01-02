@@ -6,7 +6,7 @@
 ## 1. Repository Overview
 - **Product**: Donby — native macOS media player (macOS 13+, Apple Silicon & Intel x64) for Emby / Jellyfin / WebDAV / IPTV / local media.
 - **Stack**: SwiftUI + AppKit (`DonbyApp`, `DonbyCore`, `DonbyNetwork`), Metal EDR renderer (`DonbyMetalRenderer`), Rust + FFmpeg/VideoToolbox/AudioToolbox/libass playback kernel (`KernelRust` + C11 header shim `DonbyKernelC`; legacy C++20 baseline archived on `legacy/cpp-kernel`).
-- **Current Version**: `2.3.12` (bound to every code commit + changelog entry + GitHub Release per `AGENTS.md`; default channel: `pre-release`).
+- **Current Version**: `2.3.13` (bound to every code commit + changelog entry + GitHub Release per `AGENTS.md`; default channel: `pre-release`).
 
 ## 2. Task-to-Module Routing Table
 
@@ -31,7 +31,7 @@
 - [decisions/008-external-plugin-separation-and-runtime-sdk.md](decisions/008-external-plugin-separation-and-runtime-sdk.md) — Pure core extraction (UHD/MTV moved to external repo) and Phase 2 sandboxed JS/JSON runtime plugin engine (`DonbyPluginKit`).
 
 ## 4. Changelog Shards (L2)
-- [changelog/v2.3.md](changelog/v2.3.md) — Active shard (`v2.3.10`–`v2.3.12`: Pure core extraction + sandboxed JS/JSON external plugin runtime & Settings Plugins URL installer; PGS bitmap subtitle edge-directed super-resolution + smart subtitle track menu folding; Stable reliability/security hardening).
+- [changelog/v2.3.md](changelog/v2.3.md) — Active shard (`v2.3.10`–`v2.3.13`: Smooth ProMotion GPU danmaku scrolling & extended `0.2x` slow speed floor; Pure core extraction + sandboxed JS/JSON external plugin runtime & Settings Plugins URL installer; PGS bitmap subtitle edge-directed super-resolution + smart subtitle track menu folding; Stable reliability/security hardening).
 - [changelog/v2.3.5-v2.3.9.md](changelog/v2.3.5-v2.3.9.md) — Archived shard (`v2.3.5`–`v2.3.9`: RIFE MPSGraph & AudioQueue teardown UAF hardening + background carousel redraw skip; Long-series 50-episode segmentation in DetailView & PlayerView playlist drawer; Stable pure-LGPLv3 `donby-deps` 8-dylib media stack + bundled license notices; XDR-calibrated SDR-to-HDR ITM v3, Bright & Clear filter, persistent color pipeline preferences, MetalFX/Anime4K Super Resolution, and four vivid color filter presets).
 - [changelog/v2.3.0-v2.3.4.md](changelog/v2.3.0-v2.3.4.md) — Archived shard (`v2.3.0`–`v2.3.4`: Stable unified panel/drawer system + Wave 2 cleanup; `v2.3.1` AudioQueue listener UAF guard & view memoization; `v2.3.2` Super Frame content-level duplicate detection & cross-frame interpolation; `v2.3.3` explicit `60 fps` / `120 fps` Super Frame target tiers; `v2.3.4` Metal MPSGraph AI Super Frame (RIFE v4.26), streaming model downloader, and 4-state player menu).
 - [changelog/v2.2.40-v2.2.44.md](changelog/v2.2.40-v2.2.44.md) — Archived shard (`v2.2.40`–`v2.2.44`: Ponytail Ultra security/stability hardening #1–#16 across CI, updater, Workers, vault, network/cast, AppState, Rust kernel & renderer; pure-Python Mach-O bundler, local dual-arch release & `macos-26` CI; `macos-15` cross-compile CI & SSD write reduction; DLNA/AirPlay casting + VideoToolbox `libass` burn-in; Stable true Super Frame MCFI overhaul).

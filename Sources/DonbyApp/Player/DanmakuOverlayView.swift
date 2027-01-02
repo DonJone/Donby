@@ -1,155 +1,7 @@
 import SwiftUI
 import AppKit
-import CoreText
+import QuartzCore
 import DonbyCore
-
-// MARK: - High-Clarity CoreText Two-Pass Glyph Renderer
-
-/// Renders crisp, cinema-grade danmaku sprites onto Retina `CGImage` textures:
-/// - Resolves explicit macOS CJK PostScript fonts (default PingFangSC-Medium) instead of `.AppleSystemUIFont`
-///   which shifts weights/fallbacks unpredictably inside `CATextLayer`.
-/// - Two-pass CoreText drawing: Pass 1 draws a rounded outer stroke + soft shadow (`kCGTextStroke`, `lineJoin = .round`),
-///   Pass 2 paints crisp un-eroded fill (`kCGTextFill`) with subpixel font smoothing disabled for transparent layers.
-public enum DanmakuGlyphRenderer {
-    public static func resolveFont(style: DanmakuStyleSettings) -> NSFont {
-        let size = CGFloat(min(36, max(14, style.fontSize)))
-        let candidates: [String]
-        switch style.fontFamily {
-        case .pingFang:
-            switch style.fontWeight {
-            case .regular: candidates = ["PingFangSC-Regular", "PingFangSC-Medium"]
-            case .medium: candidates = ["PingFangSC-Medium", "PingFangSC-Regular"]
-            case .semibold: candidates = ["PingFangSC-Semibold", "PingFangSC-Medium"]
-            case .bold: candidates = ["PingFangSC-Semibold", "PingFangSC-Medium"]
-            }
-        case .yuanTi:
-            switch style.fontWeight {
-            case .regular: candidates = ["STYuanti-SC-Regular", "PingFangSC-Regular"]
-            case .medium: candidates = ["STYuanti-SC-Regular", "STYuanti-SC-Bold", "PingFangSC-Medium"]
-            case .semibold, .bold: candidates = ["STYuanti-SC-Bold", "STYuanti-SC-Regular", "PingFangSC-Semibold"]
-            }
-        case .heiTi:
-            switch style.fontWeight {
-            case .regular: candidates = ["HiraginoSansGB-W3", "STHeitiSC-Light", "PingFangSC-Regular"]
-            case .medium, .semibold, .bold: candidates = ["HiraginoSansGB-W6", "STHeitiSC-Medium", "PingFangSC-Semibold"]
-            }
-        case .system:
-            candidates = []
-        }
-
-        for psName in candidates {
-            if let font = NSFont(name: psName, size: size) {
-                return font
-            }
-        }
-
-        let nsWeight: NSFont.Weight = switch style.fontWeight {
-        case .regular: .regular
-        case .medium: .medium
-        case .semibold: .semibold
-        case .bold: .bold
-        }
-        return NSFont.systemFont(ofSize: size, weight: nsWeight)
-    }
-
-    public static func renderSpriteImage(
-        text: String,
-        colorRGB: UInt32,
-        style: DanmakuStyleSettings,
-        scale: CGFloat
-    ) -> (image: CGImage, logicalSize: CGSize)? {
-        guard !text.isEmpty else { return nil }
-        let backingScale = max(1.0, min(3.0, scale))
-        let font = resolveFont(style: style)
-
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: font,
-            NSAttributedString.Key(rawValue: kCTForegroundColorFromContextAttributeName as String): true
-        ]
-        let attrStr = NSAttributedString(string: text, attributes: attrs)
-        let line = CTLineCreateWithAttributedString(attrStr)
-
-        var ascent: CGFloat = 0
-        var descent: CGFloat = 0
-        var leading: CGFloat = 0
-        let textWidth = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, &leading))
-        guard textWidth > 0.5, (ascent + descent) > 0.5 else { return nil }
-
-        let strokeOuter = style.strokeStrength > 0.01
-            ? CGFloat(max(0.8, style.fontSize * 0.082 * style.strokeStrength))
-            : 0
-        let shadowPad: CGFloat = style.shadowEnabled ? 3.5 : 1.0
-        let padX = ceil(strokeOuter + shadowPad + 2.0)
-        let padY = ceil(strokeOuter + shadowPad + 1.5)
-
-        let logicalWidth = ceil(textWidth + padX * 2.0)
-        let logicalHeight = ceil(ascent + descent + padY * 2.0)
-        let pixelWidth = max(1, Int(ceil(logicalWidth * backingScale)))
-        let pixelHeight = max(1, Int(ceil(logicalHeight * backingScale)))
-
-        guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
-              let ctx = CGContext(
-                  data: nil,
-                  width: pixelWidth,
-                  height: pixelHeight,
-                  bitsPerComponent: 8,
-                  bytesPerRow: 0,
-                  space: colorSpace,
-                  bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
-              ) else {
-            return nil
-        }
-
-        ctx.scaleBy(x: backingScale, y: backingScale)
-        ctx.setAllowsAntialiasing(true)
-        ctx.setShouldAntialias(true)
-        // Critical on macOS transparent layers: disable subpixel font smoothing to avoid fuzzy/fringed CJK stems
-        ctx.setAllowsFontSmoothing(false)
-        ctx.setShouldSmoothFonts(false)
-        ctx.setLineJoin(.round)
-        ctx.setLineCap(.round)
-
-        let baselineY = padY + descent
-        let textOrigin = CGPoint(x: padX, y: baselineY)
-
-        // Pass 1: Pure outer stroke + optional soft shadow
-        if strokeOuter > 0 || style.shadowEnabled {
-            ctx.saveGState()
-            if style.shadowEnabled {
-                let shadowColor = CGColor(colorSpace: colorSpace, components: [0, 0, 0, 0.58])
-                ctx.setShadow(offset: CGSize(width: 0, height: -1.1), blur: 2.2, color: shadowColor)
-            }
-            if strokeOuter > 0 {
-                // Draw 2x stroke width; Pass 2 fill covers the inner half, leaving a clean pure-outer outline
-                ctx.setLineWidth(strokeOuter * 2.0)
-                ctx.setStrokeColor(CGColor(colorSpace: colorSpace, components: [0, 0, 0, 0.78])!)
-                ctx.setTextDrawingMode(.stroke)
-                ctx.textPosition = textOrigin
-                CTLineDraw(line, ctx)
-            } else {
-                // Shadow-only mode (stroke disabled)
-                ctx.setFillColor(CGColor(colorSpace: colorSpace, components: [0, 0, 0, 0.75])!)
-                ctx.setTextDrawingMode(.fill)
-                ctx.textPosition = textOrigin
-                CTLineDraw(line, ctx)
-            }
-            ctx.restoreGState()
-        }
-
-        // Pass 2: Crisp foreground fill
-        let effectiveRGB: UInt32 = style.showColor ? colorRGB : 0xFFFFFF
-        let r = CGFloat((effectiveRGB >> 16) & 0xFF) / 255.0
-        let g = CGFloat((effectiveRGB >> 8) & 0xFF) / 255.0
-        let b = CGFloat(effectiveRGB & 0xFF) / 255.0
-        ctx.setFillColor(CGColor(colorSpace: colorSpace, components: [r, g, b, 1.0])!)
-        ctx.setTextDrawingMode(.fill)
-        ctx.textPosition = textOrigin
-        CTLineDraw(line, ctx)
-
-        guard let cgImage = ctx.makeImage() else { return nil }
-        return (cgImage, CGSize(width: logicalWidth, height: logicalHeight))
-    }
-}
 
 // MARK: - SwiftUI Bridge for Live GPU Danmaku Overlay
 
@@ -219,9 +71,10 @@ public struct DanmakuLiveOverlayView: NSViewRepresentable {
 // MARK: - Hardware-Composited GPU Danmaku Host View
 
 /// Hardware-composited CoreAnimation `CALayer` danmaku renderer:
-/// - Pre-renders crisp two-pass CoreText `CGImage` sprites once per spawned comment (~0.15ms).
-/// - Hands off scrolling trajectories via `CABasicAnimation(keyPath: "position.x")` directly to the
-///   macOS WindowServer GPU compositor process (120Hz ProMotion, ~0% main-thread CPU).
+/// - Pre-renders crisp two-pass CoreText `CGImage` sprites off the main thread into a bounded cache.
+/// - Disables container group opacity (applying opacity per sprite) to avoid full-screen offscreen passes over Metal video.
+/// - Hands off scrolling trajectories via `CABasicAnimation(keyPath: "position.x")` with explicit `preferredFrameRateRange`
+///   so macOS ProMotion never throttles danmaku scrolling down to video frame rate.
 /// - Uses physics-aware lane collision avoidance to prevent faster long comments from overtaking shorter ones.
 public final class DanmakuSpriteHostView: NSView {
     private struct ActiveSprite {
@@ -237,7 +90,18 @@ public final class DanmakuSpriteHostView: NSView {
         let speedPxPerSec: CGFloat
     }
 
+    private struct SpriteCacheKey: Hashable, Sendable {
+        let text: String
+        let effectiveRGB: UInt32
+    }
+
+    private struct RenderedSprite: Sendable {
+        let image: CGImage
+        let logicalSize: CGSize
+    }
+
     private let spriteContainerLayer = CALayer()
+    private let prerenderQueue = DispatchQueue(label: "com.donby.danmaku.prerender", qos: .userInitiated)
 
     private var track: DanmakuTrack?
     private var trackRevision: UInt64 = 0
@@ -257,17 +121,32 @@ public final class DanmakuSpriteHostView: NSView {
     private var recycledLayers: [CALayer] = []
     private var lastLayoutSize: CGSize = .zero
 
+    private var spriteCache: [SpriteCacheKey: RenderedSprite] = [:]
+    private var spriteCacheOrder: [SpriteCacheKey] = []
+    private var inFlightKeys: Set<SpriteCacheKey> = []
+    private var renderGeneration: UInt64 = 0
+    private var cachedRenderScale: CGFloat = 2.0
+
     private static let topMargin: CGFloat = 46
     private static let bottomSafeMargin: CGFloat = 112
-    private static let baseScrollDuration: Double = 9.4
     private static let staticDuration: Double = 4.2
+    private static let tickInterval: TimeInterval = 0.06
+    private static let spawnLookaheadSeconds: Double = 0.08
+    private static let prefetchHorizonSeconds: Double = 2.5
+    private static let maxPrefetchBatch: Int = 24
+    private static let maxCachedSprites: Int = 96
+    private static let maxSyncRendersPerTick: Int = 2
 
     public override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         wantsLayer = true
-        layer?.masksToBounds = true
+        layerContentsRedrawPolicy = .never
+        canDrawSubviewsIntoLayer = false
+        layer?.masksToBounds = false
         layer?.backgroundColor = NSColor.clear.cgColor
         spriteContainerLayer.masksToBounds = true
+        spriteContainerLayer.allowsGroupOpacity = false
+        spriteContainerLayer.opacity = 1.0
         spriteContainerLayer.backgroundColor = NSColor.clear.cgColor
         spriteContainerLayer.frame = bounds
         layer?.addSublayer(spriteContainerLayer)
@@ -284,16 +163,27 @@ public final class DanmakuSpriteHostView: NSView {
         nil
     }
 
+    public override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        let scale = currentBackingScale()
+        if abs(scale - cachedRenderScale) > 0.01 {
+            cachedRenderScale = scale
+            invalidateRenderCache()
+        }
+    }
+
     public override func layout() {
         super.layout()
         let size = bounds.size
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        if spriteContainerLayer.superlayer == nil, let rootLayer = layer {
-            rootLayer.addSublayer(spriteContainerLayer)
+        if spriteContainerLayer.superlayer == nil || spriteContainerLayer.frame != bounds {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            if spriteContainerLayer.superlayer == nil, let rootLayer = layer {
+                rootLayer.addSublayer(spriteContainerLayer)
+            }
+            spriteContainerLayer.frame = bounds
+            CATransaction.commit()
         }
-        spriteContainerLayer.frame = bounds
-        CATransaction.commit()
         if lastLayoutSize != .zero,
            (abs(lastLayoutSize.width - size.width) > 4 || abs(lastLayoutSize.height - size.height) > 4) {
             clearAllSprites()
@@ -314,18 +204,22 @@ public final class DanmakuSpriteHostView: NSView {
     ) {
         let newRev = track?.revision ?? 0
         let trackChanged = (newRev != trackRevision)
-        let styleNeedsRespawn = (
+        let glyphStyleChanged = (
             self.style.fontFamily != style.fontFamily ||
             self.style.fontWeight != style.fontWeight ||
             abs(self.style.fontSize - style.fontSize) > 0.1 ||
             abs(self.style.strokeStrength - style.strokeStrength) > 0.02 ||
             self.style.shadowEnabled != style.shadowEnabled ||
-            self.style.showColor != style.showColor ||
+            self.style.showColor != style.showColor
+        )
+        let styleNeedsRespawn = (
+            glyphStyleChanged ||
             self.style.showTop != style.showTop ||
             self.style.showBottom != style.showBottom ||
             self.style.displayArea != style.displayArea ||
             abs(self.style.speed - style.speed) > 0.02
         )
+        let opacityChanged = abs(self.style.opacity - style.opacity) > 0.005
         let offsetChanged = abs(self.timeOffsetSeconds - timeOffsetSeconds) > 0.01
         let didSeek = (lastSeekGeneration != -1 && seekGeneration != lastSeekGeneration)
         lastSeekGeneration = seekGeneration
@@ -339,25 +233,40 @@ public final class DanmakuSpriteHostView: NSView {
         self.timeOffsetSeconds = timeOffsetSeconds
         self.timeProvider = timeProvider
 
+        if glyphStyleChanged || trackChanged {
+            invalidateRenderCache()
+        }
+
         if !isEnabled || track == nil || (track?.comments.isEmpty ?? true) {
             stopTimer()
             clearAllSprites()
+            invalidateRenderCache()
             lastObservedTime = -1
-            isHidden = true
+            if !isHidden { isHidden = true }
             return
         }
 
-        isHidden = false
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        if spriteContainerLayer.superlayer == nil, let rootLayer = layer {
-            rootLayer.addSublayer(spriteContainerLayer)
+        if isHidden { isHidden = false }
+
+        let needsContainerAttach = (spriteContainerLayer.superlayer == nil)
+        let needsContainerResize = (spriteContainerLayer.frame != bounds)
+        if needsContainerAttach || needsContainerResize || opacityChanged {
+            let targetOpacity = effectiveSpriteOpacity()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            if needsContainerAttach, let rootLayer = layer {
+                rootLayer.addSublayer(spriteContainerLayer)
+            }
+            if needsContainerResize {
+                spriteContainerLayer.frame = bounds
+            }
+            if opacityChanged {
+                for s in activeSprites {
+                    s.layer.opacity = targetOpacity
+                }
+            }
+            CATransaction.commit()
         }
-        if spriteContainerLayer.frame != bounds {
-            spriteContainerLayer.frame = bounds
-        }
-        spriteContainerLayer.opacity = Float(max(0.15, min(1.0, style.opacity)))
-        CATransaction.commit()
 
         if trackChanged || styleNeedsRespawn || offsetChanged || didSeek {
             clearAllSprites()
@@ -376,7 +285,97 @@ public final class DanmakuSpriteHostView: NSView {
     public func shutdown() {
         stopTimer()
         clearAllSprites()
+        invalidateRenderCache()
         recycledLayers.removeAll()
+    }
+
+    private func currentBackingScale() -> CGFloat {
+        window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2.0
+    }
+
+    private func effectiveSpriteOpacity() -> Float {
+        Float(max(0.15, min(1.0, style.opacity)))
+    }
+
+    private func preferredScrollFrameRateRange() -> CAFrameRateRange {
+        let maxFPS = Float(max(60, window?.screen?.maximumFramesPerSecond ?? NSScreen.main?.maximumFramesPerSecond ?? 60))
+        // Keep ProMotion displays locked in high-refresh mode instead of dropping to 24/30/48Hz video cadence.
+        let minFPS: Float = maxFPS >= 120 ? 80 : maxFPS
+        return CAFrameRateRange(minimum: minFPS, maximum: maxFPS, preferred: maxFPS)
+    }
+
+    private func invalidateRenderCache() {
+        renderGeneration &+= 1
+        spriteCache.removeAll(keepingCapacity: true)
+        spriteCacheOrder.removeAll(keepingCapacity: true)
+        inFlightKeys.removeAll(keepingCapacity: true)
+    }
+
+    private func storeCachedSprite(_ rendered: RenderedSprite, for key: SpriteCacheKey) {
+        if spriteCache[key] == nil {
+            spriteCacheOrder.append(key)
+        }
+        spriteCache[key] = rendered
+        while spriteCacheOrder.count > Self.maxCachedSprites {
+            let oldest = spriteCacheOrder.removeFirst()
+            spriteCache.removeValue(forKey: oldest)
+        }
+    }
+
+    private func schedulePrefetch(comments: [DanmakuComment], fromIndex: Int, now: Double, scale: CGFloat) {
+        let horizon = now + Self.prefetchHorizonSeconds
+        let currentStyle = style
+        var batch: [(key: SpriteCacheKey, text: String, colorRGB: UInt32)] = []
+        batch.reserveCapacity(8)
+
+        var idx = fromIndex
+        while idx < comments.count && comments[idx].timeSeconds <= horizon && batch.count < Self.maxPrefetchBatch {
+            let c = comments[idx]
+            idx += 1
+            if c.isTop && !currentStyle.showTop { continue }
+            if c.isBottom && !currentStyle.showBottom { continue }
+            let effectiveRGB: UInt32 = currentStyle.showColor ? c.colorRGB : 0xFFFFFF
+            let key = SpriteCacheKey(text: c.text, effectiveRGB: effectiveRGB)
+            if spriteCache[key] != nil || inFlightKeys.contains(key) { continue }
+            inFlightKeys.insert(key)
+            batch.append((key: key, text: c.text, colorRGB: c.colorRGB))
+        }
+
+        guard !batch.isEmpty else { return }
+        let gen = renderGeneration
+        prerenderQueue.async { [weak self] in
+            var chunk: [(SpriteCacheKey, RenderedSprite?)] = []
+            chunk.reserveCapacity(4)
+
+            func flushChunk() {
+                guard !chunk.isEmpty else { return }
+                let delivered = chunk
+                chunk.removeAll(keepingCapacity: true)
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.renderGeneration == gen else { return }
+                    for (key, rendered) in delivered {
+                        self.inFlightKeys.remove(key)
+                        if let rendered {
+                            self.storeCachedSprite(rendered, for: key)
+                        }
+                    }
+                }
+            }
+
+            for item in batch {
+                let rendered = DanmakuGlyphRenderer.renderSpriteImage(
+                    text: item.text,
+                    colorRGB: item.colorRGB,
+                    style: currentStyle,
+                    scale: scale
+                ).map { RenderedSprite(image: $0.image, logicalSize: $0.logicalSize) }
+                chunk.append((item.key, rendered))
+                if chunk.count >= 4 {
+                    flushChunk()
+                }
+            }
+            flushChunk()
+        }
     }
 
     private func pauseHostLayerIfNeeded() {
@@ -417,7 +416,7 @@ public final class DanmakuSpriteHostView: NSView {
 
     private func startTimerIfNeeded() {
         guard timer == nil else { return }
-        let t = Timer(timeInterval: 0.18, repeats: true) { [weak self] _ in
+        let t = Timer(timeInterval: Self.tickInterval, repeats: true) { [weak self] _ in
             self?.tick()
         }
         RunLoop.main.add(t, forMode: .common)
@@ -436,10 +435,11 @@ public final class DanmakuSpriteHostView: NSView {
             return reused
         }
         let l = CALayer()
-        l.contentsGravity = .resizeAspect
+        l.contentsGravity = .resize
         l.isOpaque = false
+        l.allowsEdgeAntialiasing = false
         l.magnificationFilter = .linear
-        l.minificationFilter = .trilinear
+        l.minificationFilter = .linear
         return l
     }
 
@@ -505,14 +505,20 @@ public final class DanmakuSpriteHostView: NSView {
         }
         lastObservedTime = now
 
-        let currentLayerTime = spriteContainerLayer.convertTime(CACurrentMediaTime(), from: nil)
+        let scale = currentBackingScale()
+        if abs(scale - cachedRenderScale) > 0.01 {
+            cachedRenderScale = scale
+            invalidateRenderCache()
+        }
 
+        let pruneLayerTime = spriteContainerLayer.convertTime(CACurrentMediaTime(), from: nil)
         let laneHeight = CGFloat(ceil(style.fontSize * 1.48))
         let usableScrollHeight = max(laneHeight * 3, (height - Self.topMargin - 24) * CGFloat(style.displayArea.heightFraction))
         let maxScrollLanes = max(3, min(20, Int(usableScrollHeight / laneHeight)))
         let maxConcurrent = max(12, min(80, style.maxConcurrent))
-        let scrollDuration = Self.baseScrollDuration / max(0.5, min(2.0, style.speed))
-        let scale = window?.backingScaleFactor ?? 2.0
+        let scrollDuration = style.scrollDuration
+        let spriteOpacity = effectiveSpriteOpacity()
+        let frameRateRange = preferredScrollFrameRateRange()
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -521,7 +527,7 @@ public final class DanmakuSpriteHostView: NSView {
         var writeIdx = 0
         for i in 0..<activeSprites.count {
             let sprite = activeSprites[i]
-            let layerAge = currentLayerTime - sprite.layerStartTime
+            let layerAge = pruneLayerTime - sprite.layerStartTime
             if layerAge > sprite.duration + 0.15 {
                 recycleLayer(sprite.layer)
                 continue
@@ -533,29 +539,57 @@ public final class DanmakuSpriteHostView: NSView {
             activeSprites.removeSubrange(writeIdx..<activeSprites.count)
         }
 
-        // 2. Spawn newly arrived comments within lookahead window
+        // 2. Spawn newly arrived comments within tight lookahead window, preferring background pre-rendered sprites
         var spawnedThisTick = 0
-        let maxSpawnPerTick = 8
+        var syncRendersThisTick = 0
+        let maxSpawnPerTick = 6
 
-        while nextIndex < comments.count && comments[nextIndex].timeSeconds <= now + 0.20 {
+        while nextIndex < comments.count && comments[nextIndex].timeSeconds <= now + Self.spawnLookaheadSeconds {
             let c = comments[nextIndex]
-            nextIndex += 1
 
-            if c.isTop && !style.showTop { continue }
-            if c.isBottom && !style.showBottom { continue }
-
-            let age = now - c.timeSeconds
-            guard age >= -0.22 && age <= 0.65 else { continue }
-            guard activeSprites.count < maxConcurrent, spawnedThisTick < maxSpawnPerTick else { continue }
-
-            guard let rendered = DanmakuGlyphRenderer.renderSpriteImage(
-                text: c.text,
-                colorRGB: c.colorRGB,
-                style: style,
-                scale: scale
-            ) else {
+            if (c.isTop && !style.showTop) || (c.isBottom && !style.showBottom) {
+                nextIndex += 1
                 continue
             }
+
+            let age = now - c.timeSeconds
+            guard age >= -(Self.spawnLookaheadSeconds + 0.02) && age <= 0.65 else {
+                nextIndex += 1
+                continue
+            }
+            guard activeSprites.count < maxConcurrent, spawnedThisTick < maxSpawnPerTick else {
+                nextIndex += 1
+                continue
+            }
+
+            let effectiveRGB: UInt32 = style.showColor ? c.colorRGB : 0xFFFFFF
+            let cacheKey = SpriteCacheKey(text: c.text, effectiveRGB: effectiveRGB)
+            let rendered: RenderedSprite
+            if let cached = spriteCache[cacheKey] {
+                rendered = cached
+            } else {
+                if syncRendersThisTick >= Self.maxSyncRendersPerTick {
+                    // Defer remaining cold-cache misses to next 60ms tick so background prefetch lands without stalling main thread.
+                    break
+                }
+                guard let fresh = DanmakuGlyphRenderer.renderSpriteImage(
+                    text: c.text,
+                    colorRGB: c.colorRGB,
+                    style: style,
+                    scale: scale
+                ) else {
+                    nextIndex += 1
+                    continue
+                }
+                syncRendersThisTick += 1
+                rendered = RenderedSprite(image: fresh.image, logicalSize: fresh.logicalSize)
+                storeCachedSprite(rendered, for: cacheKey)
+            }
+            nextIndex += 1
+
+            let liveLayerTime = spriteContainerLayer.convertTime(CACurrentMediaTime(), from: nil)
+            let spawnLead = c.isStatic ? 0.0 : max(0.0, min(Self.spawnLookaheadSeconds, c.timeSeconds - now))
+            let spriteBeginTime = liveLayerTime + spawnLead
 
             let itemSize = rendered.logicalSize
             let effectiveLife = c.isStatic ? Self.staticDuration : scrollDuration
@@ -574,7 +608,7 @@ public final class DanmakuSpriteHostView: NSView {
                 chosenLane = pickScrollLane(
                     maxLanes: maxScrollLanes,
                     screenWidth: width,
-                    currentLayerTime: currentLayerTime,
+                    referenceLayerTime: spriteBeginTime,
                     candidateSpeed: candidateSpeed
                 )
             }
@@ -585,27 +619,30 @@ public final class DanmakuSpriteHostView: NSView {
             spriteLayer.contents = rendered.image
             spriteLayer.contentsScale = scale
             spriteLayer.bounds = CGRect(origin: .zero, size: itemSize)
-            spriteLayer.opacity = 1.0
+            spriteLayer.opacity = spriteOpacity
 
             spriteContainerLayer.addSublayer(spriteLayer)
 
             if c.isStatic {
-                let y: CGFloat = c.isBottom
+                let rawY: CGFloat = c.isBottom
                     ? max(Self.topMargin, height - Self.bottomSafeMargin - CGFloat(lane) * laneHeight)
                     : Self.topMargin + CGFloat(lane) * laneHeight
-                spriteLayer.position = CGPoint(x: width * 0.5, y: y + itemSize.height * 0.5)
+                let y = round((rawY + itemSize.height * 0.5) * scale) / scale
+                spriteLayer.position = CGPoint(x: width * 0.5, y: y)
             } else {
                 let startX = width + itemSize.width * 0.5
                 let endX = -itemSize.width * 0.5 - 32
-                let y = Self.topMargin + CGFloat(lane) * laneHeight + itemSize.height * 0.5
+                let rawY = Self.topMargin + CGFloat(lane) * laneHeight + itemSize.height * 0.5
+                let y = round(rawY * scale) / scale
                 spriteLayer.position = CGPoint(x: endX, y: y)
 
                 let anim = CABasicAnimation(keyPath: "position.x")
                 anim.fromValue = startX
                 anim.toValue = endX
-                anim.beginTime = currentLayerTime
+                anim.beginTime = spriteBeginTime
                 anim.duration = effectiveLife
                 anim.timingFunction = CAMediaTimingFunction(name: .linear)
+                anim.preferredFrameRateRange = frameRateRange
                 anim.isRemovedOnCompletion = false
                 anim.fillMode = .both
                 spriteLayer.add(anim, forKey: "danmakuScroll")
@@ -618,7 +655,7 @@ public final class DanmakuSpriteHostView: NSView {
                     isStatic: c.isStatic,
                     isBottom: c.isBottom,
                     startTime: now,
-                    layerStartTime: currentLayerTime,
+                    layerStartTime: spriteBeginTime,
                     duration: effectiveLife,
                     width: itemSize.width,
                     height: itemSize.height,
@@ -629,12 +666,14 @@ public final class DanmakuSpriteHostView: NSView {
         }
 
         CATransaction.commit()
+
+        schedulePrefetch(comments: comments, fromIndex: nextIndex, now: now, scale: scale)
     }
 
     private func pickScrollLane(
         maxLanes: Int,
         screenWidth: CGFloat,
-        currentLayerTime: CFTimeInterval,
+        referenceLayerTime: CFTimeInterval,
         candidateSpeed: CGFloat
     ) -> Int? {
         let minGap: CGFloat = 28
@@ -643,7 +682,7 @@ public final class DanmakuSpriteHostView: NSView {
         for lane in 0..<maxLanes {
             var blocked = false
             for s in activeSprites where !s.isStatic && s.lane == lane {
-                let sAge = max(0, currentLayerTime - s.layerStartTime)
+                let sAge = max(0, referenceLayerTime - s.layerStartTime)
                 let sProgress = CGFloat(min(1.0, sAge / max(0.1, s.duration)))
                 let leftX = screenWidth - sProgress * (screenWidth + s.width + 32)
                 let rightEdge = leftX + s.width

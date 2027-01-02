@@ -140,7 +140,7 @@ struct DanmakuCoreTests {
         #expect(resolved.map(\.id) == ["s1", "builtin-srv-alpha", "g1"])
     }
 
-    @Test("Clamps out-of-range DanmakuStyleSettings on decode")
+    @Test("Clamps out-of-range DanmakuStyleSettings on decode and computes slow scroll durations")
     func styleSettingsDecodeClamping() throws {
         let json = """
         {"fontFamily":"pingfang","fontWeight":"medium","fontSize":99,"opacity":0.01,"speed":5.0,"strokeStrength":9.0,"maxConcurrent":999}
@@ -149,9 +149,19 @@ struct DanmakuCoreTests {
         #expect(decoded.fontFamily == .pingFang)
         #expect(decoded.fontSize == 36)
         #expect(decoded.opacity == 0.2)
-        #expect(decoded.speed == 1.8)
+        #expect(decoded.speed == DanmakuStyleSettings.maxSpeed)
         #expect(decoded.strokeStrength == 2.0)
         #expect(decoded.maxConcurrent == 80)
+
+        let slowJSON = """
+        {"speed":0.05}
+        """
+        let decodedSlow = try JSONDecoder().decode(DanmakuStyleSettings.self, from: Data(slowJSON.utf8))
+        #expect(decodedSlow.speed == DanmakuStyleSettings.minSpeed)
+        #expect(abs(decodedSlow.scrollDuration - 47.0) < 0.001)
+
+        let normal = DanmakuStyleSettings(speed: 1.0)
+        #expect(abs(normal.scrollDuration - 9.4) < 0.001)
     }
 }
 
