@@ -3,9 +3,6 @@ import Security
 import Testing
 @testable import DonbyCore
 @testable import DonbyNetwork
-#if canImport(DonbyUHDModule) && !DONBY_PURE_BUILD
-@testable import DonbyUHDModule
-#endif
 
 private final class StubVaultBackend: ServerCredentialVaultBackend {
     var readResult: VaultReadResult
@@ -239,40 +236,4 @@ struct DenoisedAuditHardeningTests {
         #expect(backend.writeCount == 0)
         #expect(backend.deleteCount == 0)
     }
-
-    #if canImport(DonbyUHDModule) && !DONBY_PURE_BUILD
-    @MainActor
-    @Test func uhdTrafficSummaryAndWatchPartySessionHandleEdgeCases() {
-        let negativeUsed = UHDTrafficSummary(
-            displayUnlimitedTraffic: false,
-            usedBytes: -100,
-            limitBytes: 1_000,
-            updatedAt: "2026-12-28T00:00:00Z"
-        )
-        #expect(negativeUsed.remainingBytes == 0)
-        #expect(negativeUsed.usageFraction == 0.0)
-
-        let overLimit = UHDTrafficSummary(
-            displayUnlimitedTraffic: false,
-            usedBytes: 2_500,
-            limitBytes: 1_000,
-            updatedAt: "2026-12-28T00:00:00Z"
-        )
-        #expect(overLimit.remainingBytes == 0)
-        #expect(overLimit.usageFraction == 1.0)
-
-        let unlimited = UHDTrafficSummary(
-            displayUnlimitedTraffic: true,
-            usedBytes: 500,
-            limitBytes: 1_000,
-            updatedAt: "2026-12-28T00:00:00Z"
-        )
-        #expect(unlimited.remainingBytes == 0)
-        #expect(unlimited.usageFraction == 0.0)
-
-        let server = EmbyServerConfig(name: "UHD", host: "uhd.example.com", username: "u")
-        let session = UHDWatchPartySession(server: server, roomId: "r-1")
-        #expect(session.estimatedServerNowMs > 0)
-    }
-    #endif
 }

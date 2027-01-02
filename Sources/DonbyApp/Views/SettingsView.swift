@@ -10,6 +10,7 @@ public enum SettingsSectionTab: String, CaseIterable, Identifiable {
     case danmaku = "弹幕"
     case network = "网络与缓存"
     case trakt = "Trakt"
+    case plugins = "插件"
     case logs = "运行日志"
     case about = "关于"
 
@@ -23,6 +24,7 @@ public enum SettingsSectionTab: String, CaseIterable, Identifiable {
         case .danmaku: "text.bubble.fill"
         case .network: "network"
         case .trakt: "arrow.triangle.2.circlepath"
+        case .plugins: "puzzlepiece.extension.fill"
         case .logs: "terminal.fill"
         case .about: "info.circle.fill"
         }
@@ -112,6 +114,7 @@ public struct SettingsView: View {
                         case .danmaku: DanmakuSettingsView()
                         case .network: networkSettingsTab
                         case .trakt: TraktSettingsView()
+                        case .plugins: PluginsSettingsView()
                         case .logs: EmptyView()
                         case .about: aboutSettingsTab
                         }
@@ -244,8 +247,6 @@ public struct SettingsView: View {
             }
 
             DonbySeasonalSettingsCard()
-
-            DonbyMTVSettingsCardSlot()
 
             DonbyExtensionSettingsCard()
         }

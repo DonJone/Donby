@@ -4,11 +4,10 @@ import DonbyCore
 /// Default starter server slot factory (decoupled from any specific service module).
 public enum DemoServerData {
     public static func makeDefaultUHDServer() -> EmbyServerConfig {
-        let uhdAvailable = DonbyMediaServiceRegistry.shared.isRegistered(.uhdNative)
         return EmbyServerConfig(
-            name: uhdAvailable ? "UHDNow" : "Emby",
+            name: "Emby",
             note: "",
-            type: uhdAvailable ? .uhdNative : .emby,
+            type: .emby,
             host: "",
             port: 443,
             isHttps: true,
@@ -20,7 +19,7 @@ public enum DemoServerData {
             serverId: "",
             serverName: "",
             serverVersion: "",
-            iconURL: uhdAvailable ? "uhd" : "emby",
+            iconURL: "emby",
             isDefaultHome: false,
             isEncrypted: false,
             enableGlobalSearch: true,

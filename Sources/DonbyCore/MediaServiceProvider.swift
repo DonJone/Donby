@@ -56,7 +56,7 @@ public struct DonbyPersonWorksPage: Sendable {
     }
 }
 
-/// Extension seam allowing optional service modules (such as DonbyUHDModule)
+/// Extension seam allowing optional runtime plugin providers
 /// to register protocol-specific API providers without hard-coupling DonbyCore or DonbyNetwork.
 public protocol DonbyMediaServiceProvider: Sendable {
     var serverType: ServerType { get }
@@ -205,72 +205,5 @@ public struct DonbyExtensionProvisionalState: Equatable, Sendable {
         }
         hasProvisionallyEnabled = false
         return false
-    }
-}
-
-public extension EmbyServerConfig {
-    /// Finds an existing configured UHDNow server belonging to the same account (matching by non-empty `userId`,
-    /// or case-insensitive `username` fallback when `userId` is unavailable on either record).
-    static func matchingUHDAccountIndex(
-        for candidate: EmbyServerConfig,
-        in existingServers: [EmbyServerConfig]
-    ) -> Int? {
-        guard candidate.type == .uhdNative else { return nil }
-        let candUserId = candidate.userId.trimmingCharacters(in: .whitespacesAndNewlines)
-        let candUsername = candidate.username.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        if !candUserId.isEmpty {
-            if let idx = existingServers.firstIndex(where: { existing in
-                existing.type == .uhdNative
-                    && !existing.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    && existing.userId.trimmingCharacters(in: .whitespacesAndNewlines) == candUserId
-            }) {
-                return idx
-            }
-        }
-
-        if !candUsername.isEmpty {
-            return existingServers.firstIndex { existing in
-                existing.type == .uhdNative
-                    && !existing.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    && existing.username.trimmingCharacters(in: .whitespacesAndNewlines)
-                        .caseInsensitiveCompare(candUsername) == .orderedSame
-            }
-        }
-        return nil
-    }
-
-    /// Reuses an existing UHDNow server's identity and local preferences when re-authenticating the same account.
-    func mergedWithExistingUHDAccount(_ existing: EmbyServerConfig) -> EmbyServerConfig {
-        var merged = self
-        merged.id = existing.id
-        let existingName = existing.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !existingName.isEmpty && (merged.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || merged.name == "UHDNow") {
-            merged.name = existing.name
-        }
-        if merged.note.isEmpty && !existing.note.isEmpty {
-            merged.note = existing.note
-        }
-        merged.isDefaultHome = existing.isDefaultHome
-        if merged.username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !existing.username.isEmpty {
-            merged.username = existing.username
-        }
-        if merged.userId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !existing.userId.isEmpty {
-            merged.userId = existing.userId
-        }
-        let manualExisting = existing.backupLines.filter { !$0.isAutoSynced }
-        if !manualExisting.isEmpty {
-            let existingURLs = Set(merged.backupLines.map(\.url))
-            merged.backupLines.append(contentsOf: manualExisting.filter { !existingURLs.contains($0.url) })
-        }
-        if let prevLineId = existing.selectedLineId,
-           let prevLine = existing.backupLines.first(where: { $0.id == prevLineId }) {
-            if let matched = merged.backupLines.first(where: {
-                ($0.domainId != nil && $0.domainId == prevLine.domainId) || $0.url == prevLine.url
-            }) {
-                merged.selectedLineId = matched.id
-            }
-        }
-        return merged
     }
 }

@@ -288,9 +288,6 @@ fi
 if [ -f "Resources/AppIcon.icns" ]; then
     copy_cow "Resources/AppIcon.icns" "$APP_DIR/Contents/Resources/AppIcon.icns"
 fi
-for img in Resources/uhdnow_*.png(N); do
-    copy_cow "$img" "$APP_DIR/Contents/Resources/$(basename "$img")"
-done
 if [ -f "Resources/silero_vad_16k.safetensors" ]; then
     copy_cow "Resources/silero_vad_16k.safetensors" "$APP_DIR/Contents/Resources/silero_vad_16k.safetensors"
 fi
@@ -309,7 +306,7 @@ if [ -d "$LOCALIZATIONS_SRC" ]; then
     done
 fi
 
-APP_VERSION="${DONBY_VERSION:-2.3.11}"
+APP_VERSION="${DONBY_VERSION:-2.3.12}"
 BUILD_NUMBER="${DONBY_BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
 MIN_MACOS="${DONBY_MIN_MACOS:-13.0}"
 
@@ -396,7 +393,6 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
             <key>CFBundleURLSchemes</key>
             <array>
                 <string>donby</string>
-                <string>uhdnow</string>
             </array>
         </dict>
     </array>

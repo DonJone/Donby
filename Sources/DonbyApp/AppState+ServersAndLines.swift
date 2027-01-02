@@ -100,7 +100,7 @@ extension AppState {
             return
         }
         let targetSlot = existingSlot ?? servers.first(where: { $0.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
-        var draft = targetSlot ?? EmbyServerConfig(name: "UHDNow", host: "", port: 443, isHttps: true, username: "", iconURL: "uhd")
+        var draft = targetSlot ?? EmbyServerConfig(name: "Emby", host: "", port: 443, isHttps: true, username: "", iconURL: "emby")
         draft.apply(parsed: parsed, overwriteName: true)
         presentServerEditor(for: draft)
         showToast(L10n.f("server.app.toast.005", "已识别服务器「%@」", "\(draft.name)"), icon: "wand.and.stars")
@@ -230,14 +230,6 @@ extension AppState {
         }
         if let idx = updatedServers.firstIndex(where: { $0.id == server.id }) {
             updatedServers[idx] = server
-        } else if let matchIdx = EmbyServerConfig.matchingUHDAccountIndex(for: server, in: updatedServers) {
-            let oldDraftId = server.id
-            let merged = server.mergedWithExistingUHDAccount(updatedServers[matchIdx])
-            server = merged
-            updatedServers[matchIdx] = merged
-            if let caps = serverCapabilities.removeValue(forKey: oldDraftId) {
-                serverCapabilities[merged.id] = caps
-            }
         } else {
             updatedServers.append(server)
         }
@@ -270,8 +262,8 @@ extension AppState {
         DonbyAppExtensionCenter.shared.isActive(for: server)
     }
 
-    /// Seamlessly transitions active server views between UHD extension mode and standard Emby mode
-    /// whenever the user toggles the optional UHDNow module in Settings.
+    /// Seamlessly transitions active server views between plugin mode and standard Emby mode
+    /// whenever the user toggles an optional service plugin in Settings.
     public func reloadAfterModuleToggle() {
         homeErrorMessage = nil
         selectedLibrary = nil

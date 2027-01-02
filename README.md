@@ -39,6 +39,7 @@
 | **内核与流媒体** | 零依赖 Rust/C11 内核（`KernelRust` + `DonbyKernelC`）、HTTP/2 多路 Range 调度、APFS 稀疏缓存 |
 | **解码与渲染** | FFmpeg + VideoToolbox 硬解（自动软解回退），Metal EDR 直出 4K HDR10 与杜比视界 |
 | **字幕与音频** | `libass` + PGS 双语合成、本地 Silero VAD 时间轴自动对齐、AudioToolbox 多音轨切换 |
+| **插件扩展** | 支持通过链接或本地文件安装独立运行的 JS/JSON 插件，按授权范围访问网络并加密隔离凭据 |
 | **原生体验** | SwiftUI + AppKit 120Hz 滚动、浅色/深色/极简黑白主题、触控板手势、架构校验自动更新 |
 
 <p align="center">
@@ -60,6 +61,16 @@
 
 ```bash
 sudo xattr -rd com.apple.quarantine /Applications/Donby.app
+```
+
+## 插件扩展
+
+Donby 主程序保持纯净，内置通用媒体协议支持；如需扩展更多能力，可在 **偏好设置 -> 插件** 中粘贴插件链接或从本地导入安装。
+
+以官方示例插件 [donby-plugin-mtv](https://github.com/DonJone/donby-plugin-mtv) 为例，粘贴以下链接并点击 **安装** 即可体验：
+
+```text
+https://raw.githubusercontent.com/DonJone/donby-plugin-mtv/main/manifest.json
 ```
 
 ## 源码构建

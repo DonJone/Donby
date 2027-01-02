@@ -1,8 +1,8 @@
 # Module Map: Main App State, Views & Native UI (`Sources/DonbyApp/`)
 
-> Last synced: `v2.3.0`. Load this index for non-player `DonbyApp` tasks, then load ONLY the relevant sub-doc below.
+> Last synced: `v2.3.12`. Load this index for non-player `DonbyApp` tasks, then load ONLY the relevant sub-doc below.
 > For player surface/HUD/engine/subtitles (`Sources/DonbyApp/Player/*`), load [modules/player/INDEX.md](../player/INDEX.md).
-> For optional UHDNow UI (`Sources/DonbyApp/Modules/UHD/*`), load [modules/uhd-module.md](../uhd-module.md).
+> Keep `DonbyApp` pure and protocol-neutral; external service integrations belong in external plugin repositories.
 
 ## 1. Sub-Doc Routing (5 domains)
 

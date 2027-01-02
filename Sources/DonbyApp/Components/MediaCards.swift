@@ -39,14 +39,13 @@ public struct DonbyCardAppearance: Equatable, Sendable {
     }
 
     public var hidesLibraryTextOverlay: Bool {
-        server?.usesUHDLogo == true
+        false
     }
 
     public func matchesCellVisualTheme(of other: DonbyCardAppearance) -> Bool {
         server?.id == other.server?.id &&
         server?.activeBaseURL == other.server?.activeBaseURL &&
         server?.accessToken == other.server?.accessToken &&
-        server?.usesUHDLogo == other.server?.usesUHDLogo &&
         isLightMode == other.isLightMode &&
         surfaceStyle == other.surfaceStyle &&
         accentColor == other.accentColor &&

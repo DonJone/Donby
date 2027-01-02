@@ -380,6 +380,10 @@
                 <td>Watch Party v2 实时同步观影 &middot; DLNA / AirPlay 投屏（支持 libass 字幕烧录）&middot; Trakt PKCE OAuth 实时 Scrobble 与双向同步 &middot; 零配置多平台评分（IMDb / TMDB / 豆瓣 / RT / MC / Letterboxd）&middot; 系列合集</td>
               </tr>
               <tr>
+                <th scope="row">插件扩展</th>
+                <td>沙箱化 JS/JSON 插件运行时（JavaScriptCore）&middot; 链接安装与本地导入 &middot; 域名权限白名单与独立加密凭据（示例：<a href="https://github.com/DonJone/donby-plugin-mtv" rel="noopener">donby-plugin-mtv</a>）</td>
+              </tr>
+              <tr>
                 <th scope="row">语言与界面</th>
                 <td>27 种原生本地化语言（含 16 种全球语言与 11 种独联体语言，支持阿拉伯语 RTL 实时切换）&middot; 5 种毛玻璃与暗色主题 &middot; 长剧 50 集分组 &middot; macOS 媒体键与 Now Playing</td>
               </tr>
@@ -541,6 +545,17 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
             </summary>
             <div class="faq-answer">
               <p>不提供。Donby 是纯本地与通用协议媒体播放工具，不提供、不存储、不推荐任何影视内容或第三方内容服务。用户须自行确保所播放的本地文件或接入的自有服务器内容合法合规。</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span class="faq-num">07</span>
+              <span>如何通过链接安装外部插件？</span>
+              <span class="faq-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="faq-answer">
+              <p>打开 <strong>偏好设置 &rarr; 插件</strong>，粘贴插件的 <code>manifest.json</code> 链接即可安装（或从本地导入）。例如，安装官方示例插件 <a href="https://github.com/DonJone/donby-plugin-mtv" rel="noopener">donby-plugin-mtv</a> 可直接粘贴：<code>https://raw.githubusercontent.com/DonJone/donby-plugin-mtv/main/manifest.json</code></p>
             </div>
           </details>
         </div>

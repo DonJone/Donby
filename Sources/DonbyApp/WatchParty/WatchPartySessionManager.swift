@@ -221,9 +221,7 @@ public final class WatchPartySessionManager: ObservableObject {
     public func joinUniversalRoom(inviteCode: String, displayName: String) async -> Bool {
         guard !isBusy else { return false }
         guard let parsed = WatchPartyInviteParser.parse(inviteCode) else {
-            lastError = WatchPartyInviteParser.looksLikeLegacyUHDCode(inviteCode)
-                ? L10n.t("watchparty.error.uhd_invite_hint", "这像是 UHDNow 原生同看码，请在 UHDNow 片库中心加入")
-                : L10n.t("watchparty.error.invalid_invite", "邀请码或链接格式无效")
+            lastError = L10n.t("watchparty.error.invalid_invite", "邀请码或链接格式无效")
             return false
         }
 

@@ -8,7 +8,7 @@ import Testing
 struct DonbyCoreTests {
     @Test func appVersionFallbackNonEmpty() {
         #expect(!DonbyAppInfo.version.isEmpty)
-        #expect(DonbyAppInfo.fallbackVersion == "2.3.11")
+        #expect(DonbyAppInfo.fallbackVersion == "2.3.12")
     }
 
     @Test func resolvedPlaybackResourceLocalOrOfflineDetection() {
@@ -308,7 +308,7 @@ struct DonbyCoreTests {
         {"id":"00000000-0000-0000-0000-000000000001","name":"OldServer","note":"","type":"uhdNative","host":"api.example.com","port":443,"isHttps":true,"path":"","username":"alice","password":"","accessToken":"","userId":"","serverId":"","serverName":"","serverVersion":"","iconURL":"uhd","isDefaultHome":false,"isEncrypted":false,"enableGlobalSearch":true,"strmUsePath":false,"cache302Request":true,"movieCount":0,"episodeCount":0,"backupLines":[],"isDemoServer":false}
         """.data(using: .utf8)!
         let decodedLegacy = try JSONDecoder().decode(EmbyServerConfig.self, from: legacyJSON)
-        #expect(decodedLegacy.keepSignedIn == true)
+        #expect(decodedLegacy.type == .emby && decodedLegacy.keepSignedIn == true)
         #expect(decodedLegacy.lastLoginDate == nil)
 
         // ServerCredentialStore must skip persisting secrets when keepSignedIn == false

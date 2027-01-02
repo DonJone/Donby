@@ -498,7 +498,7 @@ struct HomeHeroCuratorTests {
             ],
             maxCount: 8,
             referenceYear: 2026,
-            serverName: "UHDNow",
+            serverName: "MediaServer",
             explicitAnimeMode: false
         )
         #expect(normalHallSelected.map(\.id) == ["m_classic"])

@@ -186,18 +186,18 @@ struct SidebarOrderingTests {
         #expect(defaults.stringArray(forKey: SidebarOrderingPolicy.pinnedSidebarTabsKey) == nil)
     }
 
-    @Test func serverDisambiguationDistinguishesMultipleUHDAccountsByUsername() {
-        let uhdA = EmbyServerConfig(name: "UHDNow", type: .uhdNative, host: "uhd.example.com", username: "alice")
-        let uhdB = EmbyServerConfig(name: "UHDNow", type: .uhdNative, host: "uhd.example.com", username: "bob")
+    @Test func serverDisambiguationDistinguishesMultipleAccountsByUsername() {
+        let srvA = EmbyServerConfig(name: "CloudMedia", type: .jellyfin, host: "jf.example.com", username: "alice")
+        let srvB = EmbyServerConfig(name: "CloudMedia", type: .jellyfin, host: "jf.example.com", username: "bob")
         let emby = EmbyServerConfig(name: "HomeEmby", type: .emby, host: "emby.example.com", username: "alice")
-        let servers = [uhdA, uhdB, emby]
+        let servers = [srvA, srvB, emby]
 
-        #expect(uhdA.disambiguationSubtitle(in: servers) == "alice")
-        #expect(uhdB.disambiguationSubtitle(in: servers) == "bob")
+        #expect(srvA.disambiguationSubtitle(in: servers) == "alice")
+        #expect(srvB.disambiguationSubtitle(in: servers) == "bob")
         #expect(emby.disambiguationSubtitle(in: servers) == nil)
 
-        #expect(uhdA.disambiguatedDisplayTitle(in: servers) == "UHDNow (alice)")
-        #expect(uhdB.disambiguatedDisplayTitle(in: servers) == "UHDNow (bob)")
+        #expect(srvA.disambiguatedDisplayTitle(in: servers) == "CloudMedia (alice)")
+        #expect(srvB.disambiguatedDisplayTitle(in: servers) == "CloudMedia (bob)")
         #expect(emby.disambiguatedDisplayTitle(in: servers) == "HomeEmby")
     }
 
@@ -208,9 +208,9 @@ struct SidebarOrderingTests {
         #expect(embyMedia.disambiguatedDisplayTitle(in: mixed) == "Media (Emby)")
         #expect(jellyfinMedia.disambiguatedDisplayTitle(in: mixed) == "Media (Jellyfin)")
 
-        let uhd1 = EmbyServerConfig(name: "UHDNow", type: .uhdNative, host: "uhd.example.com", username: "")
-        let uhd2 = EmbyServerConfig(name: "UHDNow", type: .uhdNative, host: "uhd.example.com", username: "")
-        let emptyUsers = [uhd1, uhd2]
-        #expect(uhd1.disambiguatedDisplayTitle(in: emptyUsers) != uhd2.disambiguatedDisplayTitle(in: emptyUsers))
+        let jf1 = EmbyServerConfig(name: "CloudMedia", type: .jellyfin, host: "jf.example.com", username: "")
+        let jf2 = EmbyServerConfig(name: "CloudMedia", type: .jellyfin, host: "jf.example.com", username: "")
+        let emptyUsers = [jf1, jf2]
+        #expect(jf1.disambiguatedDisplayTitle(in: emptyUsers) != jf2.disambiguatedDisplayTitle(in: emptyUsers))
     }
 }

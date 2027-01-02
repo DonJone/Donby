@@ -113,7 +113,7 @@ public struct MediaArtworkView: View {
             return urls
         }
 
-        // Prioritize tagged primary URL first because it is CDN-cached and fastest on UHDNow/Emby
+        // Prioritize tagged primary URL first because it is CDN-cached and fastest on Emby/Jellyfin
         if let primary = EmbyClient.shared.imageURL(server: server, item: item, kind: kind, maxWidth: maxWidth), !urls.contains(primary) {
             urls.append(primary)
         }

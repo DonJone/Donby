@@ -220,7 +220,7 @@ actor DanmakuSessionCache {
 
 // MARK: - Unified DandanPlay v2 Danmaku Client
 
-/// Universal DandanPlay v2 compatible danmaku API client for all servers (Emby, Jellyfin, UHDNow, local media).
+/// Universal DandanPlay v2 compatible danmaku API client for all servers (Emby, Jellyfin, local media).
 /// Auto-load orchestration lives in DanmakuAutoLoader.swift.
 public final class DanmakuClient: Sendable {
     public static let shared = DanmakuClient()

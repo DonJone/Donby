@@ -3,17 +3,11 @@ import DonbyCore
 
 extension EmbyClient {
     func isUHDNativeExtensionActive(for server: EmbyServerConfig) -> Bool {
-        server.type == .uhdNative && DonbyMediaServiceRegistry.shared.isRegistered(.uhdNative)
+        DonbyMediaServiceRegistry.shared.isRegistered(server.type)
     }
 
     func normalizeEmbyItemId(_ rawId: String, server: EmbyServerConfig, defaultPrefix: String = "m") -> String {
-        guard !isUHDNativeExtensionActive(for: server),
-              rawId.count == 26,
-              rawId.hasPrefix("01"),
-              server.type == .uhdNative else {
-            return rawId
-        }
-        return "\(defaultPrefix)\(rawId)"
+        rawId
     }
 
     static func apiPrefixStatic(for serverType: ServerType) -> String {
@@ -99,20 +93,6 @@ extension EmbyClient {
             )
             return try await requestJSON(EmbyItem.self, for: req)
         } catch {
-            if itemId.count == 26 && itemId.hasPrefix("01") && server.type == .uhdNative {
-                for prefix in ["e", "s", "m"] where "\(prefix)\(itemId)" != primaryId {
-                    if let req = try? makeRequest(
-                        baseURL: server.activeBaseURL,
-                        path: "/Users/\(server.userId)/Items/\(prefix)\(itemId)",
-                        queryItems: query,
-                        token: server.accessToken,
-                        userId: server.userId,
-                        serverType: server.type
-                    ), let found = try? await requestJSON(EmbyItem.self, for: req) {
-                        return found
-                    }
-                }
-            }
             throw error
         }
     }
@@ -283,7 +263,7 @@ extension EmbyClient {
         return URL(string: urlStr)
     }
 
-    /// Builds ordered candidate URLs for an actor/director (`EmbyPerson`) portrait across Emby, Jellyfin, and UHDNow proxies.
+    /// Builds ordered candidate URLs for an actor/director (`EmbyPerson`) portrait across Emby and Jellyfin servers.
     public func personImageURLs(
         server: EmbyServerConfig,
         person: EmbyPerson,

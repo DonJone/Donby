@@ -438,16 +438,16 @@ struct OfflineDownloadAndLibraryTests {
         #expect(DonbyDownloadManager.shared.entries.isEmpty)
     }
 
-    @Test func crossServerOwnershipResolverPreventsUHDAndEmbyMismatch() throws {
-        let uhdServer = EmbyServerConfig(
+    @Test func crossServerOwnershipResolverPreventsCrossServerMismatch() throws {
+        let serverA = EmbyServerConfig(
             id: UUID(uuidString: "12FC60A8-246C-4538-9FD9-EFFBFCD043E9")!,
-            name: "UHDNow",
-            type: .uhdNative,
-            host: "api.example.test",
-            username: "uhd-user",
-            accessToken: "uhd-tok",
+            name: "Jellyfin",
+            type: .jellyfin,
+            host: "jf.example.test",
+            username: "jf-user",
+            accessToken: "jf-tok",
             userId: "01JUSERULID000000000000001",
-            serverId: "uhd-remote-16chr"
+            serverId: "jf-remote-16chr"
         )
         let embyServer = EmbyServerConfig(
             id: UUID(uuidString: "45D2A3BF-B847-4ADA-8ABA-3DF97CB717F6")!,
@@ -459,43 +459,43 @@ struct OfflineDownloadAndLibraryTests {
             userId: "2e7a788bdc6b4b08adca1044d0876004",
             serverId: "99887766554433221100aabbccddeeff"
         )
-        let servers = [uhdServer, embyServer]
+        let servers = [serverA, embyServer]
 
-        // 1. DetailView / item.serverId routes UHD item to UHDNow even when activeServer is Emby
+        // 1. DetailView / item.serverId routes item to serverA even when activeServer is Emby
         let byRemoteTag = EmbyServerOwnershipResolver.resolveServer(
             servers: servers,
-            itemServerId: "uhd-remote-16chr",
+            itemServerId: "jf-remote-16chr",
             itemId: "01M8XCHYK32V9JW0K5FPGTGCSS",
             activeServerId: embyServer.id
         )
-        #expect(byRemoteTag?.id == uhdServer.id)
+        #expect(byRemoteTag?.id == serverA.id)
 
-        // 2. Canonical UUID server tag (when remote serverId is empty) also resolves UHDNow
-        let emptyTagUHD = EmbyServerConfig(
-            id: uhdServer.id,
-            name: "UHDNow",
-            type: .uhdNative,
-            host: "api.example.test",
-            username: "uhd-user"
+        // 2. Canonical UUID server tag (when remote serverId is empty) also resolves serverA
+        let emptyTagServer = EmbyServerConfig(
+            id: serverA.id,
+            name: "Jellyfin",
+            type: .jellyfin,
+            host: "jf.example.test",
+            username: "jf-user"
         )
-        #expect(emptyTagUHD.canonicalServerTag == uhdServer.id.uuidString)
+        #expect(emptyTagServer.canonicalServerTag == serverA.id.uuidString)
         let stampedItem = EmbyItem(id: "01M8XCHYK32V9JW0K5FPGTGCSS", name: "Night Driver")
-            .withServerIdFallback(emptyTagUHD.canonicalServerTag)
+            .withServerIdFallback(emptyTagServer.canonicalServerTag)
         let byUUIDTag = EmbyServerOwnershipResolver.resolveServer(
-            servers: [emptyTagUHD, embyServer],
+            servers: [emptyTagServer, embyServer],
             itemServerId: stampedItem.serverId,
             itemId: stampedItem.id,
             activeServerId: embyServer.id
         )
-        #expect(byUUIDTag?.id == uhdServer.id)
+        #expect(byUUIDTag?.id == serverA.id)
 
         // 3. Offline / cached serverId beats unrelated activeServer, and deleted offline server does not leak to Emby
         let byOffline = EmbyServerOwnershipResolver.resolveServer(
             servers: servers,
-            offlineServerId: uhdServer.id,
+            offlineServerId: serverA.id,
             activeServerId: embyServer.id
         )
-        #expect(byOffline?.id == uhdServer.id)
+        #expect(byOffline?.id == serverA.id)
 
         let deletedOfflineId = UUID()
         let noLeakWhenDeleted = EmbyServerOwnershipResolver.resolveServer(
@@ -507,22 +507,7 @@ struct OfflineDownloadAndLibraryTests {
         )
         #expect(noLeakWhenDeleted == nil)
 
-        // 4. Legacy serverId-less 26-char 01... ULID disambiguates to UHDNow; numeric Emby ID disambiguates to Emby
-        let ulidResolved = EmbyServerOwnershipResolver.resolveServer(
-            servers: servers,
-            itemId: "01M8XCHYK32V9JW0K5FPGTGCSS",
-            activeServerId: embyServer.id
-        )
-        #expect(ulidResolved?.id == uhdServer.id)
-
-        let numericResolved = EmbyServerOwnershipResolver.resolveServer(
-            servers: servers,
-            itemId: "326635",
-            activeServerId: uhdServer.id
-        )
-        #expect(numericResolved?.id == embyServer.id)
-
-        // 5. WatchRecordItem preserves serverId and decodes legacy payloads missing serverId
+        // 4. WatchRecordItem preserves serverId and decodes legacy payloads missing serverId
         let legacyJSON = Data("""
         {"id":"emby:01M8XCHYK32V9JW0K5FPGTGCSS","title":"Night Driver","positionSeconds":120,"durationSeconds":3600,"lastWatchedAt":0,"sourceType":"Emby","embyItemId":"01M8XCHYK32V9JW0K5FPGTGCSS"}
         """.utf8)
@@ -537,11 +522,11 @@ struct OfflineDownloadAndLibraryTests {
             durationSeconds: 3600,
             sourceType: "Emby",
             embyItemId: "01M8XCHYK32V9JW0K5FPGTGCSS",
-            serverId: uhdServer.id
+            serverId: serverA.id
         )
         let encoded = try JSONEncoder().encode(modernRecord)
         let roundTrip = try JSONDecoder().decode(WatchRecordItem.self, from: encoded)
-        #expect(roundTrip.serverId == uhdServer.id)
+        #expect(roundTrip.serverId == serverA.id)
     }
 
     @Test func reconcileOrphanPinnedAndPhysicalDiskAccounting() throws {

@@ -99,7 +99,7 @@ extension SettingsView {
                     .buttonStyle(.plain)
                 }
 
-                Text(L10n.t("settings.about.label.013", "支持 Emby、Jellyfin 与 UHDNow 服务，音视频解码及字幕渲染基于 FFmpeg、VideoToolbox 与 libass。"))
+                Text(L10n.t("settings.about.label.013", "支持 Emby、Jellyfin、WebDAV 与本地影库，音视频解码及字幕渲染基于 FFmpeg、VideoToolbox 与 libass。"))
                     .font(.system(size: 12))
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
             }

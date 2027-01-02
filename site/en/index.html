@@ -380,6 +380,10 @@
                 <td>Watch Party v2 synced rooms &middot; DLNA / AirPlay casting (with libass subtitle burn-in) &middot; Trakt PKCE OAuth real-time Scrobble &amp; two-way sync &middot; Zero-config multi-platform ratings (IMDb / TMDB / Douban / RT / MC / Letterboxd) &middot; Series collections</td>
               </tr>
               <tr>
+                <th scope="row">Plugins</th>
+                <td>Sandboxed JS/JSON runtime (JavaScriptCore) &middot; Install by URL or local folder &middot; Host allowlists &amp; isolated encrypted credentials (example: <a href="https://github.com/DonJone/donby-plugin-mtv" rel="noopener">donby-plugin-mtv</a>)</td>
+              </tr>
+              <tr>
                 <th scope="row">Localization</th>
                 <td>27 native languages (16 global + 11 CIS locales, Arabic RTL, live hot-switch) &middot; 5 frosted &amp; slate-dark themes &middot; 50-episode long-series segmentation &middot; macOS media keys &amp; Now Playing</td>
               </tr>
@@ -541,6 +545,17 @@ cd Donby &amp;&amp; ./build_app.sh</code></pre>
             </summary>
             <div class="faq-answer">
               <p>No. Donby is a general-purpose local and standard-protocol media player. It does not host, provide, index, or endorse any media content or third-party content services. Users are responsible for ensuring that their local files and self-hosted servers comply with applicable copyright and local laws.</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span class="faq-num">07</span>
+              <span>How do I install external plugins by URL?</span>
+              <span class="faq-toggle" aria-hidden="true"></span>
+            </summary>
+            <div class="faq-answer">
+              <p>Open <strong>Settings &rarr; Plugins</strong> and paste a plugin <code>manifest.json</code> URL (or import a local plugin folder). For example, to install <a href="https://github.com/DonJone/donby-plugin-mtv" rel="noopener">donby-plugin-mtv</a>, paste: <code>https://raw.githubusercontent.com/DonJone/donby-plugin-mtv/main/manifest.json</code></p>
             </div>
           </details>
         </div>

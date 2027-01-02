@@ -12,7 +12,7 @@ extension PlayerView {
             || currentResource.playSessionId.hasPrefix("direct-")
     }
 
-    /// Eligible for Trakt scrobble: remote Emby/Jellyfin/UHDNow streams plus offline downloads with Emby metadata.
+    /// Eligible for Trakt scrobble: remote Emby/Jellyfin streams plus offline downloads with Emby metadata.
     var isTraktEligibleSession: Bool {
         if currentResource.playSessionId.hasPrefix("offline-") {
             return true

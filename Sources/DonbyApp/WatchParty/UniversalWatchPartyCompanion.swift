@@ -5,8 +5,7 @@ import DonbyNetwork
 
 /// Lets `PlayerView+PlaybackEngine` ask any watch-party-aware companion whether a local,
 /// un-notified playback action (episode-end auto-advance) may proceed right now, without
-/// PlaybackEngine depending on a concrete companion type or on the optional UHD module —
-/// this keeps the `DONBY_PURE=1` compile-time seam intact.
+/// PlaybackEngine depending on a concrete companion type or on optional plugins.
 @MainActor
 public protocol WatchPartyAutoAdvanceGating: AnyObject {
     var allowsLocalEpisodeAutoAdvance: Bool { get }

@@ -12,23 +12,17 @@ public struct ServerIconView: View {
     }
 
     public var body: some View {
-        if server.usesUHDLogo {
-            UHDNowVectorLogo(size: size)
-        } else {
-            switch server.type {
-            case .emby:
-                EmbyVectorMark(size: size)
-            case .uhdNative:
-                UHDNowVectorLogo(size: size)
-            case .jellyfin:
-                JellyfinVectorMark(size: size)
-            case .plex:
-                PlexVectorMark(size: size)
-            case .feiniu:
-                FeiniuVectorMark(size: size)
-            case .webdav, .smb:
-                StorageVectorMark(size: size, isSmb: server.type == .smb)
-            }
+        switch server.type {
+        case .emby:
+            EmbyVectorMark(size: size)
+        case .jellyfin:
+            JellyfinVectorMark(size: size)
+        case .plex:
+            PlexVectorMark(size: size)
+        case .feiniu:
+            FeiniuVectorMark(size: size)
+        case .webdav, .smb:
+            StorageVectorMark(size: size, isSmb: server.type == .smb)
         }
     }
 }
@@ -467,116 +461,6 @@ public struct DonbyAppLogoView: View {
                     ),
                     lineWidth: max(0.8, w * 0.012)
                 )
-            }
-        }
-        .frame(width: size, height: size)
-    }
-}
-
-/// Official UHDNow brand logo mark
-/// Automatically adapts to Light Mode (tactile obsidian U) and Dark Mode (luminous platinum U)
-public struct UHDNowVectorLogo: View {
-    @Environment(\.colorScheme) private var colorScheme
-    public var size: CGFloat = 30
-    public var isLight: Bool? = nil
-
-    public init(size: CGFloat = 30, isLight: Bool? = nil) {
-        self.size = size
-        self.isLight = isLight
-    }
-
-    private var effectiveIsLight: Bool {
-        if let isLight = isLight { return isLight }
-        if let mode = AppState.sharedInstance?.appearanceMode {
-            switch mode {
-            case .light, .lightFrosted: return true
-            case .dark, .darkFrosted: return false
-            case .auto: return colorScheme == .light
-            }
-        }
-        return colorScheme == .light
-    }
-
-    private static var cachedDayImage: NSImage? = {
-        let possibleUrls = [
-            Bundle.main.url(forResource: "uhdnow_day", withExtension: "png"),
-            Bundle.main.url(forResource: "uhdnow_official_day", withExtension: "png"),
-            Bundle.main.resourceURL?.appendingPathComponent("uhdnow_day.png")
-        ]
-        for url in possibleUrls {
-            if let url = url, let img = NSImage(contentsOf: url) {
-                return img
-            }
-        }
-        let fallbackPaths = [
-            "Resources/uhdnow_day.png",
-            "../Resources/uhdnow_day.png",
-            "Donby.app/Contents/Resources/uhdnow_day.png"
-        ]
-        for path in fallbackPaths {
-            if FileManager.default.fileExists(atPath: path),
-               let img = NSImage(contentsOfFile: path) {
-                return img
-            }
-        }
-        return nil
-    }()
-
-    private static var cachedNightImage: NSImage? = {
-        let possibleUrls = [
-            Bundle.main.url(forResource: "uhdnow_night", withExtension: "png"),
-            Bundle.main.url(forResource: "uhdnow_official_night", withExtension: "png"),
-            Bundle.main.resourceURL?.appendingPathComponent("uhdnow_night.png")
-        ]
-        for url in possibleUrls {
-            if let url = url, let img = NSImage(contentsOf: url) {
-                return img
-            }
-        }
-        let fallbackPaths = [
-            "Resources/uhdnow_night.png",
-            "../Resources/uhdnow_night.png",
-            "Donby.app/Contents/Resources/uhdnow_night.png"
-        ]
-        for path in fallbackPaths {
-            if FileManager.default.fileExists(atPath: path),
-               let img = NSImage(contentsOfFile: path) {
-                return img
-            }
-        }
-        return nil
-    }()
-
-    public var body: some View {
-        let isLight = effectiveIsLight
-        ZStack {
-            RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
-                .fill(
-                    isLight
-                    ? LinearGradient(
-                        colors: [Color.white, Color(red: 0.93, green: 0.94, blue: 0.96)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                    : LinearGradient(
-                        colors: [Color(red: 0.12, green: 0.14, blue: 0.19), Color(red: 0.07, green: 0.08, blue: 0.12)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
-                        .strokeBorder(
-                            isLight ? Color.black.opacity(0.08) : Color.white.opacity(0.12),
-                            lineWidth: max(0.8, size * 0.02)
-                        )
-                )
-
-            if let img = (isLight ? Self.cachedDayImage : Self.cachedNightImage) ?? Self.cachedNightImage ?? Self.cachedDayImage {
-                Image(nsImage: img)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .padding(size * 0.10)
             }
         }
         .frame(width: size, height: size)

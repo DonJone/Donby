@@ -607,7 +607,7 @@ extension DonbyDownloadManager {
                                 uhdMediaType: "tv"
                             )
                         )
-                    } else if !(server.type == .uhdNative && DonbyMediaServiceRegistry.shared.isRegistered(.uhdNative)) {
+                    } else if !DonbyMediaServiceRegistry.shared.isRegistered(server.type) {
                         resolvedSeries = try? await EmbyClient.shared.fetchItemDetail(server: server, itemId: sid)
                     }
                 }
@@ -714,11 +714,11 @@ extension DonbyDownloadManager {
 
             if needsMetadataOrArtwork {
                 let targetItem = entry.itemSnapshot
-                let isUHD = server.map { $0.type == .uhdNative && DonbyMediaServiceRegistry.shared.isRegistered(.uhdNative) } ?? false
+                let isCustomService = server.map { DonbyMediaServiceRegistry.shared.isRegistered($0.type) } ?? false
                 func img(_ itemObj: EmbyItem?, _ idFallback: String?, _ kind: EmbyImageKind, _ width: Int) -> URL? {
                     guard let server else { return nil }
                     return itemObj.flatMap { EmbyClient.shared.imageURL(server: server, item: $0, kind: kind, maxWidth: width) }
-                        ?? (isUHD ? nil : idFallback.flatMap { EmbyClient.shared.imageURL(server: server, itemId: $0, kind: kind, maxWidth: width) })
+                        ?? (isCustomService ? nil : idFallback.flatMap { EmbyClient.shared.imageURL(server: server, itemId: $0, kind: kind, maxWidth: width) })
                 }
                 let fallbackP = entry.posterURLString.flatMap { URL(string: $0) }
                 let itemPoster = img(targetItem, targetItem.id, .primary, 800) ?? fallbackP
@@ -727,7 +727,7 @@ extension DonbyDownloadManager {
                     img(targetItem, targetItem.id, .backdrop, 1920),
                     img(targetItem, targetItem.id, .thumb, 800),
                     img(targetItem, targetItem.id, .logo, 800),
-                    isUHD ? nil : targetItem.seasonId.flatMap { EmbyClient.shared.imageURL(server: server!, itemId: $0, kind: .primary, maxWidth: 600) }
+                    isCustomService ? nil : targetItem.seasonId.flatMap { EmbyClient.shared.imageURL(server: server!, itemId: $0, kind: .primary, maxWidth: 600) }
                 ) : (
                     fallbackP,
                     targetItem.uhdBackdropURL.flatMap(URL.init(string:)),

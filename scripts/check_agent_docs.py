@@ -61,18 +61,6 @@ DOMAINS: tuple[DomainSpec, ...] = (
         prefixes=("Sources/DonbyNetwork/",),
     ),
     DomainSpec(
-        name="uhd-module",
-        index_doc=None,
-        leaf_docs=("docs/agent/modules/uhd-module.md",),
-        prefixes=("Sources/DonbyUHDModule/", "Sources/DonbyApp/Modules/UHD/"),
-    ),
-    DomainSpec(
-        name="mtv-module",
-        index_doc=None,
-        leaf_docs=("docs/agent/modules/mtv-module.md",),
-        prefixes=("Sources/DonbyMTVModule/", "Sources/DonbyApp/Modules/MTV/"),
-    ),
-    DomainSpec(
         name="player",
         index_doc="docs/agent/modules/player/INDEX.md",
         leaf_docs=(
@@ -150,10 +138,6 @@ def classify_path(rel: str) -> str:
         return "storage-core"
     if rel.startswith("Sources/DonbyNetwork/"):
         return "turbo-network"
-    if rel.startswith(("Sources/DonbyUHDModule/", "Sources/DonbyApp/Modules/UHD/")):
-        return "uhd-module"
-    if rel.startswith(("Sources/DonbyMTVModule/", "Sources/DonbyApp/Modules/MTV/")):
-        return "mtv-module"
     if rel.startswith("Sources/DonbyApp/Player/"):
         return "player"
     if rel.startswith("Sources/DonbyApp/"):
@@ -318,7 +302,7 @@ def check_docs_hygiene(root: Path, version: str | None) -> list[str]:
                 if "/" not in tok or any(ch in tok for ch in ("*", "{", "}", "<", ">", " ")) or tok.startswith(("/", "docs/agent/local/", "Application Support/", "Contents/", "build_kernel/", "dist/", "chunks/", "tmp/", "Modules/")):
                     continue
                 if tok.endswith((".swift", ".rs", ".c", ".h", ".cpp", ".sh", ".py", ".yml", ".md")):
-                    if not (root / tok).exists() and not (root / "Sources" / tok).exists() and not (root / "Sources/DonbyApp" / tok).exists() and not (root / "KernelRust/src" / tok).exists() and not (root / "Sources/DonbyUHDModule" / tok).exists() and not (root / "docs/agent" / tok).exists():
+                    if not (root / tok).exists() and not (root / "Sources" / tok).exists() and not (root / "Sources/DonbyApp" / tok).exists() and not (root / "KernelRust/src" / tok).exists() and not (root / "docs/agent" / tok).exists():
                         errs.append(f"{rel}: backticked path `{tok}` does not exist on disk")
     if version:
         major, minor, _ = version.split(".")
@@ -468,7 +452,6 @@ def run_self_test() -> int:
     assert VOLATILE_TEST_COUNT_RE.search("Fast suite (`20` `@Test` cases)")
     # 2. Domain classification
     assert classify_path("Sources/DonbyApp/Player/PlayerView.swift") == "player"
-    assert classify_path("Sources/DonbyApp/Modules/UHD/UHDModuleManager.swift") == "uhd-module"
     assert classify_path("Sources/DonbyApp/AppState.swift") == "app"
     assert classify_path("Sources/DonbyKernelC/dk_ffi_shim.c") == "kernel"
     # 3. Emoji detection & U+266A exemption

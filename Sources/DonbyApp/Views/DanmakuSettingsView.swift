@@ -3,7 +3,7 @@ import AppKit
 import DonbyCore
 import DonbyNetwork
 
-/// Settings tab for universal DandanPlay v2 danmaku API sources (Emby, Jellyfin, UHDNow, local media)
+/// Settings tab for universal DandanPlay v2 danmaku API sources (Emby, Jellyfin, local media)
 /// and real-time CoreText danmaku style configuration.
 public struct DanmakuSettingsView: View {
     @EnvironmentObject private var appState: AppState

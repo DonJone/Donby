@@ -105,18 +105,22 @@ public struct EmbyCountsResponse: Codable, Sendable {
 
 public enum ServerType: String, Codable, CaseIterable, Identifiable, Sendable {
     case emby = "emby"
-    case uhdNative = "uhdNative"
     case jellyfin = "jellyfin"
     case feiniu = "feiniu"
     case plex = "plex"
     case webdav = "webdav"
     case smb = "smb"
 
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let raw = try container.decode(String.self)
+        self = ServerType(rawValue: raw) ?? .emby
+    }
+
     public var id: String { rawValue }
     public var displayName: String {
         switch self {
-        case .emby: return "Emby / UHDNow"
-        case .uhdNative: return L10n.t("server.type.uhdNative", "UHDNow 原生 API")
+        case .emby: return "Emby"
         case .jellyfin: return "Jellyfin"
         case .feiniu: return L10n.t("server.type.feiniu.full", "飞牛影视 (fnOS)")
         case .plex: return "Plex"
@@ -127,7 +131,6 @@ public enum ServerType: String, Codable, CaseIterable, Identifiable, Sendable {
 
     public var shortBadgeName: String {
         switch self {
-        case .uhdNative: return "UHDNow"
         case .jellyfin: return "Jellyfin"
         case .emby: return "Emby"
         case .feiniu: return L10n.t("server.type.feiniu.short", "飞牛影视")
@@ -403,7 +406,7 @@ public struct EmbyServerConfig: Codable, Identifiable, Hashable, Sendable {
     }
 
     /// Returns a concise differentiator (username, type, host, or ordinal) when multiple servers
-    /// share the same `cardDisplayTitle` (for example, multiple UHDNow accounts), or `nil` when unique.
+    /// share the same `cardDisplayTitle`, or `nil` when unique.
     public func disambiguationSubtitle(in servers: [EmbyServerConfig]) -> String? {
         let base = cardDisplayTitle
         let sameTitle = servers.filter { $0.cardDisplayTitle == base }
@@ -477,10 +480,7 @@ public struct EmbyServerConfig: Codable, Identifiable, Hashable, Sendable {
         type: ServerType
     ) -> String {
         let trimmedCustom = customName.trimmingCharacters(in: .whitespacesAndNewlines)
-        if type == .uhdNative {
-            return trimmedCustom.isEmpty ? "UHDNow" : trimmedCustom
-        }
-        if !trimmedCustom.isEmpty && trimmedCustom != "UHDNow" {
+        if !trimmedCustom.isEmpty {
             return trimmedCustom
         }
         let trimmedRemote = (remoteServerName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -510,13 +510,6 @@ public struct EmbyServerConfig: Codable, Identifiable, Hashable, Sendable {
         let months = days / 30
         if months < 12 { return L10n.f("time.ago.months", "%@月前", String(describing: months)) }
         return L10n.f("time.ago.years", "%@年前", String(describing: months / 12))
-    }
-
-    public var usesUHDLogo: Bool {
-        if type == .uhdNative { return true }
-        if type != .emby { return false }
-        if iconURL == "emby" { return false }
-        return iconURL == "uhd" || name.uppercased().contains("UHD") || host.lowercased().contains("uhd")
     }
 
     public mutating func mergeExtDomains(_ domains: [EmbyExtDomainItem]) {
@@ -679,20 +672,11 @@ public enum EmbyServerOwnershipResolver {
             servers.first(where: { $0.id == aid && hasHost($0) })
         }
 
-        let isUHDShapedItem = (uhdMediaType?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
-            || isLikelyUHDULID(itemId)
-        if isUHDShapedItem {
-            if let active = activeConfigured, active.type == .uhdNative {
+        if isStrictlyNumericEmbyId(itemId) {
+            if let active = activeConfigured {
                 return active
             }
-            if let uhdServer = servers.first(where: { $0.type == .uhdNative && hasHost($0) }) {
-                return uhdServer
-            }
-        } else if isStrictlyNumericEmbyId(itemId) {
-            if let active = activeConfigured, active.type != .uhdNative {
-                return active
-            }
-            if let standardServer = servers.first(where: { $0.type != .uhdNative && hasHost($0) }) {
+            if let standardServer = servers.first(where: { hasHost($0) }) {
                 return standardServer
             }
         }

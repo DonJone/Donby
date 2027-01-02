@@ -502,10 +502,9 @@ struct NetworkPlaybackAndDownloadTests {
         #expect(parsed.port == 8443)
         #expect(parsed.isHttps == true)
 
-        var srv = EmbyServerConfig(name: "UHDNow", type: .emby, host: "", username: "", iconURL: "uhd")
+        var srv = EmbyServerConfig(name: "Emby", type: .emby, host: "", username: "", iconURL: "emby")
         srv.apply(parsed: parsed)
         #expect(srv.iconURL == "emby")
-        #expect(srv.usesUHDLogo == false)
     }
 
     @Test func jellyfinImageURLOmitsEmbyPrefixAndStandardEmbyIncludesPrefix() throws {
@@ -541,9 +540,9 @@ struct NetworkPlaybackAndDownloadTests {
         #expect(withUser.cardDisplayTitle == "OkEmby")
         #expect(withUser.sidebarDisplayTitle == "alice")
 
-        let withoutUser = EmbyServerConfig(name: "UHDNow", type: .uhdNative, host: "api.example.test", username: "  ")
-        #expect(withoutUser.cardDisplayTitle == "UHDNow")
-        #expect(withoutUser.sidebarDisplayTitle == "UHDNow")
+        let withoutUser = EmbyServerConfig(name: "MyJellyfin", type: .jellyfin, host: "jf.example.test", username: "  ")
+        #expect(withoutUser.cardDisplayTitle == "MyJellyfin")
+        #expect(withoutUser.sidebarDisplayTitle == "MyJellyfin")
 
         let blankNameAndUser = EmbyServerConfig(name: " ", type: .emby, host: "media.example.com", username: "")
         #expect(blankNameAndUser.cardDisplayTitle == "media.example.com")
@@ -552,9 +551,7 @@ struct NetworkPlaybackAndDownloadTests {
         #expect(EmbyServerConfig.resolvedDisplayName(customName: "我的影音", remoteServerName: "OkEmby", host: "emby.example.com", type: .emby) == "我的影音")
         #expect(EmbyServerConfig.resolvedDisplayName(customName: " ", remoteServerName: "OkEmby", host: "emby.example.com", type: .emby) == "OkEmby")
         #expect(EmbyServerConfig.resolvedDisplayName(customName: "", remoteServerName: nil, host: "emby.example.com", type: .emby) == "emby.example.com")
-        #expect(EmbyServerConfig.resolvedDisplayName(customName: "UHDNow", remoteServerName: "OkEmby", host: "emby.example.com", type: .emby) == "OkEmby")
-        #expect(EmbyServerConfig.resolvedDisplayName(customName: "", remoteServerName: nil, host: "api.example.test", type: .uhdNative) == "UHDNow")
-        #expect(EmbyServerConfig.resolvedDisplayName(customName: "主号", remoteServerName: nil, host: "api.example.test", type: .uhdNative) == "主号")
+        #expect(EmbyServerConfig.resolvedDisplayName(customName: "主号", remoteServerName: nil, host: "api.example.test", type: .jellyfin) == "主号")
     }
 
     @Test func zeroKeyMultiPlatformRatingPipelineEnrichesAllSourcesOffline() async throws {

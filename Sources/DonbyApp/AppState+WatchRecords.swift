@@ -377,7 +377,7 @@ extension AppState {
         let offlineServerId = record.embyItemId.flatMap { itemId in
             DonbyDownloadManager.shared.entries.first(where: { $0.itemId == itemId })?.serverId
         }
-        let explicitKind: String? = (record.sourceType == "UHDNow") ? "movie" : cachedItem?.uhdMediaType
+        let explicitKind: String? = cachedItem?.uhdMediaType
         return EmbyServerOwnershipResolver.resolveServer(
             servers: servers,
             preferredServerId: record.serverId,

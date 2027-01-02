@@ -649,10 +649,8 @@ public final class AppState: ObservableObject {
                 let (hydrated, needsMigration) = ServerCredentialStore.shared.hydrate(filtered)
                 var migrated = hydrated
                 var didMigratePlaceholder = false
-                let uhdRegistered = DonbyMediaServiceRegistry.shared.isRegistered(.uhdNative)
                 for i in migrated.indices where migrated[i].host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     if migrated[i].note == "待配置服务器地址与账号" { migrated[i].note = ""; didMigratePlaceholder = true }
-                    if uhdRegistered && migrated[i].type == .emby && migrated[i].usesUHDLogo { migrated[i].type = .uhdNative; didMigratePlaceholder = true }
                 }
                 self.servers = SidebarOrderingPolicy.normalizedServers(migrated)
                 if needsMigration || didMigratePlaceholder {

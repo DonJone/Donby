@@ -39,6 +39,7 @@
 | **Kernel & Stream** | Zero-dependency Rust/C11 kernel (`KernelRust` + `DonbyKernelC`), HTTP/2 multi-lane Range, APFS sparse cache |
 | **Decode & Render** | FFmpeg + VideoToolbox hardware decode (auto SW fallback), Metal EDR 4K HDR10 and Dolby Vision |
 | **Subtitles & Audio** | `libass` + PGS bilingual compositing, on-device Silero VAD sync, AudioToolbox track switching |
+| **Plugins** | Install sandboxed JS/JSON plugins by URL or local folder, with host allowlists and isolated encrypted credentials |
 | **Native UI** | SwiftUI + AppKit 120Hz scrolling, Light/Dark/Monochrome themes, trackpad gestures, arch-checked updater |
 
 <p align="center">
@@ -60,6 +61,16 @@ Drag `Donby.app` into `/Applications`. If Gatekeeper blocks first launch, run:
 
 ```bash
 sudo xattr -rd com.apple.quarantine /Applications/Donby.app
+```
+
+## Plugins
+
+Donby ships as a general-purpose player without bundled third-party plugins. To extend Donby, open **Settings -> Plugins**, paste a plugin manifest URL, or import a local plugin folder.
+
+For example, install the official example plugin [donby-plugin-mtv](https://github.com/DonJone/donby-plugin-mtv) with this URL:
+
+```text
+https://raw.githubusercontent.com/DonJone/donby-plugin-mtv/main/manifest.json
 ```
 
 ## Build from Source

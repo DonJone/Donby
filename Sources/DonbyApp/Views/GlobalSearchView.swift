@@ -732,7 +732,7 @@ public struct GlobalSearchView: View {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 36))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode).opacity(0.6))
-                    Text(L10n.t("search.label.005", "搜索 Emby / UHDNow 媒体库、本地视频或直播频道"))
+                    Text(L10n.t("search.label.005", "搜索 Emby / Jellyfin 媒体库、本地视频或直播频道"))
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                     Text(L10n.t("search.label.006", "配置并连接服务器后，可在此实时检索影片"))

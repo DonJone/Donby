@@ -1,7 +1,7 @@
 import Foundation
 import DonbyCore
 
-/// Resolves TMDB Movie Collections and cross-server Emby/Jellyfin/UHDNow matches
+/// Resolves TMDB Movie Collections and cross-server Emby/Jellyfin matches
 /// with a `DONBY_HOME`-isolated persistent cache (`tmdb_collections_v1.json`).
 public actor TMDBCollectionService {
     public static let shared = TMDBCollectionService()
@@ -146,7 +146,7 @@ public actor TMDBCollectionService {
 
         let isStandardEmbyServer: Bool = {
             guard let server, server.isLoggedIn, !server.userId.isEmpty else { return false }
-            if server.type == .uhdNative && DonbyMediaServiceRegistry.shared.isRegistered(.uhdNative) {
+            if DonbyMediaServiceRegistry.shared.isRegistered(server.type) {
                 return false
             }
             return true
@@ -269,7 +269,7 @@ public actor TMDBCollectionService {
 
     private func resolveForBoxSetItem(_ boxSet: EmbyItem, server: EmbyServerConfig?) async -> SeriesCollectionInfo? {
         guard let server, server.isLoggedIn, !server.userId.isEmpty else { return nil }
-        if server.type == .uhdNative && DonbyMediaServiceRegistry.shared.isRegistered(.uhdNative) {
+        if DonbyMediaServiceRegistry.shared.isRegistered(server.type) {
             return nil
         }
 

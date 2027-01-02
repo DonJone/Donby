@@ -435,8 +435,8 @@ public enum WatchPartyInviteParser {
         return lines.joined(separator: "\n")
     }
 
-    /// `true` when `raw` fails to parse as a Universal Relay invite but looks like a legacy
-    /// UHDNow native room code: an exact 8-character ASCII alphanumeric string.
+    /// `true` when `raw` fails to parse as a Universal Relay invite but looks like an exact
+    /// 8-character ASCII alphanumeric legacy room code.
     public static func looksLikeLegacyUHDCode(_ raw: String) -> Bool {
         guard parse(raw) == nil else { return false }
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)

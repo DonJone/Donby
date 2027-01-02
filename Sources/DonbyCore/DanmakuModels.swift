@@ -500,7 +500,7 @@ public enum DanmakuCommentParser {
 
 // MARK: - Optional Built-In Danmaku Source Extension Point
 
-/// Optional modules (such as UHDNow) can register a built-in managed danmaku source provider
+/// Optional plugins can register a built-in managed danmaku source provider
 /// without introducing any compile-time dependency into core player or network layers.
 public protocol DonbyDanmakuBuiltInSourceProvider: Sendable {
     var providerId: String { get }
@@ -538,7 +538,7 @@ public final class DonbyDanmakuSourceRegistry: @unchecked Sendable {
 
     /// Resolves effective ordered danmaku sources for a playback server:
     /// 1. Enabled server-scoped custom sources matching `server.serverId`
-    /// 2. Built-in managed sources provided by active service extensions (e.g. UHDNow)
+    /// 2. Built-in managed sources provided by active service plugins
     /// 3. Enabled global custom sources
     public func effectiveSources(
         for server: EmbyServerConfig,

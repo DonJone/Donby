@@ -470,16 +470,10 @@ public final class DonbyPlayerCompanionBox: ObservableObject {
             appState: appState,
             notifyHost: notify
         )
-        var extras: [any DonbyPlayerCompanion] = []
-        if let mtvPlugin = DonbyMTVExtensionCenter.shared.plugin,
-           mtvPlugin.isEnabled,
-           let mtvCompanion = mtvPlugin.makePlayerCompanion(server: server, appState: appState, notifyHost: notify) {
-            extras.append(mtvCompanion)
-        }
         companion = CompositePlayerCompanion(
             core: core,
             extensionCompanion: ext,
-            extraCompanions: extras,
+            extraCompanions: [],
             notifyHost: notify
         )
         objectWillChange.send()
@@ -637,16 +631,9 @@ public final class DonbyAppExtensionCenter: ObservableObject {
     }
 
     /// Single compile-time seam in the entire core app target.
-    /// Building with DONBY_PURE=1 omits DonbyUHDModule and excludes Sources/DonbyApp/Modules/UHD.
     public func installCompiledExtensionsIfNeeded() {
         guard !didBootstrap else { return }
         didBootstrap = true
-        #if canImport(DonbyUHDModule) && !DONBY_PURE_BUILD
-        UHDAppExtensionPlugin.registerIfNeeded()
-        #endif
-        #if canImport(DonbyMTVModule) && !DONBY_NO_MTV_BUILD
-        MTVAppExtensionPlugin.registerIfNeeded()
-        #endif
         #if DONBY_CHRISTMAS_MODULE
         ChristmasModulePlugin.registerIfNeeded()
         #endif

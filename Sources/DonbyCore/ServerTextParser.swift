@@ -34,8 +34,6 @@ public enum ServerTextParser {
         if let typeStr = params["type"]?.lowercased() {
             if typeStr == "jellyfin" {
                 result.type = .jellyfin
-            } else if typeStr.contains("uhdnative") || typeStr == "uhd" {
-                result.type = .uhdNative
             } else {
                 result.type = .emby
             }
@@ -92,8 +90,6 @@ public enum ServerTextParser {
             if let typeStr = (dict["type"] as? String)?.lowercased() {
                 if typeStr.contains("jellyfin") {
                     result.type = .jellyfin
-                } else if typeStr.contains("uhd") {
-                    result.type = .uhdNative
                 }
             }
             let rawAddr = (dict["address"] as? String) ?? (dict["host"] as? String) ?? (dict["url"] as? String) ?? (dict["server"] as? String) ?? ""
@@ -301,8 +297,6 @@ public extension EmbyServerConfig {
         if !parsed.userId.isEmpty { userId = parsed.userId }
         if !parsed.iconURL.isEmpty {
             iconURL = parsed.iconURL
-        } else if parsed.type != .uhdNative && iconURL == "uhd" {
-            iconURL = "emby"
         }
         if !parsed.backupLines.isEmpty {
             let existingManual = backupLines.filter { !$0.isAutoSynced }

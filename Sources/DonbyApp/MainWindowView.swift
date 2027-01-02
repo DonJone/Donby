@@ -7,7 +7,6 @@ import DonbyNetwork
 public struct MainWindowView: View {
     @EnvironmentObject private var appState: AppState
     @ObservedObject private var updater = AppUpdateManager.shared
-    @ObservedObject private var mtvCenter = DonbyMTVExtensionCenter.shared
     @State private var showDelayedResolvePill: Bool = false
     @State private var escapeKeyMonitor: Any? = nil
     @State private var hasMountedServerHome: Bool = false
@@ -32,8 +31,7 @@ public struct MainWindowView: View {
                 }
 
                 let hasDetail = (appState.currentDetailItem != nil)
-                let isShowingMTVHome = (mtvCenter.isPresentingMTVHome && mtvCenter.isEnabled)
-                let isShowingServerHome = (appState.openedServerId != nil && !isShowingMTVHome)
+                let isShowingServerHome = (appState.openedServerId != nil)
                 ZStack(alignment: .topLeading) {
                     ZStack(alignment: .topLeading) {
                         if hasMountedServerHome || isShowingServerHome {
@@ -43,10 +41,7 @@ public struct MainWindowView: View {
                                 .allowsHitTesting(isShowingServerHome)
                                 .accessibilityHidden(!isShowingServerHome)
                         }
-                        if isShowingMTVHome {
-                            DonbyMTVMainViewSlot()
-                                .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                        } else if !isShowingServerHome {
+                        if !isShowingServerHome {
                             Group {
                                 switch appState.selectedTab {
                                 case .files:
@@ -79,11 +74,7 @@ public struct MainWindowView: View {
                     .onChange(of: appState.openedServerId) { newId in
                         if newId != nil {
                             hasMountedServerHome = true
-                            mtvCenter.isPresentingMTVHome = false
                         }
-                    }
-                    .onChange(of: appState.selectedTab) { _ in
-                        mtvCenter.isPresentingMTVHome = false
                     }
 
                     if let detailItem = appState.currentDetailItem {
@@ -253,7 +244,6 @@ public struct MainWindowView: View {
                 .tint(appState.accentColor)
         }
         .donbyExtensionSheets()
-        .donbyMTVRootSheets()
         .sheet(isPresented: $appState.showLogViewer) {
             LogViewerSheet()
                 .environmentObject(appState)
@@ -270,7 +260,6 @@ public struct MainWindowView: View {
                 accentTextColor: appState.accentTextColor,
                 onOpenAboutTab: {
                     updater.showUpdatePromptSheet = false
-                    mtvCenter.isPresentingMTVHome = false
                     appState.preferredSettingsTabRaw = "关于"
                     appState.selectSidebarModule(.settings)
                 }
@@ -388,7 +377,7 @@ public struct MainWindowView: View {
 
                         VStack(alignment: .leading, spacing: 3) {
                             ForEach(appState.orderedSidebarTabs.filter { $0 != .settings }) { tab in
-                                let isSelected = (!mtvCenter.isPresentingMTVHome && appState.openedServerId == nil && appState.currentDetailItem == nil && appState.selectedTab == tab)
+                                let isSelected = (appState.openedServerId == nil && appState.currentDetailItem == nil && appState.selectedTab == tab)
                                 SidebarTabItemButton(
                                     tab: tab,
                                     isSelected: isSelected,
@@ -401,23 +390,13 @@ public struct MainWindowView: View {
                         .padding(.top, visibleServers.isEmpty ? 4 : 0)
                         .zIndex(sidebarDragState.isAnyTabVisualActive ? 2 : 0)
 
-                        DonbyMTVSidebarSlot {
-                            appState.cancelPendingPlaybackStart()
-                            appState.openedServerId = nil
-                            appState.selectedLibrary = nil
-                            appState.detailStack.removeAll()
-                            mtvCenter.isPresentingMTVHome = true
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.top, 6)
-
                         Spacer(minLength: 12)
 
                         DonbySeasonalSidebarSlot()
 
                         SidebarTabItemButton(
                             tab: .settings,
-                            isSelected: (!mtvCenter.isPresentingMTVHome && appState.openedServerId == nil && appState.currentDetailItem == nil && appState.selectedTab == .settings),
+                            isSelected: (appState.openedServerId == nil && appState.currentDetailItem == nil && appState.selectedTab == .settings),
                             dragState: sidebarDragState
                         )
                         .padding(.horizontal, 12)
@@ -453,7 +432,6 @@ private struct SidebarTabItemButton: View {
         let isElevated = dragState.isVisualElevated(dragTarget)
         Button {
             guard !dragState.shouldSuppressTap else { return }
-            DonbyMTVExtensionCenter.shared.isPresentingMTVHome = false
             appState.selectSidebarModule(tab)
         } label: {
             HStack(spacing: 11) {
@@ -708,7 +686,6 @@ private struct SidebarServerItemButton: View {
         let isElevated = dragState.isVisualElevated(dragTarget)
         Button {
             guard !dragState.shouldSuppressTap else { return }
-            DonbyMTVExtensionCenter.shared.isPresentingMTVHome = false
             appState.openServer(server)
         } label: {
             HStack(spacing: 10) {
